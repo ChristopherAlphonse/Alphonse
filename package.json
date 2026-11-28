@@ -1,6 +1,8 @@
 {
   "description": "Developer commands for the factory skill. Run from this folder with npm run <script>.",
   "devDependencies": {
+    "@commitlint/cli": "19.8.1",
+    "@commitlint/config-conventional": "19.8.1",
     "typescript": "^5.8.0"
   },
   "name": "factory",

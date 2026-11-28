@@ -68,7 +68,7 @@ npm run dashboard:check
 npm run typecheck
 ```
 
-The npm scripts call `python scripts/<name>`, so `python` must be on PATH. The same commands work directly from the repo root as `python factory/scripts/<name>`. Ruff lives in [pyproject.toml](../pyproject.toml) and is found as `python -m ruff`, then `ruff`, then `uvx ruff`. Node is needed for `dashboard/build.mjs --check`, and `npm install` supplies `tsc`; when it is absent, `scripts/check` skips the TypeScript check with a message. CI installs ruff, runs `npm ci`, then calls `npm run check` and `npm run test:all` on Linux. The current tree is not ruff-formatted end to end, so `format --check` is a command, not a CI gate. The full unit suite also depends on Linux (`fcntl` in `bin/tick` and byte-exact CRLF checks), so failures on Windows are not proof of a regression; CI is authoritative.
+The npm scripts call `python scripts/<name>`, so `python` must be on PATH. The same commands work directly from the repo root as `python factory/scripts/<name>`. Ruff lives in [pyproject.toml](../pyproject.toml) and is found as `python -m ruff`, then `ruff`, then `uvx ruff`. Node is needed for `dashboard/build.mjs --check`, and `npm install` supplies `tsc` plus commitlint for the repo's commit hook; when `tsc` is absent, `scripts/check` skips the TypeScript check with a message. CI installs ruff, runs `npm ci`, then calls `npm run check` and `npm run test:all` on Linux. The current tree is not ruff-formatted end to end, so `format --check` is a command, not a CI gate. The full unit suite also depends on Linux (`fcntl` in `bin/tick` and byte-exact CRLF checks), so failures on Windows are not proof of a regression; CI is authoritative.
 
 ## Checking the page for real
 

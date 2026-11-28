@@ -23,7 +23,7 @@ A board of jobs. Each job moves through fixed stages, one fresh agent per stage.
 | `dashboard/*.ts` | The page. `dashboard/dist/*.js` is generated and committed. |
 | `tests/` | `unittest`. `test_job.py` covers stages and the board over a real `serve 0` process. |
 | `pyproject.toml` | Ruff lint and format settings. Includes extensionless `bin/` and `scripts/` files. |
-| `package.json` | npm scripts wrapping `scripts/`, TypeScript as dev dependency. CI calls these. |
+| `package.json` | npm scripts wrapping `scripts/`; TypeScript and commitlint as dev dependencies. CI calls these. |
 | `scripts/` | Dev commands: `lint`, `format`, `check`, `test`, plus shared `_tooling.py`. |
 
 ## Rules that must keep holding

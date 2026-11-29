@@ -6,15 +6,15 @@
                                every few seconds, run a pass whenever `job queue` has a `run` row. Your board click
                                turns a `hold` into a `run`, so the next pass starts by itself. Stops retrying a
                                job that makes no progress (see STALL_LIMIT)
-  tick check [harness]         exit 0 when the project's policy covers policy.yaml and every blocked command
+  tick check [harness]         exit 0 when the project's policy covers policy/<harness> and every blocked command
   tick install [harness]       write the harness's policy into the project, replacing only files it stamped
   tick print [harness]         print the policy to merge by hand
   tick list                    print the blocked command prefixes, one per line
 
 The harness is `harness` in .planning/factory/config.json. A harness argument that differs from it is refused.
 
-The baseline rules (deny, ask, allow) live in ../policy.yaml. Every harness gets them, plus the stricter
-denies below. Deny beats ask, and ask beats allow. An unattended pass cannot answer an ask, so an ask
+Each harness's baseline rules (deny, ask, allow) live in ../policy/, one file per harness in that harness's own
+format (POLICY_FILES). Each harness also gets the stricter denies below. Deny beats ask, and ask beats allow. An unattended pass cannot answer an ask, so an ask
 stops the command until a human runs it.
 """
 import fcntl, hashlib, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time
@@ -24,8 +24,6 @@ from pathlib import Path
 ROOT = Path(os.environ.get("FACTORY_ROOT", Path.cwd())).resolve()
 SKILL = "factory"
 POLICY_DIR = Path(__file__).resolve().parent.parent
-POLICY_FILE = POLICY_DIR / "policy.yaml"
-POLICY_EXTRA = ["policy.build.yaml"]  # more rule files this skill loads
 # One shell policy per harness, in its own format. `opencode.jsonc` itself is a protected config name (NO_WRITE).
 POLICY_FILES = {"claude": "claude.json", "opencode": "opencode.policy.jsonc", "kiro": "kiro.json"}
 # ask beats broad allow rules such as `eslint *`.
@@ -101,25 +99,6 @@ def name(prefix):
     return " ".join(prefix)
 
 
-def policy_rule_start(path, line):
-    if line.split(":", 1)[1].strip() != "shell":
-        die(f"{path.name}: only shell rules are supported, got {line!r}")
-    return {"effect": None, "match": False}
-
-
-def read_rule_line(path, out, rule, line, raw):
-    if line.startswith("effect:"):
-        rule["effect"] = line.split(":", 1)[1].strip()
-        if rule["effect"] not in out:
-            die(f"{path.name}: effect must be deny, ask, or allow, got {rule['effect']!r}")
-    elif line == "match:":
-        rule["match"] = True
-    elif line.startswith("- ") and rule["match"] and rule["effect"]:
-        out[rule["effect"]].append(line[2:].strip())
-    else:
-        die(f"{path.name}: cannot read line {raw!r}")
-
-
 def load_policy(harness, path=None):
     """The harness's shell rules from policy/, written in that harness's own config format, as plain patterns."""
     path = Path(path or POLICY_DIR / "policy" / POLICY_FILES[harness])
@@ -147,24 +126,6 @@ def load_policy(harness, path=None):
         die(f"{path.name}: cannot read the policy ({e!r})")
     if not all(out.values()) or not all(isinstance(p, str) and p for v in out.values() for p in v):
         die(f"{path.name}: needs at least one deny, ask, and allow pattern, each a non-empty string")
-    return out
-
-
-def load_yaml_policy(path=POLICY_FILE, strict=True):
-    out = {"deny": [], "ask": [], "allow": []}
-    rule = None
-    for raw in Path(path).read_text().splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or line == "rules:":
-            continue
-        if line.startswith("- capability:"):
-            rule = policy_rule_start(path, line)
-        elif rule is None:
-            die(f"{path.name}: unexpected line {raw!r}")
-        else:
-            read_rule_line(path, out, rule, line, raw)
-    if strict and not all(out.values()):
-        die(f"{path.name}: needs at least one deny, ask, and allow pattern")
     return out
 
 
@@ -197,7 +158,7 @@ def shadowed(allow, rules):
 
 
 def project_allow():
-    """Commands this project allowed on top of policy.yaml: `allow` patterns and the `checks` command.
+    """Commands this project allowed on top of policy/: `allow` patterns and the `checks` command.
 
     No agent may write this file (NO_WRITE). A deny or ask still wins over anything it allows.
     """

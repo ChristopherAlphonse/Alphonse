@@ -134,7 +134,8 @@ rules:
       - realpath *
       - rg *
       # sed: only the `-n 'N,Mp'` print form.
-      - sed -n '*,*p'*
+      - sed -n '*,*p'
+      - sed -n '*,*p' *
       - sort *
       - stat *
       - tail *

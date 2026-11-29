@@ -421,7 +421,7 @@ The board listens only on your own computer. The link's code becomes a cookie. E
 
 ### 7.5 The shell rules (policy)
 
-`policy.yaml` is a list of shell commands in three piles:
+The `policy/` folder holds one file per tool, each in that tool's own format: `claude.json` for Claude Code, `opencode.policy.jsonc` for OpenCode, `kiro.json` for Kiro. Each is a list of shell commands in three piles:
 
 - **Deny**: never allowed, such as force pushes, `aws s3 rm` and `curl -X POST`
 - **Ask**: needs a human, such as `git merge` and `git rebase`
@@ -441,9 +441,9 @@ In Kiro every stage gets its own agent, custom stages too. Each one starts with 
 
 Each tool has a "trust everything" mode that would skip the rules. The **guard** (`bin/guard`) is a hook that runs anyway. It checks every part of a shell command against the rules, blocks anything it cannot read, and checks that file writes do not land on protected paths.
 
-### 7.8 Extra rules for building only
+### 7.8 Formatters that rewrite files
 
-`policy.build.yaml` allows formatters that rewrite files (like `prettier --write`, `black`, `gofmt -w`, `cargo fmt`). Only build jobs load it. A review never loads it, because a review must not change the code it reads.
+The last group in each file's allow list is formatters that rewrite files (like `prettier --write`, `black`, `gofmt -w`, `cargo fmt`). Every run gets them, reviews included. A review's instructions forbid editing code; only Kiro also limits a review agent's writes to its notes (7.6.1).
 
 ### 7.9 Your own allowed commands
 

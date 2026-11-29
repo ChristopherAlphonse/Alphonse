@@ -110,6 +110,23 @@ class Guard:
         self.assertEqual(r.returncode, 2)
         self.assertIn("guard.py", r.stderr)
 
+    def test_a_read_only_command_cannot_write_delete_or_run_through_a_flag(self):
+        for c in ("find . -delete", "find . -name x -exec rm {} ;", "find . -execdir sh x ;", "find . -fprint out",
+                  "fd -x rm", "fd x --exec rm", "fd -HX rm", "rg --pre ./run x", "rg --pre=./run x",
+                  "sort -o out in", "sort -uo out in", "sort --output=out in", "tree -o out",
+                  "sed -n '1,2p' -i f", "sed -n '1,2p;w out' f", "sed -n -e '1p' f", "sed -i -n '1,2p' f",
+                  "uniq in out", "git diff --output=x", "git log --output x", "git branch -D x", "git branch -fm x y",
+                  "git tag -d v1", "date -s 2020", "bat --pager=./run f"):
+            with self.subTest(c):
+                self.assertEqual(self.sh(c), 2)
+
+    def test_the_same_commands_still_read(self):
+        for c in ("find . -name '*.py' -type f", "fd -e py src", "rg -n --hidden x", "sort -rn f", "tree -L 2",
+                  "sed -n '1,20p' f", "sed -n '10,$p' f", "uniq -c f", "git diff --stat", "git log --oneline -5",
+                  "git branch -a", "git tag -l", "date -u", "bat -n f"):
+            with self.subTest(c):
+                self.assertEqual(self.sh(c), 0)
+
     def test_install_replaces_an_old_guard_instead_of_refusing(self):
         self.hook.with_suffix(".json").write_text('{"deny": [], "ask": [], "allow": ["command -v *"], "no_write": []}\n')
         r = run(self.root, "install", self.harness)

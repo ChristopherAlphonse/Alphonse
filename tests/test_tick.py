@@ -88,13 +88,22 @@ class TickTests(unittest.TestCase):
         (self.root / "opencode.jsonc").write_text("// managed\n" + json.dumps({"permission": legacy, "agent": cfg["agent"]}))
         self.assertEqual(run(self.root, "check", "opencode").returncode, 0)
 
-    def test_install_never_overwrites(self):
+    def test_install_merges_into_a_settings_file_and_keeps_what_was_there(self):
         (self.root / ".claude").mkdir()
         mine = self.root / ".claude" / "settings.json"
         mine.write_text('{"model": "keep-me"}')
         r = run(self.root, "install", "claude")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(mine.read_text())["model"], "keep-me")
+        self.assertEqual((mine.parent / "settings.json.factory-backup").read_text(), '{"model": "keep-me"}')
+
+    def test_install_never_overwrites_a_file_it_did_not_write(self):
+        (self.root / ".claude" / "hooks").mkdir(parents=True)
+        mine = self.root / ".claude" / "hooks" / "factory-guard.py"
+        mine.write_text("# mine")
+        r = run(self.root, "install", "claude")
         self.assertEqual(r.returncode, 2)
-        self.assertEqual(mine.read_text(), '{"model": "keep-me"}')
+        self.assertEqual(mine.read_text(), "# mine")
 
     def test_print_matches_what_install_writes(self):
         for h in HARNESSES:
@@ -104,7 +113,7 @@ class TickTests(unittest.TestCase):
                 run(root, "install", h)
                 shown = run(root, "print", h).stdout
                 for f in root.rglob("*"):
-                    if f.is_file() and ".planning" not in f.parts:
+                    if f.is_file() and ".planning" not in f.parts and f.name != "factory-managed.json":
                         self.assertIn(f.read_text().strip(), shown)
 
     def test_claude_install_wires_the_status_line_to_the_installed_copy(self):

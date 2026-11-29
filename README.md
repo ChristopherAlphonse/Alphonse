@@ -33,7 +33,7 @@ stateDiagram-v2
 
 ## Quick start
 
-1. Link factory and the skills it calls into `~/.claude/skills`: `factory`, `lets-talk-about-it`, `prd-mode`, `swe`, `code-review-frontend`, `qa-review`, `test-review`, `comment-sicko`, `prove-it-works`, `pr-body-style`, plus your stack skills.
+1. Link factory and the skills it calls into `~/.claude/skills`: `factory`, `lets-talk-about-it`, `prd-mode`, `swe`, `code-review-frontend`, `qa-review`, `test-review`, `comment-reaper`, `prove-it-works`, `pr-body-style`, plus your stack skills.
 2. In the project, create `.planning/factory/config.json` with your harness and the command that must pass before review:
 
    ```json

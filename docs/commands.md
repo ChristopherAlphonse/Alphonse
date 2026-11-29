@@ -163,6 +163,6 @@ State lives in the project, never in this repo.
 | build | `swe` plus stack skills | `build.md` | `STATUS: READY`, changes may be committed |
 | gate | `bin/job gate` (a script) | `round-N/checks.md` | `GATE: PASS` |
 | review | a `code` reviewer whose skill follows the diff (`code-review-frontend` for TS/JS/React only, `python`, `dotnet`, `aws`), `qa-review`, `test-review`, plus `architecture-review` when the diff calls for it | `round-N/review-<name>.md`, then `reconcile.md` if anything is CHANGES | `VERDICT: PASS` from every reviewer |
-| polish | `comment-sicko`, then `simplify` | `polish.md` | `STATUS: DONE`, then a fresh gate run |
+| polish | `comment-reaper`, then `simplify` | `polish.md` | `STATUS: DONE`, then a fresh gate run |
 | prove | `prove-it-works` | `uat.md` | `STATUS: PASS` |
 | ship | `pr-body-style` | `pr-body.md` and `commit.md` | a commit on the job branch (your click or an agent) |

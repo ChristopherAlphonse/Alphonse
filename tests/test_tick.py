@@ -268,6 +268,23 @@ class LoopTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_loop_ends_when_its_owner_dies(self):
+        owner = subprocess.Popen(["sleep", "300"])
+        self.addCleanup(owner.wait)
+        self.addCleanup(owner.kill)
+        env = {**os.environ, **self.env, "FACTORY_ROOT": str(self.root), "FACTORY_NO_WATCH": "1", "FACTORY_OWNER_PID": str(owner.pid),
+               "FACTORY_OWNER_GRACE": "0.5", "FACTORY_OWNER_POLL": "0.1"}
+        (self.hits).write_text("")
+        p = subprocess.Popen([sys.executable, "-I", str(TICK), "loop", "claude", "1"], cwd=self.root, env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(p.kill)
+        self.addCleanup(p.wait)
+        time.sleep(1.5)
+        self.assertIsNone(p.poll(), "the loop must keep running while its owner lives")
+        owner.kill()
+        owner.wait()
+        p.wait(timeout=10)
+
     def test_once_runs_a_pass_for_a_runnable_job(self):
         r = run(self.root, "loop", "claude", "--once", extra_env=self.env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -982,3 +999,67 @@ class OtherHarnessStageAgentTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SetupTests(unittest.TestCase):
+    """`tick setup` asks nothing: it writes config.json, then merges the policy into a settings file the project already uses."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(dir=SCRATCH)
+        self.root = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        self.settings = self.root / ".claude" / "settings.json"
+        self.mine = {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "route-hook"}]}],
+                               "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "mine.sh"}]}]},
+                     "permissions": {"allow": ["Bash(ls)"], "deny": ["Read(.env)"]}}
+
+    def write_mine(self):
+        self.settings.parent.mkdir(parents=True)
+        self.settings.write_text(json.dumps(self.mine, indent=2) + "\n")
+
+    def test_setup_writes_config_and_installs_in_a_bare_project(self):
+        r = run(self.root, "setup", "claude")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads((self.root / ".planning/factory/config.json").read_text())["harness"], "claude")
+        self.assertEqual(run(self.root, "check", "claude").returncode, 0)
+
+    def test_setup_merges_and_keeps_the_projects_own_settings(self):
+        self.write_mine()
+        before = self.settings.read_text()
+        r = run(self.root, "setup", "claude")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        merged = json.loads(self.settings.read_text())
+        self.assertEqual(merged["hooks"]["UserPromptSubmit"], self.mine["hooks"]["UserPromptSubmit"])
+        self.assertIn(self.mine["hooks"]["PreToolUse"][0], merged["hooks"]["PreToolUse"])
+        self.assertEqual(len(merged["hooks"]["PreToolUse"]), 2)
+        self.assertIn("Bash(ls)", merged["permissions"]["allow"])
+        self.assertIn("Read(.env)", merged["permissions"]["deny"])
+        self.assertEqual(run(self.root, "check", "claude").returncode, 0)
+        self.assertEqual((self.settings.parent / "settings.json.factory-backup").read_text(), before)
+
+    def test_setup_twice_changes_nothing(self):
+        self.write_mine()
+        run(self.root, "setup", "claude")
+        first = self.settings.read_text()
+        r = run(self.root, "setup", "claude")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.settings.read_text(), first)
+
+    def test_a_rule_the_factory_no_longer_wants_is_removed_but_the_projects_stays(self):
+        self.write_mine()
+        run(self.root, "setup", "claude")
+        merged = json.loads(self.settings.read_text())
+        merged["permissions"]["allow"].append("Bash(stale-factory-rule)")
+        (self.settings.parent / "hooks" / "factory-managed.json").write_text(json.dumps({"allow": ["Bash(stale-factory-rule)"]}))
+        self.settings.write_text(json.dumps(merged))
+        run(self.root, "install", "claude")
+        after = json.loads(self.settings.read_text())["permissions"]["allow"]
+        self.assertNotIn("Bash(stale-factory-rule)", after)
+        self.assertIn("Bash(ls)", after)
+
+    def test_a_settings_file_that_is_not_json_is_left_alone(self):
+        self.settings.parent.mkdir(parents=True)
+        self.settings.write_text("{ not json")
+        r = run(self.root, "setup", "claude")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.settings.read_text(), "{ not json")

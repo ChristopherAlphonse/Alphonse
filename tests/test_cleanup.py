@@ -49,6 +49,28 @@ class TestCleanup(Factory):
         self.assertIn(f"managed    pgid {p.pid}", self.ok("procs").stdout)
         self.assertIsNone(p.poll())
 
+    def stray(self):
+        """An agent-named process nobody here started: detached, parent launchd."""
+        link = self.fakebin / "claude"
+        link.symlink_to("/bin/sleep")
+        pid = int(subprocess.run(["sh", "-c", f"{link} 60 >/dev/null 2>&1 & echo $!"], capture_output=True, text=True).stdout)
+        self.addCleanup(lambda: subprocess.run(["kill", str(pid)], capture_output=True))
+        return pid
+
+    def test_stop_proc_is_refused_unless_the_project_allows_it(self):
+        pid = self.stray()
+        self.assertIn(f"UNMANAGED  pid {pid}", self.ok("procs").stdout)
+        self.no("stop-proc", str(pid))
+        os.kill(pid, 0)
+
+    def test_stop_proc_stops_only_a_listed_unmanaged_process(self):
+        pid = self.stray()
+        (self.state / "config.json").write_text(json.dumps({"unmanaged": "stop"}))
+        self.no("stop-proc", str(os.getpid()))
+        self.ok("stop-proc", str(pid))
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

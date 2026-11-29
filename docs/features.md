@@ -114,7 +114,7 @@ A script, not an agent, runs the command you put in `checks`. If the command pas
 
 ### 2.9 Polish: "tidy up"
 
-An agent removes pointless comments and workaround code with `comment-sicko`, and rewrites any prose it touched in plain words with `simplify`. If it finds a workaround that needs a real fix, the job goes back to build. After polish, the gate runs again.
+An agent removes pointless comments and workaround code with `comment-reaper`, and rewrites any prose it touched in plain words with `simplify`. If it finds a workaround that needs a real fix, the job goes back to build. After polish, the gate runs again.
 
 ### 2.10 Ship: "write the paperwork"
 
@@ -216,7 +216,7 @@ A review never fixes. To fix, start a separate build job.
 
 ### 4.1 Skills as stages
 
-A **skill** is a packaged set of instructions. Each stage runs one skill. The factory is the glue that chains them: `lets-talk-about-it`, `prd-mode`, `swe`, the reviewers, `comment-sicko`, `simplify`, `prove-it-works`, `pr-body-style`, and more.
+A **skill** is a packaged set of instructions. Each stage runs one skill. The factory is the glue that chains them: `lets-talk-about-it`, `prd-mode`, `swe`, the reviewers, `comment-reaper`, `simplify`, `prove-it-works`, `pr-body-style`, and more.
 
 ### 4.2 Stack skills picked by file names
 

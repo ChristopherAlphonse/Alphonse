@@ -1,9 +1,12 @@
-import contextlib, importlib.machinery, io, importlib.util, json, os, shutil, subprocess, sys, tempfile, time, unittest
+import atexit, contextlib, importlib.machinery, io, importlib.util, json, os, shutil, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 from pathlib import Path
 
 TICK = Path(__file__).resolve().parent.parent / "bin" / "tick"
 SCRATCH = os.environ.get("FACTORY_TEST_TMP")
+# One throwaway HOME for every tick run, so nothing a test runs can reach the real shell startup files.
+TEST_HOME = tempfile.mkdtemp(dir=SCRATCH)
+atexit.register(shutil.rmtree, TEST_HOME, True)
 HARNESSES = ["claude", "opencode", "kiro"]
 SKILL = "factory"
 def prefixes():
@@ -32,7 +35,7 @@ def run(root, *args, extra_env=None, config=True):
     cfg = Path(root) / ".planning" / SKILL / "config.json"
     if config and named and not (cfg.exists() and "harness" in json.loads(cfg.read_text())):
         set_harness(root, named[0])
-    env = {**os.environ, "FACTORY_ROOT": str(root), "FACTORY_PIPELINE": str(Path(root) / "pipeline.json"),
+    env = {**os.environ, "FACTORY_ROOT": str(root), "FACTORY_PIPELINE": str(Path(root) / "pipeline.json"), "HOME": TEST_HOME,
            **(extra_env or {})}
     return subprocess.run([sys.executable, "-I", str(TICK), *args], capture_output=True, text=True, env=env)
 

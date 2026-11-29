@@ -128,7 +128,6 @@ class TestBoardEnds(AutoWatch):
 
     def test_the_shell_function_stops_this_projects_board(self):
         home = self.base / "home"
-        home.mkdir()
         env = {**self.env, "HOME": str(home), "SHELL": "/bin/zsh"}
         tick = Path(JOB).parent / "tick"
         r = subprocess.run([sys.executable, "-I", str(tick), "alias"], env=env, cwd=str(self.root), capture_output=True, text=True)
@@ -142,7 +141,6 @@ class TestBoardEnds(AutoWatch):
 
     def test_the_shell_function_leaves_another_projects_board_alone(self):
         home = self.base / "home"
-        home.mkdir()
         env = {**self.env, "HOME": str(home), "SHELL": "/bin/zsh"}
         subprocess.run([sys.executable, "-I", str(Path(JOB).parent / "tick"), "alias"], env=env, cwd=str(self.root), capture_output=True, text=True)
         other = self.base / "proj2"

@@ -145,7 +145,7 @@ def run_agent(engine, args, stdin, env):
         try:
             fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            raise Busy
+            raise Busy from None
         p = subprocess.Popen(args, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True, cwd=str(ROOT), env=env, start_new_session=True)
         rec = run / f"{os.getpid()}-{p.pid}.json"

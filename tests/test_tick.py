@@ -1,4 +1,4 @@
-import contextlib, importlib.machinery, io, importlib.util, json, os, subprocess, sys, tempfile, time, unittest
+import contextlib, importlib.machinery, io, importlib.util, json, os, shutil, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 from pathlib import Path
 
@@ -276,6 +276,21 @@ class LoopTests(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_stop_ends_the_loop_the_project_started(self):
+        env = {**os.environ, **self.env, "FACTORY_ROOT": str(self.root), "FACTORY_NO_WATCH": "1"}
+        p = subprocess.Popen([sys.executable, "-I", str(TICK), "loop", "claude", "1"], cwd=self.root, env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(p.kill)
+        self.addCleanup(p.wait)
+        pidfile = self.root / ".planning" / "factory" / "tick-loop.pid"
+        for _ in range(100):
+            if pidfile.exists():
+                break
+            time.sleep(0.1)
+        r = run(self.root, "stop", extra_env=self.env, config=False)
+        self.assertIn(f"stopped loop {p.pid}", r.stdout)
+        p.wait(timeout=10)
 
     def test_loop_ends_when_its_owner_dies(self):
         owner = subprocess.Popen(["sleep", "300"])
@@ -1079,3 +1094,76 @@ class SetupTests(unittest.TestCase):
         r = run(self.root, "setup", "claude")
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(self.settings.read_text(), "{ not json")
+
+
+class AliasTests(unittest.TestCase):
+    """`tick setup` adds `factory-stop` to the user's shell startup file, inside a marked block, and never anything else."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(dir=SCRATCH)
+        self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name)
+        self.root, self.home = base / "proj", base / "home"
+        self.root.mkdir()
+        self.home.mkdir()
+        self.rc = self.home / ".zshrc"
+        self.env = {"HOME": str(self.home), "SHELL": "/bin/zsh"}
+
+    def setup_it(self, **extra):
+        return run(self.root, "setup", "claude", extra_env={**self.env, **extra})
+
+    def test_setup_adds_the_function_and_keeps_the_rest_of_the_file(self):
+        self.rc.write_text("export KEEP=1\n")
+        r = self.setup_it()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = self.rc.read_text()
+        self.assertTrue(text.startswith("export KEEP=1\n"))
+        self.assertIn("factory-stop()", text)
+        self.assertIn("# >>> factory >>>", text)
+        self.assertEqual((self.home / ".zshrc.factory-backup").read_text(), "export KEEP=1\n")
+        self.assertIn("factory-stop", r.stdout)
+
+    def test_a_second_setup_changes_nothing(self):
+        self.setup_it()
+        first = self.rc.read_text()
+        r = self.setup_it()
+        self.assertEqual(self.rc.read_text(), first)
+        self.assertNotIn("alias:", r.stdout)
+
+    def test_only_the_marked_block_is_rewritten(self):
+        self.setup_it()
+        text = self.rc.read_text()
+        self.rc.write_text("export BEFORE=1\n" + text.replace("pkill", "echo-edited-pkill") + "export AFTER=1\n")
+        self.setup_it()
+        fixed = self.rc.read_text()
+        self.assertNotIn("echo-edited-pkill", fixed)
+        self.assertTrue(fixed.startswith("export BEFORE=1\n"))
+        self.assertTrue(fixed.endswith("export AFTER=1\n"))
+        self.assertEqual(fixed.count("# >>> factory >>>"), 1)
+
+    def test_it_can_be_switched_off(self):
+        self.setup_it(FACTORY_NO_SHELL_ALIAS="1")
+        self.assertFalse(self.rc.exists())
+        cfg = self.root / ".planning" / "factory" / "config.json"
+        cfg.write_text(json.dumps({"harness": "claude", "shell_alias": False}))
+        self.setup_it()
+        self.assertFalse(self.rc.exists())
+
+    def test_an_unsupported_shell_is_skipped_with_a_note(self):
+        r = self.setup_it(SHELL="/usr/bin/fish")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(self.rc.exists())
+        self.assertIn("skipped", r.stdout)
+
+    def test_the_function_is_valid_zsh_and_bash(self):
+        self.setup_it()
+        for shell in ("zsh", "bash"):
+            if shutil.which(shell):
+                with self.subTest(shell):
+                    r = subprocess.run([shell, "-n", str(self.rc)], capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_stop_says_so_when_no_loop_runs(self):
+        r = run(self.root, "stop", extra_env=self.env, config=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("no loop running", r.stdout)

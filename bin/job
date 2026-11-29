@@ -1827,12 +1827,14 @@ def announce_board():
     url = ensure_watcher()
     if url:
         print(f"board: {url}", file=sys.stderr)
+        print(f"stop it: factory-stop (or {BOARD_SCRIPT} stop)", file=sys.stderr)
 
 
 def cmd_board():
     url = ensure_watcher()
     need(url, "auto_watch is off, or the board could not start. Run `job watch` yourself")
     print(url)
+    print(f"stop it: factory-stop (or {BOARD_SCRIPT} stop)", file=sys.stderr)
 
 
 def cmd_watch(port):

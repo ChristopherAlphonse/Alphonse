@@ -126,6 +126,45 @@ class TestBoardEnds(AutoWatch):
         self.assertIn(f"stopped board {pid}", r.stdout)
         self.assertTrue(self.wait_gone(pid))
 
+    def test_the_shell_function_stops_this_projects_board(self):
+        home = self.base / "home"
+        home.mkdir()
+        env = {**self.env, "HOME": str(home), "SHELL": "/bin/zsh"}
+        tick = Path(JOB).parent / "tick"
+        r = subprocess.run([sys.executable, "-I", str(tick), "alias"], env=env, cwd=str(self.root), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.ok("create", "j", "T")
+        pid = self.watch_info()["pid"]
+        stop = subprocess.run(["zsh", "-c", f'source "$HOME/.zshrc"; cd {self.root}; factory-stop'], env=env, capture_output=True, text=True)
+        self.assertEqual(stop.returncode, 0, stop.stderr)
+        self.assertIn(f"stopped board {pid}", stop.stdout)
+        self.assertTrue(self.wait_gone(pid))
+
+    def test_the_shell_function_leaves_another_projects_board_alone(self):
+        home = self.base / "home"
+        home.mkdir()
+        env = {**self.env, "HOME": str(home), "SHELL": "/bin/zsh"}
+        subprocess.run([sys.executable, "-I", str(Path(JOB).parent / "tick"), "alias"], env=env, cwd=str(self.root), capture_output=True, text=True)
+        other = self.base / "proj2"
+        other.mkdir()
+        self.git("init", "-b", "main", cwd=other)
+        self.git("config", "user.name", "Test", cwd=other)
+        self.git("config", "user.email", "t@example.invalid", cwd=other)
+        (other / "a.txt").write_text("a")
+        self.git("add", "-A", cwd=other)
+        self.git("commit", "-m", "init", cwd=other)
+        other_env = {**self.env, "FACTORY_ROOT": str(other), "FACTORY_PIPELINE": str(other / "pipeline.json")}
+        made = subprocess.run([sys.executable, "-I", str(JOB), "create", "j", "T"], cwd=str(other), env=other_env, capture_output=True, text=True)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        other_pid = json.loads((other / ".planning" / "factory-board" / "watch.json").read_text())["pid"]
+        self.addCleanup(lambda: os.kill(other_pid, signal.SIGKILL) if self.alive(other_pid) else None)
+        self.ok("create", "j", "T")
+        mine = self.watch_info()["pid"]
+        self.assertNotEqual(mine, other_pid)
+        subprocess.run(["zsh", "-c", f'source "$HOME/.zshrc"; cd {self.root}; factory-stop'], env=env, capture_output=True, text=True)
+        self.assertTrue(self.wait_gone(mine))
+        self.assertTrue(self.alive(other_pid), "factory-stop must not touch another project's board")
+
     def test_stop_with_no_board_says_so_and_succeeds(self):
         r = self.board_cmd("stop")
         self.assertEqual(r.returncode, 0, r.stderr)

@@ -319,6 +319,59 @@ class TestWorktrees(AutoWatch):
         row = next(r for r in self.report()["worktrees"] if r["branch"] == "gone")
         self.assertIn("missing", row["flags"])
 
+    def remove(self, path):
+        st, body = self.http("POST", "/api/worktrees/remove", body={"path": str(path)})
+        self.assertEqual(st, 200)
+        return json.loads(body)
+
+    def land_something_on_main(self):
+        (self.root / "later.txt").write_text("later")
+        self.git("add", "-A", cwd=self.root)
+        self.git("commit", "-m", "later", cwd=self.root)
+
+    def test_a_merged_clean_worktree_is_removed_and_its_branch_kept(self):
+        old = self.add_worktree("old")
+        self.land_something_on_main()
+        row = next(r for r in self.report()["worktrees"] if r["branch"] == "old")
+        self.assertTrue(row["removable"])
+        self.assertTrue(self.remove(old)["ok"])
+        self.assertFalse(old.exists())
+        self.assertIn("old", self.git("branch", "--list", "old", cwd=self.root).stdout)
+        self.assertEqual(len((self.state / "worktrees.log").read_text().splitlines()), 1)
+
+    def test_a_worktree_with_changes_is_refused(self):
+        dirty = self.add_worktree("dirty")
+        (dirty / "wip.txt").write_text("x")
+        self.land_something_on_main()
+        self.assertFalse(self.remove(dirty)["ok"])
+        self.assertTrue((dirty / "wip.txt").exists())
+
+    def test_a_worktree_with_unmerged_commits_is_refused(self):
+        work = self.add_worktree("work")
+        (work / "new.txt").write_text("x")
+        self.git("add", "-A", cwd=work)
+        self.git("commit", "-m", "work", cwd=work)
+        self.assertFalse(self.remove(work)["ok"])
+        self.assertTrue(work.exists())
+
+    def test_the_main_checkout_and_unknown_paths_are_refused(self):
+        self.assertFalse(self.remove(self.root)["ok"])
+        self.assertTrue(self.root.exists())
+        self.assertFalse(self.remove(self.base)["ok"])
+
+    def test_a_missing_worktree_is_pruned(self):
+        gone = self.add_worktree("gone2")
+        shutil.rmtree(gone)
+        self.assertTrue(self.remove(gone)["ok"])
+        self.assertNotIn("gone2", self.git("worktree", "list", cwd=self.root).stdout)
+
+    def test_remove_needs_the_session(self):
+        old = self.add_worktree("old2")
+        self.land_something_on_main()
+        self.cookie = "nope"
+        self.assertEqual(self.http("POST", "/api/worktrees/remove", body={"path": str(old)})[0], 403)
+        self.assertTrue(old.exists())
+
     def test_needs_the_session(self):
         self.cookie = "nope"
         self.assertEqual(self.http("GET", "/api/worktrees")[0], 403)

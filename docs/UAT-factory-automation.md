@@ -40,6 +40,14 @@ Who runs this: the person who uses the factory. You need a terminal, a browser a
 
 **Expected:** the main checkout and `scratch-side` are both listed. `scratch-side` shows `1 changed` and the flags `dirty, not a factory job`. The chip counts it as needing a look.
 
+## UAT-05b: Removing a finished worktree
+
+1. Make a worktree that is already merged: `git worktree add ../scratch-done -b scratch-done`, then make one commit on `main`.
+2. Open the **Worktrees** chip. `scratch-done` shows the flag `merged` and a **Remove** button. `scratch-side` from UAT-05 has none, because it has changes.
+3. Click **Remove**, then **Confirm remove**.
+
+**Expected:** the row disappears, the folder `../scratch-done` is gone, `git branch --list scratch-done` still lists the branch, and the popover says "Removed". `.planning/factory/worktrees.log` has one line.
+
 ## UAT-06: Closing the session ends everything
 
 1. With the board open, run `pgrep -fl "bin/board watch"` and note it runs.

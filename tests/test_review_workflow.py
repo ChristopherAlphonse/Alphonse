@@ -1,4 +1,4 @@
-import json, unittest
+import json, shutil, unittest
 
 from test_job import Factory
 
@@ -79,6 +79,23 @@ class TestCreate(Review):
                 self.assertFalse((self.root / ".worktrees" / "bad").exists())
         self.ok("create", "good", "T", "--review", "main", "feature/x")
         self.no("create", "good", "T", "--review", "main", "feature/x")
+
+    def test_a_failed_diff_listing_leaves_no_job_dir_or_worktree(self):
+        self.feature({"src/math.ts": "export const x = 1;\n"}, "feature/broken")
+        shim = self.base / "gitfail"
+        shim.mkdir()
+        real_git = shutil.which("git", path=self.env["PATH"])
+        (shim / "git").write_text(
+            "#!/bin/sh\n"
+            'for a in "$@"; do [ "$a" = "--name-only" ] && { echo "simulated diff failure" >&2; exit 128; }; done\n'
+            f'exec "{real_git}" "$@"\n'
+        )
+        (shim / "git").chmod(0o755)
+        r = self.no("create", "broken", "T", "--review", "main", "feature/broken",
+                    extra_env={"PATH": f"{shim}:{self.env['PATH']}"})
+        self.assertIn("git diff failed", r.stderr)
+        self.assertFalse(self.jd("broken").exists())
+        self.assertFalse(self.wt("broken").exists())
 
     def test_an_investigation_is_a_read_only_job_with_no_diff_and_no_worktree(self):
         self.ok("create", "inv", "Themes", "--investigate")

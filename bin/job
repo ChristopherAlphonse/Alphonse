@@ -431,13 +431,13 @@ def cmd_create(jid, title, *opts):
         job["stage"] = comp_of(job)["order"][0]
     if review:
         job.update(stage=pipeline_order("review")[0], round=1, review=review)
-        if not investigate:
-            try:
+        try:
+            job["stack"] = detect_stack(review_files(job))
+            if not investigate:
                 make_worktree(job)
-            except BaseException:
-                shutil.rmtree(d)
-                raise
-        job["stack"] = detect_stack(review_files(job))
+        except BaseException:
+            shutil.rmtree(d)
+            raise
     save(job)
     audit("create-review" if review else "create-prove" if prove else "create", jid, "investigation" if investigate else f"{review['base_ref']}..{review['head_ref']}" if review else title)
     audit("start", jid, job["stage"])

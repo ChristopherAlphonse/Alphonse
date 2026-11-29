@@ -133,7 +133,9 @@ async function removeWorktree(path: string): Promise<void> {
   try {
     const response = await request("/api/worktrees/remove", { method: "POST", body: JSON.stringify({ path }) });
     const body = response.ok ? (await response.json() as Record<string, unknown>) : {};
-    notice = typeof body.output === "string" ? `${body.ok === true ? "Removed" : "Refused"}: ${body.output}` : "The board did not answer.";
+    notice = typeof body.output === "string"
+      ? (body.ok === true ? "Removed." : `Refused: ${body.output}`)
+      : "The board did not answer.";
   } catch {
     notice = "The board did not answer.";
   }

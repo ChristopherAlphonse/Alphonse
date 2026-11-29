@@ -77,4 +77,4 @@ Who runs this: the person who uses the factory. You need a terminal, a browser a
 
 Tester: ______  Date: ______  Approved: yes / no
 
-Already checked by me, so you can skip them if short on time: the tests (419 passing), UAT-03 and UAT-05 in a real browser, and owner discovery with a stand-in process named `claude`. Not checked: UAT-06 and UAT-07 with a real `claude`, `opencode` or `kiro` session.
+Already checked by me, so you can skip them if short on time: the tests (426 passing); UAT-03, UAT-05 and UAT-05b in a real browser; and UAT-06 with a real headless `claude -p` that started the board and was then sent SIGINT (the board ended 9 seconds later, nothing left running). Not checked: an interactive `claude` session (the headless one is the same binary but not the same screen), UAT-07 (two sessions), and any `opencode` or `kiro` session.

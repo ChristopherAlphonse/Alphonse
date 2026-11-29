@@ -652,7 +652,7 @@ class StageAgentTests(unittest.TestCase):
         skill = lambda n: [f"skill://.kiro/skills/{n}/SKILL.md"]
         self.assertEqual(res(SKILL), skill(SKILL))
         want = {"shape": "lets-talk-about-it", "spec": "prd-mode", "build": "swe", "review": "review-blind-spots",
-                "polish": "comment-sicko", "prove": "prove-it-works", "ship": "pr-body-style", "reconcile": "reconcile-reviews",
+                "polish": "comment-reaper", "prove": "prove-it-works", "ship": "pr-body-style", "reconcile": "reconcile-reviews",
                 "verify": "prove-it-works", "report": "simplify", "tidy": "documentation-writer"}
         for stage, name in want.items():
             with self.subTest(stage):

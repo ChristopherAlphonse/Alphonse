@@ -8,7 +8,7 @@ To learn what the factory is first, read [About the factory](what-is-factory.md)
 
 The factory calls other skills in this repo as its stages. Link them into `~/.claude/skills`.
 
-Link `factory`, `lets-talk-about-it`, `prd-mode`, `swe`, `code-review-frontend`, `qa-review`, `test-review`, `comment-sicko`, `prove-it-works`, and `pr-body-style`. Add the stack skills your project needs, such as `python` or `typescript-strict-style`.
+Link `factory`, `lets-talk-about-it`, `prd-mode`, `swe`, `code-review-frontend`, `qa-review`, `test-review`, `comment-reaper`, `prove-it-works`, and `pr-body-style`. Add the stack skills your project needs, such as `python` or `typescript-strict-style`.
 
 For example, from the root of this repo:
 

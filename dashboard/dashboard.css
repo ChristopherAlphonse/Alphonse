@@ -350,3 +350,5 @@ body.dragging #canvas { box-shadow: inset 0 0 0 2px var(--acc); }
 #sync-btn:focus-visible, #wt-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 #wt-btn .wt-count { color: var(--text-3); }
 #sync-btn.sync-current { color: var(--text-2); }
+#panel-toggle svg { width: 18px; height: 18px; flex: none; }
+#panel-toggle { padding-left: 10px; }

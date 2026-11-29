@@ -827,6 +827,8 @@ def alert_unmanaged(seen):
 
 
 def cmd_loop(harness, seconds, once):
+    if policy_gaps(harness):  # the policy files follow the skill's code, so the loop brings them up to date itself
+        cmd_install(harness)
     cmd_check(harness, quiet=True)
     state = ROOT / ".planning" / "factory"
     state.mkdir(parents=True, exist_ok=True)

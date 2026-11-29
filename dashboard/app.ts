@@ -20,6 +20,7 @@ import {
   request,
 } from "/static/payloads.js";
 import { drawWires } from "/static/wires.js";
+import { initSync } from "/static/sync.js";
 import type {
   BoardView,
   Filter,
@@ -916,6 +917,7 @@ async function start(): Promise<void> {
     await Promise.all([...viewsByBoardId.keys()].map(pollBoard));
     renderAll();
   }
+  initSync();
   pollLoop();
 }
 

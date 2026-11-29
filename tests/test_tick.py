@@ -294,6 +294,14 @@ class LoopTests(unittest.TestCase):
         owner.wait()
         p.wait(timeout=10)
 
+    def test_loop_brings_a_stale_policy_up_to_date_instead_of_refusing(self):
+        guard = self.root / ".claude" / "hooks" / "factory-guard.py"
+        guard.write_text("# stale")
+        self.assertNotEqual(run(self.root, "check", "claude").returncode, 0)
+        r = run(self.root, "loop", "claude", "--once", extra_env=self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(run(self.root, "check", "claude").returncode, 0)
+
     def test_once_runs_a_pass_for_a_runnable_job(self):
         r = run(self.root, "loop", "claude", "--once", extra_env=self.env)
         self.assertEqual(r.returncode, 0, r.stderr)

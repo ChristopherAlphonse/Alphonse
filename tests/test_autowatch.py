@@ -205,17 +205,61 @@ class TestOutOfDate(AutoWatch):
         self.assertEqual(r.returncode, 0, r.stderr)
         return r
 
-    def test_board_says_to_restart_when_its_code_changed(self):
+    def test_board_is_replaced_when_its_code_changed(self):
         copy = self.base / "factory-copy"
         shutil.copytree(Path(JOB).resolve().parents[1], copy, ignore=shutil.ignore_patterns("tests", "__pycache__"))
         first = self.board_from(copy)
+        old_pid = self.watch_info()["pid"]
         again = self.board_from(copy)
         self.assertEqual(again.stdout, first.stdout)
-        self.assertNotIn("restart the board", again.stderr)
+        self.assertNotIn("replaced", again.stderr)
         os.utime(copy / "bin" / "board", (1, 1))
         changed = self.board_from(copy)
-        self.assertEqual(changed.stdout, first.stdout)
-        self.assertIn(f"restart the board: its code changed since it started (stop process {self.watch_info()['pid']}", changed.stderr)
+        self.assertNotEqual(changed.stdout, first.stdout)
+        self.assertIn("board replaced", changed.stderr)
+        self.assertNotEqual(self.watch_info()["pid"], old_pid)
+        self.assertTrue(self.wait_gone(old_pid))
+        self.assertTrue(self.alive(self.watch_info()["pid"]))
+
+
+class TestSync(AutoWatch):
+    """The Update button: runs `tick setup`, logs the result, and says what is out of date."""
+
+    def setUp(self):
+        super().setUp()
+        self.set_config(checks="true", harness="claude")
+        self.redeem(self.link(self.ok("create", "j", "T")))
+
+    def sync_log(self):
+        path = self.state / "sync.log"
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def test_status_says_the_policy_is_missing_then_current_after_a_run(self):
+        status = json.loads(self.http("GET", "/api/sync")[1])
+        self.assertFalse(status["policy_current"])
+        self.assertIsNone(status["last"])
+        st, body = self.http("POST", "/api/sync/run", body={})
+        self.assertEqual(st, 200)
+        self.assertTrue(json.loads(body)["ok"], body)
+        status = json.loads(self.http("GET", "/api/sync")[1])
+        self.assertTrue(status["policy_current"])
+        self.assertTrue(status["last"]["ok"])
+        self.assertEqual([e["ok"] for e in self.sync_log()], [True])
+
+    def test_a_failed_run_is_logged_with_the_reason(self):
+        (self.root / ".claude").mkdir()
+        (self.root / ".claude" / "settings.json").write_text("{ not json")
+        entry = json.loads(self.http("POST", "/api/sync/run", body={})[1])
+        self.assertFalse(entry["ok"])
+        self.assertIn("not valid JSON", entry["output"])
+        self.assertEqual([e["ok"] for e in self.sync_log()], [False])
+        self.assertEqual((self.root / ".claude" / "settings.json").read_text(), "{ not json")
+        self.assertFalse(json.loads(self.http("GET", "/api/sync")[1])["last"]["ok"])
+
+    def test_the_button_needs_the_session(self):
+        self.cookie = "nope"
+        self.assertEqual(self.http("POST", "/api/sync/run", body={})[0], 403)
+        self.assertEqual(self.sync_log(), [])
 
 
 class TestOptOut(AutoWatch):

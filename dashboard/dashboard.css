@@ -314,3 +314,13 @@ body.dragging #canvas { box-shadow: inset 0 0 0 2px var(--acc); }
 #modes .mode { border: 0; border-radius: 999px; padding: 4px 10px; background: transparent; color: var(--text-3); font-size: 12px; }
 #modes .mode.on { background: var(--on); color: var(--on-text); }
 #ask-log .botname { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--acc); margin-bottom: 3px; }
+
+#sync-btn { border: 1px solid var(--line, #3a3a3a); background: transparent; color: var(--text-2); border-radius: var(--r-ctl); padding: 5px 10px; font-size: 12px; white-space: nowrap; }
+#sync-btn.sync-warn { color: var(--text); border-color: currentColor; }
+#sync-btn.sync-bad { color: #e5484d; border-color: currentColor; }
+#sync-pop { position: fixed; top: 60px; right: 20px; z-index: 8; width: min(520px, calc(100vw - 40px)); max-height: 60vh; overflow: auto; padding: 14px 16px; background: var(--raise); color: var(--text); border-radius: 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
+#sync-pop[hidden] { display: none; }
+.sync-head { margin: 0 0 10px; font-size: 13px; }
+.sync-run { border: 0; border-radius: var(--r-ctl); padding: 7px 12px; background: var(--text); color: var(--bg, #111); }
+.sync-run:disabled { opacity: .5; }
+.sync-log { margin: 12px 0 0; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; color: var(--text-2); }

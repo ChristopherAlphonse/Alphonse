@@ -30,7 +30,7 @@ The board prints a link that ends in `?c=` and a code. The code is a secret hand
 
 The board outlives the session that started it, on purpose, so the link survives between passes. It ends in two ways: `bin/board stop` ends this project's board on demand, and a board that has had no request for 30 minutes stops itself (`FACTORY_BOARD_IDLE` sets the seconds, `0` turns it off). An open page polls the board, so a board with a tab still open does not count as idle: close the tab or run `bin/board stop`.
 
-When the board's own code changed after it started, `bin/job board` still prints the same link and adds a line saying to restart the board, and the page keeps saying "restart the board" until you do. It never restarts by itself, because that would log out every open tab. Page edits are different: after a `.ts` edit the board rebuilds the page and an open tab reloads itself (it waits while an editor tab has unsaved text). For work on the factory itself, `FACTORY_DEV=1 bin/job watch` restarts the board when `bin/board` or `bin/job` change, with a new link each time.
+When the board's own code changed after it started, `bin/job board` replaces it with a fresh board and prints the new link. The Update button does the same and moves the open page over. Page edits are different: after a `.ts` edit the board rebuilds the page and an open tab reloads itself (it waits while an editor tab has unsaved text). For work on the factory itself, `FACTORY_DEV=1 bin/job watch` restarts the board when `bin/board` or `bin/job` change, with a new link each time.
 
 ### 1.3 Three boards: Feature, Audit and Acceptance
 
@@ -73,6 +73,10 @@ The board looks at the job files every 2 seconds, so you see changes without ref
 ### 1.10 The progress bar and the "now:" note
 
 While a build agent works, it can say how many tasks are done out of how many. That fills a little bar on the card. It can also post a short sentence about what it is doing right now. The card shows the latest one. It is the only live peek you get between stage changes.
+
+### 1.11 Keeping the factory up to date
+
+The top bar has an Update button. It says when this project's policy files or the board's own code are behind the factory skill on disk. Click it to see past runs, then Update now to install the current files. If the board's own code changed, the page moves to the new board. Every run is logged, and the button works only in a tab that holds the board's session.
 
 ## Part 2: A build job (making a new thing)
 

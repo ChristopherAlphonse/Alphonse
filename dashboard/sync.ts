@@ -29,7 +29,7 @@ let justUpdated = false;
 type Mode = "current" | "outdated" | "failed" | "running" | "updated";
 
 const LABELS: Record<Mode, string> = {
-  current: "",
+  current: "Up to date",
   outdated: "Update now",
   failed: "Retry update",
   running: "Updating…",
@@ -95,7 +95,7 @@ function render(): void {
   }
   const mode = modeOf(status);
   const visible = LABELS[mode];
-  const spoken = visible || `Up to date with skill ${status.version}`;
+  const spoken = mode === "current" ? `Up to date with skill ${status.version}` : visible;
   const iconKey = mode === "outdated" || mode === "running" ? "warn" : mode === "failed" ? "bad" : "ok";
   button.hidden = false;
   button.replaceChildren(createIcon(ICONS[iconKey] ?? ICONS.ok), ...(visible ? [createElement("span", "sync-label", visible)] : []));

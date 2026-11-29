@@ -110,7 +110,7 @@ function render(): void {
   const label = report.attention
     ? `${report.rows.length} worktrees, ${report.attention} need a look`
     : `${report.rows.length} worktrees`;
-  button.replaceChildren(createIcon(BRANCH_ICON), createElement("span", "wt-count", String(report.rows.length)));
+  button.replaceChildren(createIcon(BRANCH_ICON), createElement("span", "wt-label", "Worktrees"), createElement("span", "wt-count", String(report.rows.length)));
   if (report.attention) button.append(createElement("span", "wt-dot"));
   button.className = report.attention ? "wt-attn-btn" : "";
   button.title = label;

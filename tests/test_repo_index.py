@@ -74,13 +74,12 @@ class RepoIndex(unittest.TestCase):
                 self.assertIn(f"`{skill}`", text)
 
     def test_factory_has_its_engine_board_and_dashboard(self):
-        for rel in ("SKILL.md", "README.md", "policy.yaml", "bin/job", "bin/board", "bin/tick", "bin/guard", "tests/run.py",
+        for rel in ("SKILL.md", "README.md", "policy/claude.json", "policy/opencode.policy.jsonc", "policy/kiro.json", "bin/job", "bin/board", "bin/tick", "bin/guard", "tests/run.py",
                     "tests/test_job.py", "tests/test_tick.py", "tests/test_watch.py", "tests/test_autowatch.py",
                     "tests/test_integrity.py", "dashboard/index.html", "dashboard/app.ts", "dashboard/dist/app.js", "dashboard/dashboard.css"):
             with self.subTest(rel=rel):
                 self.assertTrue((REPO / "factory" / rel).exists())
-        self.assertIn("`policy.yaml`", (REPO / "factory" / "SKILL.md").read_text())
-        self.assertTrue((REPO / "factory" / "policy.build.yaml").exists())
+        self.assertIn("`policy/`", (REPO / "factory" / "SKILL.md").read_text())
 
     def test_the_new_skill_files_hold_no_urls_or_long_dashes(self):
         for path in ("factory/SKILL.md", "factory/README.md"):

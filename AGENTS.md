@@ -19,7 +19,7 @@ A board of jobs. Each job moves through fixed stages, one fresh agent per stage.
 | `bin/board` | Board HTTP server, chat bar `/api/ask`, saves, chat log, diagram frame. |
 | `bin/tick` | One headless pass per harness, or a loop. Refuses to run until the harness's deny policy is installed. |
 | `bin/guard` | Tool-call hook blocking what policy denies. Fails closed. |
-| `policy.yaml`, `policy.build.yaml` | Shell allow, ask, deny rules. Deny beats ask, ask beats allow. Never loosen to make something work. |
+| `policy/claude.json`, `policy/opencode.policy.jsonc`, `policy/kiro.json` | Shell allow, ask, deny rules, one file per harness in that harness's own format. A rule that only one harness has goes in `HARNESS_ONLY` in `tests/test_tick.py`, or the test fails. Deny beats ask, ask beats allow. Never loosen to make something work. |
 | `dashboard/*.ts` | The page. `dashboard/dist/*.js` is generated and committed. |
 | `tests/` | `unittest`. `test_job.py` covers stages and the board over a real `serve 0` process. |
 | `pyproject.toml` | Ruff lint and format settings. Includes extensionless `bin/` and `scripts/` files. |

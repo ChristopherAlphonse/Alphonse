@@ -379,12 +379,33 @@ class BaselinePolicyTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(dir=SCRATCH)
         self.root = Path(self.tmp.name)
         self.tick = tick_module()
-        self.base = self.tick.load_policy()
+        self.base = self.tick.load_policy("claude")
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_policy_yaml_is_read_in_full(self):
+    # Rules a harness has on purpose and the others lack. A difference not listed here fails, so none slips in.
+    HARNESS_ONLY = {"claude": {}, "opencode": {}, "kiro": {}}
+
+    def test_each_harness_file_differs_from_the_others_only_on_purpose(self):
+        for h in HARNESSES:
+            with self.subTest(h):
+                got = self.tick.load_policy(h)
+                for kind in ("deny", "ask", "allow"):
+                    want = set(self.base[kind]) | set(self.HARNESS_ONLY[h].get(kind, ()))
+                    self.assertEqual(set(got[kind]) - want, set(), f"{h} {kind}: add on purpose to HARNESS_ONLY")
+                    self.assertEqual(set(self.base[kind]) - set(got[kind]), set(), f"{h} {kind} lost a shared rule")
+
+    def test_every_harness_file_is_in_its_own_format(self):
+        files = self.tick.POLICY_DIR / "policy"
+        claude = json.loads((files / "claude.json").read_text())
+        self.assertTrue(all(r.startswith("Bash(") for k in ("deny", "ask", "allow") for r in claude["permissions"][k]))
+        kiro = json.loads((files / "kiro.json").read_text())
+        self.assertTrue(all(r["capability"] == "shell" for r in kiro["permissions"]["rules"]))
+        opencode = self.tick.strip_jsonc((files / "opencode.policy.jsonc").read_text())
+        self.assertEqual(set(opencode["permission"]["bash"].values()), {"deny", "ask", "allow"})
+
+    def test_the_policy_is_read_in_full(self):
         self.assertIn("git push*--force*", self.base["deny"])
         self.assertIn("curl -X POST*", self.base["deny"])
         self.assertIn("git commit*", self.base["allow"])
@@ -393,7 +414,8 @@ class BaselinePolicyTests(unittest.TestCase):
         self.assertIn("git -C * merge*", self.base["ask"])
         self.assertIn("git worktree*", self.base["ask"])
         self.assertIn("git status *", self.base["allow"])
-        self.assertIn("sed -n '*,*p'*", self.base["allow"])
+        self.assertIn("sed -n '*,*p'", self.base["allow"])
+        self.assertIn("sed -n '*,*p' *", self.base["allow"])
         self.assertEqual(len(self.base["ask"]) % 2, 0, "every ask verb has a plain and a -C form")
 
     def test_no_pattern_is_both_allowed_and_denied_or_asked(self):
@@ -538,18 +560,26 @@ class BaselinePolicyTests(unittest.TestCase):
         self.assertIn("git merge*", r.stderr)
 
     def test_a_malformed_policy_file_is_refused_rather_than_half_read(self):
+        ok = {"deny": ["Bash(a)"], "ask": ["Bash(b)"], "allow": ["Bash(c)"]}
         bad = {
-            "unknown effect": "rules:\n  - capability: shell\n    effect: maybe\n    match:\n      - ls\n",
-            "not a shell rule": "rules:\n  - capability: fs_write\n    effect: deny\n    match:\n      - x\n",
-            "stray line": "rules:\n  - capability: shell\n    effect: deny\n    match: [a]\n",
-            "no allow rules": "rules:\n  - capability: shell\n    effect: deny\n    match:\n      - a\n",
+            ("claude", "not Bash"): {"permissions": {**ok, "deny": ["Read(a)"]}},
+            ("claude", "no allow rules"): {"permissions": {**ok, "allow": []}},
+            ("claude", "wrong shape"): {"permissions": ["Bash(a)"]},
+            ("opencode", "unknown effect"): {"permission": {"bash": {"a": "deny", "b": "ask", "c": "maybe"}}},
+            ("opencode", "no bash map"): {"permission": {}},
+            ("kiro", "not a shell rule"): {"permissions": {"rules": [{"capability": "fs_write", "effect": "deny", "match": ["x"]}]}},
+            ("kiro", "no allow rules"): {"permissions": {"rules": [{"capability": "shell", "effect": "deny", "match": ["a"]}]}},
         }
-        for label, text in bad.items():
-            with self.subTest(label):
-                path = self.root / "policy.yaml"
-                path.write_text(text)
+        for (harness, label), data in bad.items():
+            with self.subTest(harness, label=label):
+                path = self.root / f"{harness}.json"
+                path.write_text(json.dumps(data))
                 with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
-                    self.tick.load_policy(path)
+                    self.tick.load_policy(harness, path)
+        path = self.root / "broken.json"
+        path.write_text("{not json")
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self.tick.load_policy("claude", path)
 
 
     def test_builders_may_write_code_but_never_policy_state_or_git_internals(self):

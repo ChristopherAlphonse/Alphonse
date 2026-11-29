@@ -125,7 +125,8 @@
       "realpath *": "allow",
       "rg *": "allow",
       // sed: only the `-n 'N,Mp'` print form.
-      "sed -n '*,*p'*": "allow",
+      "sed -n '*,*p'": "allow",
+      "sed -n '*,*p' *": "allow",
       "sort *": "allow",
       "stat *": "allow",
       "tail *": "allow",

@@ -111,6 +111,51 @@ def check_push(segment):
             block(f"`{segment}` force-pushes or deletes a remote ref")
 
 
+# Read-only commands on the allow list whose flags write, delete or run another program. A glob cannot say "but not with
+# this flag", so each word is read here. Short letters also count inside a cluster such as `-uo`.
+UNSAFE_FLAGS = {
+    "find": {"words": ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"]},
+    "fd": {"short": "xX", "long": ["--exec", "--exec-batch"]},
+    "rg": {"long": ["--pre"]},
+    "sort": {"short": "o", "long": ["--output"]},
+    "tree": {"words": ["-o"]},
+    "bat": {"long": ["--pager"]},
+    "date": {"short": "s", "long": ["--set"]},
+    "journalctl": {"long": ["--vacuum-size", "--vacuum-time", "--vacuum-files", "--rotate", "--flush"]},
+    "sed": {"short": "iefs", "long": ["--in-place", "--expression", "--file", "--separate"]},
+    "git diff": {"long": ["--output"]},
+    "git log": {"long": ["--output"]},
+    "git show": {"long": ["--output"]},
+    "git branch": {"short": "dDmMcCf", "long": ["--delete", "--move", "--copy", "--force", "--set-upstream-to",
+                                                "--unset-upstream", "--edit-description"]},
+    "git tag": {"short": "dfsau", "long": ["--delete", "--force", "--sign", "--annotate", "--local-user"]},
+}
+SED_PRINT = re.compile(r"[\w$]+,[\w$]+p")  # the only sed script allowed: print a range, never `w`, `e`, `r` or `;`
+
+
+def check_flags(segment):
+    try:
+        words = shlex.split(segment)
+    except ValueError:
+        words = segment.split()
+    if not words:
+        return
+    words[0] = os.path.basename(words[0])
+    name = " ".join(words[:2]) if words[0] == "git" else words[0]
+    spec, args = UNSAFE_FLAGS.get(name), words[2:] if words[0] == "git" else words[1:]
+    if spec:
+        for w in args:
+            short = w.startswith("-") and not w.startswith("--") and set(w[1:]) & set(spec.get("short", ""))
+            long = any(w == f or w.startswith(f + "=") for f in spec.get("long", []))
+            if short or long or w in spec.get("words", []):
+                block(f"`{segment}` uses {w}, which writes, deletes or runs another program")
+    plain = [w for w in args if not w.startswith("-")]
+    if name == "sed" and not (plain and SED_PRINT.fullmatch(plain[0])):
+        block(f"`{segment}`: sed may only print a line range, like sed -n '1,20p' FILE")
+    if name == "uniq" and len(plain) > 1:
+        block(f"`{segment}`: a second file for uniq is written")
+
+
 def check_shell(rules, cwd, command):
     segments = split_commands(FD_DUP.sub("", command))
     if not segments:
@@ -122,6 +167,7 @@ def check_shell(rules, cwd, command):
             block(f"`{text}` needs a human")
     for s in segments:
         check_push(s)
+        check_flags(s)
         if not any_match(rules["allow"], s, shell_glob):
             block(f"`{s}` is not on the allow list")
     for target in REDIRECT.findall(command):

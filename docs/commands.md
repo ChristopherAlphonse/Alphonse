@@ -105,7 +105,7 @@ State lives in the project, never in this repo.
 | `.planning/factory-board/chat.jsonl` | the chat bar's saved conversation |
 | `.planning/factory/pipeline.json` | this project's stage order and custom stages; missing means the default |
 | `.worktrees/<id>/` | the job's branch, `feature/<TICKET>`, checked out locally |
-| `policy.yaml`, `policy.build.yaml` (in the factory skill folder) | shell rules for all runs, and extra rules only build jobs load |
+| `policy/claude.json`, `policy/opencode.policy.jsonc`, `policy/kiro.json` (in the factory skill folder) | shell rules for every run, one file per harness in its own format |
 
 ### Stage files
 

@@ -72,5 +72,6 @@ Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/fact
 | One task done | [How-to guides](docs/how-to.md) |
 | Every command and setting | [Commands and settings](docs/commands.md) |
 | What stops an agent going wrong | [Safety](docs/safety.md) |
+| The safety claim and its evidence | [Assurance case](docs/ASSURANCE_CASE.md) |
 | Claude Code, OpenCode and Kiro | [Harnesses](docs/harnesses.md) |
 | Changing the factory itself | [Developing](docs/developing.md) |

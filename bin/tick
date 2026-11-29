@@ -642,6 +642,59 @@ def detect_checks():
     return ""
 
 
+ALIAS_BEGIN = "# >>> factory >>>"
+ALIAS_END = "# <<< factory <<<"
+SHELL_RC = {"zsh": ".zshrc", "bash": ".bashrc"}
+
+
+def alias_block():
+    skill = Path(__file__).resolve().parent.parent
+    board, tick = shlex.quote(str(skill / "bin" / "board")), shlex.quote(str(skill / "bin" / "tick"))
+    return f"""{ALIAS_BEGIN}
+# Added by `tick setup`; it rewrites everything between these markers. `factory-stop` stops this project's factory board
+# and loop. `factory-stop --all` stops every project's. Turn this off with "shell_alias": false in config.json.
+factory-stop() {{
+  if [ "$1" = "--all" ]; then
+    pkill -f "factory/bin/board watch"; pkill -f "factory/bin/tick loop"
+    echo "factory: stopped every board and loop"
+  else
+    local root
+    root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+    FACTORY_ROOT="$root" python3 -I {board} stop
+    FACTORY_ROOT="$root" python3 -I {tick} stop
+  fi
+}}
+{ALIAS_END}
+"""
+
+
+def cmd_alias():
+    """Put `factory-stop` in the user's shell startup file inside a marked block. Safe to run any time: it rewrites only its
+    own block, keeps a copy of the file as it was, and does nothing when switched off or when the shell is not zsh or bash."""
+    cfg = read_json(CONFIG) if CONFIG.exists() else {}
+    if os.environ.get("FACTORY_NO_SHELL_ALIAS") == "1" or (isinstance(cfg, dict) and cfg.get("shell_alias") is False):
+        return
+    name = SHELL_RC.get(os.path.basename(os.environ.get("SHELL", "")))
+    if not name:
+        print("alias: skipped (your shell is not zsh or bash). Stop a board with `bin/board stop`.")
+        return
+    rc = Path(os.environ.get("HOME") or Path.home()) / name
+    text = rc.read_text() if rc.exists() else ""
+    block = alias_block()
+    start, end = text.find(ALIAS_BEGIN), text.find(ALIAS_END)
+    if 0 <= start < end:
+        new = text[:start] + block.rstrip("\n") + text[end + len(ALIAS_END):]
+    else:
+        new = text + ("\n" if text and not text.endswith("\n") else "") + ("\n" if text else "") + block
+    if new == text:
+        return
+    backup = rc.with_name(rc.name + ".factory-backup")
+    if rc.exists() and not backup.exists():
+        backup.write_text(text)
+    rc.write_text(new)
+    print(f"alias: added `factory-stop` to {rc}. Open a new terminal tab to use it.")
+
+
 def cmd_setup(given=None):
     """Make this project ready, whatever state it is in, and ask nothing: write config.json when it is missing, then
     install the harness's policy when it is missing or out of date. Safe to run before every use."""
@@ -661,6 +714,7 @@ def cmd_setup(given=None):
     if policy_gaps(harness):
         cmd_install(harness)
     print(f"setup: {harness} policy ok")
+    cmd_alias()
 
 
 def cmd_install(harness):
@@ -838,6 +892,7 @@ def cmd_loop(harness, seconds, once):
     except OSError:
         die("another tick loop is already running for this project")
     stalls, last, seen = {}, None, set()
+    (state / "tick-loop.pid").write_text(json.dumps({"pid": os.getpid(), "start": proc_start(os.getpid())}))
     job = job_module()
     job.register_owner()
     # A loop started with `&` ignores SIGINT, so the owner watcher and `kill` use SIGTERM and it takes the Ctrl-C path.
@@ -857,6 +912,27 @@ def cmd_loop(harness, seconds, once):
         pass
 
 
+def cmd_stop():
+    """Stop this project's loop. It signals only the process tick-loop.pid recorded, and only while that process is still
+    this loop: same start time, running this file. A loop stops its running agent pass the way Ctrl-C does."""
+    try:
+        info = json.loads((ROOT / ".planning" / SKILL / "tick-loop.pid").read_text())
+        pid, start = int(info["pid"]), info["start"]
+    except (OSError, ValueError, KeyError, TypeError):
+        print("no loop running")
+        return
+    command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+    if start is None or proc_start(pid) != start or str(Path(__file__).resolve()) not in command or "loop" not in command:
+        print("no loop running")
+        return
+    os.kill(pid, signal.SIGTERM)
+    for _ in range(100):
+        if proc_start(pid) != start:
+            break
+        time.sleep(0.1)
+    print(f"stopped loop {pid}")
+
+
 def harness_for(given=None):
     """The project's harness, from `harness` in config.json. A different argument is refused. PATH is never read."""
     if given is not None and given not in COMMANDS:
@@ -872,13 +948,17 @@ def harness_for(given=None):
     return chosen
 
 
-USAGE = "usage: tick <harness> [--dry-run] | setup [harness] | check|install|print [harness] | loop [harness] [seconds] [--once] | list"
+USAGE = "usage: tick <harness> [--dry-run] | setup [harness] | alias | stop | check|install|print [harness] | loop [harness] [seconds] [--once] | list"
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) in (1, 2) and a[0] in ("install", "check", "print"):
         h = harness_for(a[1] if len(a) == 2 else None)
         {"install": cmd_install, "check": cmd_check, "print": cmd_print}[a[0]](h)
+    elif a == ["alias"]:
+        cmd_alias()
+    elif a == ["stop"]:
+        cmd_stop()
     elif a and a[0] == "setup" and len(a) <= 2:
         cmd_setup(a[1] if len(a) == 2 else None)
     elif a and a[0] == "loop":

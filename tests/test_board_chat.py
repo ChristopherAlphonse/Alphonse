@@ -58,9 +58,29 @@ class TestChatTurnCap(Factory):
             stub.chmod(0o755)
         self.board()
         st, body = self.http("GET", "/api/engines")
-        self.assertEqual(st, 200)
+        self.assertEqual((st, sorted(json.loads(body))), (200, ["claude"]), "only claude is on unless the project enables more")
+        (self.state / "config.json").write_text(json.dumps({"engines": ["claude", "opencode", "kiro"]}))
+        st, body = self.http("GET", "/api/engines")
         self.assertEqual(sorted(json.loads(body)), ["claude", "kiro", "opencode"])
         self.assertFalse(marker.exists(), "GET /api/engines started a CLI")
+
+    def test_a_disabled_engine_is_refused(self):
+        self.board()
+        st, body = self.http("POST", "/api/ask", body={"id": "", "board": "build", "question": "hi", "session": "", "engine": "opencode"})
+        self.assertIn("not enabled", json.loads(body)["error"])
+        self.assertFalse(self.calls.exists())
+
+    def test_a_refused_login_stops_every_later_start(self):
+        self.board()
+        (self.fakebin / "claude").write_text(
+            "#!/usr/bin/env python3\nimport json, sys\n"
+            f"open({str(self.calls)!r}, 'a').write('x\\n')\n"
+            "print(json.dumps({'is_error': True, 'result': 'Invalid API key. Please run /login'}))\nsys.exit(1)\n")
+        self.assertIn("Invalid API key", self.ask("")["error"])
+        again = self.ask("")["error"]
+        self.assertIn("sign in again", again)
+        self.assertIn("/run/auth-claude.block", again)
+        self.assertEqual(self.calls.read_text().count("x"), 1, "a second CLI started after the login was refused")
 
     def test_a_second_agent_is_refused_while_one_runs(self):
         self.board()

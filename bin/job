@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Only writer of job.json. Refuses illegal stage moves. Serves the board and its chat."""
 import fcntl, fnmatch, hashlib, hmac, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import contextlib
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -1509,6 +1510,74 @@ def alive(pid, start):
     return start is not None and proc_start(pid) == start
 
 
+HARNESS_NAMES = ("claude", "opencode", "kiro")
+OWNERS = STATE / "owners.json"
+
+
+def find_owner():
+    """The session this command runs under, as {"pid", "start"}: the harness process up the tree (claude, opencode, kiro),
+    else the top process that still has a terminal. FACTORY_OWNER_PID names it outright. None when nothing is found."""
+    named = os.environ.get("FACTORY_OWNER_PID", "")
+    if named.isdigit():
+        return {"pid": int(named), "start": proc_start(int(named))}
+    pid, top = os.getppid(), None
+    for _ in range(40):
+        if pid <= 1:
+            break
+        out = subprocess.run(["ps", "-o", "ppid=,tty=,command=", "-p", str(pid)], capture_output=True, text=True).stdout.split(None, 2)
+        if len(out) < 3:
+            break
+        ppid, tty, command = out
+        exe = os.path.basename(command.split()[0])
+        if exe.startswith(HARNESS_NAMES):
+            return {"pid": pid, "start": proc_start(pid), "harness": next(h for h in HARNESS_NAMES if exe.startswith(h))}
+        if tty != "??":
+            top = pid
+        pid = int(ppid)
+    return {"pid": top, "start": proc_start(top)} if top else None
+
+
+def register_owner():
+    """Add this session to the owners of the board and the loop. They end when every owner is gone."""
+    owner = find_owner()
+    if not owner or owner["start"] is None:
+        return
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / "owners.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        owners = [o for o in read_owners() if alive(o["pid"], o["start"]) and o["pid"] != owner["pid"]] + [owner]
+        tmp = OWNERS.with_suffix(".tmp")
+        tmp.write_text(json.dumps(owners))
+        os.replace(tmp, OWNERS)
+
+
+def read_owners():
+    try:
+        return json.loads(OWNERS.read_text())
+    except (OSError, ValueError):
+        return []
+
+
+def exit_when_orphaned(on_exit):
+    """Call on_exit once every recorded owner has been gone for the grace period. Meant for a thread. With no owner
+    recorded it does nothing, so a board started by hand keeps its old idle timeout."""
+    grace, poll = float(os.environ.get("FACTORY_OWNER_GRACE", 5)), float(os.environ.get("FACTORY_OWNER_POLL", 2))
+    gone = None
+    while True:
+        time.sleep(poll)
+        owners = read_owners()
+        if not owners:
+            return
+        if any(alive(o["pid"], o["start"]) for o in owners):
+            gone = None
+            continue
+        gone = gone or time.monotonic()
+        if time.monotonic() - gone >= grace:
+            audit("owner-gone", "", f"owners {[o['pid'] for o in owners]} ended, shutting down")
+            on_exit()
+            return
+
+
 def kill_group(pgid):
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
@@ -1521,9 +1590,8 @@ def kill_group(pgid):
 AGENT_CLIS = {"claude", "opencode", "opencode-pty", "kiro", "kiro-cli"}
 
 
-def cmd_procs():
-    """Every agent CLI running on this machine and who owns it. Read-only: it never signals anything. A process Factory
-    did not record is UNMANAGED, with what you need to investigate it; Factory does not adopt or kill it."""
+def scan_agents():
+    """(managed groups, ps table, rows). A row is (label, pid, ppid, command) for each agent CLI not in a recorded group."""
     managed = set()
     for rec in (STATE / "run").glob("*.json") if (STATE / "run").is_dir() else []:
         try:
@@ -1541,16 +1609,45 @@ def cmd_procs():
     while pid in table and pid not in mine:
         mine.add(pid)
         pid = table[pid][0]
-    shown = 0
-    for pid, (ppid, pgid, command) in sorted(table.items()):
-        if os.path.basename(command.split(" ", 1)[0]) not in AGENT_CLIS or pgid in managed:
-            continue
-        label = "yours      " if pid in mine or ppid in mine else "UNMANAGED "
+    mine.discard(1)  # launchd is everyone's ancestor, so it would call every detached process yours
+    rows = [("yours" if pid in mine or ppid in mine else "UNMANAGED", pid, ppid, command)
+            for pid, (ppid, pgid, command) in sorted(table.items())
+            if os.path.basename(command.split(" ", 1)[0]) in AGENT_CLIS and pgid not in managed]
+    return managed, table, rows
+
+
+def cmd_procs():
+    """Every agent CLI running on this machine and who owns it. Read-only: it never signals anything. A process Factory
+    did not record is UNMANAGED, with what you need to investigate it; Factory does not adopt or kill it."""
+    managed, _, rows = scan_agents()
+    for label, pid, ppid, command in rows:
         cwd = subprocess.run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"], capture_output=True, text=True).stdout
         cwd = next((l[1:] for l in cwd.splitlines() if l.startswith("n")), "?")
-        print(f"{label} pid {pid}  ppid {ppid}  since {proc_start(pid)}  cwd {cwd}\n           {command[:160]}")
-        shown += 1
-    print(f"{len(managed)} managed group(s), {shown} other agent process(es)")
+        print(f"{label:<10} pid {pid}  ppid {ppid}  since {proc_start(pid)}  cwd {cwd}\n           {command[:160]}")
+    for p in sorted((STATE / "run").glob("auth-*.block")) if (STATE / "run").is_dir() else []:
+        print(f"BLOCKED    {p.stem[5:]} refused its login: sign in yourself, then rm {p}")
+    print(f"{len(managed)} managed group(s), {len(rows)} other agent process(es)")
+
+
+def cmd_stop_proc(pid):
+    """Stop one UNMANAGED agent process and its children, only when config.json says `"unmanaged": "stop"`. Agents cannot
+    write config.json, so only you turn this on. It sends SIGTERM and never escalates; it will not touch your own session."""
+    need(config().get("unmanaged") == "stop", 'refused: set "unmanaged": "stop" in .planning/factory/config.json to let Factory stop an unmanaged process')
+    need(pid.isdigit(), "stop-proc takes a pid")
+    _, table, rows = scan_agents()
+    need(any(r[0] == "UNMANAGED" and r[1] == int(pid) for r in rows), f"{pid} is not a listed UNMANAGED agent process")
+    victims, todo = [], [int(pid)]
+    while todo:
+        cur = todo.pop()
+        victims.append(cur)
+        todo += [c for c, (pp, _, _) in table.items() if pp == cur]
+    for v in reversed(victims):
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.kill(v, signal.SIGTERM)
+    audit("stop-proc", "", f"SIGTERM {victims} ({table[int(pid)][2][:80]})")
+    time.sleep(2)
+    left = [v for v in victims if proc_start(v)]
+    print(f"stopped {len(victims) - len(left)} of {len(victims)}" + (f"; still running: {left}. Stop them yourself." if left else ""))
 
 
 def cmd_cleanup():
@@ -1715,6 +1812,7 @@ def ensure_watcher():
     """The link of the shared board for this project, starting it if needed. None when auto_watch is off."""
     if os.environ.get("FACTORY_NO_WATCH") == "1" or config().get("auto_watch") is False:
         return None
+    register_owner()
     try:
         r = subprocess.run([sys.executable, "-I", str(BOARD_SCRIPT), "ensure"], cwd=str(ROOT), capture_output=True,
                            text=True, timeout=20, env={**os.environ, "FACTORY_ROOT": str(ROOT)})
@@ -1800,7 +1898,7 @@ HUMAN_ONLY = {"approve", "commit", "unblock"}
 
 COMMANDS = {
     "create": (cmd_create, None), "advance": (cmd_advance, 2), "gate": (cmd_gate, 1), "stack": (cmd_stack, 1), "watch": (cmd_watch, 1), "board": (cmd_board, 0),
-    "route": (cmd_route, 2), "progress": (cmd_progress, 3), "note": (cmd_note, 2), "queue": (cmd_queue, 0), "serve": (cmd_watch, 1), "pipeline": (cmd_pipeline, 0), "standing": (cmd_standing, 0), "times": (cmd_times, 0), "act": (cmd_act, 1), "brief": (cmd_brief, 3), "edit": (cmd_edit, 4), "wait": (cmd_wait, 1), "close": (cmd_close, 1), "prune": (cmd_prune, 0), "cleanup": (cmd_cleanup, 0), "procs": (cmd_procs, 0), "retire": (cmd_retire, 1),
+    "route": (cmd_route, 2), "progress": (cmd_progress, 3), "note": (cmd_note, 2), "queue": (cmd_queue, 0), "serve": (cmd_watch, 1), "pipeline": (cmd_pipeline, 0), "standing": (cmd_standing, 0), "times": (cmd_times, 0), "act": (cmd_act, 1), "brief": (cmd_brief, 3), "edit": (cmd_edit, 4), "wait": (cmd_wait, 1), "close": (cmd_close, 1), "prune": (cmd_prune, 0), "cleanup": (cmd_cleanup, 0), "procs": (cmd_procs, 0), "stop-proc": (cmd_stop_proc, 1), "retire": (cmd_retire, 1),
 }
 
 if __name__ == "__main__":

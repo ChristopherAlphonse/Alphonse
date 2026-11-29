@@ -105,8 +105,14 @@ CHAT_TURNS = {}  # session id -> turns in that conversation; a resumed claude tu
 NEW_CHAT = "Started a new chat to keep it fast. Earlier messages are not carried over."
 
 
+def enabled_engines():
+    """Engines the project allows, `engines` in config.json. Only claude by default: a CLI nobody enabled never starts."""
+    allowed = ENGINE.config().get("engines", ["claude"])
+    return [n for n in ENGINES if n in allowed] if isinstance(allowed, list) else ["claude"]
+
+
 def engines():
-    return [name for name, exe in ENGINES.items() if shutil.which(exe)]
+    return [name for name in enabled_engines() if shutil.which(ENGINES[name])]
 
 
 def model_choices():
@@ -119,11 +125,21 @@ class Busy(Exception):
     pass
 
 
+class AuthBlocked(Exception):
+    pass
+
+
+AUTH_FAILURE = re.compile(r"not logged in|/login|log ?in again|sign in again|authentication (failed|error|required)|unauthori[sz]ed|invalid api key|\b401\b|token.{0,20}expired|session expired", re.I)
+
+
 def run_agent(engine, args, stdin, env):
     """The one place the board starts a CLI. One agent at a time per project, shared with tick passes. It runs in its
     own process group and is recorded so `job cleanup` stops it if the board dies; a timeout kills the whole group."""
     run = ENGINE.STATE / "run"
     run.mkdir(parents=True, exist_ok=True)
+    block = run / f"auth-{engine}.block"
+    if block.exists():
+        raise AuthBlocked(str(block))
     with open(run / "agent.lock", "w") as slot:
         try:
             fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -142,6 +158,9 @@ def run_agent(engine, args, stdin, env):
             raise
         finally:
             rec.unlink(missing_ok=True)
+        ENGINE.audit("agent", "", f"{engine} pgid {p.pid} exit {p.returncode}")
+        if p.returncode and AUTH_FAILURE.search(f"{out}\n{err}"):
+            block.write_text(f"{engine} refused its login on {ENGINE.now()}\n")
         return subprocess.CompletedProcess(args, p.returncode, out, err)
 
 
@@ -168,6 +187,8 @@ def ask(board, jid, question, session, engine, model, effort, act=False):
     if board not in BOARD_SPECS:
         return {"error": f"no board {board!r}"}
     engine = engine if engine in ENGINES else "claude"
+    if engine not in enabled_engines():
+        return {"error": f"{engine} is not enabled. Add it to `engines` in .planning/factory/config.json."}
     exe = shutil.which(ENGINES[engine])
     if not exe:
         return {"error": f"{ENGINES[engine]} was not found on PATH"}
@@ -181,6 +202,8 @@ def ask(board, jid, question, session, engine, model, effort, act=False):
     args, stdin = ask_args(engine, exe, str(ENGINE.SELF), ENGINE.ask_system(jid, board, act), question, session, model, effort if effort in EFFORTS else "")
     try:
         r = run_agent(engine, args, stdin, {**os.environ, "FACTORY_ROOT": str(ROOT), "FACTORY_CHAT_KEY": CHAT_KEY})
+    except AuthBlocked as e:
+        return {"error": f"{engine} needs you to sign in again. Factory will not log in or retry for you. Sign in yourself, then run: rm {e}"}
     except Busy:
         return {"error": "another agent is running for this project (one at a time). Try again when it finishes."}
     except (OSError, subprocess.SubprocessError) as e:
@@ -382,7 +405,6 @@ class Handler(BaseHTTPRequestHandler):
                 "custom": {c["id"]: {"label": c["label"], "blurb": c["brief"] or c["label"]} for c in ENGINE.pipeline_custom() if c["workflow"] == board},
                 "proposal": ENGINE.proposal_state()}))
         if m.group(2) == "jobs":
-            rebuild_dashboard()
             return self.send(200, json.dumps([ENGINE.snapshot(j) for j in ENGINE.all_jobs() if BOARD_SPECS[board][1](j)]),
                              extra={"X-Dist": dist_stamp(), **({"X-Board-Stale": "1"} if board_is_stale() else {})})
         return self.get_file(board, q.get("job", [""])[0], q.get("name", [""])[0])
@@ -565,7 +587,20 @@ def cmd_watch(port):
     ENGINE.audit("watch", "", f"port {srv.server_port}")
     print(f"watch: 127.0.0.1:{srv.server_port}/?c={CODE}", flush=True)
     threading.Thread(target=exit_when_idle, args=(srv,), daemon=True).start()
+    threading.Thread(target=ENGINE.exit_when_orphaned, args=(lambda: shut_down(srv),), daemon=True).start()
     srv.serve_forever()
+
+
+def shut_down(srv):
+    """Stop serving and take down any chat agent this board started. Its records are named <board pid>-<agent pid>.json."""
+    for rec in (ENGINE.STATE / "run").glob(f"{os.getpid()}-*.json"):
+        try:
+            info = json.loads(rec.read_text())
+            if ENGINE.alive(info["pgid"], info["start"]):
+                ENGINE.kill_group(info["pgid"])
+        except (OSError, ValueError, KeyError):
+            pass
+    srv.shutdown()
 
 
 def exit_when_idle(srv):

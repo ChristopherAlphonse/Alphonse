@@ -44,6 +44,13 @@ class AutoWatch(Factory):
         except OSError:
             return False
 
+    def wait_gone(self, pid, seconds=10):
+        for _ in range(int(seconds * 10)):
+            if not self.alive(pid):
+                return True
+            time.sleep(0.1)
+        return False
+
 
 class TestAutoStart(AutoWatch):
     def test_create_starts_a_board_and_prints_its_link(self):
@@ -111,13 +118,6 @@ class TestBoardEnds(AutoWatch):
         return subprocess.run([sys.executable, "-I", str(self.BOARD), *args], cwd=str(self.base), env=self.env,
                               capture_output=True, text=True, timeout=60)
 
-    def wait_gone(self, pid, seconds=10):
-        for _ in range(int(seconds * 10)):
-            if not self.alive(pid):
-                return True
-            time.sleep(0.1)
-        return False
-
     def test_stop_ends_the_board_the_project_started(self):
         self.ok("create", "j", "T")
         pid = self.watch_info()["pid"]
@@ -159,6 +159,43 @@ class TestBoardEnds(AutoWatch):
             self.assertEqual(self.http("GET", "/api/build/jobs")[0], 200)
             time.sleep(0.7)
         self.assertTrue(self.alive(pid))
+
+
+class TestOwnerLease(AutoWatch):
+    """The board lives only as long as the harness session that started it."""
+
+    def setUp(self):
+        super().setUp()
+        self.env.update(FACTORY_OWNER_GRACE="0.5", FACTORY_OWNER_POLL="0.1")
+        self.owner = subprocess.Popen(["sleep", "300"])
+        self.addCleanup(self.owner.wait)
+        self.addCleanup(self.owner.kill)
+        self.env["FACTORY_OWNER_PID"] = str(self.owner.pid)
+
+    def test_board_ends_when_its_owner_dies(self):
+        self.ok("create", "j", "T")
+        pid = self.watch_info()["pid"]
+        time.sleep(1.5)
+        self.assertTrue(self.alive(pid), "the board must outlive a grace period while its owner lives")
+        self.owner.kill()
+        self.owner.wait()
+        self.assertTrue(self.wait_gone(pid))
+
+    def test_a_second_session_keeps_the_board_up(self):
+        self.ok("create", "j", "T")
+        pid = self.watch_info()["pid"]
+        second = subprocess.Popen(["sleep", "300"])
+        self.addCleanup(second.wait)
+        self.addCleanup(second.kill)
+        self.env["FACTORY_OWNER_PID"] = str(second.pid)
+        self.ok("board")
+        self.owner.kill()
+        self.owner.wait()
+        time.sleep(1.5)
+        self.assertTrue(self.alive(pid))
+        second.kill()
+        second.wait()
+        self.assertTrue(self.wait_gone(pid))
 
 
 class TestOutOfDate(AutoWatch):

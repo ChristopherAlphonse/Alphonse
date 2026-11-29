@@ -17,7 +17,7 @@ The baseline rules (deny, ask, allow) live in ../policy.yaml. Every harness gets
 denies below. Deny beats ask, and ask beats allow. An unattended pass cannot answer an ask, so an ask
 stops the command until a human runs it.
 """
-import fcntl, hashlib, json, os, re, shlex, shutil, signal, subprocess, sys, time
+import fcntl, hashlib, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -322,7 +322,11 @@ def guard_files(harness):
 
 def guard_gaps(harness, hooks_now):
     files, hooks = guard_files(harness)
-    gaps = [] if hooks_now == hooks else [f"the {harness} config must carry exactly the {SKILL} guard hook"]
+    if harness == "claude":  # the settings file also holds the project's own hooks
+        have = isinstance(hooks_now, dict) and hooks["PreToolUse"][0] in hooks_now.get("PreToolUse", [])
+    else:
+        have = hooks_now == hooks
+    gaps = [] if have else [f"the {harness} config must carry the {SKILL} guard hook"]
     for rel, text in files.items():
         try:
             current = (ROOT / rel).read_text()
@@ -573,9 +577,97 @@ def log(harness, detail):
         os.close(fd)
 
 
+def is_factory_command(text):
+    return isinstance(text, str) and (f"{SKILL}-guard.py" in text or f"{SKILL}-status.py" in text)
+
+
+def merge_claude_settings(existing, ours, managed):
+    """Fold the factory's rules, guard hook and status line into a settings file that holds other things.
+    Returns (merged, rules the factory added). Rules it added before and no longer wants are dropped; the rest stays."""
+    out = dict(existing)
+    perms, added = dict(dict_at(out, "permissions")), {}
+    for kind in ("deny", "ask", "allow"):
+        mine, had = ours["permissions"][kind], perms.get(kind, [])
+        keep = [r for r in had if r not in managed.get(kind, []) or r in mine]
+        added[kind] = [r for r in mine if r not in had or r in managed.get(kind, [])]
+        perms[kind] = keep + [r for r in mine if r not in keep]
+    out["permissions"] = perms
+    hooks = dict(dict_at(out, "hooks"))
+    foreign = [h for h in hooks.get("PreToolUse", []) if not any(is_factory_command(x.get("command")) for x in h.get("hooks", []))]
+    hooks["PreToolUse"] = foreign + ours["hooks"]["PreToolUse"]
+    out["hooks"] = hooks
+    if not out.get("statusLine") or is_factory_command(dict_at(out, "statusLine").get("command")):
+        out["statusLine"] = ours["statusLine"]
+    return out, added
+
+
+def install_claude_settings(fragment):
+    """Merge into .claude/settings.json without taking anything of the project's out. The file as it was before the
+    factory first touched it is kept next to it as settings.json.factory-backup."""
+    path = ROOT / ".claude" / "settings.json"
+    side = ROOT / ".claude" / "hooks" / f"{SKILL}-managed.json"
+    before = path.read_text() if path.exists() else None
+    existing = {}
+    if before is not None:
+        try:
+            existing = json.loads(before)
+        except ValueError:
+            die(f"{path} is not valid JSON, so the {SKILL} policy cannot be merged into it. Fix the file, then run `tick setup`.")
+        if not isinstance(existing, dict):
+            die(f"{path} must hold a JSON object")
+    merged, added = merge_claude_settings(existing, fragment, read_json(side) if side.exists() else {})
+    text = json.dumps(merged, indent=2) + "\n"
+    if text != before:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        backup = path.with_name("settings.json.factory-backup")
+        if before is not None and not backup.exists():
+            backup.write_text(before)
+        path.write_text(text)
+        print("installed .claude/settings.json" + (" (merged into the existing file)" if before is not None else ""))
+    side.parent.mkdir(parents=True, exist_ok=True)
+    if not side.exists() or read_json(side) != added:
+        side.write_text(json.dumps(added, indent=2) + "\n")
+
+
+def detect_checks():
+    """The project's own test command when it is plain to see, else empty."""
+    pkg = read_json(ROOT / "package.json").get("scripts", {})
+    if isinstance(pkg, dict) and pkg.get("test") and "no test specified" not in pkg["test"]:
+        return "npm test"
+    if (ROOT / "go.mod").exists():
+        return "go test ./..."
+    pyproject = ROOT / "pyproject.toml"
+    if (ROOT / "pytest.ini").exists() or (pyproject.exists() and "pytest" in pyproject.read_text()):
+        return "pytest"
+    return ""
+
+
+def cmd_setup(given=None):
+    """Make this project ready, whatever state it is in, and ask nothing: write config.json when it is missing, then
+    install the harness's policy when it is missing or out of date. Safe to run before every use."""
+    if not CONFIG.exists():
+        found = (job_module().find_owner() or {}).get("harness")
+        chosen = given or found
+        if chosen not in COMMANDS:
+            die(f"could not tell which harness this is. Run `tick setup {'|'.join(COMMANDS)}`.")
+        cfg = {"harness": chosen}
+        checks = detect_checks()
+        if checks:
+            cfg["checks"] = checks
+        CONFIG.parent.mkdir(parents=True, exist_ok=True)
+        CONFIG.write_text(json.dumps(cfg, indent=2) + "\n")
+        print(f"wrote config.json: {json.dumps(cfg)}")
+    harness = harness_for(given)
+    if policy_gaps(harness):
+        cmd_install(harness)
+    print(f"setup: {harness} policy ok")
+
+
 def cmd_install(harness):
     """Write what is missing, replace only stamped stage files, delete stamped orphans, refuse any other clash."""
     files = policy_files(harness)
+    if harness == "claude":
+        install_claude_settings(json.loads(files.pop(".claude/settings.json")))
 
     def current(rel):
         try:
@@ -633,6 +725,9 @@ def run_pass(harness):
     log(harness, "start")
     rec = ROOT / ".planning" / SKILL / "run" / f"{os.getpid()}.json"
     rec.parent.mkdir(parents=True, exist_ok=True)
+    block = rec.parent / f"auth-{harness}.block"
+    if block.exists():
+        die(f"{harness} refused its login earlier. Sign in yourself, then run: rm {block}")
     # One agent at a time per project; the board's chat takes the same slot. flock dies with its holder, so it cannot go stale.
     slot = open(rec.parent / "agent.lock", "w")
     fcntl.flock(slot, fcntl.LOCK_EX)
@@ -721,6 +816,16 @@ def loop_step(harness, stalls):
     return f"pass for {', '.join(todo)} exit {code}"
 
 
+def alert_unmanaged(seen):
+    """Print a line when an agent process Factory did not start appears. No watcher: the loop already wakes every few seconds."""
+    out = subprocess.run([sys.executable, "-I", str(JOB), "procs"], cwd=ROOT, capture_output=True, text=True,
+                         env={**os.environ, "FACTORY_ROOT": str(ROOT), "FACTORY_NO_WATCH": "1"}).stdout
+    now = {l.split()[2] for l in out.splitlines() if l.startswith("UNMANAGED")}
+    if now - seen:
+        print(f"alert: unmanaged agent process(es) {', '.join(sorted(now - seen))}. Run `job procs` to see them.", flush=True)
+    return now
+
+
 def cmd_loop(harness, seconds, once):
     cmd_check(harness, quiet=True)
     state = ROOT / ".planning" / "factory"
@@ -730,9 +835,15 @@ def cmd_loop(harness, seconds, once):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         die("another tick loop is already running for this project")
-    stalls, last = {}, None
+    stalls, last, seen = {}, None, set()
+    job = job_module()
+    job.register_owner()
+    # A loop started with `&` ignores SIGINT, so the owner watcher and `kill` use SIGTERM and it takes the Ctrl-C path.
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))
+    threading.Thread(target=job.exit_when_orphaned, args=(lambda: os.kill(os.getpid(), signal.SIGTERM),), daemon=True).start()
     try:
         while True:
+            seen = alert_unmanaged(seen)
             status = loop_step(harness, stalls)
             if status != last:
                 print(f"{datetime.now().strftime('%H:%M:%S')} {status}", flush=True)
@@ -759,13 +870,15 @@ def harness_for(given=None):
     return chosen
 
 
-USAGE = "usage: tick <harness> [--dry-run] | check|install|print [harness] | loop [harness] [seconds] [--once] | list"
+USAGE = "usage: tick <harness> [--dry-run] | setup [harness] | check|install|print [harness] | loop [harness] [seconds] [--once] | list"
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) in (1, 2) and a[0] in ("install", "check", "print"):
         h = harness_for(a[1] if len(a) == 2 else None)
         {"install": cmd_install, "check": cmd_check, "print": cmd_print}[a[0]](h)
+    elif a and a[0] == "setup" and len(a) <= 2:
+        cmd_setup(a[1] if len(a) == 2 else None)
     elif a and a[0] == "loop":
         rest = a[1:]
         given = rest.pop(0) if rest and not rest[0].isdigit() and rest[0] != "--once" else None

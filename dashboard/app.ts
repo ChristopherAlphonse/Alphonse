@@ -21,6 +21,7 @@ import {
 } from "/static/payloads.js";
 import { drawWires } from "/static/wires.js";
 import { initSync } from "/static/sync.js";
+import { initWorktrees } from "/static/worktrees.js";
 import type {
   BoardView,
   Filter,
@@ -918,6 +919,7 @@ async function start(): Promise<void> {
     renderAll();
   }
   initSync();
+  initWorktrees();
   pollLoop();
 }
 

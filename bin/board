@@ -7,6 +7,7 @@ Build (jobs that write code) and Review (read-only code reviews). It runs the bu
   board stop                stop this project's board (run it when a session ends)
 """
 import contextlib, fcntl, hashlib, io, hmac, importlib.machinery, importlib.util, json, os, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+from concurrent.futures import ThreadPoolExecutor
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -322,6 +323,88 @@ def run_sync(srv):
         SYNC_LOCK.release()
 
 
+STALE_DAYS = 14
+WORKTREE_CACHE = [0.0, None]
+
+
+def git_text(args, cwd, timeout=10):
+    try:
+        r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def worktree_entries():
+    """`git worktree list --porcelain` as dicts: path, head, branch (None when detached), locked, prunable."""
+    out = git_text(["worktree", "list", "--porcelain"], ROOT) or ""
+    entries = []
+    for block in out.split("\n\n"):
+        entry = {}
+        for line in block.splitlines():
+            key, _, value = line.partition(" ")
+            entry[key] = value or True
+        if "worktree" in entry:
+            entries.append({"path": entry["worktree"], "head": entry.get("HEAD", ""), "branch": entry.get("branch", "").removeprefix("refs/heads/") or None,
+                            "locked": "locked" in entry, "prunable": "prunable" in entry})
+    return entries
+
+
+def default_base():
+    """The branch other work lands on: origin's default when known, else main or master."""
+    ref = git_text(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], ROOT)
+    for cand in ([ref] if ref else []) + ["main", "master"]:
+        if git_text(["rev-parse", "--verify", "-q", cand], ROOT):
+            return cand
+    return None
+
+
+def inspect_worktree(entry, base, jobs, main_path):
+    """One row: what is in the worktree, how far it is from the base, which job owns it, and whether it needs attention."""
+    path = entry["path"]
+    real = os.path.realpath(path)
+    row = {**entry, "main": real == main_path, "job": jobs.get(real), "dirty": 0, "ahead": 0, "behind": 0, "subject": "", "age_days": None,
+           "merged": False, "flags": []}
+    if entry["prunable"] or not Path(path).is_dir():
+        row["flags"].append("missing")
+        return row
+    log = git_text(["log", "-1", "--format=%ct%x00%s"], path)
+    if log:
+        stamp, _, row["subject"] = log.partition("\0")
+        row["age_days"] = max(0, int((time.time() - int(stamp)) // 86400))
+    status = git_text(["status", "--porcelain"], path)
+    row["dirty"] = len(status.splitlines()) if status else 0
+    if base and not row["main"]:
+        counts = git_text(["rev-list", "--left-right", "--count", f"{base}...HEAD"], path)
+        if counts:
+            row["behind"], row["ahead"] = (int(n) for n in counts.split())
+        row["merged"] = row["ahead"] == 0 and row["dirty"] == 0 and git_text(["rev-parse", "HEAD"], path) != git_text(["rev-parse", base], path)
+    if row["dirty"]:
+        row["flags"].append("dirty")
+    if row["merged"]:
+        row["flags"].append("merged")
+    if not row["main"] and not row["job"] and not Path(real).is_relative_to(ROOT / ".worktrees"):
+        row["flags"].append("not a factory job")
+    if not row["main"] and not row["job"] and row["age_days"] is not None and row["age_days"] >= STALE_DAYS:
+        row["flags"].append(f"idle {row['age_days']}d")
+    return row
+
+
+def worktree_report():
+    """Every worktree of this repository, factory jobs and others. Read-only; cached for a few seconds because the page polls."""
+    if WORKTREE_CACHE[1] is not None and time.monotonic() - WORKTREE_CACHE[0] < 5:
+        return WORKTREE_CACHE[1]
+    entries = worktree_entries()
+    jobs = {os.path.realpath(j["worktree"]): {"id": j["id"], "stage": j["stage"]} for j in ENGINE.all_jobs() if j.get("worktree")}
+    base = default_base()
+    main_path = os.path.realpath(entries[0]["path"]) if entries else ""
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        rows = list(pool.map(lambda e: inspect_worktree(e, base, jobs, main_path), entries))
+    report = {"base": base, "worktrees": rows, "attention": sum(1 for r in rows if r["flags"] and not r["main"])}
+    WORKTREE_CACHE[:] = [time.monotonic(), report]
+    return report
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -461,6 +544,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, "{}")
         if u.path == "/api/sync":
             return self.send(200, json.dumps(sync_status()))
+        if u.path == "/api/worktrees":
+            return self.send(200, json.dumps(worktree_report()))
         if u.path == "/api/boards":
             return self.send(200, json.dumps([{"id": b, "label": spec[0]} for b, spec in BOARD_SPECS.items()]))
         if u.path == "/api/chat":

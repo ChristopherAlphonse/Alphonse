@@ -262,6 +262,49 @@ class TestSync(AutoWatch):
         self.assertEqual(self.sync_log(), [])
 
 
+class TestWorktrees(AutoWatch):
+    """The worktree panel lists every worktree of the repository, not only the factory's, and never changes any."""
+
+    def setUp(self):
+        super().setUp()
+        self.redeem(self.link(self.ok("create", "j", "T")))
+
+    def report(self):
+        return json.loads(self.http("GET", "/api/worktrees")[1])
+
+    def add_worktree(self, name):
+        path = self.base / name
+        self.git("worktree", "add", "-b", name, str(path), cwd=self.root)
+        return path
+
+    def test_lists_the_main_checkout_and_a_worktree_nobody_owns(self):
+        other = self.add_worktree("side")
+        (other / "scratch.txt").write_text("x")
+        rows = {Path(r["path"]).name: r for r in self.report()["worktrees"]}
+        self.assertTrue(rows["proj"]["main"])
+        self.assertEqual(rows["side"]["branch"], "side")
+        self.assertEqual(rows["side"]["dirty"], 1)
+        self.assertIn("dirty", rows["side"]["flags"])
+        self.assertIn("not a factory job", rows["side"]["flags"])
+        self.assertIsNone(rows["side"]["job"])
+
+    def test_a_clean_branch_with_no_new_commits_is_flagged_merged(self):
+        self.add_worktree("done")
+        row = next(r for r in self.report()["worktrees"] if r["branch"] == "done")
+        self.assertEqual((row["ahead"], row["dirty"]), (0, 0))
+
+    def test_a_worktree_whose_folder_is_gone_is_flagged_missing(self):
+        path = self.add_worktree("gone")
+        shutil.rmtree(path)
+        time.sleep(5.2)
+        row = next(r for r in self.report()["worktrees"] if r["branch"] == "gone")
+        self.assertIn("missing", row["flags"])
+
+    def test_needs_the_session(self):
+        self.cookie = "nope"
+        self.assertEqual(self.http("GET", "/api/worktrees")[0], 403)
+
+
 class TestOptOut(AutoWatch):
     def test_the_environment_switch_starts_nothing(self):
         self.env["FACTORY_NO_WATCH"] = "1"

@@ -109,6 +109,7 @@ async function runSync()                {
 export function initSync()       {
   requireElement("sync-btn").onclick = () => {
     const popover = requireElement("sync-pop");
+    requireElement("wt-pop").hidden = true;
     popover.hidden = !popover.hidden;
   };
   void refresh();

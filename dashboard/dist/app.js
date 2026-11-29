@@ -22,6 +22,7 @@ import {
 } from "/static/payloads.js";
 import { drawWires } from "/static/wires.js";
 import { initSync } from "/static/sync.js";
+import { initWorktrees } from "/static/worktrees.js";
              
             
          
@@ -919,6 +920,7 @@ async function start()                {
     renderAll();
   }
   initSync();
+  initWorktrees();
   pollLoop();
 }
 

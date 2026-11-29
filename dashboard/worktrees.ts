@@ -12,6 +12,7 @@ interface WorktreeRow {
   behind: number;
   main: boolean;
   jobLabel: string;
+  removable: boolean;
   flags: string[];
 }
 
@@ -23,6 +24,8 @@ interface WorktreeReport {
 
 const REFRESH_MS = 30_000;
 let report: WorktreeReport | null = null;
+let notice = "";
+let confirming = "";
 
 function text(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
@@ -47,6 +50,7 @@ function parseRow(raw: unknown): WorktreeRow | null {
     behind: count(row.behind),
     main: row.main === true,
     jobLabel: job ? `${text(job.id)} (${text(job.stage)})` : "",
+    removable: row.removable === true,
     flags: Array.isArray(row.flags) ? row.flags.filter((flag): flag is string => typeof flag === "string") : [],
   };
 }
@@ -79,6 +83,18 @@ function renderRow(row: WorktreeRow): HTMLTableRowElement {
   last.append(createElement("span", "", row.subject), createElement("small", "", `${row.head} ${age(row.ageDays)}`.trim()));
   tr.append(last);
   cell(tr, row.flags.join(", "), "wt-flags");
+  const action = createElement("td");
+  if (row.removable) {
+    const confirm = confirming === row.path;
+    action.append(createButton(confirm ? "Confirm remove" : "Remove", "sync-run", () => {
+      if (confirm) void removeWorktree(row.path);
+      else {
+        confirming = row.path;
+        render();
+      }
+    }));
+  }
+  tr.append(action);
   return tr;
 }
 
@@ -96,9 +112,9 @@ function render(): void {
   const refresh = createButton("Refresh", "sync-run", () => void refreshReport());
   const table = createElement("table", "wt-table");
   const header = createElement("tr");
-  for (const label of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags"]) header.append(createElement("th", "", label));
+  for (const label of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""]) header.append(createElement("th", "", label));
   table.append(header, ...report.rows.map(renderRow));
-  popover.replaceChildren(head, refresh, table);
+  popover.replaceChildren(head, refresh, ...(notice ? [createElement("p", "sync-head", notice)] : []), table);
 }
 
 async function refreshReport(): Promise<void> {
@@ -110,6 +126,18 @@ async function refreshReport(): Promise<void> {
     report = null;
   }
   render();
+}
+
+async function removeWorktree(path: string): Promise<void> {
+  confirming = "";
+  try {
+    const response = await request("/api/worktrees/remove", { method: "POST", body: JSON.stringify({ path }) });
+    const body = response.ok ? (await response.json() as Record<string, unknown>) : {};
+    notice = typeof body.output === "string" ? `${body.ok === true ? "Removed" : "Refused"}: ${body.output}` : "The board did not answer.";
+  } catch {
+    notice = "The board did not answer.";
+  }
+  await refreshReport();
 }
 
 export function initWorktrees(): void {

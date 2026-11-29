@@ -63,17 +63,26 @@ Who runs this: the person who uses the factory. You need a terminal, a browser a
 
 **Expected:** the board still answers. Close the second terminal and it ends within 10 seconds.
 
+## UAT-08: Stopping the board by hand
+
+1. Run `/factory` in a project, then open a **new** terminal tab (it loads the `factory-stop` function from your `~/.zshrc`).
+2. Check that the message with the board link also says how to stop it.
+3. In the project folder run `factory-stop`.
+
+**Expected:** it prints `stopped board <pid>` (and `no loop running` if no loop was started), and `pgrep -fl "bin/board watch"` no longer lists that project's board. A board belonging to a different project is still listed. `factory-stop --all` stops every project's board. Do not run `--all` if another project's board matters to you.
+
 ## Sign-off
 
 | Case | Pass / Fail | Notes |
 |---|---|---|
-| UAT-01 | | |
-| UAT-02 | | |
-| UAT-03 | | |
-| UAT-04 | | |
-| UAT-05 | | |
-| UAT-06 | | |
-| UAT-07 | | |
+| UAT-01 | | Not run: needs an interactive `claude`. The setup command ran with no questions and created the agent files |
+| UAT-02 | Pass | Own hook and rule kept, guard hook added, backup file holds the original |
+| UAT-03 | Pass | Via the board's HTTP calls, not the chip. Delete flagged out of date, Update now reinstalled the file, one `sync.log` line |
+| UAT-04 | Pass | Via the board's HTTP calls. Refused with "not valid JSON", file unchanged, next run ok |
+| UAT-05 | Pass | Via the board's HTTP calls. `scratch-side` dirty and not a factory job; the on-screen text "1 changed" not seen |
+| UAT-06 | | Not run |
+| UAT-07 | | Not run |
+| UAT-08 | Pass, except `--all` | Link message names `factory-stop`; it stopped only its own project's board and left the other. `--all` not run: it would kill every board on this machine |
 
 Tester: ______  Date: ______  Approved: yes / no
 

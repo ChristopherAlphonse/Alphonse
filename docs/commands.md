@@ -57,7 +57,8 @@ The board commands `approve`, `commit`, `unblock` and `pipeline apply` are refus
 | --- | --- |
 | `bin/tick <harness> [--dry-run]` | run one headless pass if the policy is installed |
 | `bin/tick loop [harness] [seconds] [--once]` | run a pass whenever a job can run. Default 15 seconds. `--once` checks a single time |
-| `bin/tick install [harness]` | write the policy for the harness. Replaces only files it stamped, deletes stamped stage agents no stage needs, refuses any other file in the way |
+| `bin/tick setup [harness]` | make the project ready and ask nothing: write `config.json` when missing (the harness found above the command, `checks` from `npm test`, `go test` or `pytest` when plain to see), then install the policy when it is missing or stale. Safe to run every time |
+| `bin/tick install [harness]` | write the policy for the harness. Replaces only files it stamped, deletes stamped stage agents no stage needs, refuses any other file in the way. In Claude Code's `.claude/settings.json` it merges instead: it adds its rules and guard hook, keeps everything already there, and keeps the original as `settings.json.factory-backup` |
 | `bin/tick check [harness]` | exit non-zero if the policy is missing or stale, including a stale or orphaned stage agent (Kiro and Claude Code files, OpenCode `agent` entries) |
 | `bin/tick print [harness]` | show what `install` would write |
 | `bin/tick list` | list the policies |

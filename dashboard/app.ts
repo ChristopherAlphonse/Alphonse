@@ -308,8 +308,10 @@ function renderTabs(): void {
     ["needs", "Needs you", needsHumanCount(boardView), ""],
     ["done", boardView.definition.doneLabel, finishedJobCount, "ok"],
   ];
+  // Pipeline is always there; the other two exist only while they have something to show.
+  const shownFilters = filterDefinitions.filter(([id, , count]) => id === "all" || count > 0);
   requireElement("filters").replaceChildren(
-    ...filterDefinitions.map(([id, label, count, className]) => {
+    ...shownFilters.map(([id, label, count, className]) => {
       const filterButton = createButton(label, `tab${boardView.filter === id ? " on" : ""}`, () => {
         activeEditorKey = null;
         boardView.filter = id;
@@ -784,6 +786,10 @@ async function fetchJobs(boardView: BoardView): Promise<void> {
     }
     boardView.payloadSignature = payloadSignature;
     boardView.jobs = parseJobs(parseJson(jobsText, "jobs"));
+    // A filter whose tab just disappeared would leave an empty board with nothing selected.
+    if ((boardView.filter === "needs" && needsHumanCount(boardView) === 0) || (boardView.filter === "done" && !boardView.jobs.some(isFinished))) {
+      boardView.filter = "all";
+    }
     applyStages(boardView, parseStages(parseJson(stagesText, "stages")));
     if (boardView.definition.id === activeBoardId) {
       renderAll();

@@ -25,6 +25,36 @@ const ICONS                                    = {
 };
 let status                    = null;
 let running = false;
+let justUpdated = false;
+
+                                                                      
+
+const LABELS                       = {
+  current: "",
+  outdated: "Update now",
+  failed: "Retry update",
+  running: "Updating…",
+  updated: "Updated",
+};
+
+function modeOf(current            )       {
+  if (running) return "running";
+  if (justUpdated) return "updated";
+  const last = current.log.at(-1);
+  if (last && !last.ok) return "failed";
+  return summary(current).level === "warn" ? "outdated" : "current";
+}
+
+function openPopover()       {
+  requireElement("wt-pop").hidden = true;
+  requireElement("sync-pop").hidden = false;
+}
+
+function togglePopover()       {
+  const popover = requireElement("sync-pop");
+  requireElement("wt-pop").hidden = true;
+  popover.hidden = !popover.hidden;
+}
 
 function parseEntry(raw         )                   {
   if (typeof raw !== "object" || raw === null) return null;
@@ -64,13 +94,18 @@ function render()       {
     button.hidden = true;
     return;
   }
-  const { text, level } = summary(status);
+  const mode = modeOf(status);
+  const visible = LABELS[mode];
+  const spoken = visible || `Up to date with skill ${status.version}`;
+  const iconKey = mode === "outdated" || mode === "running" ? "warn" : mode === "failed" ? "bad" : "ok";
   button.hidden = false;
-  const label = running ? "Updating" : text;
-  button.replaceChildren(createIcon(ICONS[running ? "warn" : level] ?? ICONS.ok));
-  button.className = `sync-${level}${running ? " sync-spin" : ""}`;
-  button.title = label;
-  button.setAttribute("aria-label", label);
+  button.replaceChildren(createIcon(ICONS[iconKey] ?? ICONS.ok), ...(visible ? [createElement("span", "sync-label", visible)] : []));
+  button.className = `sync-${mode}`;
+  button.title = spoken;
+  button.setAttribute("aria-label", spoken);
+  button.setAttribute("aria-live", "polite");
+  (button                     ).disabled = mode === "running";
+  button.onclick = mode === "outdated" || mode === "failed" ? () => void runSync() : togglePopover;
   const reasons = [
     status.policyCurrent ? "" : "the policy files for this project are out of date",
     status.boardStale ? "the board is running older code than the skill on disk" : "",
@@ -112,14 +147,34 @@ async function runSync()                {
   }
   running = false;
   await refresh();
+  const last = status?.log.at(-1);
+  if (last && !last.ok) {
+    openPopover();
+    return;
+  }
+  justUpdated = true;
+  render();
+  window.setTimeout(() => {
+    justUpdated = false;
+    render();
+  }, 3000);
+}
+
+function closePopovers()       {
+  requireElement("sync-pop").hidden = true;
+  requireElement("wt-pop").hidden = true;
 }
 
 export function initSync()       {
-  requireElement("sync-btn").onclick = () => {
-    const popover = requireElement("sync-pop");
-    requireElement("wt-pop").hidden = true;
-    popover.hidden = !popover.hidden;
-  };
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closePopovers();
+  });
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    const inside = ["sync-pop", "wt-pop", "sync-btn", "wt-btn"].some((id) => requireElement(id).contains(target));
+    if (!inside) closePopovers();
+  });
   void refresh();
   window.setInterval(() => void refresh(), REFRESH_MS);
 }

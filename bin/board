@@ -364,9 +364,10 @@ def inspect_worktree(entry, base, jobs, main_path):
     path = entry["path"]
     real = os.path.realpath(path)
     row = {**entry, "main": real == main_path, "job": jobs.get(real), "dirty": 0, "ahead": 0, "behind": 0, "subject": "", "age_days": None,
-           "merged": False, "flags": []}
+           "merged": False, "removable": False, "flags": []}
     if entry["prunable"] or not Path(path).is_dir():
         row["flags"].append("missing")
+        row["removable"] = not row["main"] and not row["job"] and not row["locked"]
         return row
     log = git_text(["log", "-1", "--format=%ct%x00%s"], path)
     if log:
@@ -379,6 +380,7 @@ def inspect_worktree(entry, base, jobs, main_path):
         if counts:
             row["behind"], row["ahead"] = (int(n) for n in counts.split())
         row["merged"] = row["ahead"] == 0 and row["dirty"] == 0 and git_text(["rev-parse", "HEAD"], path) != git_text(["rev-parse", base], path)
+    row["removable"] = row["merged"] and not row["job"] and not row["locked"]  # merged already means clean and nothing ahead
     if row["dirty"]:
         row["flags"].append("dirty")
     if row["merged"]:
@@ -403,6 +405,31 @@ def worktree_report():
     report = {"base": base, "worktrees": rows, "attention": sum(1 for r in rows if r["flags"] and not r["main"])}
     WORKTREE_CACHE[:] = [time.monotonic(), report]
     return report
+
+
+WORKTREE_LOG = "worktrees.log"
+
+
+def remove_worktree(path):
+    """The Remove button. The server decides again, from a fresh look, whether this worktree may go: only one the report marks
+    removable (merged or missing, clean, no job, not locked, not the main checkout). Nothing is forced and the branch stays."""
+    WORKTREE_CACHE[1] = None
+    row = next((r for r in worktree_report()["worktrees"] if os.path.realpath(r["path"]) == os.path.realpath(path)), None)
+    if row is None or not row["removable"]:
+        entry = {"ok": False, "output": "refused: that worktree is not one the board may remove (unknown, main, owned by a job, changed, not merged, or locked)"}
+    else:
+        args = ["worktree", "prune"] if "missing" in row["flags"] else ["worktree", "remove", row["path"]]
+        try:
+            r = subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+            entry = {"ok": r.returncode == 0, "output": (r.stdout + r.stderr).strip() or "removed"}
+        except (OSError, subprocess.SubprocessError) as e:
+            entry = {"ok": False, "output": f"git did not finish: {e}"}
+    entry.update(ts=ENGINE.now(), path=path, branch=row["branch"] if row else None)
+    with open(ENGINE.STATE / WORKTREE_LOG, "a") as f:
+        f.write(json.dumps(entry) + "\n")
+    ENGINE.audit("worktree-remove", "", f"{'ok' if entry['ok'] else 'refused'}: {path}")
+    WORKTREE_CACHE[1] = None
+    return entry
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -585,6 +612,8 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(jid, str):
             return self.send(400, "{}")
         text = lambda k: body.get(k) if isinstance(body.get(k), str) else ""
+        if self.path == "/api/worktrees/remove":
+            return self.send(200, json.dumps(remove_worktree(text("path"))))
         if self.path == "/api/sync/run":
             return self.send(200, json.dumps(run_sync(self.server)))
         if self.path == "/api/ask":

@@ -26,6 +26,8 @@ SKILL = "factory"
 POLICY_DIR = Path(__file__).resolve().parent.parent
 POLICY_FILE = POLICY_DIR / "policy.yaml"
 POLICY_EXTRA = ["policy.build.yaml"]  # more rule files this skill loads
+# One shell policy per harness, in its own format. `opencode.jsonc` itself is a protected config name (NO_WRITE).
+POLICY_FILES = {"claude": "claude.json", "opencode": "opencode.policy.jsonc", "kiro": "kiro.json"}
 # ask beats broad allow rules such as `eslint *`.
 REWRITE_ASK = []
 PROMPT = ("Use the factory skill and run one pass (factory run). Wait for every stage agent you spawn. "
@@ -118,7 +120,37 @@ def read_rule_line(path, out, rule, line, raw):
         die(f"{path.name}: cannot read line {raw!r}")
 
 
-def load_policy(path=POLICY_FILE, strict=True):
+def load_policy(harness, path=None):
+    """The harness's shell rules from policy/, written in that harness's own config format, as plain patterns."""
+    path = Path(path or POLICY_DIR / "policy" / POLICY_FILES[harness])
+    out = {"deny": [], "ask": [], "allow": []}
+    try:
+        data = strip_jsonc(path.read_text())
+        if harness == "claude":
+            for kind in out:
+                for r in data["permissions"][kind]:
+                    m = re.fullmatch(r"Bash\((.+)\)", r)
+                    if not m:
+                        die(f"{path.name}: only Bash(...) rules belong here, got {r!r}")
+                    out[kind].append(m.group(1))
+        elif harness == "opencode":
+            for pattern, effect in data["permission"]["bash"].items():
+                if effect not in out:
+                    die(f"{path.name}: effect must be deny, ask, or allow, got {effect!r}")
+                out[effect].append(pattern)
+        else:
+            for rule in data["permissions"]["rules"]:
+                if rule.get("capability") != "shell" or rule.get("effect") not in out:
+                    die(f"{path.name}: only shell rules with deny, ask, or allow belong here, got {rule!r}")
+                out[rule["effect"]] += rule["match"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        die(f"{path.name}: cannot read the policy ({e!r})")
+    if not all(out.values()) or not all(isinstance(p, str) and p for v in out.values() for p in v):
+        die(f"{path.name}: needs at least one deny, ask, and allow pattern, each a non-empty string")
+    return out
+
+
+def load_yaml_policy(path=POLICY_FILE, strict=True):
     out = {"deny": [], "ask": [], "allow": []}
     rule = None
     for raw in Path(path).read_text().splitlines():
@@ -141,10 +173,7 @@ def uniq(items):
 
 
 def shell_policy(harness):
-    base = load_policy()
-    for extra in POLICY_EXTRA:
-        more = load_policy(POLICY_DIR / extra, strict=False)
-        base = {k: base[k] + more[k] for k in base}
+    base = load_policy(harness)
     base["ask"] = base["ask"] + REWRITE_ASK
     stricter = [f"{name(b)} *" for b in BLOCKED]
     if harness == "kiro":

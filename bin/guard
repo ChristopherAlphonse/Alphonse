@@ -16,7 +16,7 @@ WRITE_TOOLS = {"fs_write", "fs_append", "str_replace", "delete_file",  # Kiro
 PATH_KEYS = ("path", "file_path", "filePath", "notebook_path")
 PATCH_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
 FD_DUP = re.compile(r"\d*>&\d+-?")  # `2>&1` is not a second command
-SPLIT = re.compile(r"&&|\|\||[;|&\n`(){}]|\$\(")
+OPERATOR = re.compile(r"&&|\|\||[;|&\n(){}]")
 REDIRECT = re.compile(r""">>?\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)""")
 
 
@@ -26,7 +26,39 @@ def block(why):
 
 
 def shell_glob(pattern):
-    return re.compile("".join(".*" if c == "*" else re.escape(c) for c in pattern), re.S)
+    """A whole-text match, as the harnesses read it. `*/` stands for one word ending in a slash, so `*/bin/job *`
+    cannot pass `rm -rf ~ x/bin/job x`. No deny rule uses `*/`, so this only ever narrows an allow."""
+    parts = pattern.split("*/")
+    star = lambda s: "".join(".*" if c == "*" else re.escape(c) for c in s)
+    return re.compile(r"\S*/".join(star(p) for p in parts) + r"\Z", re.S)
+
+
+def split_commands(command):
+    """Split on shell operators outside quotes. `$(` and backticks run even inside double quotes, so they split there too."""
+    parts, cur, quote, i = [], "", None, 0
+    while i < len(command):
+        c = command[i]
+        if quote == "'":
+            cur, quote = cur + c, None if c == "'" else quote
+        elif c == "\\":
+            cur, i = cur + command[i:i + 2], i + 2
+            continue
+        elif command.startswith("$(", i) or c == "`":
+            parts, cur, i = parts + [cur], "", i + (2 if c == "$" else 1)
+            continue
+        elif quote == '"':
+            cur, quote = cur + c, None if c == '"' else quote
+        elif c in "'\"":
+            cur, quote = cur + c, c
+        elif m := OPERATOR.match(command, i):
+            parts, cur, i = parts + [cur], "", m.end()
+            continue
+        else:
+            cur += c
+        i += 1
+    if quote:
+        block("a quote that never closes")
+    return [s.strip() for s in parts + [cur] if s.strip()]
 
 
 def path_glob(pattern):
@@ -80,7 +112,7 @@ def check_push(segment):
 
 
 def check_shell(rules, cwd, command):
-    segments = [s.strip() for s in SPLIT.split(FD_DUP.sub("", command)) if s.strip()]
+    segments = split_commands(FD_DUP.sub("", command))
     if not segments:
         block("an empty command")
     for text in [command.strip(), *segments]:

@@ -1,7 +1,9 @@
 import json, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
-from test_tick import SKILL, run
+from test_tick import SKILL, TICK, run
+
+SKILL_DIR = TICK.parent.parent
 
 
 # Each harness names its tools and their path argument differently.
@@ -108,8 +110,58 @@ class Guard:
         self.assertEqual(r.returncode, 2)
         self.assertIn("guard.py", r.stderr)
 
+    def test_install_replaces_an_old_guard_instead_of_refusing(self):
+        self.hook.with_suffix(".json").write_text('{"deny": [], "ask": [], "allow": ["command -v *"], "no_write": []}\n')
+        r = run(self.root, "install", self.harness)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(run(self.root, "check", self.harness).returncode, 0)
+
     def test_tools_that_are_not_writes_or_shell_pass(self):
         self.assertEqual(self.call("fs_read", path="/etc/hosts"), 0)
+
+    def rules(self):
+        return json.loads(Path(f"{self.hook}.json").read_text())
+
+    def test_every_allow_rule_it_lists_really_passes(self):
+        """A rule a deny or ask cancels must not be listed, or nobody can predict what runs."""
+        for pattern in self.rules()["allow"]:
+            with self.subTest(pattern):
+                self.assertEqual(self.sh(pattern.replace("*", "x")), 0)
+
+    def test_every_command_the_skill_tells_an_agent_to_run_passes(self):
+        skill_md = (SKILL_DIR / "SKILL.md").read_text()
+        job, tick = SKILL_DIR / "bin" / "job", SKILL_DIR / "bin" / "tick"
+        documented = {"JOB board": f"{job} board", "TICK setup": f"{tick} setup", 'pgrep -fl "tick loop"': 'pgrep -fl "tick loop"',
+                      "nohup TICK loop <harness> > .planning/factory/loop.log 2>&1 &":
+                          f"nohup {tick} loop {self.harness} > .planning/factory/loop.log 2>&1 &"}
+        if self.harness == "kiro":  # Kiro denies `nohup` by glob, so its loop starts from a terminal
+            documented.popitem()
+        for text, command in documented.items():
+            with self.subTest(command):
+                self.assertIn(text, skill_md)
+                self.assertEqual(self.sh(command), 0)
+
+    def test_a_rule_matches_the_whole_command_not_just_its_start(self):
+        for c in ("env rm -rf somewhere", "lsof -i", "idle", "pwdx"):
+            with self.subTest(c):
+                self.assertEqual(self.sh(c), 2)
+
+    def test_a_skill_path_rule_names_one_word_not_any_text(self):
+        self.assertEqual(self.sh("rm -rf somewhere x/factory/bin/job x"), 2)
+        self.assertEqual(self.sh("nohup rm -rf somewhere /factory/bin/tick loop x"), 2)
+
+    def test_quoted_operators_are_text_and_substitution_in_double_quotes_still_runs(self):
+        for c in ('grep -n "a|b" f', "grep -e 'x;y' f", r"grep -e a\|b f", "echo '$(git merge x)'"):
+            with self.subTest(c):
+                self.assertEqual(self.sh(c), 0)
+        for c in ('echo "$(git merge x)"', 'echo "`git merge x`"', "echo 'unclosed"):
+            with self.subTest(c):
+                self.assertEqual(self.sh(c), 2)
+
+    def test_no_deny_or_ask_rule_uses_a_word_glob(self):
+        """bin/guard reads `*/` as one word, which narrows an allow. On a deny it would loosen it."""
+        rules = self.rules()
+        self.assertFalse([r for r in rules["deny"] + rules["ask"] if "*/" in r])
 
 
 class KiroGuard(Guard, unittest.TestCase):
@@ -120,7 +172,7 @@ class ClaudeGuard(Guard, unittest.TestCase):
     harness = "claude"
 
     def test_install_registers_the_hook_for_every_tool_that_can_write_or_run(self):
-        settings = json.loads((self.root / ".claude" / "settings.json").read_text())
+        settings = json.loads((self.root / ".claude" / "settings.local.json").read_text())
         entry = settings["hooks"]["PreToolUse"][0]
         self.assertEqual(set(entry["matcher"].split("|")), {"Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"})
         self.assertIn(f"{SKILL}-guard.py", entry["hooks"][0]["command"])

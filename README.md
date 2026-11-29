@@ -40,7 +40,7 @@ stateDiagram-v2
    { "harness": "claude", "checks": "npm test" }
    ```
 
-3. Install the harness policy: `bin/tick setup` (it also writes the config above when it is missing, and merges into an existing `.claude/settings.json`). The factory skill runs it for you on first use.
+3. Install the harness policy: `bin/tick setup` (it also writes the config above when it is missing, and merges into `.claude/settings.local.json`, which is not committed). The factory skill runs it for you on first use.
 4. Start a job in Claude Code: `/factory <feature idea>`.
 5. Open the board: `bin/job board`, then the address it prints.
 6. Click **Approve spec** when the spec is right. At ship, click **Commit locally** only if an agent hasn't already committed the branch.

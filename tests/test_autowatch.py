@@ -126,23 +126,46 @@ class TestBoardEnds(AutoWatch):
         self.assertIn(f"stopped board {pid}", r.stdout)
         self.assertTrue(self.wait_gone(pid))
 
-    def test_the_shell_function_stops_this_projects_board(self):
+    def linked_env(self):
+        """Run `tick alias` into a throwaway HOME, and put its ~/.local/bin first on PATH, as a user's shell would."""
         home = self.base / "home"
-        env = {**self.env, "HOME": str(home), "SHELL": "/bin/zsh"}
-        tick = Path(JOB).parent / "tick"
-        r = subprocess.run([sys.executable, "-I", str(tick), "alias"], env=env, cwd=str(self.root), capture_output=True, text=True)
+        env = {**self.env, "HOME": str(home), "PATH": f"{home}/.local/bin{os.pathsep}{os.environ['PATH']}"}
+        r = subprocess.run([sys.executable, "-I", str(Path(JOB).parent / "tick"), "alias"], env=env, cwd=str(self.root),
+                           capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+        return env
+
+    def test_the_board_link_names_the_stop_command_that_really_runs(self):
+        bare = subprocess.run([sys.executable, "-I", str(JOB), "board"], cwd=str(self.root),
+                              env={**self.env, "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
+        self.assertIn(f"stop it: {Path(JOB).resolve().parent / 'factory-stop'}", bare.stderr)
+        linked = subprocess.run([sys.executable, "-I", str(JOB), "board"], cwd=str(self.root), env=self.linked_env(),
+                                capture_output=True, text=True)
+        self.assertIn("stop it: factory-stop\n", linked.stderr)
+
+    def test_board_runs_setup_so_nothing_is_done_by_hand(self):
+        home = self.base / "home"
+        cfg = self.root / ".planning" / "factory" / "config.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text(json.dumps({"harness": "claude"}))
+        r = subprocess.run([sys.executable, "-I", str(JOB), "board"], cwd=str(self.root),
+                           env={**self.env, "HOME": str(home), "SHELL": "/bin/zsh"}, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.access(home / ".local" / "bin" / "factory-stop", os.X_OK), r.stderr)
+        self.assertIn(".local/bin", (home / ".zshenv").read_text())
+        self.assertTrue((self.root / ".claude" / "settings.local.json").exists())
+
+    def test_factory_stop_stops_this_projects_board(self):
+        env = self.linked_env()
         self.ok("create", "j", "T")
         pid = self.watch_info()["pid"]
-        stop = subprocess.run(["zsh", "-c", f'source "$HOME/.zshrc"; cd {self.root}; factory-stop'], env=env, capture_output=True, text=True)
+        stop = subprocess.run(["factory-stop"], cwd=str(self.root), env=env, capture_output=True, text=True)
         self.assertEqual(stop.returncode, 0, stop.stderr)
         self.assertIn(f"stopped board {pid}", stop.stdout)
         self.assertTrue(self.wait_gone(pid))
 
-    def test_the_shell_function_leaves_another_projects_board_alone(self):
-        home = self.base / "home"
-        env = {**self.env, "HOME": str(home), "SHELL": "/bin/zsh"}
-        subprocess.run([sys.executable, "-I", str(Path(JOB).parent / "tick"), "alias"], env=env, cwd=str(self.root), capture_output=True, text=True)
+    def test_factory_stop_leaves_another_projects_board_alone(self):
+        env = self.linked_env()
         other = self.base / "proj2"
         other.mkdir()
         self.git("init", "-b", "main", cwd=other)
@@ -159,7 +182,7 @@ class TestBoardEnds(AutoWatch):
         self.ok("create", "j", "T")
         mine = self.watch_info()["pid"]
         self.assertNotEqual(mine, other_pid)
-        subprocess.run(["zsh", "-c", f'source "$HOME/.zshrc"; cd {self.root}; factory-stop'], env=env, capture_output=True, text=True)
+        subprocess.run(["factory-stop"], cwd=str(self.root), env=env, capture_output=True, text=True)
         self.assertTrue(self.wait_gone(mine))
         self.assertTrue(self.alive(other_pid), "factory-stop must not touch another project's board")
 
@@ -304,12 +327,12 @@ class TestSync(AutoWatch):
 
     def test_a_failed_run_is_logged_with_the_reason(self):
         (self.root / ".claude").mkdir()
-        (self.root / ".claude" / "settings.json").write_text("{ not json")
+        (self.root / ".claude" / "settings.local.json").write_text("{ not json")
         entry = json.loads(self.http("POST", "/api/sync/run", body={})[1])
         self.assertFalse(entry["ok"])
         self.assertIn("not valid JSON", entry["output"])
         self.assertEqual([e["ok"] for e in self.sync_log()], [False])
-        self.assertEqual((self.root / ".claude" / "settings.json").read_text(), "{ not json")
+        self.assertEqual((self.root / ".claude" / "settings.local.json").read_text(), "{ not json")
         self.assertFalse(json.loads(self.http("GET", "/api/sync")[1])["last"]["ok"])
 
     def test_the_button_needs_the_session(self):

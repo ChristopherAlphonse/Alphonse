@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""factory-stop [--all]: stop this project's factory board and loop, or every project's with --all.
+
+`tick setup` links this file into ~/.local/bin. It works from any folder inside a project.
+"""
+import os, subprocess, sys
+from pathlib import Path
+
+BIN = Path(__file__).resolve().parent
+
+if sys.argv[1:] == ["--all"]:
+    for name in ("board watch", "tick loop"):
+        subprocess.run(["pkill", "-f", f"factory/bin/{name}"])
+    print("factory: stopped every board and loop")
+elif sys.argv[1:]:
+    sys.exit(__doc__.splitlines()[0])
+else:
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    env = {**os.environ, "FACTORY_ROOT": top or os.getcwd()}
+    codes = [subprocess.run([sys.executable, "-I", str(BIN / n), "stop"], env=env).returncode for n in ("board", "tick")]
+    sys.exit(max(codes))

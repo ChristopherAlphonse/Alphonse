@@ -855,7 +855,8 @@ def cmd_ensure():
                 print(info["url"])
                 return
             cmd_stop(quiet=True)
-            print("board replaced: its code changed since it started", file=sys.stderr)
+            print(f"board replaced: its code changed since it started. The old link ({info['url']}) no longer works.",
+                  file=sys.stderr)
         started = start_board()
         if not started:
             sys.exit("refused: the board could not start")

@@ -12,14 +12,14 @@ rules:
       - git push * -f *
       - git push*--delete*
       - git push*--mirror*
-      - git push * :*
+      # A `:ref` delete has no rule here: Claude Code reads a trailing `:*` as its old prefix syntax, so the rule would
+      # match nothing there. bin/guard reads every push word by word and blocks `:ref` in every harness.
       - git push * +*
       - git -C * push*--force*
       - git -C * push * -f
       - git -C * push * -f *
       - git -C * push*--delete*
       - git -C * push*--mirror*
-      - git -C * push * :*
       - git -C * push * +*
       - *git commit*--amend*
       - git reset --hard*
@@ -35,7 +35,7 @@ rules:
       - *core.hooksPath*
       - *SKIP=*
       - *PRE_COMMIT_ALLOW_NO_CONFIG*
-  # Backstop: ask beats allow, so the `git -C *` allow patterns cannot pass the git verbs still on ask.
+  # Git verbs that change a repository wait for a human. The `git -C *` forms back up the factory's own `git -C` deny.
   - capability: shell
     effect: ask
     match:
@@ -161,7 +161,6 @@ rules:
       - git diff
       - git diff *
       - git fetch*
-      - git -C * fetch*
       - git log
       - git log *
       - git ls-files *
@@ -172,21 +171,6 @@ rules:
       - git status
       - git status *
       - git tag *
-      - git -C * branch
-      - git -C * branch *
-      - git -C * describe *
-      - git -C * diff
-      - git -C * diff *
-      - git -C * log
-      - git -C * log *
-      - git -C * ls-files *
-      - git -C * ls-remote *
-      - git -C * remote -v *
-      - git -C * rev-parse *
-      - git -C * show *
-      - git -C * status
-      - git -C * status *
-      - git -C * tag *
       - npm list *
       - pip list *
       - pip show *

@@ -67,7 +67,7 @@ class TickTests(unittest.TestCase):
 
     def test_partial_policy_names_only_the_gap(self):
         run(self.root, "install", "claude")
-        path = self.root / ".claude" / "settings.json"
+        path = self.root / ".claude" / "settings.local.json"
         cfg = json.loads(path.read_text())
         cfg["permissions"]["deny"].remove("Bash(gh *)")
         path.write_text(json.dumps(cfg))
@@ -77,7 +77,7 @@ class TickTests(unittest.TestCase):
 
     def test_allow_rules_do_not_count_as_deny(self):
         (self.root / ".claude").mkdir()
-        (self.root / ".claude" / "settings.json").write_text(json.dumps(
+        (self.root / ".claude" / "settings.local.json").write_text(json.dumps(
             {"permissions": {"allow": [f"Bash({c} *)" for c in BLOCKED]}}))
         self.assertEqual(run(self.root, "check", "claude").returncode, 2)
 
@@ -93,12 +93,12 @@ class TickTests(unittest.TestCase):
 
     def test_install_merges_into_a_settings_file_and_keeps_what_was_there(self):
         (self.root / ".claude").mkdir()
-        mine = self.root / ".claude" / "settings.json"
+        mine = self.root / ".claude" / "settings.local.json"
         mine.write_text('{"model": "keep-me"}')
         r = run(self.root, "install", "claude")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(mine.read_text())["model"], "keep-me")
-        self.assertEqual((mine.parent / "settings.json.factory-backup").read_text(), '{"model": "keep-me"}')
+        self.assertEqual((mine.parent / "settings.local.json.factory-backup").read_text(), '{"model": "keep-me"}')
 
     def test_install_never_overwrites_a_file_it_did_not_write(self):
         (self.root / ".claude" / "hooks").mkdir(parents=True)
@@ -121,7 +121,7 @@ class TickTests(unittest.TestCase):
 
     def test_claude_install_wires_the_status_line_to_the_installed_copy(self):
         run(self.root, "install", "claude")
-        line = json.loads((self.root / ".claude" / "settings.json").read_text())["statusLine"]
+        line = json.loads((self.root / ".claude" / "settings.local.json").read_text())["statusLine"]
         copy = self.root / ".claude" / "hooks" / "factory-status.py"
         self.assertEqual(line["type"], "command")
         self.assertIn(str(copy), line["command"])
@@ -131,7 +131,7 @@ class TickTests(unittest.TestCase):
     def test_check_does_not_gate_a_pass_on_the_status_line(self):
         run(self.root, "install", "claude")
         (self.root / ".claude" / "hooks" / "factory-status.py").unlink()
-        settings = self.root / ".claude" / "settings.json"
+        settings = self.root / ".claude" / "settings.local.json"
         cfg = json.loads(settings.read_text())
         del cfg["statusLine"]
         settings.write_text(json.dumps(cfg, indent=2) + "\n")
@@ -177,7 +177,7 @@ class TickTests(unittest.TestCase):
                        "gh", "glab", "curl", "sh -c"]:
             self.assertIn(needed, BLOCKED)
         run(self.root, "install", "claude")
-        perms = json.loads((self.root / ".claude" / "settings.json").read_text())["permissions"]
+        perms = json.loads((self.root / ".claude" / "settings.local.json").read_text())["permissions"]
         self.assertIn("Bash(git * merge *)", perms["deny"])
         self.assertIn("Bash(git * merge)", perms["deny"])
         self.assertIn("Bash(git commit*)", perms["allow"])
@@ -359,7 +359,7 @@ def tick_module():
 def enforced(root, harness):
     out = {"deny": set(), "ask": set(), "allow": set()}
     if harness == "claude":
-        perms = json.loads((root / ".claude" / "settings.json").read_text())["permissions"]
+        perms = json.loads((root / ".claude" / "settings.local.json").read_text())["permissions"]
         for kind in out:
             out[kind] = {r[5:-1] for r in perms[kind] if r.startswith("Bash(")}
     elif harness == "opencode":
@@ -409,7 +409,8 @@ class BaselinePolicyTests(unittest.TestCase):
                 got = enforced(root, h)
                 for effect in ("deny", "ask"):
                     self.assertFalse(set(self.base[effect]) - got[effect], effect)
-                self.assertFalse(set(self.base["allow"]) - got["allow"])
+                # Kiro denies every `command` call by glob, so listing `command -v *` there would promise a dead rule.
+                self.assertEqual(set(self.base["allow"]) - got["allow"], {"command -v *"} if h == "kiro" else set())
                 self.assertFalse(set(self.base["allow"]) & (got["deny"] | got["ask"]))
                 self.assertIn(f"*/{SKILL}/bin/job *", got["allow"])
 
@@ -491,7 +492,7 @@ class BaselinePolicyTests(unittest.TestCase):
 
     def test_a_missing_ask_rule_is_a_gap_and_a_deny_in_its_place_is_not(self):
         run(self.root, "install", "claude")
-        path = self.root / ".claude" / "settings.json"
+        path = self.root / ".claude" / "settings.local.json"
         cfg = json.loads(path.read_text())
         cfg["permissions"]["ask"].remove("Bash(git merge*)")
         path.write_text(json.dumps(cfg))
@@ -504,7 +505,7 @@ class BaselinePolicyTests(unittest.TestCase):
 
     def test_a_missing_baseline_deny_is_a_gap_in_every_harness(self):
         edits = {
-            "claude": (".claude/settings.json", lambda c: c["permissions"]["deny"].remove("Bash(aws s3 rm*)")),
+            "claude": (".claude/settings.local.json", lambda c: c["permissions"]["deny"].remove("Bash(aws s3 rm*)")),
             "opencode": ("opencode.jsonc", lambda c: c["permissions"].remove(
                 {"action": "shell", "resource": "aws s3 rm*", "effect": "deny"})),
             "kiro": (f".kiro/agents/{SKILL}.json", lambda c: [r["match"].remove("aws s3 rm*")
@@ -553,7 +554,7 @@ class BaselinePolicyTests(unittest.TestCase):
 
     def test_builders_may_write_code_but_never_policy_state_or_git_internals(self):
         run(self.root, "install", "claude")
-        perms = json.loads((self.root / ".claude" / "settings.json").read_text())["permissions"]
+        perms = json.loads((self.root / ".claude" / "settings.local.json").read_text())["permissions"]
         self.assertIn("Edit", perms["allow"])
         for guarded in ("**/.git/**", "**/.claude/**", "**/.planning/**/job.json", "**/.planning/**/audit.log"):
             self.assertIn(f"Edit({guarded})", perms["deny"])
@@ -835,7 +836,7 @@ class StageAgentTests(unittest.TestCase):
     def test_agents_cannot_write_config_json(self):
         glob = "**/.planning/**/config.json"
         denied = {
-            "claude": lambda root: f"Edit({glob})" in json.loads((root / ".claude" / "settings.json").read_text())["permissions"]["deny"],
+            "claude": lambda root: f"Edit({glob})" in json.loads((root / ".claude" / "settings.local.json").read_text())["permissions"]["deny"],
             "opencode": lambda root: {"action": "edit", "resource": glob, "effect": "deny"} in json.loads((root / "opencode.jsonc").read_text())["permissions"],
             "kiro": lambda root: all(glob in r["match"] for f in (root / ".kiro" / "agents").glob("*.json")
                                      for r in json.loads(f.read_text())["permissions"]["rules"]
@@ -1042,7 +1043,7 @@ class SetupTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(dir=SCRATCH)
         self.root = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
-        self.settings = self.root / ".claude" / "settings.json"
+        self.settings = self.root / ".claude" / "settings.local.json"
         self.mine = {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "route-hook"}]}],
                                "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "mine.sh"}]}]},
                      "permissions": {"allow": ["Bash(ls)"], "deny": ["Read(.env)"]}}
@@ -1069,7 +1070,7 @@ class SetupTests(unittest.TestCase):
         self.assertIn("Bash(ls)", merged["permissions"]["allow"])
         self.assertIn("Read(.env)", merged["permissions"]["deny"])
         self.assertEqual(run(self.root, "check", "claude").returncode, 0)
-        self.assertEqual((self.settings.parent / "settings.json.factory-backup").read_text(), before)
+        self.assertEqual((self.settings.parent / "settings.local.json.factory-backup").read_text(), before)
 
     def test_setup_twice_changes_nothing(self):
         self.write_mine()
@@ -1099,8 +1100,31 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.settings.read_text(), "{ not json")
 
 
+    def test_setup_takes_an_earlier_merge_back_out_of_the_shared_settings_file(self):
+        self.write_mine()
+        original = self.settings.read_text()
+        run(self.root, "setup", "claude")
+        shared = self.root / ".claude" / "settings.json"
+        shared.write_text(self.settings.read_text())  # what an earlier version left in the shared file
+        self.settings.unlink()
+        (self.settings.parent / "settings.local.json.factory-backup").unlink()
+        (shared.parent / "settings.json.factory-backup").write_text(original)
+        r = run(self.root, "setup", "claude")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(shared.read_text(), original)
+        self.assertFalse((shared.parent / "settings.json.factory-backup").exists())
+        self.assertEqual(run(self.root, "check", "claude").returncode, 0)
+
+    def test_generated_files_stay_out_of_git_status(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        run(self.root, "setup", "claude")
+        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=self.root,
+                                capture_output=True, text=True).stdout
+        self.assertNotIn(".claude", status)
+
+
 class AliasTests(unittest.TestCase):
-    """`tick setup` adds `factory-stop` to the user's shell startup file, inside a marked block, and never anything else."""
+    """`tick setup` links `factory-stop` into ~/.local/bin and puts that folder on PATH in ~/.zshenv, once."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir=SCRATCH)
@@ -1109,62 +1133,51 @@ class AliasTests(unittest.TestCase):
         self.root, self.home = base / "proj", base / "home"
         self.root.mkdir()
         self.home.mkdir()
-        self.rc = self.home / ".zshrc"
+        self.link = self.home / ".local" / "bin" / "factory-stop"
         self.env = {"HOME": str(self.home), "SHELL": "/bin/zsh"}
 
     def setup_it(self, **extra):
         return run(self.root, "setup", "claude", extra_env={**self.env, **extra})
 
-    def test_setup_adds_the_function_and_keeps_the_rest_of_the_file(self):
-        self.rc.write_text("export KEEP=1\n")
+    def test_setup_links_the_real_script_and_puts_it_on_path(self):
+        zshenv = self.home / ".zshenv"
+        zshenv.write_text("export EDITOR=vim")
         r = self.setup_it()
         self.assertEqual(r.returncode, 0, r.stderr)
-        text = self.rc.read_text()
-        self.assertTrue(text.startswith("export KEEP=1\n"))
-        self.assertIn("factory-stop()", text)
-        self.assertIn("# >>> factory >>>", text)
-        self.assertEqual((self.home / ".zshrc.factory-backup").read_text(), "export KEEP=1\n")
-        self.assertIn("factory-stop", r.stdout)
+        self.assertEqual(self.link.resolve(), (Path(TICK).parent / "factory-stop").resolve())
+        self.assertTrue(os.access(self.link, os.X_OK), "bin/factory-stop must be executable")
+        self.assertIn("alias: linked", r.stdout)
+        self.assertFalse((self.home / ".zshrc").exists())
+        lines = zshenv.read_text().splitlines()
+        self.assertEqual(lines[0], "export EDITOR=vim")
+        self.assertTrue(lines[1].startswith('export PATH="$HOME/.local/bin'), lines)
 
     def test_a_second_setup_changes_nothing(self):
         self.setup_it()
-        first = self.rc.read_text()
+        before = (self.home / ".zshenv").read_text()
         r = self.setup_it()
-        self.assertEqual(self.rc.read_text(), first)
         self.assertNotIn("alias:", r.stdout)
+        self.assertEqual((self.home / ".zshenv").read_text(), before)
 
-    def test_only_the_marked_block_is_rewritten(self):
-        self.setup_it()
-        text = self.rc.read_text()
-        self.rc.write_text("export BEFORE=1\n" + text.replace("pkill", "echo-edited-pkill") + "export AFTER=1\n")
-        self.setup_it()
-        fixed = self.rc.read_text()
-        self.assertNotIn("echo-edited-pkill", fixed)
-        self.assertTrue(fixed.startswith("export BEFORE=1\n"))
-        self.assertTrue(fixed.endswith("export AFTER=1\n"))
-        self.assertEqual(fixed.count("# >>> factory >>>"), 1)
+    def test_no_shell_file_for_other_shells(self):
+        self.setup_it(SHELL="/bin/bash")
+        self.assertFalse((self.home / ".zshenv").exists())
+
+    def test_a_file_that_is_not_the_factorys_is_left_alone(self):
+        self.link.parent.mkdir(parents=True)
+        self.link.write_text("mine\n")
+        r = self.setup_it()
+        self.assertEqual(self.link.read_text(), "mine\n")
+        self.assertIn("skipped", r.stdout)
 
     def test_it_can_be_switched_off(self):
         self.setup_it(FACTORY_NO_SHELL_ALIAS="1")
-        self.assertFalse(self.rc.exists())
+        self.assertFalse(self.link.exists())
+        self.assertFalse((self.home / ".zshenv").exists())
         cfg = self.root / ".planning" / "factory" / "config.json"
         cfg.write_text(json.dumps({"harness": "claude", "shell_alias": False}))
         self.setup_it()
-        self.assertFalse(self.rc.exists())
-
-    def test_an_unsupported_shell_is_skipped_with_a_note(self):
-        r = self.setup_it(SHELL="/usr/bin/fish")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertFalse(self.rc.exists())
-        self.assertIn("skipped", r.stdout)
-
-    def test_the_function_is_valid_zsh_and_bash(self):
-        self.setup_it()
-        for shell in ("zsh", "bash"):
-            if shutil.which(shell):
-                with self.subTest(shell):
-                    r = subprocess.run([shell, "-n", str(self.rc)], capture_output=True, text=True)
-                    self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(self.link.exists())
 
     def test_stop_says_so_when_no_loop_runs(self):
         r = run(self.root, "stop", extra_env=self.env, config=False)

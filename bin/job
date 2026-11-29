@@ -1489,6 +1489,13 @@ def cmd_prune():
                 archive_job(job)
     for repo in {repo_of(j) for j in all_jobs()}:
         git(["worktree", "prune"], repo)
+    owners = {os.path.realpath(j["worktree"]): j for j in all_jobs() if j.get("worktree")}
+    for wt in sorted(p for p in (ROOT / ".worktrees").glob("*") if p.is_dir()):
+        job = owners.get(os.path.realpath(wt))
+        if not job:
+            print(f"kept {wt}: no job owns it. Remove it yourself with `git worktree remove {wt}`", file=sys.stderr)
+        elif job["stage"] not in TERMINAL:
+            print(f"kept {wt}: job {job['id']} is still at {job['stage']}", file=sys.stderr)
 
 
 def proc_start(pid):
@@ -1823,18 +1830,41 @@ def ensure_watcher():
     return r.stdout.strip() or None
 
 
+def stop_hint():
+    """The stop command as it works on this machine: the short name only when PATH really finds this skill's script."""
+    script = BOARD_SCRIPT.parent / "factory-stop"
+    found = shutil.which("factory-stop")
+    return "factory-stop" if found and Path(found).resolve() == script.resolve() else str(script)
+
+
 def announce_board():
     url = ensure_watcher()
     if url:
         print(f"board: {url}", file=sys.stderr)
-        print(f"stop it: factory-stop (or {BOARD_SCRIPT} stop)", file=sys.stderr)
+        print(f"stop it: {stop_hint()}", file=sys.stderr)
+
+
+def run_setup():
+    """`tick setup` on the first command /factory runs, so nobody installs, links or chmods by hand. Every guard version
+    allows `job`, so this also replaces a guard too old to allow `tick setup` itself. A failure never hides the board."""
+    if os.environ.get("FACTORY_NO_SETUP") == "1":
+        return
+    try:
+        r = subprocess.run([sys.executable, "-I", str(SELF.parent / "tick"), "setup"], cwd=str(ROOT), capture_output=True,
+                           text=True, timeout=60, env={**os.environ, "FACTORY_ROOT": str(ROOT)})
+    except (OSError, subprocess.SubprocessError) as e:
+        return print(f"setup: could not run ({type(e).__name__})", file=sys.stderr)
+    out = (r.stdout + r.stderr).strip()
+    if out:
+        print(out, file=sys.stderr)
 
 
 def cmd_board():
+    run_setup()
     url = ensure_watcher()
     need(url, "auto_watch is off, or the board could not start. Run `job watch` yourself")
     print(url)
-    print(f"stop it: factory-stop (or {BOARD_SCRIPT} stop)", file=sys.stderr)
+    print(f"stop it: {stop_hint()}", file=sys.stderr)
 
 
 def cmd_watch(port):

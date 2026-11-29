@@ -74,6 +74,8 @@ COMMANDS = {
     "kiro": lambda p: ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "factory", p],
 }
 CONFIG = ROOT / ".planning" / SKILL / "config.json"
+CLAUDE_SETTINGS = ".claude/settings.local.json"  # Claude Code reads it like settings.json, and it is not committed
+SETUP_HOOK_MARK = 'FACTORY_ROOT="$CLAUDE_PROJECT_DIR" python3 '
 
 
 def die(msg, code=2):
@@ -149,8 +151,20 @@ def shell_policy(harness):
         stricter += [f"{w} *" for w in KIRO_WRAPPERS]
         stricter += KIRO_GIT_ANYWHERE
     deny, ask = uniq(base["deny"] + stricter), uniq(base["ask"])
-    allow = [a for a in base["allow"] + [f"*/{SKILL}/bin/job *"] + project_allow() if a not in deny + ask]
+    allow = [a for a in base["allow"] + SKILL_COMMANDS + project_allow() if not shadowed(a, deny + ask)]
     return {"deny": deny, "ask": ask, "allow": uniq(allow)}
+
+
+# What SKILL.md tells an agent to run. tests/test_guard.py checks every harness's guard passes each documented form.
+SKILL_COMMANDS = [f"*/{SKILL}/bin/job *", f"*/{SKILL}/bin/tick setup", f"*/{SKILL}/bin/tick setup *",
+                  "pgrep -fl *", f"nohup */{SKILL}/bin/tick loop *"]
+
+
+def shadowed(allow, rules):
+    """True when a deny or ask rule already catches what `allow` names, so listing it would promise a command that
+    never runs. Checked on a sample of the pattern, with `*` as one word."""
+    sample = allow.replace("*", "x")
+    return any(re.fullmatch("".join(".*" if c == "*" else re.escape(c) for c in r), sample, re.S) for r in rules)
 
 
 def project_allow():
@@ -208,7 +222,7 @@ def claude_gaps(pol):
     gaps = [p for p in pol["deny"] if f"Bash({p})" not in deny]
     gaps += [p for p in pol["ask"] if f"Bash({p})" not in deny | ask]
     gaps += [f"write {g}" for g in NO_WRITE if f"Edit({g})" not in deny]
-    hooks_now = read_json(ROOT / ".claude" / "settings.json").get("hooks")
+    hooks_now = read_json(ROOT / CLAUDE_SETTINGS).get("hooks")
     return gaps + guard_gaps("claude", hooks_now) + stage_gaps("claude")
 
 
@@ -291,8 +305,9 @@ export const FactoryGuard = async ({ directory }) => ({
 """
 
 
-def guard_rules(write_only):
-    return json.dumps({**shell_policy("kiro"), "no_write": NO_WRITE, "write_only": write_only or []}, indent=2) + "\n"
+def guard_rules(harness, write_only):
+    """The harness's own rules, so the hook and the harness's settings agree on every command."""
+    return json.dumps({**shell_policy(harness), "no_write": NO_WRITE, "write_only": write_only or []}, indent=2) + "\n"
 
 
 def guard_command(harness, rules_rel):
@@ -304,12 +319,11 @@ def guard_files(harness):
     """The tool-call hook that enforces the whole policy even where the harness's own modes skip an ask.
 
     Returns ({relative path: text}, hook config for the harness, or None when the harness loads files itself).
-    The rules use the strictest (Kiro) shell list.
     """
     base = f"{GUARD_DIR[harness]}/{SKILL}-guard"
     py, js = str(ROOT / f"{base}.py"), str(ROOT / f"{base}.json")
     files = {f"{base}.py": (Path(__file__).resolve().parent / "guard").read_text(),
-             f"{base}.json": guard_rules(WRITE_ONLY)}
+             f"{base}.json": guard_rules(harness, WRITE_ONLY)}
     command = guard_command(harness, f"{base}.json")
     if harness == "kiro":
         return files, {"preToolUse": [{"matcher": "*", "command": command}]}
@@ -343,9 +357,13 @@ def policy_files(harness):
         files, hooks = guard_files("claude")
         status_rel = f".claude/hooks/{SKILL}-status.py"
         status = {"type": "command", "command": f"python3 {shlex.quote(str(ROOT / status_rel))} --claude"}
+        # Hooks skip the guard, so a guard older than the skill cannot block its own refresh.
+        setup = {"type": "command",
+                 "command": f"{SETUP_HOOK_MARK}{shlex.quote(str(Path(__file__).resolve()))} setup claude > /dev/null"}
+        hooks = {**hooks, "SessionStart": [{"hooks": [setup]}]}
         settings = {"permissions": perms, "hooks": hooks, "statusLine": status}
         files[status_rel] = (Path(__file__).resolve().parent / "status").read_text()
-        return {".claude/settings.json": json.dumps(settings, indent=2) + "\n", **files, **claude_stage_files()}
+        return {CLAUDE_SETTINGS: json.dumps(settings, indent=2) + "\n", **files, **claude_stage_files()}
     if harness == "opencode":
         cfg = {"permissions": opencode_rules(), "agent": opencode_stage_agents()}
         return {"opencode.jsonc": json.dumps(cfg, indent=2) + "\n", **guard_files("opencode")[0]}
@@ -461,7 +479,7 @@ def stage_prompt(sid, skill, brief, area, preloaded=True):
 
 def kiro_stage_files():
     """One narrowed agent per stage, plus one guard rules file per write area."""
-    files = {f"{GUARD_DIR['kiro']}/{SKILL}-guard-{a}.json": guard_rules(g) for a, g in WRITE_AREAS.items()}
+    files = {f"{GUARD_DIR['kiro']}/{SKILL}-guard-{a}.json": guard_rules("kiro", g) for a, g in WRITE_AREAS.items()}
     mark = stamp()
     for sid, skill, brief in pipeline_stages():
         area = area_of(sid)
@@ -578,7 +596,7 @@ def log(harness, detail):
 
 
 def is_factory_command(text):
-    return isinstance(text, str) and (f"{SKILL}-guard.py" in text or f"{SKILL}-status.py" in text)
+    return isinstance(text, str) and any(m in text for m in (f"{SKILL}-guard.py", f"{SKILL}-status.py", SETUP_HOOK_MARK))
 
 
 def merge_claude_settings(existing, ours, managed):
@@ -593,19 +611,65 @@ def merge_claude_settings(existing, ours, managed):
         perms[kind] = keep + [r for r in mine if r not in keep]
     out["permissions"] = perms
     hooks = dict(dict_at(out, "hooks"))
-    foreign = [h for h in hooks.get("PreToolUse", []) if not any(is_factory_command(x.get("command")) for x in h.get("hooks", []))]
-    hooks["PreToolUse"] = foreign + ours["hooks"]["PreToolUse"]
+    for event in uniq([*ours["hooks"], *(e for e in hooks if isinstance(hooks[e], list))]):
+        foreign = [h for h in hooks.get(event, []) if not any(is_factory_command(x.get("command")) for x in h.get("hooks", []))]
+        hooks[event] = foreign + ours["hooks"].get(event, [])
+        if not hooks[event] and event not in ours["hooks"]:
+            hooks.pop(event)
     out["hooks"] = hooks
     if not out.get("statusLine") or is_factory_command(dict_at(out, "statusLine").get("command")):
         out["statusLine"] = ours["statusLine"]
     return out, added
 
 
+def unmerge_shared_settings(side):
+    """Earlier versions merged into the committed .claude/settings.json. Take exactly what the factory added back out,
+    so the project's tracked file goes back to what it was."""
+    shared = ROOT / ".claude" / "settings.json"
+    before = read_json(shared) if shared.exists() else {}
+    hooks = dict_at(before, "hooks").get("PreToolUse", [])
+    if not any(is_factory_command(x.get("command")) for h in hooks for x in h.get("hooks", [])):
+        return
+    none = {"permissions": {k: [] for k in ("deny", "ask", "allow")}, "hooks": {"PreToolUse": []}, "statusLine": None}
+    out, _ = merge_claude_settings(before, none, read_json(side) if side.exists() else {})
+    if out.get("statusLine") is None:
+        out.pop("statusLine")
+    for key, subs in (("permissions", ("deny", "ask", "allow")), ("hooks", ("PreToolUse",))):
+        for sub in subs:
+            if out[key].get(sub) == []:
+                out[key].pop(sub)
+        if not out[key]:
+            out.pop(key)
+    backup = shared.with_name("settings.json.factory-backup")
+    original = backup.read_text() if backup.exists() else None
+    text = original if original is not None and read_json(backup) == out else json.dumps(out, indent=2) + "\n"
+    shared.write_text(text)
+    backup.unlink(missing_ok=True)
+    print("moved the factory's rules out of .claude/settings.json into .claude/settings.local.json")
+
+
+def exclude_from_git(rels):
+    """Keep generated files out of `git status` through .git/info/exclude, never the project's own .gitignore."""
+    def rev(*a):
+        r = subprocess.run(["git", "rev-parse", *a], cwd=str(ROOT), capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    top, path = rev("--show-toplevel"), rev("--git-path", "info/exclude")
+    if not (top and path):
+        return
+    path = ROOT / path
+    have = path.read_text().splitlines() if path.exists() else []
+    new = [p for p in (f"/{(ROOT / r).resolve().relative_to(Path(top).resolve())}" for r in rels) if p not in have]
+    if new:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(have + new) + "\n")
+
+
 def install_claude_settings(fragment):
-    """Merge into .claude/settings.json without taking anything of the project's out. The file as it was before the
-    factory first touched it is kept next to it as settings.json.factory-backup."""
-    path = ROOT / ".claude" / "settings.json"
+    """Merge into .claude/settings.local.json, the file Claude Code keeps out of version control, without taking anything
+    of the project's out. The file as it was before the factory first touched it is kept as a .factory-backup."""
+    path = ROOT / CLAUDE_SETTINGS
     side = ROOT / ".claude" / "hooks" / f"{SKILL}-managed.json"
+    unmerge_shared_settings(side)
     before = path.read_text() if path.exists() else None
     existing = {}
     if before is not None:
@@ -619,11 +683,11 @@ def install_claude_settings(fragment):
     text = json.dumps(merged, indent=2) + "\n"
     if text != before:
         path.parent.mkdir(parents=True, exist_ok=True)
-        backup = path.with_name("settings.json.factory-backup")
+        backup = path.with_name(path.name + ".factory-backup")
         if before is not None and not backup.exists():
             backup.write_text(before)
         path.write_text(text)
-        print("installed .claude/settings.json" + (" (merged into the existing file)" if before is not None else ""))
+        print(f"installed {CLAUDE_SETTINGS}" + (" (merged into the existing file)" if before is not None else ""))
     side.parent.mkdir(parents=True, exist_ok=True)
     if not side.exists() or read_json(side) != added:
         side.write_text(json.dumps(added, indent=2) + "\n")
@@ -642,62 +706,57 @@ def detect_checks():
     return ""
 
 
-ALIAS_BEGIN = "# >>> factory >>>"
-ALIAS_END = "# <<< factory <<<"
-SHELL_RC = {"zsh": ".zshrc", "bash": ".bashrc"}
+BIN = Path(__file__).resolve().parent
+STOP_SCRIPT = BIN / "factory-stop"
+ZSHENV_MARK = "# added by factory tick setup"
 
 
-def alias_block():
-    skill = Path(__file__).resolve().parent.parent
-    board, tick = shlex.quote(str(skill / "bin" / "board")), shlex.quote(str(skill / "bin" / "tick"))
-    return f"""{ALIAS_BEGIN}
-# Added by `tick setup`; it rewrites everything between these markers. `factory-stop` stops this project's factory board
-# and loop. `factory-stop --all` stops every project's. Turn this off with "shell_alias": false in config.json.
-factory-stop() {{
-  if [ "$1" = "--all" ]; then
-    pkill -f "factory/bin/board watch"; pkill -f "factory/bin/tick loop"
-    echo "factory: stopped every board and loop"
-  else
-    local root
-    root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-    FACTORY_ROOT="$root" python3 -I {board} stop
-    FACTORY_ROOT="$root" python3 -I {tick} stop
-  fi
-}}
-{ALIAS_END}
-"""
+def make_scripts_executable():
+    """A fresh checkout or a new script can lack the executable bit, and agents may not run chmod themselves."""
+    for f in BIN.iterdir():
+        if f.is_file() and not os.access(f, os.X_OK) and f.read_bytes()[:2] == b"#!":
+            f.chmod(f.stat().st_mode | 0o111)
+            print(f"setup: made {f.name} executable")
+
+
+def ensure_zshenv_path(home):
+    """Agent and hook shells read only ~/.zshenv, so put ~/.local/bin (and Homebrew, cargo when present) there once."""
+    if not os.environ.get("SHELL", "").endswith("zsh"):
+        return
+    zshenv = home / ".zshenv"
+    text = zshenv.read_text() if zshenv.exists() else ""
+    if ZSHENV_MARK in text:
+        return
+    dirs = ["$HOME/.local/bin"] + [d for d, p in (("$HOME/.cargo/bin", home / ".cargo" / "bin"),
+                                                   ("/opt/homebrew/bin", Path("/opt/homebrew/bin"))) if p.is_dir()]
+    line = f'export PATH="{":".join(dirs)}:$PATH"  {ZSHENV_MARK}\n'
+    zshenv.write_text(text + ("" if not text or text.endswith("\n") else "\n") + line)
+    print(f"alias: added {', '.join(dirs)} to PATH in {zshenv}")
 
 
 def cmd_alias():
-    """Put `factory-stop` in the user's shell startup file inside a marked block. Safe to run any time: it rewrites only its
-    own block, keeps a copy of the file as it was, and does nothing when switched off or when the shell is not zsh or bash."""
+    """Link bin/factory-stop into ~/.local/bin and put that folder on PATH for every zsh shell, agents' included. Leaves
+    alone a file there that is not its own link, and does nothing when switched off."""
     cfg = read_json(CONFIG) if CONFIG.exists() else {}
     if os.environ.get("FACTORY_NO_SHELL_ALIAS") == "1" or (isinstance(cfg, dict) and cfg.get("shell_alias") is False):
         return
-    name = SHELL_RC.get(os.path.basename(os.environ.get("SHELL", "")))
-    if not name:
-        print("alias: skipped (your shell is not zsh or bash). Stop a board with `bin/board stop`.")
+    home = Path(os.environ.get("HOME") or Path.home())
+    ensure_zshenv_path(home)
+    link = home / ".local" / "bin" / "factory-stop"
+    if link.is_symlink() and link.resolve() == STOP_SCRIPT:
         return
-    rc = Path(os.environ.get("HOME") or Path.home()) / name
-    text = rc.read_text() if rc.exists() else ""
-    block = alias_block()
-    start, end = text.find(ALIAS_BEGIN), text.find(ALIAS_END)
-    if 0 <= start < end:
-        new = text[:start] + block.rstrip("\n") + text[end + len(ALIAS_END):]
-    else:
-        new = text + ("\n" if text and not text.endswith("\n") else "") + ("\n" if text else "") + block
-    if new == text:
+    if link.exists() or link.is_symlink():
+        print(f"alias: skipped, {link} is not the factory's. Stop a board with {STOP_SCRIPT}.")
         return
-    backup = rc.with_name(rc.name + ".factory-backup")
-    if rc.exists() and not backup.exists():
-        backup.write_text(text)
-    rc.write_text(new)
-    print(f"alias: added `factory-stop` to {rc}. Open a new terminal tab to use it.")
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(STOP_SCRIPT)
+    print(f"alias: linked {link}. Open a new terminal tab to use factory-stop.")
 
 
 def cmd_setup(given=None):
     """Make this project ready, whatever state it is in, and ask nothing: write config.json when it is missing, then
     install the harness's policy when it is missing or out of date. Safe to run before every use."""
+    make_scripts_executable()
     if not CONFIG.exists():
         found = (job_module().find_owner() or {}).get("harness")
         chosen = given or found
@@ -720,18 +779,24 @@ def cmd_setup(given=None):
 def cmd_install(harness):
     """Write what is missing, replace only stamped stage files, delete stamped orphans, refuse any other clash."""
     files = policy_files(harness)
-    if harness == "claude":
-        install_claude_settings(json.loads(files.pop(".claude/settings.json")))
+    settings = files.pop(CLAUDE_SETTINGS, None)
 
     def current(rel):
         try:
             return (ROOT / rel).read_text()
         except OSError:
             return None
+    # An older factory's guard or status hook is replaced; a file of that name the factory never wrote is not.
+    owned = {rel for rel in files if Path(rel).name.startswith((f"{SKILL}-guard", f"{SKILL}-status"))
+             and any(m in (current(rel) or "") for m in (f"the {SKILL} policy", '"no_write"', f"project's {SKILL} jobs"))}
     clashes = [f for f, text in files.items()
-               if (ROOT / f).exists() and current(f) != text and not is_stamped(ROOT / f)]
+               if (ROOT / f).exists() and current(f) != text and not is_stamped(ROOT / f) and f not in owned]
     if clashes:
         die(f"already exists, merge the output of `tick print {harness}` by hand: " + ", ".join(clashes))
+    # Settings go in only after the clash check, so a refused install never leaves them ahead of the guard.
+    if settings is not None:
+        install_claude_settings(json.loads(settings))
+        exclude_from_git([CLAUDE_SETTINGS, f"{CLAUDE_SETTINGS}.factory-backup", f".claude/hooks/{SKILL}-managed.json", *files])
     for rel in stamped_orphans(harness, files):
         (ROOT / rel).unlink()
         print(f"removed {rel}")

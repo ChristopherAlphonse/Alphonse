@@ -1,4 +1,4 @@
-import { createButton, createElement, requireElement } from "/static/dom.js";
+import { createButton, createElement, createIcon, requireElement } from "/static/dom.js";
 import { request } from "/static/payloads.js";
 
 interface WorktreeRow {
@@ -23,6 +23,7 @@ interface WorktreeReport {
 }
 
 const REFRESH_MS = 30_000;
+const BRANCH_ICON = ["M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "M6 3v12", "M18 9a9 9 0 0 1-9 9"];
 let report: WorktreeReport | null = null;
 let notice = "";
 let confirming = "";
@@ -106,8 +107,14 @@ function render(): void {
     return;
   }
   button.hidden = false;
-  button.textContent = report.attention ? `Worktrees ${report.rows.length} · ${report.attention} need a look` : `Worktrees ${report.rows.length}`;
+  const label = report.attention
+    ? `${report.rows.length} worktrees, ${report.attention} need a look`
+    : `${report.rows.length} worktrees`;
+  button.replaceChildren(createIcon(BRANCH_ICON), createElement("span", "wt-count", String(report.rows.length)));
+  if (report.attention) button.append(createElement("span", "wt-dot"));
   button.className = report.attention ? "wt-attn-btn" : "";
+  button.title = label;
+  button.setAttribute("aria-label", label);
   const head = createElement("p", "sync-head", `Every worktree of this repository, compared with ${report.base}. Read-only.`);
   const refresh = createButton("Refresh", "sync-run", () => void refreshReport());
   const table = createElement("table", "wt-table");

@@ -315,9 +315,6 @@ body.dragging #canvas { box-shadow: inset 0 0 0 2px var(--acc); }
 #modes .mode.on { background: var(--on); color: var(--on-text); }
 #ask-log .botname { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--acc); margin-bottom: 3px; }
 
-#sync-btn { border: 1px solid var(--line, #3a3a3a); background: transparent; color: var(--text-2); border-radius: var(--r-ctl); padding: 5px 10px; font-size: 12px; white-space: nowrap; }
-#sync-btn.sync-warn { color: var(--text); border-color: currentColor; }
-#sync-btn.sync-bad { color: #e5484d; border-color: currentColor; }
 #sync-pop { position: fixed; top: 60px; right: 20px; z-index: 8; width: min(520px, calc(100vw - 40px)); max-height: 60vh; overflow: auto; padding: 14px 16px; background: var(--raise); color: var(--text); border-radius: 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
 #sync-pop[hidden] { display: none; }
 .sync-head { margin: 0 0 10px; font-size: 13px; }
@@ -325,8 +322,6 @@ body.dragging #canvas { box-shadow: inset 0 0 0 2px var(--acc); }
 .sync-run:disabled { opacity: .5; }
 .sync-log { margin: 12px 0 0; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; color: var(--text-2); }
 
-#wt-btn { border: 1px solid var(--line, #3a3a3a); background: transparent; color: var(--text-2); border-radius: var(--r-ctl); padding: 5px 10px; font-size: 12px; white-space: nowrap; }
-#wt-btn.wt-attn-btn { color: var(--text); border-color: currentColor; }
 #wt-pop { position: fixed; top: 60px; right: 20px; z-index: 8; width: min(980px, calc(100vw - 40px)); max-height: 70vh; overflow: auto; padding: 14px 16px; background: var(--raise); color: var(--text); border-radius: 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
 #wt-pop[hidden] { display: none; }
 .wt-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 12px; }
@@ -337,3 +332,19 @@ body.dragging #canvas { box-shadow: inset 0 0 0 2px var(--acc); }
 .wt-warn, .wt-flags { color: var(--text); }
 .wt-last { min-width: 150px; }
 .wt-last small { word-break: normal; white-space: nowrap; }
+#sync-btn, #wt-btn { position: relative; min-width: 34px; height: 34px; border: 0; border-radius: 12px; background: transparent; color: var(--text-3); display: inline-flex; gap: 5px; align-items: center; justify-content: center; padding: 0 8px; flex: none; font-size: 12px; }
+#sync-btn[hidden], #wt-btn[hidden] { display: none; }
+#sync-btn:hover, #wt-btn:hover { background: var(--raise); color: var(--text); }
+#sync-btn svg, #wt-btn svg { width: 18px; height: 18px; }
+#wt-btn.wt-attn-btn { color: var(--text); }
+.wt-dot { position: absolute; top: 5px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+@keyframes sync-turn { to { transform: rotate(360deg); } }
+#sync-btn.sync-running svg { animation: sync-turn 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { #sync-btn.sync-running svg { animation: none; } }
+#sync-btn .sync-label { font-weight: 500; white-space: nowrap; }
+#sync-btn.sync-outdated { background: var(--text); color: var(--bg); padding: 0 12px 0 10px; }
+#sync-btn.sync-outdated:hover { background: var(--text); opacity: 0.88; }
+#sync-btn.sync-failed { color: var(--bad); box-shadow: inset 0 0 0 1px currentColor; padding: 0 12px 0 10px; }
+#sync-btn.sync-running { color: var(--text-2); cursor: progress; padding: 0 12px 0 10px; }
+#sync-btn.sync-updated { color: var(--ok); padding: 0 12px 0 10px; }
+#sync-btn:focus-visible, #wt-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

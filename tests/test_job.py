@@ -41,6 +41,8 @@ class Factory(unittest.TestCase):
         env.update(FACTORY_ROOT=str(self.root), FACTORY_NO_WATCH="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
                    FACTORY_PIPELINE=str(self.base / "pipeline.json"),
                    PATH=f"{self.fakebin}:{env.get('PATH', '')}")
+        env["HOME"] = str(self.base / "home")  # never the real one: setup writes a shell startup file
+        (self.base / "home").mkdir()
         self.env = env
         self.git("init", "-b", "main", cwd=self.root)
         self.git("config", "user.name", "Test", cwd=self.root)

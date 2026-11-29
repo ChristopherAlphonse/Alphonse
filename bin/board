@@ -250,6 +250,78 @@ def edit_file(old, new):
     return ENGINE.edit_allowed(old, new)
 
 
+SYNC_LOCK = threading.Lock()
+SYNC_LOG = "sync.log"
+TICK = HERE / "tick"
+
+
+def skill_version():
+    try:
+        out = subprocess.run(["git", "-C", str(HERE.parent), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    return out or "unknown"
+
+
+def run_tick(*args, timeout=120):
+    return subprocess.run([sys.executable, "-I", str(TICK), *args], cwd=str(ROOT), capture_output=True, text=True, timeout=timeout,
+                          env={**os.environ, "FACTORY_ROOT": str(ROOT)})
+
+
+def sync_log_tail(n=10):
+    try:
+        lines = (ENGINE.STATE / SYNC_LOG).read_text().splitlines()[-n:]
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out
+
+
+def sync_status():
+    """What is out of date: the project's policy files, the board's own code. `last` is the latest logged run."""
+    try:
+        policy_current = run_tick("check", timeout=30).returncode == 0
+    except subprocess.SubprocessError:
+        policy_current = False
+    log = sync_log_tail()
+    return {"policy_current": policy_current, "board_stale": board_is_stale(), "version": skill_version(),
+            "last": log[-1] if log else None, "log": log}
+
+
+def run_sync(srv):
+    """The Update button. Runs `tick setup`, logs the outcome to sync.log and the audit log, and, when the board's own code
+    changed, starts a fresh board and retires this one after the page has had time to move over. One run at a time."""
+    if not SYNC_LOCK.acquire(blocking=False):
+        return {"ok": False, "output": "a sync is already running"}
+    try:
+        try:
+            r = run_tick("setup")
+            ok, code, output = r.returncode == 0, r.returncode, (r.stdout + r.stderr).strip()
+        except subprocess.SubprocessError as e:
+            ok, code, output = False, -1, f"setup did not finish: {e}"
+        entry = {"ts": ENGINE.now(), "ok": ok, "code": code, "output": output[-2000:], "version": skill_version()}
+        with open(ENGINE.STATE / SYNC_LOG, "a") as f:
+            f.write(json.dumps(entry) + "\n")
+        ENGINE.audit("sync", "", f"{'ok' if ok else 'failed'} exit {code} at {entry['version']}")
+        if ok and board_is_stale():
+            with open(STATE / "watch.lock", "w") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                started = start_board()
+            if started:
+                entry["restart_url"] = "http://" + started[2]
+                threading.Timer(3.0, shut_down, args=(srv,)).start()
+            else:
+                entry.update(ok=False, output=entry["output"] + "\nthe new board did not start")
+        return entry
+    finally:
+        SYNC_LOCK.release()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -387,6 +459,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.get_frame(u.path[len("/frame/"):])
         if not self.trusted():
             return self.send(403, "{}")
+        if u.path == "/api/sync":
+            return self.send(200, json.dumps(sync_status()))
         if u.path == "/api/boards":
             return self.send(200, json.dumps([{"id": b, "label": spec[0]} for b, spec in BOARD_SPECS.items()]))
         if u.path == "/api/chat":
@@ -426,6 +500,8 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(jid, str):
             return self.send(400, "{}")
         text = lambda k: body.get(k) if isinstance(body.get(k), str) else ""
+        if self.path == "/api/sync/run":
+            return self.send(200, json.dumps(run_sync(self.server)))
         if self.path == "/api/ask":
             act = text("mode") == "act" or bool(ENGINE.act_until())
             out = ask(text("board"), jid, text("question"), text("session"), text("engine"), text("model"), text("effort"), act)
@@ -631,8 +707,28 @@ def pid_alive(pid):
         return False
 
 
+def start_board():
+    """Start a board that outlives this process. Returns (pid, port, url), or None when it did not come up in time."""
+    child = subprocess.Popen(
+        [sys.executable, "-I", str(Path(__file__).resolve()), "watch", "auto"], cwd=str(ROOT),
+        env={**os.environ, "FACTORY_ROOT": str(ROOT)}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, start_new_session=True, text=True)
+    ready, _, _ = select.select([child.stdout], [], [], 10)
+    line = child.stdout.readline() if ready else ""
+    m = re.match(r"watch: (127\.0\.0\.1:(\d+)/\?c=\S+)", line)
+    child.stdout.close()
+    if not m:
+        child.kill()
+        child.wait()
+        return None
+    write_private(STATE / WATCH_FILE, json.dumps({"pid": child.pid, "port": int(m.group(2)), "url": m.group(1),
+                                                 "fingerprint": stored_fingerprint()}))
+    return child.pid, int(m.group(2)), m.group(1)
+
+
 def cmd_ensure():
-    """Print the link of the running board for this project, starting one if needed. It outlives this command."""
+    """Print the link of the running board for this project, starting one if needed. It outlives this command.
+    A board whose code changed since it started is replaced, so the next use always runs the latest code."""
     STATE.mkdir(parents=True, exist_ok=True)
     with open(STATE / "watch.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -641,47 +737,40 @@ def cmd_ensure():
         except (OSError, ValueError):
             info = {}
         if info.get("url") and pid_alive(info.get("pid")) and port_listening(info.get("port", 0)):
-            print(info["url"])
-            if info.get("fingerprint", stored_fingerprint()) != stored_fingerprint():
-                print(f"restart the board: its code changed since it started (stop process {info['pid']}, then run JOB board)", file=sys.stderr)
-            return
-        child = subprocess.Popen(
-            [sys.executable, "-I", str(Path(__file__).resolve()), "watch", "auto"], cwd=str(ROOT),
-            env={**os.environ, "FACTORY_ROOT": str(ROOT)}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, start_new_session=True, text=True)
-        ready, _, _ = select.select([child.stdout], [], [], 10)
-        line = child.stdout.readline() if ready else ""
-        m = re.match(r"watch: (127\.0\.0\.1:(\d+)/\?c=\S+)", line)
-        child.stdout.close()
-        if not m:
-            child.kill()
-            child.wait()
+            if info.get("fingerprint", stored_fingerprint()) == stored_fingerprint():
+                print(info["url"])
+                return
+            cmd_stop(quiet=True)
+            print("board replaced: its code changed since it started", file=sys.stderr)
+        started = start_board()
+        if not started:
             sys.exit("refused: the board could not start")
-        write_private(STATE / WATCH_FILE, json.dumps({"pid": child.pid, "port": int(m.group(2)), "url": m.group(1),
-                                                     "fingerprint": stored_fingerprint()}))
-        print(m.group(1))
+        print(started[2])
 
 
-def cmd_stop():
+def cmd_stop(quiet=False):
     """Stop this project's board. It signals only the process watch.json recorded, and only while that process is still
     this board: alive, holding the recorded port, running this file. Never matches by name."""
     try:
         info = json.loads((STATE / WATCH_FILE).read_text())
     except (OSError, ValueError):
-        print("no board running")
+        if not quiet:
+            print("no board running")
         return
     pid = info.get("pid")
     command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout if pid_alive(pid) else ""
     if not (port_listening(info.get("port", 0)) and str(Path(__file__).resolve()) in command):
         (STATE / WATCH_FILE).unlink(missing_ok=True)
-        print("no board running")
+        if not quiet:
+            print("no board running")
         return
     os.kill(int(pid), signal.SIGTERM)
     for _ in range(30):
         if not pid_alive(pid):
             break
         time.sleep(0.1)
-    print(f"stopped board {pid}")
+    if not quiet:
+        print(f"stopped board {pid}")
 
 
 def dev_supervise(port):

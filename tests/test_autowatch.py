@@ -181,6 +181,25 @@ class TestOwnerLease(AutoWatch):
         self.owner.wait()
         self.assertTrue(self.wait_gone(pid))
 
+    def test_the_owner_is_found_by_walking_up_to_the_harness_process(self):
+        """No FACTORY_OWNER_PID: a process named claude above the command is the owner, whatever else sits between."""
+        del self.env["FACTORY_OWNER_PID"]
+        start = f"{sys.executable} -I {JOB} create j T >/dev/null 2>&1; sleep 300"
+        fake = subprocess.Popen(["bash", "-c", 'exec -a claude bash -c "$0"', start], env=self.env, cwd=str(self.root))
+        self.addCleanup(fake.wait)
+        self.addCleanup(fake.kill)
+        for _ in range(100):
+            if self.watch_info().get("pid"):
+                break
+            time.sleep(0.1)
+        pid = self.watch_info()["pid"]
+        owners = json.loads((self.state / "owners.json").read_text())
+        self.assertEqual([(o["pid"], o["harness"]) for o in owners], [(fake.pid, "claude")])
+        subprocess.run(["pkill", "-P", str(fake.pid)])  # its sleep, before the parent goes and the sleep is re-parented
+        fake.kill()
+        fake.wait()
+        self.assertTrue(self.wait_gone(pid))
+
     def test_a_second_session_keeps_the_board_up(self):
         self.ok("create", "j", "T")
         pid = self.watch_info()["pid"]

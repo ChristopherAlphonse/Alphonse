@@ -1049,7 +1049,7 @@ class OtherHarnessStageAgentTests(unittest.TestCase):
         self.install(root, "opencode")
         for n, a in json.loads((root / "opencode.jsonc").read_text())["agent"].items():
             with self.subTest(n):
-                self.assertEqual(a["tools"], {t: False for t in ("task", "webfetch", "websearch", "codesearch")})
+                self.assertEqual(a["tools"], dict.fromkeys(("task", "webfetch", "websearch", "codesearch"), False))
                 self.assertEqual(a["mode"], "subagent")
 
     def test_model_per_stage(self):

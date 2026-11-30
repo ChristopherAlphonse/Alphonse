@@ -1159,7 +1159,7 @@ def pipeline_apply():
              if (j["stage"] not in comp[workflow_of(j)]["next"] and j["stage"] not in {"gate", "ready", "rejected", "needs-human"})
              or (j["stage"] == "needs-human" and j.get("parked_from") not in (None, "gate") and j.get("parked_from") not in comp[workflow_of(j)]["next"])]
     need(not stuck, f"jobs are at a stage this removes ({', '.join(stuck)}): finish or move them first")
-    write_private_text(PIPELINE_FILE, json.dumps(prop["state"], indent=2, sort_keys=True) + "\n", 0o644)
+    write_private_text(PIPELINE_FILE, json.dumps(prop["state"], indent=2, sort_keys=True) + "\n")
     PROPOSAL_FILE.unlink(missing_ok=True)
     audit("pipeline-apply", "", "; ".join(stage_ops(now_state, prop["state"]))[:300])
     print(order_text(prop["state"]))

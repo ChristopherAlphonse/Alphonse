@@ -1,6 +1,6 @@
 name: Supply-Chain Watch
 
-# Audits the alphonse/ npm project when a PR is labeled factory. The IOC,
+# Audits the npm project (the scanner fixtures and workflow rules run in validate-setup) when a PR is labeled factory. The IOC,
 # advisory-source and workflow-hardening scripts live at the repo root and run
 # without network calls. Only the label event starts a run: no skipped runs for unlabeled PRs.
 
@@ -52,12 +52,6 @@ jobs:
           npm audit signatures
           npm audit --audit-level=high
 
-      - name: Validate IOC scanner fixtures
-        run: node tests/ci/scan-supply-chain-iocs.test.js
-
-      - name: Validate advisory source fixtures
-        run: node tests/ci/supply-chain-advisory-sources.test.js
-
       - name: Generate IOC report
         run: |
           mkdir -p artifacts
@@ -65,9 +59,6 @@ jobs:
 
       - name: Generate advisory source report
         run: node scripts/ci/supply-chain-advisory-sources.js --refresh --json > artifacts/supply-chain-advisory-sources.json
-
-      - name: Validate workflow hardening rules
-        run: node scripts/ci/validate-workflow-security.js
 
       - name: Upload IOC report
         if: always()

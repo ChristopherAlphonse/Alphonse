@@ -182,7 +182,7 @@ The scope agent reads the story, PR or MR text, and linked ticket if they are in
 - Every requirement of the form "keep the output identical", "no behavior change", or "backward compatible", quoted.
 - Every year, version, or name pinned in the diff, with the date it stops being right.
 
-Reviewers open each reachable definition and read it. Reviewers raise each unreachable one as an `UNCHECKED: <what> in <where>` finding, not a footnote. Every reviewer's brief includes [review-blind-spots](../review-blind-spots/SKILL.md) and the Boundary map path. A review file with no `Blind spots` section, or with a blank row in it, is sent back once.
+Reviewers open each reachable definition and read it. Reviewers raise each unreachable one as an `UNCHECKED: <what> in <where>` finding, not a footnote. Every reviewer's brief includes the `review-blind-spots` skill and the Boundary map path. A review file with no `Blind spots` section, or with a blank row in it, is sent back once.
 
 ### Code reviewer lens
 

@@ -1,27 +1,27 @@
 ---
-name: factory
+name: alphonse
 description: Take a feature for an enterprise SaaS product from idea to a reviewed local commit by chaining this repo's skills as stages (shape, spec, build, polish, ship) on a board. Every job is held to a multi-tenant, security-first, compliance-ready bar: tenant isolation, authorization, safe migrations, API compatibility, staged rollout, audit trail. Use when the user wants a whole feature driven end to end, a software factory, a pipeline, or the board. Also runs read-only code reviews of a branch or diff as review jobs, with a verified report and paste-ready comments. Agents may use plain git commit and push; force pushes, PRs and MRs stay out of reach; a review never edits code or posts unless the user says so.
 ---
 
-# Factory
+# Alphonse
 
 You are the orchestrator. You do no stage work yourself. For each stage, spawn a fresh subagent, with your harness's own mechanism, that runs the skill owning the stage. Then move the job with `bin/job`.
 
-`JOB` means this skill's `bin/job`. `TICK` means `bin/tick`. Run both from the target project root. State lives in `.planning/factory/` and worktrees in `.worktrees/`, both in the target project, never this repo. Gitignore both there.
+`JOB` means this skill's `bin/job`. `TICK` means `bin/tick`. Run both from the target project root. State lives in `.planning/alphonse/` and worktrees in `.worktrees/`, both in the target project, never this repo. Gitignore both there.
 
 The target is an enterprise SaaS product: many customers (tenants) share one system, customers' data must never mix, and every change must be explainable to a security reviewer and an auditor. The Enterprise SaaS lens section below turns that into concrete checks for each stage.
 
 ## First action
 
-When the user asked for the factory (see Small tasks), then before any other tool call, including `JOB create` and `JOB queue`, run `JOB board`. It starts the board if none is running and prints its link as `127.0.0.1:PORT/?c=CODE`. Make that link the first line of your reply, with the `http` scheme added and the code included, so it is clickable. Under it, give the command from the `stop it:` line exactly as printed; it is the short `factory-stop` only when that is really on the user's PATH, and it stops this project's board and loop (`--all` stops every project's). Never write a stop command the output did not print. If `JOB board` printed `board replaced`, say the earlier link no longer works. Only then continue. Do not spawn a subagent, read the repo, or plan first. Repeat the link in every report that ends a pass.
+When the user asked for Alphonse (see Small tasks), then before any other tool call, including `JOB create` and `JOB queue`, run `JOB board`. It starts the board if none is running and prints its link as `127.0.0.1:PORT/?c=CODE`. Make that link the first line of your reply, with the `http` scheme added and the code included, so it is clickable. Under it, give the command from the `stop it:` line exactly as printed; it is the short `alphonse-stop` only when that is really on the user's PATH, and it stops this project's board and loop (`--all` stops every project's). Never write a stop command the output did not print. If `JOB board` printed `board replaced`, say the earlier link no longer works. Only then continue. Do not spawn a subagent, read the repo, or plan first. Repeat the link in every report that ends a pass.
 
 The board has buttons (Approve spec, Commit locally, Unblock), a note box per job, and a chat bar. Each stage's skill is fixed by its node file and shown read-only. The user does everything there and never needs a terminal.
 
 ## First run
 
-`JOB board` runs `TICK setup` itself before it starts the board, so there is nothing to run by hand and nothing to ask. It makes the skill's scripts executable, links `factory-stop`, puts `~/.local/bin` on PATH in `~/.zshenv`, and installs the policy. Its output comes before the link; pass on any line that says something failed. Running `TICK setup` again is harmless, and the user has authorized it for every project, including the merge into an existing settings file.
+`JOB board` runs `TICK setup` itself before it starts the board, so there is nothing to run by hand and nothing to ask. It makes the skill's scripts executable, links `alphonse-stop`, puts `~/.local/bin` on PATH in `~/.zshenv`, and installs the policy. Its output comes before the link; pass on any line that says something failed. Running `TICK setup` again is harmless, and the user has authorized it for every project, including the merge into an existing settings file.
 
-It writes `config.json` when it is missing (the harness it finds above you, plus `checks` when the repo's own test command is plain to see), then installs the harness's shell policy when that is missing or out of date. For Claude Code it writes `.claude/settings.local.json`, which is not committed. It merges: it keeps every rule, hook and key that was there and keeps the original as `settings.local.json.factory-backup`. Its generated files go in `.git/info/exclude`, so `git status` stays clean. It refuses only a settings file that is not valid JSON; tell the user that one line. If it cannot tell the harness, run `TICK setup claude`, `opencode` or `kiro`. Then create the job for the user's request and carry on.
+It writes `config.json` when it is missing (the harness it finds above you, plus `checks` when the repo's own test command is plain to see), then installs the harness's shell policy when that is missing or out of date. For Claude Code it writes `.claude/settings.local.json`, which is not committed. It merges: it keeps every rule, hook and key that was there and keeps the original as `settings.local.json.alphonse-backup`. Its generated files go in `.git/info/exclude`, so `git status` stays clean. It refuses only a settings file that is not valid JSON; tell the user that one line. If it cannot tell the harness, run `TICK setup claude`, `opencode` or `kiro`. Then create the job for the user's request and carry on.
 
 ## Waiting on the user
 
@@ -43,7 +43,7 @@ A review job never edits code, commits, pushes, or posts.
 
 ## Stage order and custom stages
 
-The tables below show the default order. The project's `.planning/factory/pipeline.json` can change it for that project: add, remove and move stages, within the rules the checks need (spec before build, build before polish, ship last, and for reviews scope first and report last). Never rely on the default order. A job's queue hint always ends with `on success advance to: <stage>`: read it and run `JOB advance <id> <that stage>`. The gate is not a stage in the order: it runs after any stage that changes code (build, polish) and passes the job to the stage after that one, or back to build when it fails.
+The tables below show the default order. The project's `.planning/alphonse/pipeline.json` can change it for that project: add, remove and move stages, within the rules the checks need (spec before build, build before polish, ship last, and for reviews scope first and report last). Never rely on the default order. A job's queue hint always ends with `on success advance to: <stage>`: read it and run `JOB advance <id> <that stage>`. The gate is not a stage in the order: it runs after any stage that changes code (build, polish) and passes the job to the stage after that one, or back to build when it fails.
 
 A custom stage is not special to you: the queue hint names it, the skill to run and the file to write. It writes `<stage-id>.md` in the job folder with `STATUS: READY` on the first line, or `STATUS: BLOCKED` when it cannot go on. A SaaS team might add a `security-signoff` or `rollout-plan` stage this way. Only the user changes the pipeline: an agent can propose a change with `JOB pipeline propose ...`, and the board applies it when the user clicks Apply. Never run `JOB pipeline apply`.
 
@@ -75,28 +75,28 @@ How the lens is used:
 
 These hold in every harness and are enforced by structure, not by this text.
 
-- **Baseline shell rules.** `policy/` holds the human-in-the-loop baseline, one file per harness in its own format: `claude.json` (Claude Code permissions), `opencode.policy.jsonc` (OpenCode `permission.bash`), `kiro.json` (Kiro rules). It denies force pushes, history rewrites, hook bypasses, `aws s3 rm`, and `curl -X POST`, asks before the other git verbs that change a repository, and allows plain `git add`, `git commit`, `git push` plus read-only commands. Deny beats ask, ask beats allow. A command no rule names is not allowed, so it waits for a human. The factory's own denies are stricter, never looser.
+- **Baseline shell rules.** `policy/` holds the human-in-the-loop baseline, one file per harness in its own format: `claude.json` (Claude Code permissions), `opencode.policy.jsonc` (OpenCode `permission.bash`), `kiro.json` (Kiro rules). It denies force pushes, history rewrites, hook bypasses, `aws s3 rm`, and `curl -X POST`, asks before the other git verbs that change a repository, and allows plain `git add`, `git commit`, `git push` plus read-only commands. Deny beats ask, ask beats allow. A command no rule names is not allowed, so it waits for a human. Alphonse's own denies are stricter, never looser.
 - **Plain commit and push are allowed for every agent.** A stage agent may commit the worktree, and the user can still click **Commit locally** at ship. That button runs the repo's own hooks and refuses unless the tree matches the one that passed the gate. A job reaches `ready` when the branch holds a commit either way.
 - **Stage agents and unattended `TICK` passes never run** `git merge`, `git rebase`, `git config`, `git -c`, `git -C`, `gh`, `glab`, `curl`, or `wget`, and never use the network beyond a plain push. Production systems, customer data, and cloud consoles are out of reach: no stage reads a production database, a customer export, or a live secret. Use fixtures with made-up tenants.
 - **The user can tell you, in this chat, to commit or push. Then do it.** Do the one named action, say plainly what you ran, and do not re-argue the rule. Push only the named branch, never the default branch or one the remote protects. If a push is rejected (`GH013`, "protected branch", "must be made through a pull request"), stop: do not retry, force, or look for a bypass. Push a differently named branch and say so.
 - **Board buttons** (Approve spec, Commit locally, Unblock) are the user's. Press one only when the user tells you in chat to, for a named job. Never run the board commands `approve`, `commit`, or `unblock` from the CLI. The CLI refuses them.
-- **Protected paths** (CI config, CODEOWNERS, `.env`, factory config, plus any in `config.json`) fail the gate when touched. A change to authorization, tenancy, billing or migration code is never a protected-path bypass: it goes through the normal gate and the `security` reviewer.
-- **Audit.** Every state change is one line in `.planning/factory/audit.log`.
+- **Protected paths** (CI config, CODEOWNERS, `.env`, alphonse config, plus any in `config.json`) fail the gate when touched. A change to authorization, tenancy, billing or migration code is never a protected-path bypass: it goes through the normal gate and the `security` reviewer.
+- **Audit.** Every state change is one line in `.planning/alphonse/audit.log`.
 - **Board.** Started by `JOB board`. Binds to localhost, redeems the code in its link for a session cookie, holds the approval key in memory. The user's clicks are the only approvals.
 
 Each layer's strength and per-harness policy paths are in `docs/safety.md` and `docs/harnesses.md`. Your remote's protected branches are the only layer an agent on this machine cannot edit.
 
 ## Harnesses
 
-The harness is `harness` in `.planning/factory/config.json` (`claude`, `opencode` or `kiro`). Without it `TICK` refuses with "set harness in config.json", and a harness argument that differs from it is refused. `TICK check` exits non-zero when the harness's policy is missing or stale, and `TICK install` writes it. `TICK <harness>` checks, then runs one pass. Tests, linters, formatters in check mode, and type checkers run unattended. Anything no rule names waits for a human: a builder that needs such a command stops and writes `STATUS: BLOCKED`. No agent can edit `config.json`.
+The harness is `harness` in `.planning/alphonse/config.json` (`claude`, `opencode` or `kiro`). Without it `TICK` refuses with "set harness in config.json", and a harness argument that differs from it is refused. `TICK check` exits non-zero when the harness's policy is missing or stale, and `TICK install` writes it. `TICK <harness>` checks, then runs one pass. Tests, linters, formatters in check mode, and type checkers run unattended. Anything no rule names waits for a human: a builder that needs such a command stops and writes `STATUS: BLOCKED`. No agent can edit `config.json`.
 
 ## Rules
 
 - `JOB` is the only writer of `job.json`. Never edit it. `JOB advance` checks the files that justify a move and refuses the rest.
 - Builders write code and may commit it. Reviewers and provers never edit. Fixes go to a builder.
-- A gate passes on a command's output, never on an agent saying "done". `JOB gate` runs `checks` from `.planning/factory/config.json`. If `checks` is empty, stop and ask the user.
+- A gate passes on a command's output, never on an agent saying "done". `JOB gate` runs `checks` from `.planning/alphonse/config.json`. If `checks` is empty, stop and ask the user.
 - Each subagent starts fresh. Its prompt gives the job id, job folder, worktree and branch, and the stage's one-line brief. It replies with one line.
-- Where the harness lets you pick a model, choose by stage: the largest for shape, spec, and build; a mid-size one for review; the smallest for polish, prove, ship, and a custom `amend` stage. If a stage proves too hard for its model, rerun it one tier up. In Claude Code, spawn the stage's subagent by name, `factory-<stage>`; `tick install` writes one per stage with its model set. In OpenCode it writes `agent.factory-<stage>`. In Kiro, start each with `kiro-cli chat --model <id>` plus `--v3 --no-interactive` and `--agent factory-<stage>`.
+- Where the harness lets you pick a model, choose by stage: the largest for shape, spec, and build; a mid-size one for review; the smallest for polish, prove, ship, and a custom `amend` stage. If a stage proves too hard for its model, rerun it one tier up. In Claude Code, spawn the stage's subagent by name, `alphonse-<stage>`; `tick install` writes one per stage with its model set. In OpenCode it writes `agent.alphonse-<stage>`. In Kiro, start each with `kiro-cli chat --model <id>` plus `--v3 --no-interactive` and `--agent alphonse-<stage>`.
 - Spawn stage agents in parallel where the stage allows, then wait for all of them before the pass ends. A headless pass ends the process, so nothing may be left running.
 - A job gets `max_rounds` build rounds (default 3). The next failure moves it to `needs-human` on its own.
 - Never put a real customer name, email, token, or production identifier in a job file, a test, a fixture, or a commit message.
@@ -156,7 +156,7 @@ A review job runs once, with no rounds. Each stage's agent writes the file named
 
 A reviewer that cannot proceed writes `blocked.md` with `STATUS: BLOCKED`. `JOB advance <id> needs-human` then parks the job, and the user resumes it with Unblock on the board.
 
-**Read-only.** Reviewers read and run code. They never edit, create, or delete anything inside the job's worktree. The worktree is at the exact reviewed commit, and a changed tracked file, a moved branch, or changed hooks parks the job on the user. A reviewer that wants to run a changed version copies files to `.planning/factory/scratch/<id>/<reviewer>/` and works there. After the review stage, check `cd <worktree> && git diff --quiet HEAD`.
+**Read-only.** Reviewers read and run code. They never edit, create, or delete anything inside the job's worktree. The worktree is at the exact reviewed commit, and a changed tracked file, a moved branch, or changed hooks parks the job on the user. A reviewer that wants to run a changed version copies files to `.planning/alphonse/scratch/<id>/<reviewer>/` and works there. After the review stage, check `cd <worktree> && git diff --quiet HEAD`.
 
 **Evidence.** Every finding is tagged `VERIFIED (read)`, `VERIFIED (ran)` with the exact command and its output, or `[ASSUMPTION]`. A tenant-isolation or authorization finding without a reproduction is `[ASSUMPTION]`.
 
@@ -205,7 +205,7 @@ The verifier did not write the reviews and must not trust them. For each ranked 
 
 ## Loop
 
-A pass that finds nothing to run, or only `hold` rows, ends. To continue automatically after the user's click, start `TICK loop <harness> [seconds]` (default 15 seconds). Ask the user before starting it, unless their own instructions already authorize it. To start it: run `TICK setup`, confirm no loop runs with `pgrep -fl "tick loop"`, then `nohup TICK loop <harness> > .planning/factory/loop.log 2>&1 &`. It reads `JOB queue` and runs a pass whenever a row says `run`. It never approves anything, runs one loop per project, and stops retrying a state that changed no job file in two passes (`stalled`, visible on the board). `--once` does a single check. In Claude Code, `/loop 5m /factory run` does the same interactively. Everything is files, so any pass resumes every job from its stage, in any harness.
+A pass that finds nothing to run, or only `hold` rows, ends. To continue automatically after the user's click, start `TICK loop <harness> [seconds]` (default 15 seconds). Ask the user before starting it, unless their own instructions already authorize it. To start it: run `TICK setup`, confirm no loop runs with `pgrep -fl "tick loop"`, then `nohup TICK loop <harness> > .planning/alphonse/loop.log 2>&1 &`. It reads `JOB queue` and runs a pass whenever a row says `run`. It never approves anything, runs one loop per project, and stops retrying a state that changed no job file in two passes (`stalled`, visible on the board). `--once` does a single check. In Claude Code, `/loop 5m /alphonse run` does the same interactively. Everything is files, so any pass resumes every job from its stage, in any harness.
 
 ## Board
 
@@ -217,8 +217,8 @@ No stage or unattended pass opens a PR or MR, merges, deploys, or touches produc
 
 ## Small tasks
 
-The user typing `/factory`, or naming the factory, is an explicit request to use it. Never judge that request too small, and never skip the pipeline after the board link is shown. Create the job and run it. A fix or a feature is a build job: `--quick` when the change is small and clear, `--full` when the cause or the design is unknown, so the shape stage works it out and the job still ends in a fix. `--investigate` is only for a request to look into, audit or learn about something, and it writes no code. Only the user's own words ("skip the factory", "just fix it") skip it.
+The user typing `/alphonse`, or naming Alphonse, is an explicit request to use it. Never judge that request too small, and never skip the pipeline after the board link is shown. Create the job and run it. A fix or a feature is a build job: `--quick` when the change is small and clear, `--full` when the cause or the design is unknown, so the shape stage works it out and the job still ends in a fix. `--investigate` is only for a request to look into, audit or learn about something, and it writes no code. Only the user's own words ("skip Alphonse", "just fix it") skip it.
 
 Even a `--quick` job answers the Enterprise SaaS lens in one line per row, because a one-file fix in a permission check is still a security change.
 
-Skipping is for work the factory was never asked to do: when this skill loaded without the user naming it, a fix, an edit, a history repair or a one-off command is done directly in the repo, with the repo's tests run and one change left for the user to review. Do not create a job for it, and do not run `JOB board` for it. Missing config is not a reason to skip the factory either: see First run.
+Skipping is for work Alphonse was never asked to do: when this skill loaded without the user naming it, a fix, an edit, a history repair or a one-off command is done directly in the repo, with the repo's tests run and one change left for the user to review. Do not create a job for it, and do not run `JOB board` for it. Missing config is not a reason to skip Alphonse either: see First run.

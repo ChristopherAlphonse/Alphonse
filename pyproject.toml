@@ -1,4 +1,4 @@
-# Tooling for the factory itself. Commands live in scripts/.
+# Tooling for the alphonse itself. Commands live in scripts/.
 [tool.ruff]
 line-length = 120
 target-version = "py310"

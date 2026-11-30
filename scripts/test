@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Run the unit tests: python factory/scripts/test [fast|all] [--workers N]."""
+"""Run the unit tests: python alphonse/scripts/test [fast|all] [--workers N]."""
 
 import subprocess
 import sys
 
-from _tooling import FACTORY
+from _tooling import ALPHONSE
 
 if __name__ == "__main__":
-    result = subprocess.run([sys.executable, str(FACTORY / "tests" / "run.py"), *sys.argv[1:]], cwd=FACTORY)
+    result = subprocess.run([sys.executable, str(ALPHONSE / "tests" / "run.py"), *sys.argv[1:]], cwd=ALPHONSE)
     sys.exit(result.returncode)

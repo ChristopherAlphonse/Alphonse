@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""All gates that need no git repo: python factory/scripts/check."""
+"""All gates that need no git repo: python alphonse/scripts/check."""
 
 import sys
 

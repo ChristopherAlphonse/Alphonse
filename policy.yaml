@@ -35,7 +35,7 @@ rules:
       - *core.hooksPath*
       - *SKIP=*
       - *PRE_COMMIT_ALLOW_NO_CONFIG*
-  # Git verbs that change a repository wait for a human. The `git -C *` forms back up the factory's own `git -C` deny.
+  # Git verbs that change a repository wait for a human. The `git -C *` forms back up the alphonse's own `git -C` deny.
   - capability: shell
     effect: ask
     match:
@@ -177,7 +177,7 @@ rules:
       - pip show *
       - brew list *
       - brew search *
-  # --- Factory additions: run the project's own tests, linters, formatters in check mode, and quality tools ---
+  # --- Alphonse additions: run the project's own tests, linters, formatters in check mode, and quality tools ---
   # These run the repo's code but never install, publish, deploy, or upload. They are what lets a builder
   # or reviewer produce evidence unattended. Formatters that rewrite files are in policy.build.yaml, which
   # only the build skill loads. A project adds its own commands with `allow` in config.json.
@@ -235,7 +235,7 @@ rules:
       - python3 -m pytest*
       - python -m unittest*
       - python3 -m unittest*
-      - python3 factory/tests/run.py*
+      - python3 alphonse/tests/run.py*
       - coverage run*
       - coverage report*
       - ruff check*

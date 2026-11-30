@@ -1,4 +1,4 @@
-"""The few OS calls the factory makes that differ between POSIX and Windows. Nothing else lives here."""
+"""The few OS calls the alphonse makes that differ between POSIX and Windows. Nothing else lives here."""
 import json, os, subprocess, sys, time
 
 WIN = sys.platform == "win32"

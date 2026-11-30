@@ -15,6 +15,7 @@
     "format": "python scripts/format",
     "format:check": "python scripts/format --check",
     "lint": "python scripts/lint",
+    "lint:js": "oxlint",
     "test": "python scripts/test",
     "test:all": "python scripts/test all",
     "typecheck": "tsc -p dashboard/tsconfig.json",

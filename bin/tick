@@ -513,12 +513,12 @@ def opencode_stage_agents():
     shell = {r["resource"]: r["effect"] for r in opencode_rules() if r["action"] == "shell"}
     for sid, skill, brief in pipeline_stages():
         area = area_of(sid)
-        edit = {"*": "deny", **{g: "allow" for g in WRITE_AREAS[area]}, **{g: "deny" for g in NO_WRITE}}
+        edit = {"*": "deny", **dict.fromkeys(WRITE_AREAS[area], "allow"), **dict.fromkeys(NO_WRITE, "deny")}
         agents[f"{SKILL}-{sid}"] = {
             "description": f"Alphonse {sid} stage agent. {mark}",
             "mode": "subagent",
             "prompt": stage_prompt(sid, skill, brief, area, preloaded=False),
-            "tools": {t: False for t in OPENCODE_DROPPED},
+            "tools": dict.fromkeys(OPENCODE_DROPPED, False),
             "permission": {"edit": edit, "bash": shell},
         }
     return agents

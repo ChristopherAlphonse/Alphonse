@@ -3,7 +3,7 @@
 line-length = 120
 target-version = "py310"
 # bin/ and scripts/ are Python without a .py extension.
-extend-include = ["bin/*", "scripts/*"]
+extend-include = ["bin/*", "scripts/check", "scripts/check-commit-message", "scripts/format", "scripts/lint", "scripts/test"]
 extend-exclude = ["tools/anti_slop", "dashboard/dist", "**/__pycache__"]
 
 [tool.ruff.lint]

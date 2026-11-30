@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+"use strict";
+
+const { execFileSync } = require("node:child_process");
+
+const FIRST_RELEASE = "1.0.0";
+const PATCH_TYPES = new Set(["fix", "perf", "refactor", "revert"]);
+
+// Highest bump the commits ask for: "major", "minor", "patch", or null when none is releasable.
+function bumpFor(commits) {
+  let bump = null;
+  for (const { subject, body = "" } of commits) {
+    const match = /^(\w+)(?:\([^)]*\))?(!)?:/.exec(subject);
+    if (!match) continue;
+    if (match[2] || /^BREAKING[ -]CHANGE:/m.test(body)) return "major";
+    if (match[1] === "feat") bump = "minor";
+    else if (PATCH_TYPES.has(match[1]) && bump === null) bump = "patch";
+  }
+  return bump;
+}
+
+function nextVersion(lastTag, commits) {
+  if (!lastTag) return commits.length > 0 && bumpFor(commits) ? FIRST_RELEASE : null;
+  const bump = bumpFor(commits);
+  if (!bump) return null;
+  const [major, minor, patch] = lastTag.replace(/^v/, "").split(".").map(Number);
+  if (bump === "major") return `${major + 1}.0.0`;
+  if (bump === "minor") return `${major}.${minor + 1}.0`;
+  return `${major}.${minor}.${patch + 1}`;
+}
+
+function git(...args) {
+  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+}
+
+function main() {
+  let lastTag = "";
+  try {
+    lastTag = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*");
+  } catch {
+    lastTag = "";
+  }
+  const range = lastTag ? [`${lastTag}..HEAD`] : [];
+  const log = git("log", "--format=%s%x1f%b%x1e", ...range);
+  const commits = log.split("\x1e").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
+    const [subject, body] = entry.split("\x1f");
+    return { subject, body };
+  });
+  const version = nextVersion(lastTag, commits);
+  process.stdout.write(version ? `${version}\n` : "");
+}
+
+if (require.main === module) main();
+
+module.exports = { bumpFor, nextVersion };

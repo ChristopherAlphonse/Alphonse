@@ -1,14 +1,14 @@
 from pathlib import Path
 import json, os, shutil, signal, socket, stat, subprocess, sys, time, unittest
 
-from test_job import JOB, Factory
+from test_job import JOB, Alphonse
 
 
-class AutoWatch(Factory):
+class AutoWatch(Alphonse):
     def setUp(self):
         super().setUp()
-        self.env.pop("FACTORY_NO_WATCH", None)
-        self.board_state = self.root / ".planning" / "factory-board"
+        self.env.pop("ALPHONSE_NO_WATCH", None)
+        self.board_state = self.root / ".planning" / "alphonse-board"
         self.addCleanup(self.stop_watchers)
 
     def stop_watchers(self):
@@ -138,33 +138,33 @@ class TestBoardEnds(AutoWatch):
     def test_the_board_link_names_the_stop_command_that_really_runs(self):
         bare = subprocess.run([sys.executable, "-I", str(JOB), "board"], cwd=str(self.root),
                               env={**self.env, "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
-        self.assertIn(f"stop it: {Path(JOB).resolve().parent / 'factory-stop'}", bare.stderr)
+        self.assertIn(f"stop it: {Path(JOB).resolve().parent / 'alphonse-stop'}", bare.stderr)
         linked = subprocess.run([sys.executable, "-I", str(JOB), "board"], cwd=str(self.root), env=self.linked_env(),
                                 capture_output=True, text=True)
-        self.assertIn("stop it: factory-stop\n", linked.stderr)
+        self.assertIn("stop it: alphonse-stop\n", linked.stderr)
 
     def test_board_runs_setup_so_nothing_is_done_by_hand(self):
         home = self.base / "home"
-        cfg = self.root / ".planning" / "factory" / "config.json"
+        cfg = self.root / ".planning" / "alphonse" / "config.json"
         cfg.parent.mkdir(parents=True, exist_ok=True)
         cfg.write_text(json.dumps({"harness": "claude"}))
         r = subprocess.run([sys.executable, "-I", str(JOB), "board"], cwd=str(self.root),
                            env={**self.env, "HOME": str(home), "SHELL": "/bin/zsh"}, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(os.access(home / ".local" / "bin" / "factory-stop", os.X_OK), r.stderr)
+        self.assertTrue(os.access(home / ".local" / "bin" / "alphonse-stop", os.X_OK), r.stderr)
         self.assertIn(".local/bin", (home / ".zshenv").read_text())
         self.assertTrue((self.root / ".claude" / "settings.local.json").exists())
 
-    def test_factory_stop_stops_this_projects_board(self):
+    def test_alphonse_stop_stops_this_projects_board(self):
         env = self.linked_env()
         self.ok("create", "j", "T")
         pid = self.watch_info()["pid"]
-        stop = subprocess.run(["factory-stop"], cwd=str(self.root), env=env, capture_output=True, text=True)
+        stop = subprocess.run(["alphonse-stop"], cwd=str(self.root), env=env, capture_output=True, text=True)
         self.assertEqual(stop.returncode, 0, stop.stderr)
         self.assertIn(f"stopped board {pid}", stop.stdout)
         self.assertTrue(self.wait_gone(pid))
 
-    def test_factory_stop_leaves_another_projects_board_alone(self):
+    def test_alphonse_stop_leaves_another_projects_board_alone(self):
         env = self.linked_env()
         other = self.base / "proj2"
         other.mkdir()
@@ -174,17 +174,17 @@ class TestBoardEnds(AutoWatch):
         (other / "a.txt").write_text("a")
         self.git("add", "-A", cwd=other)
         self.git("commit", "-m", "init", cwd=other)
-        other_env = {**self.env, "FACTORY_ROOT": str(other), "FACTORY_PIPELINE": str(other / "pipeline.json")}
+        other_env = {**self.env, "ALPHONSE_ROOT": str(other), "ALPHONSE_PIPELINE": str(other / "pipeline.json")}
         made = subprocess.run([sys.executable, "-I", str(JOB), "create", "j", "T"], cwd=str(other), env=other_env, capture_output=True, text=True)
         self.assertEqual(made.returncode, 0, made.stderr)
-        other_pid = json.loads((other / ".planning" / "factory-board" / "watch.json").read_text())["pid"]
+        other_pid = json.loads((other / ".planning" / "alphonse-board" / "watch.json").read_text())["pid"]
         self.addCleanup(lambda: os.kill(other_pid, signal.SIGKILL) if self.alive(other_pid) else None)
         self.ok("create", "j", "T")
         mine = self.watch_info()["pid"]
         self.assertNotEqual(mine, other_pid)
-        subprocess.run(["factory-stop"], cwd=str(self.root), env=env, capture_output=True, text=True)
+        subprocess.run(["alphonse-stop"], cwd=str(self.root), env=env, capture_output=True, text=True)
         self.assertTrue(self.wait_gone(mine))
-        self.assertTrue(self.alive(other_pid), "factory-stop must not touch another project's board")
+        self.assertTrue(self.alive(other_pid), "alphonse-stop must not touch another project's board")
 
     def test_stop_with_no_board_says_so_and_succeeds(self):
         r = self.board_cmd("stop")
@@ -207,12 +207,12 @@ class TestBoardEnds(AutoWatch):
         self.assertFalse((self.board_state / "watch.json").exists())
 
     def test_a_board_nobody_asks_anything_of_stops_itself(self):
-        self.env["FACTORY_BOARD_IDLE"] = "1"
+        self.env["ALPHONSE_BOARD_IDLE"] = "1"
         self.ok("create", "j", "T")
         self.assertTrue(self.wait_gone(self.watch_info()["pid"]))
 
     def test_a_board_that_keeps_being_asked_stays_up(self):
-        self.env["FACTORY_BOARD_IDLE"] = "2"
+        self.env["ALPHONSE_BOARD_IDLE"] = "2"
         self.redeem(self.link(self.ok("create", "j", "T")))
         pid = self.watch_info()["pid"]
         for _ in range(6):
@@ -226,11 +226,11 @@ class TestOwnerLease(AutoWatch):
 
     def setUp(self):
         super().setUp()
-        self.env.update(FACTORY_OWNER_GRACE="0.5", FACTORY_OWNER_POLL="0.1")
+        self.env.update(ALPHONSE_OWNER_GRACE="0.5", ALPHONSE_OWNER_POLL="0.1")
         self.owner = subprocess.Popen(["sleep", "300"])
         self.addCleanup(self.owner.wait)
         self.addCleanup(self.owner.kill)
-        self.env["FACTORY_OWNER_PID"] = str(self.owner.pid)
+        self.env["ALPHONSE_OWNER_PID"] = str(self.owner.pid)
 
     def test_board_ends_when_its_owner_dies(self):
         self.ok("create", "j", "T")
@@ -242,8 +242,8 @@ class TestOwnerLease(AutoWatch):
         self.assertTrue(self.wait_gone(pid))
 
     def test_the_owner_is_found_by_walking_up_to_the_harness_process(self):
-        """No FACTORY_OWNER_PID: a process named claude above the command is the owner, whatever else sits between."""
-        del self.env["FACTORY_OWNER_PID"]
+        """No ALPHONSE_OWNER_PID: a process named claude above the command is the owner, whatever else sits between."""
+        del self.env["ALPHONSE_OWNER_PID"]
         start = f"{sys.executable} -I {JOB} create j T >/dev/null 2>&1; sleep 300"
         fake = subprocess.Popen(["bash", "-c", 'exec -a claude bash -c "$0"', start], env=self.env, cwd=str(self.root))
         self.addCleanup(fake.wait)
@@ -266,7 +266,7 @@ class TestOwnerLease(AutoWatch):
         second = subprocess.Popen(["sleep", "300"])
         self.addCleanup(second.wait)
         self.addCleanup(second.kill)
-        self.env["FACTORY_OWNER_PID"] = str(second.pid)
+        self.env["ALPHONSE_OWNER_PID"] = str(second.pid)
         self.ok("board")
         self.owner.kill()
         self.owner.wait()
@@ -285,7 +285,7 @@ class TestOutOfDate(AutoWatch):
         return r
 
     def test_board_is_replaced_when_its_code_changed(self):
-        copy = self.base / "factory-copy"
+        copy = self.base / "alphonse-copy"
         shutil.copytree(Path(JOB).resolve().parents[1], copy, ignore=shutil.ignore_patterns("tests", "__pycache__"))
         first = self.board_from(copy)
         old_pid = self.watch_info()["pid"]
@@ -342,7 +342,7 @@ class TestSync(AutoWatch):
 
 
 class TestWorktrees(AutoWatch):
-    """The worktree panel lists every worktree of the repository, not only the factory's, and never changes any."""
+    """The worktree panel lists every worktree of the repository, not only the alphonse's, and never changes any."""
 
     def setUp(self):
         super().setUp()
@@ -364,7 +364,7 @@ class TestWorktrees(AutoWatch):
         self.assertEqual(rows["side"]["branch"], "side")
         self.assertEqual(rows["side"]["dirty"], 1)
         self.assertIn("dirty", rows["side"]["flags"])
-        self.assertIn("not a factory job", rows["side"]["flags"])
+        self.assertIn("not a alphonse job", rows["side"]["flags"])
         self.assertIsNone(rows["side"]["job"])
 
     def test_a_clean_branch_with_no_new_commits_is_flagged_merged(self):
@@ -439,7 +439,7 @@ class TestWorktrees(AutoWatch):
 
 class TestOptOut(AutoWatch):
     def test_the_environment_switch_starts_nothing(self):
-        self.env["FACTORY_NO_WATCH"] = "1"
+        self.env["ALPHONSE_NO_WATCH"] = "1"
         r = self.ok("create", "j", "T")
         self.assertNotIn("board:", r.stderr)
         self.assertEqual(self.watch_info(), {})
@@ -475,11 +475,11 @@ class TestPorts(AutoWatch):
         other = self.base / "other"
         other.mkdir()
         self.git("init", "-b", "main", cwd=other)
-        env = {**self.env, "FACTORY_ROOT": str(other)}
+        env = {**self.env, "ALPHONSE_ROOT": str(other)}
         r = subprocess.run([sys.executable, "-I", str(JOB), "create", "k", "T"], cwd=str(other), env=env,
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
-        info = json.loads((other / ".planning" / "factory-board" / "watch.json").read_text())
+        info = json.loads((other / ".planning" / "alphonse-board" / "watch.json").read_text())
         self.addCleanup(lambda: os.kill(info["pid"], signal.SIGKILL))
         self.assertNotEqual(info["pid"], a["pid"])
         self.assertNotEqual(info["port"], a["port"])

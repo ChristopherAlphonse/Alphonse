@@ -149,8 +149,8 @@ class Guard:
         skill_md = (SKILL_DIR / "SKILL.md").read_text()
         job, tick = (SKILL_DIR / "bin" / "job").as_posix(), (SKILL_DIR / "bin" / "tick").as_posix()  # agents type /
         documented = {"JOB board": f"{job} board", "TICK setup": f"{tick} setup", 'pgrep -fl "tick loop"': 'pgrep -fl "tick loop"',
-                      "nohup TICK loop <harness> > .planning/factory/loop.log 2>&1 &":
-                          f"nohup {tick} loop {self.harness} > .planning/factory/loop.log 2>&1 &"}
+                      "nohup TICK loop <harness> > .planning/alphonse/loop.log 2>&1 &":
+                          f"nohup {tick} loop {self.harness} > .planning/alphonse/loop.log 2>&1 &"}
         if self.harness == "kiro":  # Kiro denies `nohup` by glob, so its loop starts from a terminal
             documented.popitem()
         for text, command in documented.items():
@@ -164,8 +164,8 @@ class Guard:
                 self.assertEqual(self.sh(c), 2)
 
     def test_a_skill_path_rule_names_one_word_not_any_text(self):
-        self.assertEqual(self.sh("rm -rf somewhere x/factory/bin/job x"), 2)
-        self.assertEqual(self.sh("nohup rm -rf somewhere /factory/bin/tick loop x"), 2)
+        self.assertEqual(self.sh("rm -rf somewhere x/alphonse/bin/job x"), 2)
+        self.assertEqual(self.sh("nohup rm -rf somewhere /alphonse/bin/tick loop x"), 2)
 
     def test_quoted_operators_are_text_and_substitution_in_double_quotes_still_runs(self):
         for c in ('grep -n "a|b" f', "grep -e 'x;y' f", r"grep -e a\|b f", "echo '$(git merge x)'"):
@@ -202,7 +202,7 @@ class OpenCodeGuard(Guard, unittest.TestCase):
     def plugin(self, tool, args):
         """Load the generated plugin the way OpenCode does and return the error it throws, if any."""
         js = (f"const m = await import({json.dumps((self.root / '.opencode' / 'plugins' / (SKILL + '-guard.js')).as_uri())});"
-              f"const hooks = await m.FactoryGuard({{directory: {json.dumps(str(self.root))}}});"
+              f"const hooks = await m.AlphonseGuard({{directory: {json.dumps(str(self.root))}}});"
               f"try {{ await hooks['tool.execute.before']({{tool: {json.dumps(tool)}}}, {{args: {json.dumps(args)}}}); console.log('ok'); }}"
               "catch (e) { console.log('blocked: ' + e.message); }")
         return subprocess.run(["node", "--input-type=module", "-e", js], capture_output=True, text=True).stdout.strip()

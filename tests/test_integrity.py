@@ -1,10 +1,10 @@
 import contextlib, importlib.machinery, importlib.util, io, json, os, unittest
 from unittest import mock
 
-from test_job import JOB, Factory
+from test_job import JOB, Alphonse
 
 
-class Integrity(Factory):
+class Integrity(Alphonse):
     def assert_parked(self, text, jid="j"):
         self.ok("queue")
         self.assertEqual(self.stage(jid), "needs-human")
@@ -51,7 +51,7 @@ class Integrity(Factory):
     def test_queue_reads_the_audit_log_once_for_all_jobs(self):
         for jid in ("a", "b", "c"):
             self.ok("create", jid, "T")
-        with mock.patch.dict(os.environ, {"FACTORY_ROOT": str(self.root), "FACTORY_NO_WATCH": "1"}):
+        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root), "ALPHONSE_NO_WATCH": "1"}):
             loader = importlib.machinery.SourceFileLoader("job_under_test", str(JOB))
             mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
             loader.exec_module(mod)

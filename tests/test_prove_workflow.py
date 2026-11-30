@@ -1,9 +1,9 @@
 import json, unittest
 
-from test_job import Factory
+from test_job import Alphonse
 
 
-class TestProve(Factory):
+class TestProve(Alphonse):
     def test_a_prove_job_has_one_stage_and_no_worktree(self):
         self.ok("create", "p", "Login works", "--prove")
         job = self.js("p")
@@ -44,7 +44,7 @@ class TestProve(Factory):
 
     def test_an_old_pipeline_file_that_lists_review_and_prove_in_build_still_loads(self):
         file = self.base / "pipeline.json"
-        self.env["FACTORY_PIPELINE"] = str(file)
+        self.env["ALPHONSE_PIPELINE"] = str(file)
         file.write_text(json.dumps({"stages": [], "order": {"build": ["shape", "spec", "build", "review", "polish", "prove", "ship"]}}))
         self.assertIn("build: shape > spec > build > polish > ship > ready", self.ok("pipeline", "show").stdout)
 

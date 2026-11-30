@@ -20,10 +20,10 @@ from unittest import mock
 from pathlib import Path
 
 JOB = Path(__file__).resolve().parent.parent / "bin" / "job"
-SCRATCH = os.environ.get("FACTORY_TEST_TMP")
+SCRATCH = os.environ.get("ALPHONSE_TEST_TMP")
 
 
-class Factory(unittest.TestCase):
+class Alphonse(unittest.TestCase):
     def setUp(self):
         self.base = Path(tempfile.mkdtemp(dir=SCRATCH))
         self.addCleanup(shutil.rmtree, self.base, True)
@@ -36,10 +36,10 @@ class Factory(unittest.TestCase):
             p = self.fakebin / tool
             p.write_text(f"#!/bin/sh\necho {tool} >> '{self.cli_marker}'\nexit 1\n")
             p.chmod(0o755)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("FACTORY_")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ALPHONSE_")}
         # A missing pipeline.json falls back to the built-in stage order, which these tests assume.
-        env.update(FACTORY_ROOT=str(self.root), FACTORY_NO_WATCH="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
-                   FACTORY_PIPELINE=str(self.base / "pipeline.json"),
+        env.update(ALPHONSE_ROOT=str(self.root), ALPHONSE_NO_WATCH="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+                   ALPHONSE_PIPELINE=str(self.base / "pipeline.json"),
                    PATH=f"{self.fakebin}:{env.get('PATH', '')}")
         env["HOME"] = str(self.base / "home")  # never the real one: setup writes a shell startup file
         (self.base / "home").mkdir()
@@ -55,7 +55,7 @@ class Factory(unittest.TestCase):
         self.git("commit", "-m", "init", cwd=self.root)
         with open(self.root / ".git" / "info" / "exclude", "a") as f:
             f.write(".worktrees\n")
-        self.state = self.root / ".planning" / "factory"
+        self.state = self.root / ".planning" / "alphonse"
         self.set_config(checks="true")
         self.procs = []
         self.port = None
@@ -203,16 +203,16 @@ class Factory(unittest.TestCase):
             p.stderr.close()
         self.procs, self.port = [], None
 
-    def http_full(self, method, path, cookie=True, xfactory=True, host=None, body=None, raw=None):
+    def http_full(self, method, path, cookie=True, xalphonse=True, host=None, body=None, raw=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
         conn.putrequest(method, path, skip_host=True)
         conn.putheader("Host", host or f"127.0.0.1:{self.port}")
         if cookie is True:
-            conn.putheader("Cookie", f"factory-board-{self.port}={self.cookie}")
+            conn.putheader("Cookie", f"alphonse-board-{self.port}={self.cookie}")
         elif cookie:
-            conn.putheader("Cookie", f"factory-board-{self.port}={cookie}")
-        if xfactory:
-            conn.putheader("X-Factory", "1")
+            conn.putheader("Cookie", f"alphonse-board-{self.port}={cookie}")
+        if xalphonse:
+            conn.putheader("X-Alphonse", "1")
         data = raw if raw is not None else (json.dumps(body).encode() if body is not None else b"")
         if method == "POST":
             conn.putheader("Content-Type", "application/json")
@@ -245,7 +245,7 @@ class Factory(unittest.TestCase):
         return out
 
 
-class TestIds(Factory):
+class TestIds(Alphonse):
     def test_bad_ids_refused_good_accepted(self):
         for bad in ("Bad", "-x", "a_b", "a b", "../x", "A1", ""):
             self.no("create", bad, "t")
@@ -312,7 +312,7 @@ class TestIds(Factory):
         self.no("note", "nope", "x")
 
 
-class TestShapeSpec(Factory):
+class TestShapeSpec(Alphonse):
     def test_shape_needs_ready(self):
         self.ok("create", "j", "T")
         self.no("advance", "j", "spec")
@@ -346,7 +346,7 @@ class TestShapeSpec(Factory):
     def test_approve_is_not_a_cli_command(self):
         self.new_spec("j")
         self.no("approve", "j", "spec")
-        self.no("approve", "j", "spec", extra_env={"FACTORY_HUMAN": "1"})
+        self.no("approve", "j", "spec", extra_env={"ALPHONSE_HUMAN": "1"})
         self.no("advance", "j", "build")
         self.human("approve", "j")
 
@@ -361,17 +361,17 @@ class TestShapeSpec(Factory):
         (self.state / "chat.sha256").write_text(hashlib.sha256(b"k").hexdigest() + "\n")
 
     def chat(self, *a):
-        return self.ok(*a, extra_env={"FACTORY_CHAT_KEY": "k"})
+        return self.ok(*a, extra_env={"ALPHONSE_CHAT_KEY": "k"})
 
     def chat_no(self, *a):
-        return self.no(*a, extra_env={"FACTORY_CHAT_KEY": "k"})
+        return self.no(*a, extra_env={"ALPHONSE_CHAT_KEY": "k"})
 
     def test_edit_only_from_the_chat_bar(self):
         self.ok("create", "j", "T")
         self.wf("j", "shape.md", "x\n")
         self.chat_key()
         self.no("edit", "j", "shape.md", "x", "y")
-        self.no("edit", "j", "shape.md", "x", "y", extra_env={"FACTORY_CHAT_KEY": "wrong"})
+        self.no("edit", "j", "shape.md", "x", "y", extra_env={"ALPHONSE_CHAT_KEY": "wrong"})
         self.chat("edit", "j", "shape.md", "x", "y")
 
     def test_standing_rules_change_only_from_the_chat_bar_and_reach_every_job(self):
@@ -448,13 +448,13 @@ class TestShapeSpec(Factory):
         self.adv("proj-174", "build")
         head = self.git("rev-parse", "--abbrev-ref", "HEAD", cwd=self.wt("proj-174")).stdout.strip()
         self.assertEqual(head, "feature/PROJ-174")
-        self.assertEqual(self.git("branch", "--list", "factory/*").stdout.strip(), "")
+        self.assertEqual(self.git("branch", "--list", "alphonse/*").stdout.strip(), "")
 
     def test_missing_ticket_branch_refuses_and_creates_nothing(self):
         self.new_spec("proj-9", branch=False)
         self.human("approve", "proj-9")
         self.no("advance", "proj-9", "build")
-        self.assertEqual(self.git("branch", "--list", "feature/*", "factory/*").stdout.strip(), "")
+        self.assertEqual(self.git("branch", "--list", "feature/*", "alphonse/*").stdout.strip(), "")
 
     def test_worktree_and_branch_created_on_build(self):
         self.to_build("j")
@@ -463,7 +463,7 @@ class TestShapeSpec(Factory):
         self.assertEqual(head, "feature/J")
 
 
-class TestRepos(Factory):
+class TestRepos(Alphonse):
     """A project folder that holds several repos (a GitLab group): one job per repo, each in its own lane."""
     def repo(self, name, files):
         r = self.root / name
@@ -558,7 +558,7 @@ class TestRepos(Factory):
             self.adv(jid, "needs-human")
 
 
-class TestBuildGate(Factory):
+class TestBuildGate(Alphonse):
     def test_build_needs_ready(self):
         self.to_build("j")
         self.no("advance", "j", "gate")
@@ -642,7 +642,7 @@ class TestBuildGate(Factory):
         self.adv("j", "polish")
 
 
-class TestProtected(Factory):
+class TestProtected(Alphonse):
     def marker_cfg(self, **kw):
         self.marker = self.base / "ran"
         self.set_config(checks=f"touch '{self.marker}'", **kw)
@@ -663,8 +663,8 @@ class TestProtected(Factory):
         import importlib.machinery, importlib.util
         loader = importlib.machinery.SourceFileLoader("job_under_test", str(JOB))
         job = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
-        os.environ["FACTORY_ROOT"] = str(self.root)
-        self.addCleanup(os.environ.pop, "FACTORY_ROOT", None)
+        os.environ["ALPHONSE_ROOT"] = str(self.root)
+        self.addCleanup(os.environ.pop, "ALPHONSE_ROOT", None)
         loader.exec_module(job)
         self.assertIn("CODEOWNERS", job.protected_hits(str(self.wt("j")), "HEAD"))
         with self.assertRaises(SystemExit):
@@ -717,7 +717,7 @@ class TestProtected(Factory):
         self.adv("j", "build")
 
 
-class TestRoute(Factory):
+class TestRoute(Alphonse):
     def test_route_unknown_refused_known_ok(self):
         self.to_build("j")
         self.no("route", "j", "architecture,bogus")
@@ -725,7 +725,7 @@ class TestRoute(Factory):
         self.ok("route", "j", "architecture")
 
 
-class TestPolish(Factory):
+class TestPolish(Alphonse):
     def test_polish_needs_status(self):
         self.to_polish("j")
         self.no("advance", "j", "gate")
@@ -757,7 +757,7 @@ class TestPolish(Factory):
         self.assertEqual(self.js("j")["round"], 2)
         self.assertFalse(self.js("j")["polished"])
 
-class TestRounds(Factory):
+class TestRounds(Alphonse):
     def fail_cycle(self, jid):
         self.wf(jid, "build.md", "STATUS: READY\n")
         self.adv(jid, "gate")
@@ -804,7 +804,7 @@ class TestRounds(Factory):
         self.assertEqual(self.stage("j"), "needs-human")
 
 
-class TestPolicy(Factory):
+class TestPolicy(Alphonse):
     def add_file(self, jid, name="agent.txt"):
         (self.wt(jid) / name).write_text("x\n")
         self.git("add", name, cwd=self.wt(jid))
@@ -1039,7 +1039,7 @@ class TestPolicy(Factory):
         self.assertFalse(self.cli_marker.exists())
 
 
-class TestAudit(Factory):
+class TestAudit(Alphonse):
     def test_actions_logged_with_fields_and_actors(self):
         self.git("branch", "feature/J")
         self.ok("create", "j", "T")
@@ -1080,8 +1080,8 @@ class TestAudit(Factory):
             self.assertEqual(hits[-1]["actor"], "human")
 
     def test_cli_actor_is_always_agent_whatever_the_env_says(self):
-        self.ok("create", "a", "T", extra_env={"FACTORY_HUMAN": "1"})
-        self.ok("create", "b", "T", extra_env={"FACTORY_HUMAN": "yes"})
+        self.ok("create", "a", "T", extra_env={"ALPHONSE_HUMAN": "1"})
+        self.ok("create", "b", "T", extra_env={"ALPHONSE_HUMAN": "yes"})
         actors = {l["job"]: l["actor"] for l in self.audit_lines() if l["action"] == "create"}
         self.assertEqual(actors, {"a": "agent", "b": "agent"})
 
@@ -1100,7 +1100,7 @@ class TestAudit(Factory):
         self.assertIn("watch", [l["action"] for l in self.audit_lines()])
 
 
-class TestQueue(Factory):
+class TestQueue(Alphonse):
     def rows(self):
         out = self.ok("queue").stdout.splitlines()
         rows = [l.split("\t") for l in out if l.strip()]
@@ -1167,7 +1167,7 @@ class TestQueue(Factory):
         self.assertEqual((rows["a"][0], rows["b"][0]), ("hold", "run"))
 
 
-class TestServer(Factory):
+class TestServer(Alphonse):
     def setUp(self):
         super().setUp()
         self.start_server()
@@ -1242,8 +1242,8 @@ class TestServer(Factory):
         self.assertIn("j", self.get_jobs())
         self.assertEqual(self.http("GET", "/api/build/jobs", cookie=False)[0], 403)
         self.assertEqual(self.http("GET", "/api/build/jobs", cookie="wrong")[0], 403)
-        self.assertEqual(self.http("GET", "/api/build/jobs", xfactory=False)[0], 403)
-        self.assertEqual(self.http("GET", f"/api/build/jobs?c={self.code}&t={self.cookie}", cookie=False, xfactory=False)[0], 403)
+        self.assertEqual(self.http("GET", "/api/build/jobs", xalphonse=False)[0], 403)
+        self.assertEqual(self.http("GET", f"/api/build/jobs?c={self.code}&t={self.cookie}", cookie=False, xalphonse=False)[0], 403)
 
     def test_wrong_host_rejected_even_with_session(self):
         self.assertEqual(self.http("GET", "/", host="evil.example")[0], 403)
@@ -1364,7 +1364,7 @@ class TestServer(Factory):
             self.assertEqual(self.save("x", name=name, job=job, base=base), 404, (name, job))
         self.assertEqual(self.http("POST", "/api/build/save", body={"id": "a", "name": "spec.md", "base": base})[0], 400)
         self.assertEqual(self.http("POST", "/api/build/save", cookie=False, body={"id": "a", "name": "spec.md", "base": base, "text": "x"})[0], 403)
-        self.assertEqual(self.http("POST", "/api/build/save", xfactory=False, body={"id": "a", "name": "spec.md", "base": base, "text": "x"})[0], 403)
+        self.assertEqual(self.http("POST", "/api/build/save", xalphonse=False, body={"id": "a", "name": "spec.md", "base": base, "text": "x"})[0], 403)
 
     def test_every_script_the_page_imports_is_served(self):
         self.board()
@@ -1385,23 +1385,23 @@ class TestServer(Factory):
         self.assertEqual(st, 200)
         turns = json.loads(self.http("GET", "/api/chat")[1])
         self.assertEqual([(t["question"], bool(t["error"])) for t in turns], [("add a node", True)])
-        log = self.root / ".planning" / "factory-board" / "chat.jsonl"
+        log = self.root / ".planning" / "alphonse-board" / "chat.jsonl"
         self.assertEqual(oct(log.stat().st_mode & 0o777), "0o600")
         self.assertEqual(self.http("GET", "/api/chat", cookie=False)[0], 403)
 
-    def test_the_board_assistant_is_told_how_the_factory_works(self):
+    def test_the_board_assistant_is_told_how_the_alphonse_works(self):
         guide = (Path(JOB).resolve().parents[1] / "board-agent.md").read_text()
-        spec = importlib.util.spec_from_loader("factory_job", importlib.machinery.SourceFileLoader("factory_job", str(JOB)))
+        spec = importlib.util.spec_from_loader("alphonse_job", importlib.machinery.SourceFileLoader("alphonse_job", str(JOB)))
         mod = importlib.util.module_from_spec(spec)
-        with mock.patch.dict(os.environ, {"FACTORY_ROOT": str(self.root)}):
+        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):
             spec.loader.exec_module(mod)
         self.assertIn(guide.strip(), mod.ask_system("a"))
         for stage in mod.BASE_ORDER["build"] + mod.BASE_ORDER["review"] + mod.BASE_ORDER["prove"] + ["gate"]:
             self.assertIn(stage, guide, f"board-agent.md never mentions the {stage} stage")
         self.assertIn("not possible from chat", guide)
         self.assertIn("Alphonse Bot", mod.ask_system("a", "build", True))
-        self.assertIn("only handle the factory board", mod.ask_system("a", "build", True))
-        self.assertNotIn("Alphonse Bot", mod.ask_system("a", "build", False).split("# Factory board assistant")[0])
+        self.assertIn("only handle the alphonse board", mod.ask_system("a", "build", True))
+        self.assertNotIn("Alphonse Bot", mod.ask_system("a", "build", False).split("# Alphonse board assistant")[0])
         act = mod.ask_system("a", "build", True)
         self.assertIn("pipeline show|propose|clear", act)
         self.assertIn("never invent one", act)
@@ -1423,7 +1423,7 @@ class TestServer(Factory):
         self.assertEqual(self.http("POST", "/api/build/approve", cookie=False, body={"id": "a"})[0], 403)
         self.assertEqual(self.http("POST", "/api/build/approve", cookie="bad", body={"id": "a"})[0], 403)
         self.assertEqual(self.http("POST", "/api/build/approve", host="evil.example", body={"id": "a"})[0], 403)
-        self.assertEqual(self.http("POST", "/api/build/approve", xfactory=False, body={"id": "a"})[0], 403)
+        self.assertEqual(self.http("POST", "/api/build/approve", xalphonse=False, body={"id": "a"})[0], 403)
         self.assertFalse(self.js("a")["approvals"].get("spec"))
         self.no("advance", "a", "build")
 
@@ -1470,10 +1470,10 @@ class TestServer(Factory):
         self.assertEqual(self.stage("a"), "build")
 
 
-class TestHumanGate(Factory):
+class TestHumanGate(Alphonse):
     def test_human_actions_are_not_cli_commands_even_with_env(self):
         self.to_ship("j")
-        for env in (None, {"FACTORY_HUMAN": "1"}, {"FACTORY_HUMAN_KEY": "x"}):
+        for env in (None, {"ALPHONSE_HUMAN": "1"}, {"ALPHONSE_HUMAN_KEY": "x"}):
             for cmd in (("approve", "j", "spec"), ("commit", "j"), ("unblock", "j")):
                 r = self.no(*cmd, extra_env=env)
                 self.assertIn("board", r.stderr)
@@ -1505,14 +1505,14 @@ class TestHumanGate(Factory):
     def test_repo_hook_does_not_see_the_key(self):
         seen = self.base / "seen"
         hook = self.root / ".git" / "hooks" / "pre-commit"
-        hook.write_text(f"#!/bin/sh\necho \"[$FACTORY_HUMAN_KEY]\" > '{seen}'\n")
+        hook.write_text(f"#!/bin/sh\necho \"[$ALPHONSE_HUMAN_KEY]\" > '{seen}'\n")
         hook.chmod(0o755)
         self.to_ship("j")
         self.human("commit", "j")
         self.assertEqual(seen.read_text().strip(), "[]")
 
 
-class TestProtectedPaths(Factory):
+class TestProtectedPaths(Alphonse):
     def gate_text(self, jid, files):
         self.to_gate(jid)
         for name, text in files.items():
@@ -1529,7 +1529,7 @@ class TestProtectedPaths(Factory):
     def test_new_defaults(self):
         for i, name in enumerate((".husky/pre-commit", ".gitmodules", ".gitattributes", "sub/.gitattributes",
                                   ".githooks/x", ".pre-commit-config.yaml", ".npmrc", ".circleci/c.yml",
-                                  ".planning/factory/config.json")):
+                                  ".planning/alphonse/config.json")):
             with self.subTest(name=name):
                 self.assertBlocked(f"d{i}", {name: "x\n"})
 
@@ -1556,12 +1556,12 @@ class TestProtectedPaths(Factory):
         self.no("gate", "b")
 
 
-class TestDiagrams(Factory):
+class TestDiagrams(Alphonse):
     def setUp(self):
         super().setUp()
         lib = self.base / "mermaid.min.js"
         lib.write_text("window.mermaid = {};\n")
-        self.env["FACTORY_MERMAID"] = str(lib)
+        self.env["ALPHONSE_MERMAID"] = str(lib)
         self.start_server()
 
     def test_the_diagram_frame_is_sandboxed_and_cookieless(self):

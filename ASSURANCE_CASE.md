@@ -47,7 +47,7 @@ This case describes the current `calphonse-skills` checkout only. Claims from `a
 | T4 | Worktree drift or reviewer edits | `make_worktree` isolates the stage; `worktree_problems` compares the branch and reviewed commit; `enforce` parks the job and logs a violation (`alphonse/bin/job`) |
 | T5 | Protected path or unchecked code reaches a commit | `protected_hits` fails the gate; `cmd_gate` records `GATE` and `TREE`; `cmd_commit` needs `GATE: PASS`, the same fingerprint, no protected hits and non-empty `commit.md` (`alphonse/bin/job`) |
 | T6 | Board session or button abuse | CLI refuses `approve`, `commit` and `unblock`; the board needs a loopback host, cookie and custom header; keys are random and in memory (`alphonse/bin/board`) |
-| T7 | Review edits code or posts without consent | Reviews read the exact reviewed commit; drift parks the job; `docs/features.md` parts 3.6 and 3.7 state read-only and never-post rules |
+| T7 | Review edits code or posts without consent | Reviews read the exact reviewed commit; drift parks the job; `SKILL.md` states the read-only and never-post rules |
 | T8 | Audit log or state is rewritten | `audit` records actor, action, job and detail; `audited_state` rebuilds state from the log; mismatches park the job (`alphonse/bin/job`) |
 | T9 | Untrusted repository code runs during checks | No sandbox is provided. This is a documented limit; `checks` is user-owned and the gate binds its result to a tree fingerprint |
 

@@ -85,7 +85,7 @@ These hold in every harness and are enforced by structure, not by this text.
 - **Audit.** Every state change is one line in `.planning/alphonse/audit.log`.
 - **Board.** Started by `JOB board`. Binds to localhost, redeems the code in its link for a session cookie, holds the approval key in memory. The user's clicks are the only approvals.
 
-Each layer's strength and per-harness policy paths are in `docs/safety.md` and `docs/harnesses.md`. Your remote's protected branches are the only layer an agent on this machine cannot edit.
+Each layer's strength is in `ASSURANCE_CASE.md`; the per-harness policy files are under `policy/`. Your remote's protected branches are the only layer an agent on this machine cannot edit.
 
 ## Harnesses
 

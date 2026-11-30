@@ -6,12 +6,14 @@ Build (jobs that write code) and Review (read-only code reviews). It runs the bu
   board ensure              print the link of the running board, starting one if needed
   board stop                stop this project's board (run it when a session ends)
 """
-import contextlib, fcntl, hashlib, io, hmac, importlib.machinery, importlib.util, json, os, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+import contextlib, hashlib, io, hmac, importlib.machinery, importlib.util, json, os, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _compat
 
 ROOT = Path(os.environ.get("FACTORY_ROOT", Path.cwd())).resolve()
 os.environ["FACTORY_ROOT"] = str(ROOT)
@@ -143,11 +145,11 @@ def run_agent(engine, args, stdin, env):
         raise AuthBlocked(str(block))
     with open(run / "agent.lock", "w") as slot:
         try:
-            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _compat.flock(slot, nonblock=True)
         except OSError:
             raise Busy from None
         p = subprocess.Popen(args, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, text=True, cwd=str(ROOT), env=env, start_new_session=True)
+                             stderr=subprocess.PIPE, text=True, cwd=str(ROOT), env=env, **_compat.NEW_GROUP)
         rec = run / f"{os.getpid()}-{p.pid}.json"
         rec.write_text(json.dumps({"tick": os.getpid(), "tick_start": ENGINE.proc_start(os.getpid()), "pgid": p.pid,
                                    "start": ENGINE.proc_start(p.pid), "harness": engine}))
@@ -311,7 +313,7 @@ def run_sync(srv):
         ENGINE.audit("sync", "", f"{'ok' if ok else 'failed'} exit {code} at {entry['version']}")
         if ok and board_is_stale():
             with open(STATE / "watch.lock", "w") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
+                _compat.flock(lock)
                 started = start_board()
             if started:
                 entry["restart_url"] = "http://" + started[2]
@@ -814,11 +816,7 @@ def port_listening(port):
 
 
 def pid_alive(pid):
-    try:
-        os.kill(int(pid), 0)
-        return True
-    except (OSError, ValueError, TypeError):
-        return False
+    return _compat.pid_alive(pid)
 
 
 def start_board():
@@ -826,9 +824,13 @@ def start_board():
     child = subprocess.Popen(
         [sys.executable, "-I", str(Path(__file__).resolve()), "watch", "auto"], cwd=str(ROOT),
         env={**os.environ, "FACTORY_ROOT": str(ROOT)}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL, start_new_session=True, text=True)
-    ready, _, _ = select.select([child.stdout], [], [], 10)
-    line = child.stdout.readline() if ready else ""
+        stderr=subprocess.DEVNULL, text=True, **_compat.DETACHED)
+    first = []
+    threading.Thread(target=lambda: first.append(child.stdout.readline()), daemon=True).start()  # select() cannot poll a pipe on Windows
+    deadline = time.monotonic() + 10
+    while not first and time.monotonic() < deadline:
+        time.sleep(0.05)
+    line = first[0] if first else ""
     m = re.match(r"watch: (127\.0\.0\.1:(\d+)/\?c=\S+)", line)
     child.stdout.close()
     if not m:
@@ -845,7 +847,7 @@ def cmd_ensure():
     A board whose code changed since it started is replaced, so the next use always runs the latest code."""
     STATE.mkdir(parents=True, exist_ok=True)
     with open(STATE / "watch.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        _compat.flock(lock)
         try:
             info = json.loads((STATE / WATCH_FILE).read_text())
         except (OSError, ValueError):
@@ -873,13 +875,13 @@ def cmd_stop(quiet=False):
             print("no board running")
         return
     pid = info.get("pid")
-    command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout if pid_alive(pid) else ""
+    command = _compat.command_of(pid) if pid_alive(pid) else ""
     if not (port_listening(info.get("port", 0)) and str(Path(__file__).resolve()) in command):
         (STATE / WATCH_FILE).unlink(missing_ok=True)
         if not quiet:
             print("no board running")
         return
-    os.kill(int(pid), signal.SIGTERM)
+    _compat.terminate(pid)
     for _ in range(30):
         if not pid_alive(pid):
             break

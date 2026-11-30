@@ -74,7 +74,7 @@ class DashboardBuild(unittest.TestCase):
         folder = self.copy()
         (folder / "bad.ts").write_text("enum E { A }\n")  # enums are not erasable
         before = {p.name: p.read_bytes() for p in (folder / "dist").iterdir()}
-        (folder / "dist" / "app.js").write_text("old\n")
+        (folder / "dist" / "app.js").write_bytes(b"old\n")
         before["app.js"] = b"old\n"
         r = subprocess.run(["node", str(folder / "build.mjs")], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1)

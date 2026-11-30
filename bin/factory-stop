@@ -7,10 +7,20 @@ import os, subprocess, sys
 from pathlib import Path
 
 BIN = Path(__file__).resolve().parent
+sys.path.insert(0, str(BIN))
+import _compat
 
 if sys.argv[1:] == ["--all"]:
     for name in ("board watch", "tick loop"):
-        subprocess.run(["pkill", "-f", f"factory/bin/{name}"])
+        if _compat.WIN:
+            for pid, (_, _, cmd) in _compat.table().items():
+                if pid != os.getpid() and f"factory/bin/{name}" in cmd.replace("\\", "/"):
+                    try:
+                        _compat.kill_group(pid, True)
+                    except ProcessLookupError:
+                        pass
+        else:
+            subprocess.run(["pkill", "-f", f"factory/bin/{name}"])
     print("factory: stopped every board and loop")
 elif sys.argv[1:]:
     sys.exit(__doc__.splitlines()[0])

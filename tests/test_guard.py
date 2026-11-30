@@ -147,7 +147,7 @@ class Guard:
 
     def test_every_command_the_skill_tells_an_agent_to_run_passes(self):
         skill_md = (SKILL_DIR / "SKILL.md").read_text()
-        job, tick = SKILL_DIR / "bin" / "job", SKILL_DIR / "bin" / "tick"
+        job, tick = (SKILL_DIR / "bin" / "job").as_posix(), (SKILL_DIR / "bin" / "tick").as_posix()  # agents type /
         documented = {"JOB board": f"{job} board", "TICK setup": f"{tick} setup", 'pgrep -fl "tick loop"': 'pgrep -fl "tick loop"',
                       "nohup TICK loop <harness> > .planning/factory/loop.log 2>&1 &":
                           f"nohup {tick} loop {self.harness} > .planning/factory/loop.log 2>&1 &"}
@@ -201,7 +201,7 @@ class OpenCodeGuard(Guard, unittest.TestCase):
 
     def plugin(self, tool, args):
         """Load the generated plugin the way OpenCode does and return the error it throws, if any."""
-        js = (f"const m = await import({json.dumps(str(self.root / '.opencode' / 'plugins' / (SKILL + '-guard.js')))});"
+        js = (f"const m = await import({json.dumps((self.root / '.opencode' / 'plugins' / (SKILL + '-guard.js')).as_uri())});"
               f"const hooks = await m.FactoryGuard({{directory: {json.dumps(str(self.root))}}});"
               f"try {{ await hooks['tool.execute.before']({{tool: {json.dumps(tool)}}}, {{args: {json.dumps(args)}}}); console.log('ok'); }}"
               "catch (e) { console.log('blocked: ' + e.message); }")

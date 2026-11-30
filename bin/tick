@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _compat
+import contextlib
 
 ROOT = Path(os.environ.get("ALPHONSE_ROOT", Path.cwd())).resolve()
 SKILL = "alphonse"
@@ -846,7 +847,7 @@ def run_pass(harness):
     if block.exists():
         die(f"{harness} refused its login earlier. Sign in yourself, then run: rm {block}")
     # One agent at a time per project; the board's chat takes the same slot. flock dies with its holder, so it cannot go stale.
-    slot = open(rec.parent / "agent.lock", "w")
+    slot = open(rec.parent / "agent.lock", "w")  # noqa: SIM115 (held open for the lock)
     _compat.flock(slot)
     # Its own process group, so a timeout also stops every agent the pass started.
     p = subprocess.Popen(argv, cwd=ROOT, **_compat.NEW_GROUP)
@@ -873,10 +874,8 @@ def stop_group(p):
             _compat.kill_group(p.pid, hard)
         except (ProcessLookupError, PermissionError):  # macOS answers EPERM for a group that is only a zombie now
             break
-        try:
+        with contextlib.suppress(subprocess.TimeoutExpired):
             p.wait(timeout=grace)
-        except subprocess.TimeoutExpired:
-            pass
 
 
 def pass_timeout():
@@ -949,7 +948,7 @@ def cmd_loop(harness, seconds, once):
     cmd_check(harness, quiet=True)
     state = ROOT / ".planning" / "alphonse"
     state.mkdir(parents=True, exist_ok=True)
-    lock = open(state / "tick-loop.lock", "w")
+    lock = open(state / "tick-loop.lock", "w")  # noqa: SIM115 (held open for the lock)
     try:
         _compat.flock(lock, nonblock=True)
     except OSError:

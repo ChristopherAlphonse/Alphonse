@@ -81,7 +81,7 @@ def table():
         out = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid=,command="], capture_output=True, text=True).stdout
         rows = {}
         for line in out.splitlines():
-            pid, ppid, pgid, command = (line.split(None, 3) + [""])[:4]
+            pid, ppid, pgid, command = ([*line.split(None, 3), ""])[:4]
             rows[int(pid)] = (int(ppid), int(pgid), command)
         return rows
     ps = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress"

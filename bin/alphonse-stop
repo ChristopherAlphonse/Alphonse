@@ -3,7 +3,7 @@
 
 `tick setup` links this file into ~/.local/bin. It works from any folder inside a project.
 """
-import os, subprocess, sys
+import contextlib, os, subprocess, sys
 from pathlib import Path
 
 BIN = Path(__file__).resolve().parent
@@ -15,10 +15,8 @@ if sys.argv[1:] == ["--all"]:
         if _compat.WIN:
             for pid, (_, _, cmd) in _compat.table().items():
                 if pid != os.getpid() and f"alphonse/bin/{name}" in cmd.replace("\\", "/"):
-                    try:
+                    with contextlib.suppress(ProcessLookupError):
                         _compat.kill_group(pid, True)
-                    except ProcessLookupError:
-                        pass
         else:
             subprocess.run(["pkill", "-f", f"alphonse/bin/{name}"])
     print("alphonse: stopped every board and loop")

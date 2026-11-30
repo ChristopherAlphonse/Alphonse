@@ -2,6 +2,7 @@ from pathlib import Path
 import json, os, shutil, signal, socket, stat, subprocess, sys, time, unittest
 
 from test_job import JOB, Alphonse
+import contextlib
 
 
 class AutoWatch(Alphonse):
@@ -14,10 +15,8 @@ class AutoWatch(Alphonse):
     def stop_watchers(self):
         info = self.watch_info()
         if info.get("pid"):
-            try:
+            with contextlib.suppress(OSError):
                 os.kill(info["pid"], signal.SIGKILL)
-            except OSError:
-                pass
 
     def watch_info(self):
         try:

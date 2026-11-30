@@ -1056,7 +1056,7 @@ class TestAudit(Alphonse):
         self.run_gate("j")
         lines = self.audit_lines()
         for l in lines:
-            self.assertEqual(set(["ts", "actor", "action", "job", "detail"]) - set(l), set())
+            self.assertEqual({"ts", "actor", "action", "job", "detail"} - set(l), set())
         actions = [l["action"] for l in lines]
         for a in ("create", "progress", "route", "advance", "approve", "gate"):
             self.assertIn(a, actions)
@@ -1269,7 +1269,7 @@ class TestServer(Alphonse):
         self.assertEqual(b["stage"], "ship")
         self.assertTrue(b["can_commit"] and not b["can_approve"])
         self.assertEqual(b["gate"], "PASS")
-        self.assertEqual({k: v for k, v in b["reviews"].items()}, {})
+        self.assertEqual(dict(b["reviews"].items()), {})
         self.human("commit", "b")
         self.assertFalse(self.get_jobs()["b"]["can_commit"])
         self.human("approve", "a")

@@ -23,6 +23,15 @@ def ruff(*args):
     return subprocess.run([*command, *args], cwd=ALPHONSE).returncode
 
 
+def oxlint():
+    """Lint the TypeScript and JavaScript with oxlint (a dev dependency: run npm ci)."""
+    npx = shutil.which("npx")
+    if not npx:
+        print("npx not found: skipping oxlint", file=sys.stderr)
+        return 0
+    return subprocess.run([npx, "--no-install", "oxlint"], cwd=ALPHONSE).returncode
+
+
 def dashboard_checks():
     """The generated page must match its source, and the source must typecheck."""
     node = shutil.which("node")

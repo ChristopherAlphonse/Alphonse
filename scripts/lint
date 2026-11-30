@@ -3,7 +3,7 @@
 
 import sys
 
-from _tooling import ruff
+from _tooling import oxlint, ruff
 
 if __name__ == "__main__":
-    sys.exit(ruff("check", "."))
+    sys.exit(ruff("check", ".") or oxlint())

@@ -3,6 +3,7 @@
   "devDependencies": {
     "@commitlint/cli": "19.8.1",
     "@commitlint/config-conventional": "19.8.1",
+    "oxlint": "1.95.0",
     "typescript": "^5.8.0"
   },
   "name": "alphonse",

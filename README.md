@@ -1,6 +1,6 @@
 # Alphonse
 
-Alphonse takes a feature from idea to a reviewed, committed change on a local branch. It chains this repo's other skills as stages. A script moves each job stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
+Alphonse is the repo and the app. Its factory mode takes a feature from idea to a reviewed, committed change on a local branch. It chains this repo's other skills as stages. A script moves each job stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
 
 Agents may use plain `git commit` and `git push`. Force pushes blocked. No agent opens a PR or MR. You can also commit from the board with **Commit locally**.
 

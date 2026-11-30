@@ -143,7 +143,7 @@ class Alphonse(unittest.TestCase):
         self.to_build(jid)
         if change:
             (self.wt(jid) / "feature.py").write_text("x = 1\n")
-        self.wf(jid, "build.md", "STATUS: READY\n")
+        self.wf(jid, "build.md", "STATUS: READY\nNO-TESTS: test fixture\n")
         self.adv(jid, "gate")
 
     def run_gate(self, jid):
@@ -157,6 +157,8 @@ class Alphonse(unittest.TestCase):
     def to_polish(self, jid):
         self.to_gate(jid)
         self.assertIn("GATE: PASS", self.run_gate(jid))
+        self.adv(jid, "build-review")
+        self.wf(jid, "build-review.md", "VERDICT: PASS\n")
         self.adv(jid, "polish")
 
     def to_ship(self, jid, commit_md=True):
@@ -398,7 +400,7 @@ class TestShapeSpec(Alphonse):
         self.human("approve", "q")
         self.adv("q", "build")
         (self.wt("q") / "fix.py").write_text("x = 1\n")
-        self.wf("q", "build.md", "STATUS: READY\n")
+        self.wf("q", "build.md", "STATUS: READY\nNO-TESTS: test fixture\n")
         self.adv("q", "gate")
         self.assertIn("GATE: PASS", self.run_gate("q"))
         self.no("advance", "q", "polish")
@@ -522,7 +524,7 @@ class TestRepos(Alphonse):
         self.human("approve", "proj-1-svc-a")
         self.adv("proj-1-svc-a", "build")
         (self.wt("proj-1-svc-a") / "feature.py").write_text("y = 2\n")
-        self.wf("proj-1-svc-a", "build.md", "STATUS: READY\n")
+        self.wf("proj-1-svc-a", "build.md", "STATUS: READY\nNO-TESTS: test fixture\n")
         self.adv("proj-1-svc-a", "gate")
         self.assertIn("GATE: PASS", self.run_gate("proj-1-svc-a"))
         self.adv("proj-1-svc-a", "polish")
@@ -564,13 +566,13 @@ class TestBuildGate(Alphonse):
         self.no("advance", "j", "gate")
         self.wf("j", "build.md", "STATUS: WIP\n")
         self.no("advance", "j", "gate")
-        self.wf("j", "build.md", "STATUS: READY\n")
+        self.wf("j", "build.md", "STATUS: READY\nNO-TESTS: test fixture\n")
         self.adv("j", "gate")
 
     def test_blocked_goes_needs_human(self):
         self.to_build("j")
         self.no("advance", "j", "needs-human")
-        self.wf("j", "build.md", "STATUS: READY\n")
+        self.wf("j", "build.md", "STATUS: READY\nNO-TESTS: test fixture\n")
         self.no("advance", "j", "needs-human")
         self.wf("j", "build.md", "STATUS: BLOCKED\n")
         self.adv("j", "needs-human")
@@ -625,9 +627,9 @@ class TestBuildGate(Alphonse):
 
     def test_advance_needs_gate_run(self):
         self.to_gate("j")
-        self.no("advance", "j", "polish")
+        self.no("advance", "j", "build-review")
         self.run_gate("j")
-        self.adv("j", "polish")
+        self.adv("j", "build-review")
 
     def test_gate_fail_cannot_go_on_pass_cannot_go_build(self):
         self.set_config(checks="exit 1")
@@ -639,7 +641,7 @@ class TestBuildGate(Alphonse):
         self.adv("j", "gate")
         self.run_gate("j")
         self.no("advance", "j", "build")
-        self.adv("j", "polish")
+        self.adv("j", "build-review")
 
 
 class TestProtected(Alphonse):
@@ -759,7 +761,7 @@ class TestPolish(Alphonse):
 
 class TestRounds(Alphonse):
     def fail_cycle(self, jid):
-        self.wf(jid, "build.md", "STATUS: READY\n")
+        self.wf(jid, "build.md", "STATUS: READY\nNO-TESTS: test fixture\n")
         self.adv(jid, "gate")
         self.run_gate(jid)
         self.ok("advance", jid, "build")
@@ -1051,7 +1053,7 @@ class TestAudit(Alphonse):
         self.human("approve", "j")
         self.adv("j", "build")
         (self.wt("j") / "f.py").write_text("1\n")
-        self.wf("j", "build.md", "STATUS: READY\n")
+        self.wf("j", "build.md", "STATUS: READY\nNO-TESTS: test fixture\n")
         self.adv("j", "gate")
         self.run_gate("j")
         lines = self.audit_lines()

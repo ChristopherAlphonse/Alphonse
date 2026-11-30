@@ -51,11 +51,11 @@ class Nodes(unittest.TestCase):
     def test_a_catalog_node_never_writes_code_and_a_broken_one_is_refused(self):
         def bad(field, value):
             def edit(d):
-                n = json.loads((d / "catalog" / "code-review.json").read_text())
+                n = json.loads((d / "catalog" / "qa-review.json").read_text())
                 n[field] = value
-                (d / "catalog" / "code-review.json").write_text(json.dumps(n))
+                (d / "catalog" / "qa-review.json").write_text(json.dumps(n))
             return edit
-        self.assertIn("code-review (build: Code review)", self.run_copy(lambda d: None, "pipeline", "show").stdout)
+        self.assertIn("qa-review (build: QA review)", self.run_copy(lambda d: None, "pipeline", "show").stdout)
         for edit, why in ((bad("writes", "code"), "writes must be notes"), (bad("model", "huge"), "model must be one of"),
                           (bad("id", "build"), "must match the file name"), (bad("hint", ""), "hint 1 to")):
             with self.subTest(why):

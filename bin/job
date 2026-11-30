@@ -15,6 +15,7 @@ JOBS = STATE / "jobs"
 ARCHIVE = STATE / "archive"
 DEFAULTS = {
     "concurrency": 1, "max_rounds": 3, "checks": "", "checks_timeout": 1800,
+    "test_paths": [], "source_paths": [],
 }
 PROTECTED_FLOOR = [
     ".github/**", ".gitlab/**", ".gitlab-ci.yml", "Jenkinsfile", "CODEOWNERS", "**/CODEOWNERS",
@@ -35,6 +36,20 @@ EXTRA_REVIEWERS = {"architecture", "security"}
 SENSITIVE = re.compile(r"(^|/)(auth|login|session|token|secret|crypt|permission|acl|rbac|oauth|jwt|password|\.env)[^/]*|(^|/)(proxy|middleware)\.(ts|js)$", re.I)
 CHECKS_FILE = "checks.md"
 SPEC_FILE = "spec.md"
+LESSONS_FILE = "lessons.md"
+BUILD_REVIEW_FILE = "build-review.md"
+# What counts as a test when the project's config.json names no test_paths. A source change needs a test change.
+TEST_PATHS = [
+    "test/**", "tests/**", "**/test/**", "**/tests/**", "**/__tests__/**", "spec/**", "**/spec/**",
+    "**/*.test.*", "**/*.spec.*", "**/test_*.py", "**/*_test.py", "**/*_test.go", "**/*_spec.rb",
+    "**/*Test.java", "**/*Test.kt", "**/*Test.cs", "**/*Tests.cs",
+]
+SOURCE_SUFFIXES = {
+    ".py", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".go", ".rs", ".java", ".kt", ".cs",
+    ".rb", ".php", ".swift", ".c", ".cc", ".cpp", ".h", ".hpp", ".scala", ".ex", ".exs", ".vue", ".svelte",
+}
+CHECK_NAME = re.compile(r"[a-z][a-z0-9_-]{0,23}")
+RESERVED_CHECKS = {"gate", "tree", "reason", "status", "protected", "tests-touched", "coverage"}
 HUMAN_STAGES = {"needs-human"}
 TERMINAL = {"ready", "rejected"}
 GATE_HINT = "job gate <id>: it passes the job on, or sends it back to build"
@@ -114,6 +129,12 @@ def hint_for(job):
         hot = [f for f in diff_files(job) if SENSITIVE.search(f)]
         names = ",".join(sorted(set(job["reviewers"]) - set(BASE_REVIEWERS) | {"security"}))
         out += f" | sensitive paths in the diff ({', '.join(hot[:5])}): run `job route <id> {names}` to add the security reviewer" if hot else ""
+    if hint and job["stage"] == "build" and (jobdir(job["id"]) / LESSONS_FILE).exists():
+        out += f" | {LESSONS_FILE} in the job folder lists what failed in earlier rounds: read it before you start"
+    if hint and job["stage"] == "build-review" and job.get("review_blockers"):
+        earlier = "; ".join(b["text"] for b in job["review_blockers"])[:600]
+        out += (" | RE-REVIEW: check only that these earlier blocking findings are fixed. Anything new is a note for "
+                f"the PR body and cannot send the job back: {earlier}")
     note = job.get("briefs", {}).get(job["stage"])
     out += f" | USER NOTE for this stage, follow it: {' '.join(note.split())}" if hint and note else ""
     rules = standing_rules()
@@ -256,7 +277,66 @@ def config():
     extra = cfg.get("protected_paths", [])
     need(isinstance(extra, list) and all(isinstance(x, str) for x in extra), "protected_paths must be a list of strings")
     cfg["protected_paths"] = PROTECTED_FLOOR + [x for x in extra if x not in PROTECTED_FLOOR]
+    for key in ("test_paths", "source_paths"):
+        v = cfg.get(key, [])
+        need(isinstance(v, list) and all(isinstance(x, str) and x for x in v), f"{key} must be a list of path patterns")
     return cfg
+
+
+def check_commands(cfg):
+    """The gate's named checks. `checks` is one command (named test) or a map such as {"test": ..., "lint": ...}."""
+    c = cfg["checks"]
+    if isinstance(c, str):
+        return {"test": c.strip()} if c.strip() else {}
+    ok = isinstance(c, dict) and all(
+        isinstance(k, str) and CHECK_NAME.fullmatch(k) and k not in RESERVED_CHECKS and isinstance(v, str) and v.strip()
+        for k, v in c.items())
+    need(ok, "checks must be a command, or a map of name to command (names: lowercase letters, digits, - or _; not "
+         + ", ".join(sorted(RESERVED_CHECKS)) + ")")
+    return {k: v.strip() for k, v in c.items()}
+
+
+def path_matches(f, pats):
+    f = f.lower()
+    return any(fnmatch.fnmatchcase(f, p) or fnmatch.fnmatchcase(f, p.removeprefix("**/")) for p in (x.lower() for x in pats))
+
+
+def source_and_tests(job, cwd):
+    """(source files, test files) the job changed since its base, by config's test_paths and source_paths."""
+    cfg = config()
+    tests_p, src_p = cfg["test_paths"] or TEST_PATHS, cfg["source_paths"]
+    files = changed_files(cwd, base_of(job))
+    tests = [f for f in files if path_matches(f, tests_p)]
+    src = [f for f in files if f not in tests
+           and (path_matches(f, src_p) if src_p else Path(f).suffix.lower() in SOURCE_SUFFIXES)]
+    return src, tests
+
+
+def section_items(path, title):
+    """The bullet items under a `## <title>` heading of a markdown file."""
+    p, out, inside = Path(path), [], False
+    for line in (p.read_text().splitlines() if p.exists() else []):
+        if re.match(r"#+\s", line):
+            inside = re.fullmatch(r"#+\s*" + re.escape(title) + r"\s*", line.strip(), re.I) is not None
+        elif inside and re.match(r"\s*[-*]\s+\S", line):
+            out.append(line.strip()[2:].strip())
+    return out
+
+
+def first_errors(out, keep=4):
+    """The lines of a check's output most likely to say what broke, for lessons.md."""
+    lines = [l.strip()[:200] for l in out.splitlines() if l.strip()]
+    hits = [l for l in lines if re.search(r"error|fail|assert|exception|traceback|refused", l, re.I)]
+    return (hits or lines[-keep:])[:keep]
+
+
+def add_lesson(jid, title, items):
+    """Append what failed to the job's lessons.md, so the next build round does not repeat it."""
+    p = jobdir(jid) / LESSONS_FILE
+    head = "" if p.exists() else "# Lessons from earlier rounds\n\nWhat failed before, newest last. Read it before you build.\n"
+    body = "\n".join(f"- {i}" for i in items if i.strip()) or "- (no detail)"
+    with open(p, "a") as f:
+        f.write(f"{head}\n## {title}\n\n{body}\n")
 
 
 def jobdir(jid):
@@ -327,7 +407,7 @@ def kv(path):
             if out:
                 break
             continue
-        m = re.match(r"([A-Z][A-Z_ -]*):\s*(.*)", line)
+        m = re.match(r"([A-Z][A-Z0-9_ -]*):\s*(.*)", line)
         if not m:
             break
         out[m.group(1).strip()] = m.group(2).strip()
@@ -482,6 +562,11 @@ def from_spec(job, d, rd, to):
 def from_build(job, d, rd, to):
     if to == "gate":
         need(kv(d / "build.md").get("STATUS") == "READY", "build.md needs STATUS: READY")
+        src, _ = source_and_tests(job, job["worktree"] or repo_of(job))
+        if src and not kv(d / "build.md").get("NO-TESTS"):
+            need(section_items(d / "build.md", "Tests added"),
+                 "build.md needs a `## Tests added` section listing each test and the claim it covers, "
+                 "or `NO-TESTS: <reason>` under the STATUS line")
         job["gate_for"] = "build"
     elif to == "needs-human":
         need(kv(d / "build.md").get("STATUS") == "BLOCKED", "build.md needs STATUS: BLOCKED")
@@ -517,7 +602,15 @@ def from_ship(job, d, rd, to):
         need((d / "pr-body.md").exists(), "pr-body.md missing")
         tip = job["commit"]
         if not tip and branch_has_commit(job):
-            tip = git_out(["rev-parse", "HEAD"], job["worktree"]).strip()
+            # An agent's commit gets the same check as the Commit locally button: what ships is what the gate passed.
+            wt = job["worktree"]
+            checks = kv(rd / CHECKS_FILE)
+            need(checks.get("GATE") == "PASS", "no passing gate in this round: run `job gate` first")
+            tree = fingerprint(wt)
+            need(tree == checks.get("TREE"), "the worktree changed since the gate passed: rerun `job gate`")
+            need(git_out(["rev-parse", "HEAD^{tree}"], wt).strip() == tree,
+                 "the worktree has uncommitted changes: commit them, then rerun `job gate`")
+            tip = git_out(["rev-parse", "HEAD"], wt).strip()
         need(tip, "nothing committed: commit the branch or click Commit locally")
         job["tip"] = tip
     elif to == "build":
@@ -525,8 +618,51 @@ def from_ship(job, d, rd, to):
     return to
 
 
+FINDING = re.compile(r"^\s*[-*]\s+\[(blocker|major|minor|nit)\]\s+`?([^\s`:]+):(\d+)", re.I)
+
+
+def review_findings(path):
+    """Findings in build-review.md: `- [blocker] path/file.py:42 what is wrong ... VERIFIED (read)`."""
+    p, out = Path(path), []
+    for line in (p.read_text().splitlines() if p.exists() else []):
+        m = FINDING.match(line)
+        if m:
+            verified = re.search(r"VERIFIED \((read|ran)\)", line) and "[ASSUMPTION]" not in line
+            out.append({"severity": m.group(1).lower(), "file": m.group(2), "text": line.strip()[2:].strip(),
+                        "blocks": m.group(1).lower() in ("blocker", "major") and bool(verified)})
+    return out
+
+
+def from_build_review(job, d, rd, to):
+    """One reviewer, no reconcile or verify: only a verified blocker or major finding can send the job back."""
+    verdict = kv(d / BUILD_REVIEW_FILE).get("VERDICT")
+    if to == "needs-human":
+        need(verdict == "BLOCKED", f"{BUILD_REVIEW_FILE} needs VERDICT: BLOCKED")
+        return to
+    gated, wt = kv(rd / CHECKS_FILE).get("TREE"), job["worktree"]
+    if wt and gated and fingerprint(wt) != gated:
+        job["note"] = "build-review changed the worktree, and a reviewer never edits code"
+        return "needs-human"
+    if to == "build":
+        need(verdict == "CHANGES", f"{BUILD_REVIEW_FILE} needs VERDICT: CHANGES")
+        blocking = [f for f in review_findings(d / BUILD_REVIEW_FILE) if f["blocks"]]
+        earlier = job.get("review_blockers", [])
+        if earlier:
+            seen = {e["file"] for e in earlier}
+            blocking = [f for f in blocking if f["file"] in seen]
+            need(blocking, "this is a re-review: only an earlier blocking finding that is still not fixed can send the "
+                           "job back. New findings are notes for the PR body, so write VERDICT: PASS")
+        need(blocking, "VERDICT: CHANGES needs a finding like `- [blocker] path:line ... VERIFIED (read)` "
+                       "(or VERIFIED (ran)). Minor and [ASSUMPTION] findings are notes: write VERDICT: PASS")
+        job["review_blockers"] = earlier + [{"file": f["file"], "text": f["text"]} for f in blocking]
+        add_lesson(job["id"], f"Round {job['round']}: build-review sent it back", [f["text"] for f in blocking])
+        return bump_round(job)
+    need(verdict == "PASS", f"{BUILD_REVIEW_FILE} needs VERDICT: PASS, CHANGES or BLOCKED")
+    return to
+
+
 JUSTIFY_FROM = {"shape": from_shape, "spec": from_spec, "build": from_build, "gate": from_gate,
-                "polish": from_polish, "ship": from_ship}
+                "build-review": from_build_review, "polish": from_polish, "ship": from_ship}
 
 
 def justify(job, cur, to):
@@ -636,10 +772,8 @@ def branch_has_commit(job):
 
 
 def protected_hits(cwd, base="HEAD"):
-    pats = [p.lower() for p in config()["protected_paths"]]
-    return [f for f in changed_files(cwd, base)
-            if any(fnmatch.fnmatchcase(f.lower(), p) or fnmatch.fnmatchcase(f.lower(), p.removeprefix("**/"))
-                   for p in pats)]
+    pats = config()["protected_paths"]
+    return [f for f in changed_files(cwd, base) if path_matches(f, pats)]
 
 
 def audit_lines():
@@ -784,7 +918,7 @@ def justify_review(job, cur, to):
 PIPELINE_FILE = Path(os.environ.get("ALPHONSE_PIPELINE") or STATE / "pipeline.json")
 PROPOSAL_FILE = STATE / "pipeline-proposal.json"
 BASE_ORDER = {
-    "build": ["shape", "spec", "build", "polish", "ship"],
+    "build": ["shape", "spec", "build", "build-review", "polish", "ship"],
     "review": ["scope", "review", "reconcile", "verify", "report"],
     "prove": ["prove"],
 }
@@ -859,6 +993,7 @@ def order_problems(wf, order, custom_ids):
     if wf == "build":
         before("spec", "build", "build has to come after spec: nothing is built until you approve the spec")
         before("build", "polish", "polish has to come after build: it works on the code build writes")
+        before("build", "build-review", "build-review has to come after build: it reviews the code build writes")
         if "ship" in pos and order[-1] != "ship":
             errs.append("ship has to be the last stage: it is where the branch gets its commit")
     elif wf == "review":
@@ -1194,27 +1329,78 @@ def cmd_gate(jid):
     job = load(jid)
     enforce(job)
     need(job["stage"] in ("gate", "ship"), f"{jid} is {job['stage']}, not gate or ship")
-    checks = config()["checks"]
-    need(checks, f"set `checks` in {STATE / 'config.json'}")
+    cfg = config()
+    cmds = check_commands(cfg)
+    need(cmds, f"set `checks` in {STATE / 'config.json'}")
     cwd = job["worktree"] or str(repo_of(job))
+    results = []  # (name, passed, why it failed, output)
     hits = protected_hits(cwd, base_of(job))
     if hits:
-        passed, tail = False, ""
-        reason = "protected paths touched: " + ", ".join(hits)
+        results.append(("protected", False, "protected paths touched: " + ", ".join(hits), ""))
     else:
-        limit = config()["checks_timeout"]
-        try:
-            r = subprocess.run(checks, shell=True, cwd=cwd, capture_output=True, text=True, timeout=limit)
-            passed, reason, tail = r.returncode == 0, "", f"$ {checks}\n{(r.stdout + r.stderr)[-4000:]}"
-        except subprocess.TimeoutExpired:
-            passed, tail, reason = False, "", f"checks timed out after {limit}s"
+        env = {**os.environ, "ALPHONSE_BASE": base_of(job)}
+        env.pop("ALPHONSE_HUMAN_KEY", None)
+        for name, cmd in cmds.items():
+            ok, out = run_check(cmd, cwd, env, cfg["checks_timeout"])
+            results.append((name, ok, "" if ok else f"{name} failed", f"$ {cmd}\n{out[-4000:]}"))
+        results.append(tests_touched(job, cwd))
+        if cfg.get("coverage"):
+            results.append(coverage_check(cfg["coverage"], cwd, env, cfg["checks_timeout"]))
+    tree = fingerprint(cwd)
+    passed = all(r[1] for r in results)
     verdict = "PASS" if passed else "FAIL"
+    reason = "; ".join(r[2] for r in results if not r[1])
     rd = jobdir(jid) / f"round-{job['round']}"
     rd.mkdir(exist_ok=True)
-    head = f"GATE: {verdict}\nTREE: {fingerprint(cwd)}\n" + (f"REASON: {reason}\n" if reason else "")
-    (rd / CHECKS_FILE).write_text(f"{head}\n{tail}\n")
+    head = f"GATE: {verdict}\nTREE: {tree}\n" + (f"REASON: {reason}\n" if reason else "")
+    head += "".join(f"{name.upper()}: {'PASS' if ok else 'FAIL'}\n" for name, ok, _, _ in results)
+    body = "".join(f"\n## {name}\n\n{out}\n" for name, _, _, out in results if out)
+    (rd / CHECKS_FILE).write_text(f"{head}{body}")
+    if not passed:
+        items = []
+        for _, ok, why, out in results:
+            if not ok:
+                items += [why] + [f"  {l}" for l in first_errors(out.split("\n", 1)[-1])]
+        add_lesson(jid, f"Round {job['round']}: gate failed after {job.get('gate_for') or 'build'}", items)
     audit("gate", jid, verdict + (f" ({reason})" if reason else ""))
     print(f"GATE: {verdict}" + (f" ({reason})" if reason else ""))
+
+
+def run_check(cmd, cwd, env, limit):
+    try:
+        r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=limit, env=env)
+        return r.returncode == 0, r.stdout + r.stderr
+    except subprocess.TimeoutExpired:
+        return False, f"timed out after {limit}s"
+
+
+def tests_touched(job, cwd):
+    """A diff that changes source must change a test, or build.md must say why not."""
+    src, tests = source_and_tests(job, cwd)
+    if not src or tests:
+        return ("tests-touched", True, "", f"source files changed: {len(src)}, test files changed: {len(tests)}")
+    why = kv(jobdir(job["id"]) / "build.md").get("NO-TESTS")
+    if why:
+        return ("tests-touched", True, "", f"no test changed; build.md says why: {why}")
+    return ("tests-touched", False, "no tests changed",
+            "source changed but no test did: " + ", ".join(src[:10])
+            + "\nAdd or change a test, or put `NO-TESTS: <reason>` under the STATUS line of build.md.")
+
+
+def coverage_check(cov, cwd, env, limit):
+    """Opt-in: {"command": ..., "min": 80}. The command prints the changed-line coverage; the last percentage counts."""
+    need(isinstance(cov, dict) and isinstance(cov.get("command"), str) and cov["command"].strip()
+         and isinstance(cov.get("min", 0), (int, float)), 'coverage must be {"command": "<cmd>", "min": <percent>}')
+    ok, out = run_check(cov["command"], cwd, env, limit)
+    log, low = f"$ {cov['command']}\n{out[-4000:]}", float(cov.get("min", 0))
+    nums = re.findall(r"(\d+(?:\.\d+)?)\s*%", out)
+    if not ok:
+        return ("coverage", False, "coverage command failed", log)
+    if not nums:
+        return ("coverage", False, "coverage printed no percentage", log)
+    pct = float(nums[-1])
+    return ("coverage", pct >= low, "" if pct >= low else f"coverage {pct:g}% is under {low:g}%",
+            f"{log}\nchanged-line coverage: {pct:g}% (min {low:g}%)")
 
 
 @serialized
@@ -1399,6 +1585,25 @@ def cmd_commit(jid):
     save(job)
     audit("commit", jid, job["commit"])
     print(job["commit"])
+
+
+@serialized
+def cmd_review_branch(jid):
+    """Board only: start a review job of a finished build job's branch, with its base and tip filled in."""
+    human_only()
+    job = load(jid)
+    need(workflow_of(job) == "build" and job["stage"] == "ready", f"{jid} is not a finished build job")
+    need(not job.get("review_job"), f"{jid} already has a review job: {job.get('review_job')}")
+    base, tip = job.get("base_commit"), job.get("tip") or job.get("commit")
+    need(base and tip and base != tip, f"{jid} has no commit to review")
+    rid, n = f"{jid}-review", 2
+    while jobdir(rid).exists():
+        rid, n = f"{jid}-review-{n}", n + 1
+    cmd_create(rid, f"Review: {job['title']}", *(["--repo", job["repo"]] if job.get("repo") else []), "--review", base, tip)
+    job = load(jid)
+    job["review_job"] = rid
+    save(job)
+    audit("review-branch", jid, rid)
 
 
 def branch_landed(job):
@@ -1822,7 +2027,9 @@ def snapshot(job):
             "gate": kv(rd / CHECKS_FILE).get("GATE"), "reviews": reviews,
             "files": files, "needs_human": waiting_on_human(job), "needs": needs_you(job),
             "stage_skill": stage_skill(job), "can_approve": job["stage"] == "spec" and waiting_on_human(job),
-            "can_commit": job["stage"] == "ship" and waiting_on_human(job)}
+            "can_commit": job["stage"] == "ship" and waiting_on_human(job),
+            "can_review": (workflow_of(job) == "build" and job["stage"] == "ready" and bool(job.get("tip") or job.get("commit"))
+                           and job.get("tip") != job.get("base_commit") and not job.get("review_job"))}
 
 
 def stage_skill(job):
@@ -1899,6 +2106,7 @@ ACTIONS = {
     "actoff": lambda jid, body: cmd_act("off"),
     "commit": lambda jid, body: cmd_commit(jid),
     "unblock": lambda jid, body: cmd_unblock(jid),
+    "reviewbranch": lambda jid, body: cmd_review_branch(jid),
     "brief": lambda jid, body: cmd_brief(jid, _text(body, "stage"), _text(body, "text")),
     "applypipe": lambda jid, body: cmd_pipeline("apply"),
     "discardpipe": lambda jid, body: cmd_pipeline("discard"),
@@ -1942,7 +2150,7 @@ def ask_system(jid, board="build", act=False):
             + f"\n\nThe alphonse skill is in {SELF.parent.parent}.\n\n{board_agent_guide()}")
 
 
-HUMAN_ONLY = {"approve", "commit", "unblock"}
+HUMAN_ONLY = {"approve", "commit", "unblock", "review-branch"}
 
 
 COMMANDS = {

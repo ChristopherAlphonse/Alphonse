@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Only writer of job.json. Refuses illegal stage moves. Serves the board and its chat."""
-import fnmatch, hashlib, hmac, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import fnmatch, hashlib, hmac, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 import contextlib
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -908,7 +908,7 @@ def compile_state(state):
                 trans[x] = {"shape": {n, "rejected"}, "spec": {n}, "build": {"gate", "needs-human"}, "polish": {"gate", "build", "needs-human"}}.get(x, {n, "build", "needs-human"})
         if wf == "build":
             hints["gate"] = hints_base["gate"]
-        out[wf] = {"transitions": trans, "hints": hints, "custom": mine, "order": seq + ["ready"], "next": nxt}
+        out[wf] = {"transitions": trans, "hints": hints, "custom": mine, "order": [*seq, "ready"], "next": nxt}
     return out
 
 
@@ -1246,7 +1246,7 @@ def cmd_note(jid, text):
     """Record what the agent is doing right now, so the board can show it between stage changes."""
     need(text.strip(), "note text is empty")
     job = load(jid)
-    log = job.get("activity", []) + [{"ts": now(), "text": text.strip()[:200]}]
+    log = [*job.get("activity", []), {"ts": now(), "text": text.strip()[:200]}]
     job["activity"] = log[-ACTIVITY_KEEP:]
     save(job)
     audit("note", jid, text.strip()[:200])

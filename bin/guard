@@ -44,21 +44,21 @@ def split_commands(command):
             cur, i = cur + command[i:i + 2], i + 2
             continue
         elif command.startswith("$(", i) or c == "`":
-            parts, cur, i = parts + [cur], "", i + (2 if c == "$" else 1)
+            parts, cur, i = [*parts, cur], "", i + (2 if c == "$" else 1)
             continue
         elif quote == '"':
             cur, quote = cur + c, None if c == '"' else quote
         elif c in "'\"":
             cur, quote = cur + c, c
         elif m := OPERATOR.match(command, i):
-            parts, cur, i = parts + [cur], "", m.end()
+            parts, cur, i = [*parts, cur], "", m.end()
             continue
         else:
             cur += c
         i += 1
     if quote:
         block("a quote that never closes")
-    return [s.strip() for s in parts + [cur] if s.strip()]
+    return [s.strip() for s in [*parts, cur] if s.strip()]
 
 
 def path_glob(pattern):

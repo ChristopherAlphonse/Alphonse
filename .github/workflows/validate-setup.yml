@@ -4,7 +4,7 @@ name: Validate Setup
 # the skills on disk, the router rules resolve, the commit hook behaves, and the
 # CI validators pass their own tests. Standard library only; nothing is installed.
 
-# Runs only when the factory label is added to a PR: only that event starts a run.
+# Runs only when the alphonse label is added to a PR: only that event starts a run.
 on:
   pull_request:
     types: [labeled]
@@ -19,7 +19,7 @@ permissions:
 jobs:
   validate:
     name: Validate setup
-    if: github.event.label.name == 'factory'
+    if: github.event.label.name == 'alphonse'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

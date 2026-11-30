@@ -80,7 +80,7 @@ def any_match(patterns, text, compile_):
 
 
 def check_write(rules, cwd, raw):
-    path = os.path.realpath(os.path.join(cwd, os.path.expanduser(raw)))
+    path = os.path.realpath(os.path.join(cwd, os.path.expanduser(raw))).replace(os.sep, "/")  # the globs use /
     if any_match(rules["no_write"], path, path_glob):
         block(f"writing {path}")
     if rules["write_only"] and not any_match(rules["write_only"], path, path_glob):

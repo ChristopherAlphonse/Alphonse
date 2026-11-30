@@ -189,6 +189,7 @@ class TickTests(unittest.TestCase):
         self.assertEqual(run(self.root, "check", "nope").returncode, 2)
         self.assertEqual(run(self.root).returncode, 2)
 
+    @unittest.skipIf(sys.platform == "win32", "needs a #!/bin/sh stub as the agent CLI")
     def test_run_refuses_when_binary_missing_and_logs_when_it_runs(self):
         run(self.root, "install", "claude")
         gone = run(self.root, "claude", extra_env={"PATH": "/nonexistent"})
@@ -204,6 +205,7 @@ class TickTests(unittest.TestCase):
         self.assertEqual([l["detail"] for l in lines], ["claude: start", "claude: exit 3"])
         self.assertTrue(all(l["actor"] == "tick" for l in lines))
 
+    @unittest.skipIf(sys.platform == "win32", "needs a #!/bin/sh stub as the agent CLI")
     def test_a_timed_out_pass_leaves_no_process_behind(self):
         run(self.root, "install", "claude")
         state = self.root / ".planning" / SKILL

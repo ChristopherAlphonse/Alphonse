@@ -17,9 +17,12 @@ Each harness's baseline rules (deny, ask, allow) live in ../policy/, one file pe
 format (POLICY_FILES). Each harness also gets the stricter denies below. Deny beats ask, and ask beats allow. An unattended pass cannot answer an ask, so an ask
 stops the command until a human runs it.
 """
-import fcntl, hashlib, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time
+import hashlib, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _compat
 
 ROOT = Path(os.environ.get("FACTORY_ROOT", Path.cwd())).resolve()
 SKILL = "factory"
@@ -74,8 +77,9 @@ COMMANDS = {
     "kiro": lambda p: ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "factory", p],
 }
 CONFIG = ROOT / ".planning" / SKILL / "config.json"
+PYTHON = "python" if _compat.WIN else "python3"  # Windows has no python3 on PATH
 CLAUDE_SETTINGS = ".claude/settings.local.json"  # Claude Code reads it like settings.json, and it is not committed
-SETUP_HOOK_MARK = 'FACTORY_ROOT="$CLAUDE_PROJECT_DIR" python3 '
+SETUP_HOOK_MARK = f'FACTORY_ROOT="$CLAUDE_PROJECT_DIR" {PYTHON} '
 
 
 def die(msg, code=2):
@@ -288,7 +292,7 @@ const RULES = %(rules)s;
 export const FactoryGuard = async ({ directory }) => ({
   "tool.execute.before": async (input, output) => {
     const event = { tool_name: input.tool, tool_input: output.args ?? {}, cwd: directory };
-    const run = spawnSync("python3", [GUARD, RULES], { input: JSON.stringify(event), encoding: "utf8" });
+    const run = spawnSync(%(python)s, [GUARD, RULES], { input: JSON.stringify(event), encoding: "utf8" });
     if (run.status !== 0) throw new Error(run.stderr || "blocked by the factory policy: the guard did not run");
   },
 });
@@ -302,7 +306,7 @@ def guard_rules(harness, write_only):
 
 def guard_command(harness, rules_rel):
     py = str(ROOT / f"{GUARD_DIR[harness]}/{SKILL}-guard.py")
-    return f"python3 {shlex.quote(py)} {shlex.quote(str(ROOT / rules_rel))}"
+    return f"{PYTHON} {shlex.quote(py)} {shlex.quote(str(ROOT / rules_rel))}"
 
 
 def guard_files(harness):
@@ -320,7 +324,7 @@ def guard_files(harness):
     if harness == "claude":
         matcher = "Bash|Write|Edit|MultiEdit|NotebookEdit"
         return files, {"PreToolUse": [{"matcher": matcher, "hooks": [{"type": "command", "command": command}]}]}
-    plugin = OPENCODE_PLUGIN % {"guard": json.dumps(py), "rules": json.dumps(js)}
+    plugin = OPENCODE_PLUGIN % {"python": json.dumps(PYTHON), "guard": json.dumps(py), "rules": json.dumps(js)}
     return {**files, f".opencode/plugins/{SKILL}-guard.js": plugin}, None
 
 
@@ -346,7 +350,7 @@ def policy_files(harness):
         perms = {kind: claude_rules(kind) for kind in ("deny", "ask", "allow")}
         files, hooks = guard_files("claude")
         status_rel = f".claude/hooks/{SKILL}-status.py"
-        status = {"type": "command", "command": f"python3 {shlex.quote(str(ROOT / status_rel))} --claude"}
+        status = {"type": "command", "command": f"{PYTHON} {shlex.quote(str(ROOT / status_rel))} --claude"}
         # Hooks skip the guard, so a guard older than the skill cannot block its own refresh.
         setup = {"type": "command",
                  "command": f"{SETUP_HOOK_MARK}{shlex.quote(str(Path(__file__).resolve()))} setup claude > /dev/null"}
@@ -570,7 +574,7 @@ def stamped_orphans(harness, expected=None):
     rel_dir, ext = AGENT_GLOB[harness]
     folder = ROOT / rel_dir
     found = sorted(folder.glob(f"{SKILL}-*.{ext}")) if folder.is_dir() else []
-    return [str(p.relative_to(ROOT)) for p in found if str(p.relative_to(ROOT)) not in expected and is_stamped(p)]
+    return [p.relative_to(ROOT).as_posix() for p in found if p.relative_to(ROOT).as_posix() not in expected and is_stamped(p)]
 
 
 def log(harness, detail):
@@ -727,6 +731,8 @@ def ensure_zshenv_path(home):
 def cmd_alias():
     """Link bin/factory-stop into ~/.local/bin and put that folder on PATH for every zsh shell, agents' included. Leaves
     alone a file there that is not its own link, and does nothing when switched off."""
+    if _compat.WIN:  # no zsh, and symlinks need a privilege; run bin/factory-stop by its path
+        return
     cfg = read_json(CONFIG) if CONFIG.exists() else {}
     if os.environ.get("FACTORY_NO_SHELL_ALIAS") == "1" or (isinstance(cfg, dict) and cfg.get("shell_alias") is False):
         return
@@ -815,6 +821,8 @@ def cmd_check(harness, quiet=False):
 def proc_start(pid):
     """When a process started, or None if it is gone. Pairs with the pid so a reused pid is never mistaken for ours.
     Clock ticks from /proc where it exists, else the `ps` start time (macOS has no /proc)."""
+    if _compat.WIN:
+        return _compat.win_start(pid)
     try:
         return int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
     except (OSError, ValueError, IndexError):
@@ -839,9 +847,9 @@ def run_pass(harness):
         die(f"{harness} refused its login earlier. Sign in yourself, then run: rm {block}")
     # One agent at a time per project; the board's chat takes the same slot. flock dies with its holder, so it cannot go stale.
     slot = open(rec.parent / "agent.lock", "w")
-    fcntl.flock(slot, fcntl.LOCK_EX)
+    _compat.flock(slot)
     # Its own process group, so a timeout also stops every agent the pass started.
-    p = subprocess.Popen(argv, cwd=ROOT, start_new_session=True)
+    p = subprocess.Popen(argv, cwd=ROOT, **_compat.NEW_GROUP)
     # `job cleanup` reads this to stop an agent group whose tick died. Removed on any exit from this pass.
     rec.write_text(json.dumps({"tick": os.getpid(), "tick_start": proc_start(os.getpid()), "pgid": p.pid, "start": proc_start(p.pid), "harness": harness}))
     try:
@@ -860,9 +868,9 @@ def run_pass(harness):
 
 
 def stop_group(p):
-    for sig, grace in ((signal.SIGTERM, 5), (signal.SIGKILL, None)):
+    for hard, grace in ((False, 5), (True, None)):
         try:
-            os.killpg(p.pid, sig)
+            _compat.kill_group(p.pid, hard)
         except (ProcessLookupError, PermissionError):  # macOS answers EPERM for a group that is only a zombie now
             break
         try:
@@ -943,7 +951,7 @@ def cmd_loop(harness, seconds, once):
     state.mkdir(parents=True, exist_ok=True)
     lock = open(state / "tick-loop.lock", "w")
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _compat.flock(lock, nonblock=True)
     except OSError:
         die("another tick loop is already running for this project")
     stalls, last, seen = {}, None, set()
@@ -952,7 +960,7 @@ def cmd_loop(harness, seconds, once):
     job.register_owner()
     # A loop started with `&` ignores SIGINT, so the owner watcher and `kill` use SIGTERM and it takes the Ctrl-C path.
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))
-    threading.Thread(target=job.exit_when_orphaned, args=(lambda: os.kill(os.getpid(), signal.SIGTERM),), daemon=True).start()
+    threading.Thread(target=job.exit_when_orphaned, args=(lambda: _compat.terminate(os.getpid()),), daemon=True).start()
     try:
         while True:
             seen = alert_unmanaged(seen)
@@ -976,11 +984,11 @@ def cmd_stop():
     except (OSError, ValueError, KeyError, TypeError):
         print("no loop running")
         return
-    command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+    command = _compat.command_of(pid)
     if start is None or proc_start(pid) != start or str(Path(__file__).resolve()) not in command or "loop" not in command:
         print("no loop running")
         return
-    os.kill(pid, signal.SIGTERM)
+    _compat.terminate(pid)
     for _ in range(100):
         if proc_start(pid) != start:
             break

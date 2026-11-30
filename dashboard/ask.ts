@@ -112,11 +112,17 @@ export async function restoreChat(): Promise<void> {
   }
 }
 
+/** Each callback removes itself from the set, so close from a copy. */
+function closeOpenMenus(): void {
+  // oxlint-disable-next-line unicorn/no-useless-spread
+  for (const closeCallback of [...openMenuCloseCallbacks]) closeCallback();
+}
+
 function createMenu(
   menuId: string,
   placeholder: string,
   options: MenuOption[],
-  onSelectionChange: () => void,
+  onSelectionChange?: () => void,
 ): AskMenu {
   const triggerButton = requireElement(`${menuId}-btn`);
   const popup = requireElement(`${menuId}-pop`);
@@ -136,7 +142,7 @@ function createMenu(
           menu.value = option.value;
           render();
           closeMenu();
-          onSelectionChange();
+          onSelectionChange?.();
         });
         optionButton.setAttribute("role", "option");
         optionButton.setAttribute("aria-selected", String(option.value === menu.value));
@@ -151,7 +157,7 @@ function createMenu(
   triggerButton.onclick = (event) => {
     event.stopPropagation();
     const wasMenuOpen = !popup.hidden;
-    for (const closeCallback of [...openMenuCloseCallbacks]) closeCallback();
+    closeOpenMenus();
     if (wasMenuOpen) return;
     render();
     popup.hidden = false;
@@ -163,7 +169,7 @@ function createMenu(
 }
 
 const selectMenus = {
-  model: createMenu("model", "model", [], () => undefined),
+  model: createMenu("model", "model", []),
   effort: createMenu(
     "effort",
     "effort",
@@ -223,13 +229,13 @@ function registerAskEvents(): void {
 
   document.addEventListener("pointerdown", (event) => {
     if (!(event.target instanceof HTMLElement) || !event.target.closest(".menu")) {
-      for (const closeCallback of [...openMenuCloseCallbacks]) closeCallback();
+      closeOpenMenus();
     }
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (openMenuCloseCallbacks.size) {
-      for (const closeCallback of [...openMenuCloseCallbacks]) closeCallback();
+      closeOpenMenus();
       return;
     }
     requireElement("ask-sheet").hidden = true;

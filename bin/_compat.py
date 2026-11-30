@@ -84,13 +84,12 @@ def table():
             pid, ppid, pgid, command = ([*line.split(None, 3), ""])[:4]
             rows[int(pid)] = (int(ppid), int(pgid), command)
         return rows
-    ps = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress"
+    ps = "ConvertTo-Json -Compress -InputObject @(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine)"
     out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, text=True).stdout
     try:
         data = json.loads(out)
     except ValueError:
         return {}
-    data = [data] if isinstance(data, dict) else data
     return {int(r["ProcessId"]): (int(r["ParentProcessId"]), int(r["ProcessId"]), r.get("CommandLine") or "") for r in data}
 
 

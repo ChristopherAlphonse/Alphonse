@@ -321,7 +321,10 @@ function renderTabs(): void {
       return filterButton;
     }),
   );
-  requireElement("meta").textContent = pageChanged ? PAGE_CHANGED_TEXT : boardIsStale ? STALE_BOARD_TEXT : `updated ${new Date().toLocaleTimeString()}`;
+  let metaText = `updated ${new Date().toLocaleTimeString()}`;
+  if (pageChanged) metaText = PAGE_CHANGED_TEXT;
+  else if (boardIsStale) metaText = STALE_BOARD_TEXT;
+  requireElement("meta").textContent = metaText;
   updateFaviconAndTitle();
 }
 

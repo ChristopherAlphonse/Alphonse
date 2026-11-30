@@ -1,0 +1,34 @@
+# Harnesses
+
+Alphonse runs its agents through one of three harnesses. The project's `harness` in `.planning/alphonse/config.json` picks it. PATH is never read, and `tick` refuses a harness that differs from the config.
+
+| Harness | Command a pass runs | Policy files `tick setup` writes |
+| --- | --- | --- |
+| `claude` | `claude -p <prompt>` | `.claude/settings.local.json`, `.claude/hooks/alphonse-guard.py` and `.json`, `.claude/hooks/alphonse-status.py`, one `.claude/agents/alphonse-<stage>.md` per stage |
+| `opencode` | `opencode run <prompt>` | `opencode.jsonc`, `.opencode/guard/alphonse-guard.py` and `.json`, `.opencode/plugins/alphonse-guard.js` |
+| `kiro` | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `.kiro/hooks/alphonse-guard*.json` and `.py`, and stage agents under `.kiro/agents/` |
+
+## What the policy does
+
+The baseline shell rules (deny, ask, allow) live in `policy/`, one file per harness in its own format: `claude.json`, `opencode.policy.jsonc` and `kiro.json`. `tick` reads them when it installs the policy for a project.
+
+- A guard hook runs before every tool call and blocks what the policy forbids, even where the harness's own permission modes would let it through: force pushes, hook bypasses, writes to protected paths and others.
+- Each stage agent loses the tools its stage does not need: subagents, web fetch and web search.
+- Each stage names a model tier (`large`, `mid`, `small`) that maps to that harness's models. Claude Code uses opus, sonnet and haiku.
+- The Claude Code settings file is merged, not replaced: your own rules, hooks and keys stay, and the original is kept as `settings.local.json.alphonse-backup`. It is not committed.
+
+## Installing and checking
+
+```sh
+bin/tick setup            # write what is missing, replace only stamped files
+bin/tick check            # list files that are missing or differ
+bin/tick print            # print what would be written, without writing
+```
+
+Files Alphonse wrote carry a stamp (`alphonse-gen v1 sha256:...`). `install` replaces only stamped files and refuses to overwrite a file of that name it did not write. In that case, merge the output of `tick print <harness>` by hand.
+
+Generated files go in `.git/info/exclude`, so `git status` stays clean.
+
+## Switching harness
+
+Change `harness` in `config.json`, then run `bin/tick setup`.

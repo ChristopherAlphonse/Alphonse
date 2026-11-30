@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Print a one-line summary of the project's factory jobs. Read-only, never fails.
+"""Print a one-line summary of the project's alphonse jobs. Read-only, never fails.
 
-  status [--root DIR]    summary for the project at DIR (default: FACTORY_ROOT, else the current folder)
+  status [--root DIR]    summary for the project at DIR (default: ALPHONSE_ROOT, else the current folder)
   status --claude        the same, as a Claude Code status line: reads its JSON on stdin to find the project
 
 Works under any harness: run it from a shell, `watch -n 5`, or a tmux status-right.
@@ -18,14 +18,14 @@ SHOWN = 2
 
 def find_root(start):
     for d in [start, *start.parents]:
-        if (d / ".planning" / "factory").is_dir():
+        if (d / ".planning" / "alphonse").is_dir():
             return d
     return None
 
 
 def read_jobs(root):
     jobs = []
-    for p in sorted((root / ".planning" / "factory" / "jobs").glob("*/job.json")):
+    for p in sorted((root / ".planning" / "alphonse" / "jobs").glob("*/job.json")):
         try:
             job = json.loads(p.read_text())
         except (OSError, ValueError):
@@ -57,7 +57,7 @@ def summary(jobs):
         parts.append(f"{need} need you")
     if ready:
         parts.append(f"{ready} ready")
-    return "factory: " + (" | ".join(parts) if parts else "idle")
+    return "alphonse: " + (" | ".join(parts) if parts else "idle")
 
 
 def start_folder(argv):
@@ -68,7 +68,7 @@ def start_folder(argv):
         where = (data.get("workspace") or {}).get("current_dir") or data.get("cwd")
         if where:
             return Path(where)
-    return Path(os.environ.get("FACTORY_ROOT") or Path.cwd())
+    return Path(os.environ.get("ALPHONSE_ROOT") or Path.cwd())
 
 
 def main(argv):

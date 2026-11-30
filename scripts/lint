@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lint the factory's Python sources: python factory/scripts/lint."""
+"""Lint the alphonse's Python sources: python alphonse/scripts/lint."""
 
 import sys
 

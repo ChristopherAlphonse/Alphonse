@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one factory pass headlessly in any supported harness, only if its deny policy is installed.
+"""Run one alphonse pass headlessly in any supported harness, only if its deny policy is installed.
 
   tick <harness> [--dry-run]   check policy, then run one pass
   tick loop [harness] [seconds] [--once]
@@ -11,7 +11,7 @@
   tick print [harness]         print the policy to merge by hand
   tick list                    print the blocked command prefixes, one per line
 
-The harness is `harness` in .planning/factory/config.json. A harness argument that differs from it is refused.
+The harness is `harness` in .planning/alphonse/config.json. A harness argument that differs from it is refused.
 
 Each harness's baseline rules (deny, ask, allow) live in ../policy/, one file per harness in that harness's own
 format (POLICY_FILES). Each harness also gets the stricter denies below. Deny beats ask, and ask beats allow. An unattended pass cannot answer an ask, so an ask
@@ -24,14 +24,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _compat
 
-ROOT = Path(os.environ.get("FACTORY_ROOT", Path.cwd())).resolve()
-SKILL = "factory"
+ROOT = Path(os.environ.get("ALPHONSE_ROOT", Path.cwd())).resolve()
+SKILL = "alphonse"
 POLICY_DIR = Path(__file__).resolve().parent.parent
 # One shell policy per harness, in its own format. `opencode.jsonc` itself is a protected config name (NO_WRITE).
 POLICY_FILES = {"claude": "claude.json", "opencode": "opencode.policy.jsonc", "kiro": "kiro.json"}
 # ask beats broad allow rules such as `eslint *`.
 REWRITE_ASK = []
-PROMPT = ("Use the factory skill and run one pass (factory run). Wait for every stage agent you spawn. "
+PROMPT = ("Use the alphonse skill and run one pass (alphonse run). Wait for every stage agent you spawn. "
           "Plain git commit and git push are allowed; never force-push, merge, or create a PR or MR. Stop after the pass.")
 GIT_WRITES = ["merge", "cherry-pick", "revert", "rebase", "am",
               "commit-tree", "update-ref", "symbolic-ref", "config", "fast-import"]
@@ -51,13 +51,13 @@ NO_WRITE = ["**/.kiro/**", "**/.claude/**", "**/.opencode/**", "**/opencode.json
 WRITE_ONLY = None
 WRITE_AREAS = {
     "planning": ["**/.planning/**"],
-    "code": ["**/.worktrees/**", "**/.planning/factory/jobs/**"],
-    "notes": ["**/.planning/factory/jobs/**"],
+    "code": ["**/.worktrees/**", "**/.planning/alphonse/jobs/**"],
+    "notes": ["**/.planning/alphonse/jobs/**"],
 }
 AREA_TEXT = {
     "planning": "files under .planning/",
-    "code": "the job's worktree under .worktrees/ and the job folder under .planning/factory/jobs/",
-    "notes": "your own notes in the job folder under .planning/factory/jobs/",
+    "code": "the job's worktree under .worktrees/ and the job folder under .planning/alphonse/jobs/",
+    "notes": "your own notes in the job folder under .planning/alphonse/jobs/",
 }
 # Claude Code narrows a subagent by tool name only, never by folder, so a stage agent loses only the tools no stage
 # needs. Folder limits stay with the project-wide settings and guard hook.
@@ -66,20 +66,20 @@ CLAUDE_DROPPED = ["Agent", "Task", "WebFetch", "WebSearch"]
 OPENCODE_DROPPED = ["task", "webfetch", "websearch", "codesearch"]
 # Each node file, built-in or from the catalog, names a model tier. A custom stage outside the catalog gets mid.
 CLAUDE_TIER = {"large": "opus", "mid": "sonnet", "small": "haiku"}
-GEN_VERSION = "factory-gen v1"
-STAMP = re.compile(r"factory-gen v\d+ sha256:[0-9a-f]{64}")
+GEN_VERSION = "alphonse-gen v1"
+STAMP = re.compile(r"alphonse-gen v\d+ sha256:[0-9a-f]{64}")
 HARNESS_SOURCE = "set harness in config.json"
-KIRO_DESCRIPTION = "Software factory orchestrator. Runs one pass of the factory skill; plain git commit and push are allowed, never force-push or open a PR or MR."
-KIRO_PROMPT = "Use the factory skill. Run one pass and stop. Plain git commit and push are allowed; never force-push, merge, or create a PR or MR."
+KIRO_DESCRIPTION = "Software alphonse orchestrator. Runs one pass of the alphonse skill; plain git commit and push are allowed, never force-push or open a PR or MR."
+KIRO_PROMPT = "Use the alphonse skill. Run one pass and stop. Plain git commit and push are allowed; never force-push, merge, or create a PR or MR."
 COMMANDS = {
     "claude": lambda p: ["claude", "-p", p],
     "opencode": lambda p: ["opencode", "run", p],
-    "kiro": lambda p: ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "factory", p],
+    "kiro": lambda p: ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "alphonse", p],
 }
 CONFIG = ROOT / ".planning" / SKILL / "config.json"
 PYTHON = "python" if _compat.WIN else "python3"  # Windows has no python3 on PATH
 CLAUDE_SETTINGS = ".claude/settings.local.json"  # Claude Code reads it like settings.json, and it is not committed
-SETUP_HOOK_MARK = f'FACTORY_ROOT="$CLAUDE_PROJECT_DIR" {PYTHON} '
+SETUP_HOOK_MARK = f'ALPHONSE_ROOT="$CLAUDE_PROJECT_DIR" {PYTHON} '
 
 
 def die(msg, code=2):
@@ -283,17 +283,17 @@ def policy_gaps(harness):
 
 
 GUARD_DIR = {"kiro": ".kiro/hooks", "claude": ".claude/hooks", "opencode": ".opencode/guard"}
-OPENCODE_PLUGIN = """// Generated by `tick install opencode`. Runs the factory guard before every tool call and fails closed.
+OPENCODE_PLUGIN = """// Generated by `tick install opencode`. Runs the alphonse guard before every tool call and fails closed.
 import { spawnSync } from "node:child_process";
 
 const GUARD = %(guard)s;
 const RULES = %(rules)s;
 
-export const FactoryGuard = async ({ directory }) => ({
+export const AlphonseGuard = async ({ directory }) => ({
   "tool.execute.before": async (input, output) => {
     const event = { tool_name: input.tool, tool_input: output.args ?? {}, cwd: directory };
     const run = spawnSync(%(python)s, [GUARD, RULES], { input: JSON.stringify(event), encoding: "utf8" });
-    if (run.status !== 0) throw new Error(run.stderr || "blocked by the factory policy: the guard did not run");
+    if (run.status !== 0) throw new Error(run.stderr || "blocked by the alphonse policy: the guard did not run");
   },
 });
 """
@@ -393,7 +393,7 @@ def job_module():
     if "job" not in _JOB_MOD:
         from importlib.machinery import SourceFileLoader
         from importlib.util import module_from_spec, spec_from_loader
-        loader = SourceFileLoader("factory_job", str(JOB))
+        loader = SourceFileLoader("alphonse_job", str(JOB))
         mod = module_from_spec(spec_from_loader(loader.name, loader))
         loader.exec_module(mod)
         _JOB_MOD["job"] = mod
@@ -451,7 +451,7 @@ def stamp():
 
 def stage_prompt(sid, skill, brief, area, preloaded=True):
     """Kiro preloads the skill as a resource. Claude Code and OpenCode have no verified preload, so the prompt loads it."""
-    parts = [f"You are the factory {sid} stage agent. The orchestrator's message gives the job id, the job folder, "
+    parts = [f"You are the alphonse {sid} stage agent. The orchestrator's message gives the job id, the job folder, "
              "the worktree and branch, and this stage's brief. Do this stage only."]
     if brief:
         parts.append(f"Stage brief: {brief}")
@@ -479,7 +479,7 @@ def kiro_stage_files():
         area = area_of(sid)
         agent = {
             "name": f"{SKILL}-{sid}",
-            "description": f"Factory {sid} stage agent. {mark}",
+            "description": f"Alphonse {sid} stage agent. {mark}",
             "prompt": stage_prompt(sid, skill, brief, area),
             "tools": STAGE_TOOLS,
             "resources": [f"skill://.kiro/skills/{skill}/SKILL.md"] if skill else [],
@@ -492,14 +492,14 @@ def kiro_stage_files():
 
 
 def claude_stage_files():
-    """One `.claude/agents/factory-<stage>.md` per stage: name, description (with the stamp), tools, model, prompt.
+    """One `.claude/agents/alphonse-<stage>.md` per stage: name, description (with the stamp), tools, model, prompt.
 
     Only the fields the probe ran are used. Claude Code narrows by tool name, not by folder, and review, prove and
     ship still write their own notes, so every stage keeps the file tools and loses only CLAUDE_DROPPED.
     """
     mark, files = stamp(), {}
     for sid, skill, brief in pipeline_stages():
-        head = [f"name: {SKILL}-{sid}", f"description: Factory {sid} stage agent. {mark}",
+        head = [f"name: {SKILL}-{sid}", f"description: Alphonse {sid} stage agent. {mark}",
                 f"tools: {', '.join(CLAUDE_TOOLS)}", f"model: {claude_model(sid)}"]
         body = stage_prompt(sid, skill, brief, area_of(sid), preloaded=False)
         files[f".claude/agents/{SKILL}-{sid}.md"] = "---\n" + "\n".join(head) + "\n---\n\n" + body + "\n"
@@ -507,7 +507,7 @@ def claude_stage_files():
 
 
 def opencode_stage_agents():
-    """`agent.factory-<stage>` entries for opencode.jsonc: a subagent with the orchestrator's shell rules unchanged
+    """`agent.alphonse-<stage>` entries for opencode.jsonc: a subagent with the orchestrator's shell rules unchanged
     and file edits denied outside its write area."""
     mark, agents = stamp(), {}
     shell = {r["resource"]: r["effect"] for r in opencode_rules() if r["action"] == "shell"}
@@ -515,7 +515,7 @@ def opencode_stage_agents():
         area = area_of(sid)
         edit = {"*": "deny", **{g: "allow" for g in WRITE_AREAS[area]}, **{g: "deny" for g in NO_WRITE}}
         agents[f"{SKILL}-{sid}"] = {
-            "description": f"Factory {sid} stage agent. {mark}",
+            "description": f"Alphonse {sid} stage agent. {mark}",
             "mode": "subagent",
             "prompt": stage_prompt(sid, skill, brief, area, preloaded=False),
             "tools": {t: False for t in OPENCODE_DROPPED},
@@ -578,7 +578,7 @@ def stamped_orphans(harness, expected=None):
 
 
 def log(harness, detail):
-    state = ROOT / ".planning" / "factory"
+    state = ROOT / ".planning" / "alphonse"
     state.mkdir(parents=True, exist_ok=True)
     line = json.dumps({"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "actor": "tick",
                        "action": "tick", "job": "", "detail": f"{harness}: {detail}"}) + "\n"
@@ -589,13 +589,13 @@ def log(harness, detail):
         os.close(fd)
 
 
-def is_factory_command(text):
+def is_alphonse_command(text):
     return isinstance(text, str) and any(m in text for m in (f"{SKILL}-guard.py", f"{SKILL}-status.py", SETUP_HOOK_MARK))
 
 
 def merge_claude_settings(existing, ours, managed):
-    """Fold the factory's rules, guard hook and status line into a settings file that holds other things.
-    Returns (merged, rules the factory added). Rules it added before and no longer wants are dropped; the rest stays."""
+    """Fold the alphonse's rules, guard hook and status line into a settings file that holds other things.
+    Returns (merged, rules the alphonse added). Rules it added before and no longer wants are dropped; the rest stays."""
     out = dict(existing)
     perms, added = dict(dict_at(out, "permissions")), {}
     for kind in ("deny", "ask", "allow"):
@@ -606,23 +606,23 @@ def merge_claude_settings(existing, ours, managed):
     out["permissions"] = perms
     hooks = dict(dict_at(out, "hooks"))
     for event in uniq([*ours["hooks"], *(e for e in hooks if isinstance(hooks[e], list))]):
-        foreign = [h for h in hooks.get(event, []) if not any(is_factory_command(x.get("command")) for x in h.get("hooks", []))]
+        foreign = [h for h in hooks.get(event, []) if not any(is_alphonse_command(x.get("command")) for x in h.get("hooks", []))]
         hooks[event] = foreign + ours["hooks"].get(event, [])
         if not hooks[event] and event not in ours["hooks"]:
             hooks.pop(event)
     out["hooks"] = hooks
-    if not out.get("statusLine") or is_factory_command(dict_at(out, "statusLine").get("command")):
+    if not out.get("statusLine") or is_alphonse_command(dict_at(out, "statusLine").get("command")):
         out["statusLine"] = ours["statusLine"]
     return out, added
 
 
 def unmerge_shared_settings(side):
-    """Earlier versions merged into the committed .claude/settings.json. Take exactly what the factory added back out,
+    """Earlier versions merged into the committed .claude/settings.json. Take exactly what the alphonse added back out,
     so the project's tracked file goes back to what it was."""
     shared = ROOT / ".claude" / "settings.json"
     before = read_json(shared) if shared.exists() else {}
     hooks = dict_at(before, "hooks").get("PreToolUse", [])
-    if not any(is_factory_command(x.get("command")) for h in hooks for x in h.get("hooks", [])):
+    if not any(is_alphonse_command(x.get("command")) for h in hooks for x in h.get("hooks", [])):
         return
     none = {"permissions": {k: [] for k in ("deny", "ask", "allow")}, "hooks": {"PreToolUse": []}, "statusLine": None}
     out, _ = merge_claude_settings(before, none, read_json(side) if side.exists() else {})
@@ -634,12 +634,12 @@ def unmerge_shared_settings(side):
                 out[key].pop(sub)
         if not out[key]:
             out.pop(key)
-    backup = shared.with_name("settings.json.factory-backup")
+    backup = shared.with_name("settings.json.alphonse-backup")
     original = backup.read_text() if backup.exists() else None
     text = original if original is not None and read_json(backup) == out else json.dumps(out, indent=2) + "\n"
     shared.write_text(text)
     backup.unlink(missing_ok=True)
-    print("moved the factory's rules out of .claude/settings.json into .claude/settings.local.json")
+    print("moved the alphonse's rules out of .claude/settings.json into .claude/settings.local.json")
 
 
 def exclude_from_git(rels):
@@ -660,7 +660,7 @@ def exclude_from_git(rels):
 
 def install_claude_settings(fragment):
     """Merge into .claude/settings.local.json, the file Claude Code keeps out of version control, without taking anything
-    of the project's out. The file as it was before the factory first touched it is kept as a .factory-backup."""
+    of the project's out. The file as it was before the alphonse first touched it is kept as a .alphonse-backup."""
     path = ROOT / CLAUDE_SETTINGS
     side = ROOT / ".claude" / "hooks" / f"{SKILL}-managed.json"
     unmerge_shared_settings(side)
@@ -677,7 +677,7 @@ def install_claude_settings(fragment):
     text = json.dumps(merged, indent=2) + "\n"
     if text != before:
         path.parent.mkdir(parents=True, exist_ok=True)
-        backup = path.with_name(path.name + ".factory-backup")
+        backup = path.with_name(path.name + ".alphonse-backup")
         if before is not None and not backup.exists():
             backup.write_text(before)
         path.write_text(text)
@@ -701,8 +701,8 @@ def detect_checks():
 
 
 BIN = Path(__file__).resolve().parent
-STOP_SCRIPT = BIN / "factory-stop"
-ZSHENV_MARK = "# added by factory tick setup"
+STOP_SCRIPT = BIN / "alphonse-stop"
+ZSHENV_MARK = "# added by alphonse tick setup"
 
 
 def make_scripts_executable():
@@ -729,24 +729,24 @@ def ensure_zshenv_path(home):
 
 
 def cmd_alias():
-    """Link bin/factory-stop into ~/.local/bin and put that folder on PATH for every zsh shell, agents' included. Leaves
+    """Link bin/alphonse-stop into ~/.local/bin and put that folder on PATH for every zsh shell, agents' included. Leaves
     alone a file there that is not its own link, and does nothing when switched off."""
-    if _compat.WIN:  # no zsh, and symlinks need a privilege; run bin/factory-stop by its path
+    if _compat.WIN:  # no zsh, and symlinks need a privilege; run bin/alphonse-stop by its path
         return
     cfg = read_json(CONFIG) if CONFIG.exists() else {}
-    if os.environ.get("FACTORY_NO_SHELL_ALIAS") == "1" or (isinstance(cfg, dict) and cfg.get("shell_alias") is False):
+    if os.environ.get("ALPHONSE_NO_SHELL_ALIAS") == "1" or (isinstance(cfg, dict) and cfg.get("shell_alias") is False):
         return
     home = Path(os.environ.get("HOME") or Path.home())
     ensure_zshenv_path(home)
-    link = home / ".local" / "bin" / "factory-stop"
+    link = home / ".local" / "bin" / "alphonse-stop"
     if link.is_symlink() and link.resolve() == STOP_SCRIPT:
         return
     if link.exists() or link.is_symlink():
-        print(f"alias: skipped, {link} is not the factory's. Stop a board with {STOP_SCRIPT}.")
+        print(f"alias: skipped, {link} is not the alphonse's. Stop a board with {STOP_SCRIPT}.")
         return
     link.parent.mkdir(parents=True, exist_ok=True)
     link.symlink_to(STOP_SCRIPT)
-    print(f"alias: linked {link}. Open a new terminal tab to use factory-stop.")
+    print(f"alias: linked {link}. Open a new terminal tab to use alphonse-stop.")
 
 
 def cmd_setup(given=None):
@@ -782,7 +782,7 @@ def cmd_install(harness):
             return (ROOT / rel).read_text()
         except OSError:
             return None
-    # An older factory's guard or status hook is replaced; a file of that name the factory never wrote is not.
+    # An older alphonse's guard or status hook is replaced; a file of that name the alphonse never wrote is not.
     owned = {rel for rel in files if Path(rel).name.startswith((f"{SKILL}-guard", f"{SKILL}-status"))
              and any(m in (current(rel) or "") for m in (f"the {SKILL} policy", '"no_write"', f"project's {SKILL} jobs"))}
     clashes = [f for f, text in files.items()
@@ -792,7 +792,7 @@ def cmd_install(harness):
     # Settings go in only after the clash check, so a refused install never leaves them ahead of the guard.
     if settings is not None:
         install_claude_settings(json.loads(settings))
-        exclude_from_git([CLAUDE_SETTINGS, f"{CLAUDE_SETTINGS}.factory-backup", f".claude/hooks/{SKILL}-managed.json", *files])
+        exclude_from_git([CLAUDE_SETTINGS, f"{CLAUDE_SETTINGS}.alphonse-backup", f".claude/hooks/{SKILL}-managed.json", *files])
     for rel in stamped_orphans(harness, files):
         (ROOT / rel).unlink()
         print(f"removed {rel}")
@@ -904,7 +904,7 @@ JOB = POLICY_DIR / "bin" / "job"
 
 def queue_rows():
     r = subprocess.run([sys.executable, "-I", str(JOB), "queue"], cwd=ROOT, capture_output=True, text=True,
-                       env={**os.environ, "FACTORY_ROOT": str(ROOT), "FACTORY_NO_WATCH": "1"})
+                       env={**os.environ, "ALPHONSE_ROOT": str(ROOT), "ALPHONSE_NO_WATCH": "1"})
     if r.returncode:
         die(f"job queue failed: {r.stderr.strip()[-200:]}")
     return [line.split("\t") for line in r.stdout.splitlines() if line.strip()]
@@ -912,7 +912,7 @@ def queue_rows():
 
 def jobs_fingerprint():
     h = hashlib.sha256()
-    for p in sorted((ROOT / ".planning" / "factory" / "jobs").glob("*/job.json")):
+    for p in sorted((ROOT / ".planning" / "alphonse" / "jobs").glob("*/job.json")):
         h.update(p.read_bytes())
     return h.hexdigest()
 
@@ -927,16 +927,16 @@ def loop_step(harness, stalls):
         return f"stalled: {', '.join(todo)} made no progress in {STALL_LIMIT} passes, look at the board"
     code = run_pass(harness)
     subprocess.run([sys.executable, "-I", str(JOB), "cleanup"], cwd=ROOT, capture_output=True,
-                   env={**os.environ, "FACTORY_ROOT": str(ROOT), "FACTORY_NO_WATCH": "1"})
+                   env={**os.environ, "ALPHONSE_ROOT": str(ROOT), "ALPHONSE_NO_WATCH": "1"})
     if jobs_fingerprint() == before:
         stalls[before] = stalls.get(before, 0) + 1
     return f"pass for {', '.join(todo)} exit {code}"
 
 
 def alert_unmanaged(seen):
-    """Print a line when an agent process Factory did not start appears. No watcher: the loop already wakes every few seconds."""
+    """Print a line when an agent process Alphonse did not start appears. No watcher: the loop already wakes every few seconds."""
     out = subprocess.run([sys.executable, "-I", str(JOB), "procs"], cwd=ROOT, capture_output=True, text=True,
-                         env={**os.environ, "FACTORY_ROOT": str(ROOT), "FACTORY_NO_WATCH": "1"}).stdout
+                         env={**os.environ, "ALPHONSE_ROOT": str(ROOT), "ALPHONSE_NO_WATCH": "1"}).stdout
     now = {l.split()[2] for l in out.splitlines() if l.startswith("UNMANAGED")}
     if now - seen:
         print(f"alert: unmanaged agent process(es) {', '.join(sorted(now - seen))}. Run `job procs` to see them.", flush=True)
@@ -947,7 +947,7 @@ def cmd_loop(harness, seconds, once):
     if policy_gaps(harness):  # the policy files follow the skill's code, so the loop brings them up to date itself
         cmd_install(harness)
     cmd_check(harness, quiet=True)
-    state = ROOT / ".planning" / "factory"
+    state = ROOT / ".planning" / "alphonse"
     state.mkdir(parents=True, exist_ok=True)
     lock = open(state / "tick-loop.lock", "w")
     try:

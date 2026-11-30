@@ -6,11 +6,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-FACTORY = Path(__file__).resolve().parent.parent
+ALPHONSE = Path(__file__).resolve().parent.parent
 
 
 def ruff(*args):
-    """Run ruff from the factory directory, using whatever is installed."""
+    """Run ruff from the alphonse directory, using whatever is installed."""
     if importlib.util.find_spec("ruff") is not None:
         command = [sys.executable, "-m", "ruff"]
     elif shutil.which("ruff"):
@@ -20,7 +20,7 @@ def ruff(*args):
     else:
         print("ruff not found: install it with `uv tool install ruff` or `python -m pip install ruff`", file=sys.stderr)
         return 2
-    return subprocess.run([*command, *args], cwd=FACTORY).returncode
+    return subprocess.run([*command, *args], cwd=ALPHONSE).returncode
 
 
 def dashboard_checks():
@@ -29,10 +29,10 @@ def dashboard_checks():
     if not node:
         print("node not found: skipping the dashboard build check", file=sys.stderr)
         return 0
-    build = subprocess.run([node, str(FACTORY / "dashboard" / "build.mjs"), "--check"], cwd=FACTORY).returncode
+    build = subprocess.run([node, str(ALPHONSE / "dashboard" / "build.mjs"), "--check"], cwd=ALPHONSE).returncode
     tsc = shutil.which("tsc")
     if not tsc:
         print("tsc not found: skipping the TypeScript check", file=sys.stderr)
         return build
-    types = subprocess.run([tsc, "-p", str(FACTORY / "dashboard" / "tsconfig.json")], cwd=FACTORY).returncode
+    types = subprocess.run([tsc, "-p", str(ALPHONSE / "dashboard" / "tsconfig.json")], cwd=ALPHONSE).returncode
     return build or types

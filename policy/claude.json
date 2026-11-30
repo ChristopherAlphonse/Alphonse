@@ -213,7 +213,7 @@
       "Bash(python3 -m pytest*)",
       "Bash(python -m unittest*)",
       "Bash(python3 -m unittest*)",
-      "Bash(python3 factory/tests/run.py*)",
+      "Bash(python3 alphonse/tests/run.py*)",
       "Bash(coverage run*)",
       "Bash(coverage report*)",
       "Bash(ruff check*)",

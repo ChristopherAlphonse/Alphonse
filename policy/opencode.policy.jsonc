@@ -31,7 +31,7 @@
       "*core.hooksPath*": "deny",
       "*SKIP=*": "deny",
       "*PRE_COMMIT_ALLOW_NO_CONFIG*": "deny",
-      // Ask. Git verbs that change a repository wait for a human. The `git -C *` forms back up the factory's own `git -C` deny.
+      // Ask. Git verbs that change a repository wait for a human. The `git -C *` forms back up the alphonse's own `git -C` deny.
       "git am*": "ask",
       "git -C * am*": "ask",
       "git apply*": "ask",
@@ -219,7 +219,7 @@
       "python3 -m pytest*": "allow",
       "python -m unittest*": "allow",
       "python3 -m unittest*": "allow",
-      "python3 factory/tests/run.py*": "allow",
+      "python3 alphonse/tests/run.py*": "allow",
       "coverage run*": "allow",
       "coverage report*": "allow",
       "ruff check*": "allow",

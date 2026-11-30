@@ -34,7 +34,7 @@ This case describes the current `calphonse-skills` checkout only. Claims from `a
 2. **Harness tool call to the machine**: shell text and edit targets are checked by the harness policy and `alphonse/bin/guard`. Deny beats ask, ask beats allow, an unnamed command is blocked, and the guard fails closed on anything it cannot parse.
 3. **User checkout to job worktree**: the job works in its own worktree. `worktree_problems` detects a detached HEAD, the wrong branch or a reviewer editing tracked files, and parks the job.
 4. **Board to engine**: `is_human` is true only in a board request. `host_ok`, `session_ok` and `trusted` require a loopback host, session cookie and custom header; the approval key lives only in memory (`alphonse/bin/job`, `alphonse/bin/board`).
-5. **Worktree to remote**: plain `git add`, `git commit` and `git push` are allowed. Force pushes, `+ref`, `:ref`, `--delete`, `--mirror` and hook bypass flags are denied in `alphonse/policy.yaml` and checked again by `bin/guard`.
+5. **Worktree to remote**: plain `git add`, `git commit` and `git push` are allowed. Force pushes, `+ref`, `:ref`, `--delete`, `--mirror` and hook bypass flags are denied in `policy/` and checked again by `bin/guard`.
 6. **Gate to project checks**: the user's `checks` command runs repository code on the host with no sandbox. The gate records `GATE`, `TREE` and a reason so a later commit must match the checked tree.
 
 ## Threat Summary
@@ -43,7 +43,7 @@ This case describes the current `calphonse-skills` checkout only. Claims from `a
 |----|--------|------------|
 | T1 | Agent advances a stage without evidence | `cmd_advance`, `justify` and the `from_*` checks need the stage's status line or file; `from_spec` also needs a human approval and a matching spec hash (`alphonse/bin/job`) |
 | T2 | Agent forges approval or commit | `is_human` is board-only; `audited_state` and `integrity_problems` cross-check approval, commit and stage; a forged approval parks the job instead of opening a worktree (`alphonse/bin/job`, `tests/test_integrity.py`) |
-| T3 | Destructive git command or hook bypass | `policy.yaml` denies force pushes, ref deletion, history rewrites and hook bypass flags; `bin/guard` reads push words itself; `bin/tick cmd_run` refuses an unattended pass until policy is installed |
+| T3 | Destructive git command or hook bypass | `policy/` denies force pushes, ref deletion, history rewrites and hook bypass flags; `bin/guard` reads push words itself; `bin/tick cmd_run` refuses an unattended pass until policy is installed |
 | T4 | Worktree drift or reviewer edits | `make_worktree` isolates the stage; `worktree_problems` compares the branch and reviewed commit; `enforce` parks the job and logs a violation (`alphonse/bin/job`) |
 | T5 | Protected path or unchecked code reaches a commit | `protected_hits` fails the gate; `cmd_gate` records `GATE` and `TREE`; `cmd_commit` needs `GATE: PASS`, the same fingerprint, no protected hits and non-empty `commit.md` (`alphonse/bin/job`) |
 | T6 | Board session or button abuse | CLI refuses `approve`, `commit` and `unblock`; the board needs a loopback host, cookie and custom header; keys are random and in memory (`alphonse/bin/board`) |
@@ -67,7 +67,7 @@ This case describes the current `calphonse-skills` checkout only. Claims from `a
 
 | Weakness | Applicability | Countermeasure |
 |----------|---------------|----------------|
-| **CWE-78 OS Command Injection** | Shell commands from agents are text, and patterns cannot see what a permitted script does inside. | Partial. `policy.yaml` denies destructive forms, `bin/guard` splits operators and substitutions and reads push words, and `bin/tick` checks policy before a pass. Shell redirection and inner script behaviour remain outside the pattern's view. |
+| **CWE-78 OS Command Injection** | Shell commands from agents are text, and patterns cannot see what a permitted script does inside. | Partial. `policy/` denies destructive forms, `bin/guard` splits operators and substitutions and reads push words, and `bin/tick` checks policy before a pass. Shell redirection and inner script behaviour remain outside the pattern's view. |
 | **CWE-22 Path Traversal** | Edit tools and reviewers can target paths outside the intended worktree. | Partial. The guard's `no_write` and `write_only` rules check real paths for harness edit tools; worktrees and integrity checks catch tracked-file drift. An agent running as the user and shell redirection are not confined by these checks. |
 | **CWE-287 Improper Authentication** | Board buttons are powerful and must not be reachable from the CLI or a cross-site page. | Mitigated for the board. `is_human` is set only by a board request; the board needs a loopback host, session cookie and custom header; the approval key is in memory. A process already running as the user is outside this boundary. |
 | **CWE-863 Incorrect Authorization** | An agent must not approve its own spec, unblock itself or open a pull request. | Mitigated for alphonse state. `human_only` guards approval, commit and unblock, and the audit log cross-checks them. Pull request creation is outside alphonse and stays user-owned. |

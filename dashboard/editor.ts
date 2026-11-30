@@ -67,7 +67,7 @@ function buildCommentText(
   noteText: string,
 ): string {
   return [
-    `Comment on .planning/factory/jobs/${jobId}/${fileName}, lines ${formatLineRange(firstLine, lastLine)} (job ${jobId}):`,
+    `Comment on .planning/alphonse/jobs/${jobId}/${fileName}, lines ${formatLineRange(firstLine, lastLine)} (job ${jobId}):`,
     `> ${quotedText}`,
     noteText,
     "Re-find the quoted text in the file before acting, because line numbers may have moved.",

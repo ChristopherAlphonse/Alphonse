@@ -28,7 +28,7 @@ if (!failed) {
     const current = existsSync(target) ? readFileSync(target, "utf8") : null;
     if (current === output) continue;
     if (check) {
-      console.error(`${target} is ${current === null ? "missing" : "stale"}. Run: node factory/dashboard/build.mjs`);
+      console.error(`${target} is ${current === null ? "missing" : "stale"}. Run: node alphonse/dashboard/build.mjs`);
       failed = true;
     } else {
       writeFileSync(target, output);

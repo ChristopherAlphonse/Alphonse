@@ -54,7 +54,7 @@ const ENGINE_ICONS                         = {
 };
 
 const BOT_DISPLAY_NAME = "Alphonse Bot";
-const MODE_STORAGE_KEY = "factory-ask-mode";
+const MODE_STORAGE_KEY = "alphonse-ask-mode";
 const MODE_DESCRIPTIONS                                  = {
   chat: "Chat: answers questions. Changes it prepares wait for your Apply click.",
   act: "Act: Alphonse Bot changes the board for you, such as adding or moving a stage.",

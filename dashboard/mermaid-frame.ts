@@ -29,7 +29,7 @@ function loadMermaidLibrary(): Promise<MermaidLibrary> {
       library.initialize({ startOnLoad: false, securityLevel: "strict", theme: "dark" });
       resolve(library);
     };
-    scriptElement.onerror = () => reject(new Error("FACTORY_MERMAID is not set, so diagrams stay as code"));
+    scriptElement.onerror = () => reject(new Error("ALPHONSE_MERMAID is not set, so diagrams stay as code"));
     document.head.append(scriptElement);
   });
 }

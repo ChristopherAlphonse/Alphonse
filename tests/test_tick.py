@@ -235,14 +235,14 @@ class TickTests(unittest.TestCase):
         self.assertEqual(details[-1], "claude: exit 124")
 
     def test_pass_timeout_defaults_to_two_hours(self):
-        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):
+        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):  # noqa: TID251
             self.assertEqual(tick_module().pass_timeout(), 7200)
 
     def test_pass_timeout_takes_only_a_positive_integer(self):
         state = self.root / ".planning" / SKILL
         state.mkdir(parents=True)
         cfg = state / "config.json"
-        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):
+        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):  # noqa: TID251
             tick = tick_module()
             cfg.write_text(json.dumps({"pass_timeout": 30}))
             self.assertEqual(tick.pass_timeout(), 30)

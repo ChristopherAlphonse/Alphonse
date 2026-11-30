@@ -96,7 +96,7 @@ def main():
             for future in as_completed(futures):
                 try:
                     results.append(future.result())
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     crashed.append(str(exc))
 
     run = failures = errors = skipped = 0

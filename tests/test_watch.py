@@ -176,7 +176,7 @@ class TestWatch(Watch):
         (self.state / "act-until").write_text("2000-01-01T00:00:00Z\n")
         loader = importlib.machinery.SourceFileLoader("job_act", str(JOB))
         mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("job_act", loader))
-        with unittest.mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):
+        with unittest.mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):  # noqa: TID251
             loader.exec_module(mod)
         self.assertEqual(mod.act_until(), "")
         self.assertEqual([e["action"] for e in self.audit_lines() if e["action"].startswith("act-")], ["act-on", "act-off"])

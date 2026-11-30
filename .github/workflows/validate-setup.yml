@@ -1,0 +1,55 @@
+name: Validate Setup
+
+# Checks that the repository's own wiring holds together: the skill index matches
+# the skills on disk, the router rules resolve, the commit hook behaves, and the
+# CI validators pass their own tests. Standard library only; nothing is installed.
+
+# Runs only when the factory label is added to a PR: only that event starts a run.
+on:
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate setup
+    if: github.event.label.name == 'factory'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "20.x"
+
+      - name: Skill index and router rules match the filesystem
+        run: python scripts/route --check
+
+      - name: Router and commit-message tests
+        run: python -m unittest tests.test_route tests.test_commit_message
+
+      - name: CI validator tests
+        run: |
+          for test in tests/ci/*.test.js; do
+            echo "== $test"
+            node "$test"
+          done
+
+      - name: Workflow hardening rules
+        run: node scripts/ci/validate-workflow-security.js

@@ -8,11 +8,11 @@ Alphonse works in modes. Each mode is a skill you start from your agent.
 
 | Mode | Command | What it does |
 | --- | --- | --- |
-| Factory | `/factory <feature idea>` | Takes a feature from idea to a reviewed, committed change on a local branch. |
+| Alphonse | `/alphonse <feature idea>` | Takes a feature from idea to a reviewed, committed change on a local branch. |
 
-Factory chains this repo's other skills as stages. A script moves each job from stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
+Alphonse chains this repo's other skills as stages. A script moves each job from stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
 
-Factory also runs three other kinds of job:
+Alphonse also runs three other kinds of job:
 
 - **Review.** Scopes an existing branch or diff, runs independent reviewers, verifies the findings, and writes a report with paste-ready comments. A review never writes code and never posts unless you say so.
 - **Investigate.** Answers a question that has no diff, such as "how good is X?".
@@ -49,22 +49,22 @@ stateDiagram-v2
 
 ## Quick start
 
-1. Link factory and the skills it calls into `~/.claude/skills`: `factory`, `lets-talk-about-it`, `prd-mode`, `swe`, `code-review-frontend`, `qa-review`, `test-review`, `comment-reaper`, `prove-it-works`, `pr-body-style`, plus your stack skills.
-2. In the project, create `.planning/factory/config.json` with your harness and the command that must pass before review:
+1. Link Alphonse and the skills it calls into `~/.claude/skills`: `alphonse`, `lets-talk-about-it`, `prd-mode`, `swe`, `code-review-frontend`, `qa-review`, `test-review`, `comment-reaper`, `prove-it-works`, `pr-body-style`, plus your stack skills.
+2. In the project, create `.planning/alphonse/config.json` with your harness and the command that must pass before review:
 
    ```json
    { "harness": "claude", "checks": "npm test" }
    ```
 
-3. Install the harness policy: `bin/tick setup` (it also writes the config above when it is missing, and merges into `.claude/settings.local.json`, which is not committed). The factory skill runs it for you on first use.
-4. Start a job in Claude Code: `/factory <feature idea>`.
+3. Install the harness policy: `bin/tick setup` (it also writes the config above when it is missing, and merges into `.claude/settings.local.json`, which is not committed). Alphonse skill runs it for you on first use.
+4. Start a job in Claude Code: `/alphonse <feature idea>`.
 5. Open the board: `bin/job board`, then the address it prints.
 6. Click **Approve spec** when the spec is right. At ship, click **Commit locally** only if an agent hasn't already committed the branch.
-7. Keep passes going after your clicks: `bin/tick loop claude` in a spare terminal, or `/loop 5m /factory run`.
+7. Keep passes going after your clicks: `bin/tick loop claude` in a spare terminal, or `/loop 5m /alphonse run`.
 
 Gitignore `.planning/` and `.worktrees/` in the project.
 
-Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/factory run`. Look into a question with no diff ("how good is X?"): `bin/job create <id> "<title>" --investigate`. Check something already built works: `bin/job create <id> "<what to check>" --prove`. In a new project `/factory` sets itself up on first run, and Alphonse Bot can start the job from the board's chat.
+Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/alphonse run`. Look into a question with no diff ("how good is X?"): `bin/job create <id> "<title>" --investigate`. Check something already built works: `bin/job create <id> "<what to check>" --prove`. In a new project `/alphonse` sets itself up on first run, and Alphonse Bot can start the job from the board's chat.
 
 ## Who can do what
 
@@ -76,13 +76,13 @@ Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/fact
 | Commit | yes, plain `git commit` | yes, one click |
 | Unblock a parked job | no | yes |
 | Push | yes, plain `git push` | your own step |
-| Open a PR or MR | no | your own step, outside the factory |
+| Open a PR or MR | no | your own step, outside Alphonse |
 
 ## Where to read more
 
 | You want | Read |
 | --- | --- |
-| The idea in plain words | [What is the factory](docs/what-is-factory.md) |
+| The idea in plain words | [What is Alphonse](docs/what-is-alphonse.md) |
 | Every feature, explained simply | [Features](docs/features.md) |
 | A first job, step by step | [Tutorial](docs/tutorial-first-job.md) |
 | One task done | [How-to guides](docs/how-to.md) |
@@ -90,4 +90,4 @@ Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/fact
 | What stops an agent going wrong | [Safety](docs/safety.md) |
 | The safety claim and its evidence | [Assurance case](docs/ASSURANCE_CASE.md) |
 | Claude Code, OpenCode and Kiro | [Harnesses](docs/harnesses.md) |
-| Changing the factory itself | [Developing](docs/developing.md) |
+| Changing Alphonse itself | [Developing](docs/developing.md) |

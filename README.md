@@ -85,5 +85,5 @@ Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/alph
 | You want | Read |
 | --- | --- |
 | The full contract an agent follows | [SKILL.md](SKILL.md) |
-| The safety claim and its evidence | [Assurance case](docs/ASSURANCE_CASE.md) |
+| The safety claim and its evidence | [Assurance case](ASSURANCE_CASE.md) |
 | What the board chat assistant knows | [board-agent.md](board-agent.md) |

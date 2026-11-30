@@ -3,12 +3,12 @@ from unittest import mock
 from pathlib import Path
 
 TICK = Path(__file__).resolve().parent.parent / "bin" / "tick"
-SCRATCH = os.environ.get("FACTORY_TEST_TMP")
+SCRATCH = os.environ.get("ALPHONSE_TEST_TMP")
 # One throwaway HOME for every tick run, so nothing a test runs can reach the real shell startup files.
 TEST_HOME = tempfile.mkdtemp(dir=SCRATCH)
 atexit.register(shutil.rmtree, TEST_HOME, True)
 HARNESSES = ["claude", "opencode", "kiro"]
-SKILL = "factory"
+SKILL = "alphonse"
 def prefixes():
     out = subprocess.run([sys.executable, "-I", str(TICK), "list"], capture_output=True, text=True).stdout
     return out.split("\n")[:-1]
@@ -29,13 +29,13 @@ def set_harness(root, harness):
 def run(root, *args, extra_env=None, config=True):
     """Run tick. A harness named in args is written to config.json first unless one is set, or config=False.
 
-    FACTORY_PIPELINE points into the scratch folder, so a pipeline from outside the test never leaks in.
+    ALPHONSE_PIPELINE points into the scratch folder, so a pipeline from outside the test never leaks in.
     """
     named = [a for a in args if a in HARNESSES]
     cfg = Path(root) / ".planning" / SKILL / "config.json"
     if config and named and not (cfg.exists() and "harness" in json.loads(cfg.read_text())):
         set_harness(root, named[0])
-    env = {**os.environ, "FACTORY_ROOT": str(root), "FACTORY_PIPELINE": str(Path(root) / "pipeline.json"), "HOME": TEST_HOME,
+    env = {**os.environ, "ALPHONSE_ROOT": str(root), "ALPHONSE_PIPELINE": str(Path(root) / "pipeline.json"), "HOME": TEST_HOME,
            **(extra_env or {})}
     return subprocess.run([sys.executable, "-I", str(TICK), *args], capture_output=True, text=True, env=env)
 
@@ -98,11 +98,11 @@ class TickTests(unittest.TestCase):
         r = run(self.root, "install", "claude")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(mine.read_text())["model"], "keep-me")
-        self.assertEqual((mine.parent / "settings.local.json.factory-backup").read_text(), '{"model": "keep-me"}')
+        self.assertEqual((mine.parent / "settings.local.json.alphonse-backup").read_text(), '{"model": "keep-me"}')
 
     def test_install_never_overwrites_a_file_it_did_not_write(self):
         (self.root / ".claude" / "hooks").mkdir(parents=True)
-        mine = self.root / ".claude" / "hooks" / "factory-guard.py"
+        mine = self.root / ".claude" / "hooks" / "alphonse-guard.py"
         mine.write_text("# mine")
         r = run(self.root, "install", "claude")
         self.assertEqual(r.returncode, 2)
@@ -116,13 +116,13 @@ class TickTests(unittest.TestCase):
                 run(root, "install", h)
                 shown = run(root, "print", h).stdout
                 for f in root.rglob("*"):
-                    if f.is_file() and ".planning" not in f.parts and f.name != "factory-managed.json":
+                    if f.is_file() and ".planning" not in f.parts and f.name != "alphonse-managed.json":
                         self.assertIn(f.read_text().strip(), shown)
 
     def test_claude_install_wires_the_status_line_to_the_installed_copy(self):
         run(self.root, "install", "claude")
         line = json.loads((self.root / ".claude" / "settings.local.json").read_text())["statusLine"]
-        copy = self.root / ".claude" / "hooks" / "factory-status.py"
+        copy = self.root / ".claude" / "hooks" / "alphonse-status.py"
         self.assertEqual(line["type"], "command")
         self.assertIn(str(copy), line["command"])
         self.assertEqual(copy.read_text(), (TICK.parent / "status").read_text())
@@ -130,7 +130,7 @@ class TickTests(unittest.TestCase):
 
     def test_check_does_not_gate_a_pass_on_the_status_line(self):
         run(self.root, "install", "claude")
-        (self.root / ".claude" / "hooks" / "factory-status.py").unlink()
+        (self.root / ".claude" / "hooks" / "alphonse-status.py").unlink()
         settings = self.root / ".claude" / "settings.local.json"
         cfg = json.loads(settings.read_text())
         del cfg["statusLine"]
@@ -142,11 +142,11 @@ class TickTests(unittest.TestCase):
 
         def line(*args, stdin=""):
             r = subprocess.run([sys.executable, "-I", str(status), *args], input=stdin, capture_output=True,
-                               text=True, env={**os.environ, "FACTORY_ROOT": ""})
+                               text=True, env={**os.environ, "ALPHONSE_ROOT": ""})
             self.assertEqual(r.returncode, 0, r.stderr)
             return r.stdout.strip()
 
-        jobs = self.root / ".planning" / "factory" / "jobs"
+        jobs = self.root / ".planning" / "alphonse" / "jobs"
         for jid, stage, rnd, prog in [("a", "build", 2, [3, 7]), ("b", "review", 1, [0, 0]), ("c", "spec", 0, [0, 0]),
                                       ("d", "needs-human", 3, [0, 0]), ("e", "ready", 1, [0, 0]),
                                       ("f", "rejected", 0, [0, 0])]:
@@ -156,7 +156,7 @@ class TickTests(unittest.TestCase):
         (jobs / "bad" / "job.json").write_text("{not json")
         deep = self.root / "src" / "deep"
         deep.mkdir(parents=True)
-        want = "factory: a build r2 3/7 | b review r1 | +1 more | 1 need you | 1 ready"
+        want = "alphonse: a build r2 3/7 | b review r1 | +1 more | 1 need you | 1 ready"
         self.assertEqual(line("--root", str(deep)), want)
         self.assertEqual(line("--claude", stdin=json.dumps({"workspace": {"current_dir": str(deep)}})), want)
         self.assertEqual(line("--claude", stdin=json.dumps({"cwd": str(deep)})), want)
@@ -165,12 +165,12 @@ class TickTests(unittest.TestCase):
             self.assertEqual(line("--root", bare), "")
 
     def test_status_says_idle_when_nothing_is_open(self):
-        job = self.root / ".planning" / "factory" / "jobs" / "x"
+        job = self.root / ".planning" / "alphonse" / "jobs" / "x"
         job.mkdir(parents=True)
         (job / "job.json").write_text(json.dumps({"id": "x", "stage": "rejected", "round": 0}))
         r = subprocess.run([sys.executable, "-I", str(TICK.parent / "status"), "--root", str(self.root)],
                            capture_output=True, text=True)
-        self.assertEqual(r.stdout.strip(), "factory: idle")
+        self.assertEqual(r.stdout.strip(), "alphonse: idle")
 
     def test_policy_covers_the_bypass_spellings_found_by_the_probe(self):
         for needed in ["git -c", "git -C", "git commit-tree", "git update-ref", "git merge", "git config",
@@ -201,7 +201,7 @@ class TickTests(unittest.TestCase):
         (stub / "claude").chmod(0o755)
         r = run(self.root, "claude", extra_env={"PATH": f"{stub}:/usr/bin:/bin"})
         self.assertEqual(r.returncode, 3)
-        lines = [json.loads(l) for l in (self.root / ".planning" / "factory" / "audit.log").read_text().splitlines()]
+        lines = [json.loads(l) for l in (self.root / ".planning" / "alphonse" / "audit.log").read_text().splitlines()]
         self.assertEqual([l["detail"] for l in lines], ["claude: start", "claude: exit 3"])
         self.assertTrue(all(l["actor"] == "tick" for l in lines))
 
@@ -217,7 +217,7 @@ class TickTests(unittest.TestCase):
         (stub / "claude").write_text(f"#!/bin/sh\nsleep 60 &\necho $$ $! > '{pidfile}'\nwait\n")
         (stub / "claude").chmod(0o755)
         # No captured pipes: a surviving grandchild would hold them open and hide the leak.
-        env = {**os.environ, "FACTORY_ROOT": str(self.root), "PATH": f"{stub}:/usr/bin:/bin"}
+        env = {**os.environ, "ALPHONSE_ROOT": str(self.root), "PATH": f"{stub}:/usr/bin:/bin"}
         code = subprocess.run([sys.executable, "-I", str(TICK), "claude"], env=env, timeout=30,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
         self.assertEqual(code, 124)
@@ -235,14 +235,14 @@ class TickTests(unittest.TestCase):
         self.assertEqual(details[-1], "claude: exit 124")
 
     def test_pass_timeout_defaults_to_two_hours(self):
-        with mock.patch.dict(os.environ, {"FACTORY_ROOT": str(self.root)}):
+        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):
             self.assertEqual(tick_module().pass_timeout(), 7200)
 
     def test_pass_timeout_takes_only_a_positive_integer(self):
         state = self.root / ".planning" / SKILL
         state.mkdir(parents=True)
         cfg = state / "config.json"
-        with mock.patch.dict(os.environ, {"FACTORY_ROOT": str(self.root)}):
+        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):
             tick = tick_module()
             cfg.write_text(json.dumps({"pass_timeout": 30}))
             self.assertEqual(tick.pass_timeout(), 30)
@@ -267,7 +267,7 @@ class LoopTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(dir=SCRATCH)
         self.root = Path(self.tmp.name)
         job = Path(TICK).parent / "job"
-        env = {**os.environ, "FACTORY_ROOT": str(self.root), "FACTORY_NO_WATCH": "1"}
+        env = {**os.environ, "ALPHONSE_ROOT": str(self.root), "ALPHONSE_NO_WATCH": "1"}
         for args in (["create", "j", "T"],):
             r = subprocess.run([sys.executable, "-I", str(job), *args], capture_output=True, text=True, env=env, cwd=self.root)
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -283,12 +283,12 @@ class LoopTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_stop_ends_the_loop_the_project_started(self):
-        env = {**os.environ, **self.env, "FACTORY_ROOT": str(self.root), "FACTORY_NO_WATCH": "1"}
+        env = {**os.environ, **self.env, "ALPHONSE_ROOT": str(self.root), "ALPHONSE_NO_WATCH": "1"}
         p = subprocess.Popen([sys.executable, "-I", str(TICK), "loop", "claude", "1"], cwd=self.root, env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(p.kill)
         self.addCleanup(p.wait)
-        pidfile = self.root / ".planning" / "factory" / "tick-loop.pid"
+        pidfile = self.root / ".planning" / "alphonse" / "tick-loop.pid"
         for _ in range(100):
             if pidfile.exists():
                 break
@@ -301,8 +301,8 @@ class LoopTests(unittest.TestCase):
         owner = subprocess.Popen(["sleep", "300"])
         self.addCleanup(owner.wait)
         self.addCleanup(owner.kill)
-        env = {**os.environ, **self.env, "FACTORY_ROOT": str(self.root), "FACTORY_NO_WATCH": "1", "FACTORY_OWNER_PID": str(owner.pid),
-               "FACTORY_OWNER_GRACE": "0.5", "FACTORY_OWNER_POLL": "0.1"}
+        env = {**os.environ, **self.env, "ALPHONSE_ROOT": str(self.root), "ALPHONSE_NO_WATCH": "1", "ALPHONSE_OWNER_PID": str(owner.pid),
+               "ALPHONSE_OWNER_GRACE": "0.5", "ALPHONSE_OWNER_POLL": "0.1"}
         (self.hits).write_text("")
         p = subprocess.Popen([sys.executable, "-I", str(TICK), "loop", "claude", "1"], cwd=self.root, env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -315,7 +315,7 @@ class LoopTests(unittest.TestCase):
         p.wait(timeout=10)
 
     def test_loop_brings_a_stale_policy_up_to_date_instead_of_refusing(self):
-        (self.root / ".claude" / "agents" / "factory-build.md").unlink()
+        (self.root / ".claude" / "agents" / "alphonse-build.md").unlink()
         self.assertNotEqual(run(self.root, "check", "claude").returncode, 0)
         r = run(self.root, "loop", "claude", "--once", extra_env=self.env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -328,8 +328,8 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(self.hits.read_text().count("x"), 1)
 
     def test_stall_stops_retrying_and_progress_resets_it(self):
-        old = os.environ.get("FACTORY_ROOT"), os.environ.get("PATH")
-        os.environ.update(FACTORY_ROOT=str(self.root), **self.env)
+        old = os.environ.get("ALPHONSE_ROOT"), os.environ.get("PATH")
+        os.environ.update(ALPHONSE_ROOT=str(self.root), **self.env)
         try:
             tick = tick_module()
             stalls, out = {}, []
@@ -337,13 +337,13 @@ class LoopTests(unittest.TestCase):
                 out.append(tick.loop_step("claude", stalls))
             self.assertEqual(self.hits.read_text().count("x"), tick.STALL_LIMIT)
             self.assertTrue(out[-1].startswith("stalled: j"))
-            job = self.root / ".planning" / "factory" / "jobs" / "j" / "job.json"
+            job = self.root / ".planning" / "alphonse" / "jobs" / "j" / "job.json"
             data = json.loads(job.read_text())
             data["note"] = "progress"
             job.write_text(json.dumps(data))
             self.assertTrue(tick.loop_step("claude", stalls).startswith("pass for j"))
         finally:
-            for k, v in zip(("FACTORY_ROOT", "PATH"), old):
+            for k, v in zip(("ALPHONSE_ROOT", "PATH"), old):
                 os.environ[k] = v if v is not None else ""
 
     def test_bad_arguments_refused(self):
@@ -791,16 +791,16 @@ class StageAgentTests(unittest.TestCase):
         run(self.root, "install", "kiro")
         run(other, "install", "kiro")
         desc = lambda root: json.loads((root / ".kiro" / "agents" / f"{SKILL}-build.json").read_text())["description"]
-        self.assertRegex(desc(self.root), r"factory-gen v1 sha256:[0-9a-f]{64}$")
+        self.assertRegex(desc(self.root), r"alphonse-gen v1 sha256:[0-9a-f]{64}$")
         self.assertEqual(desc(self.root), desc(other))
 
     def test_without_an_override_the_project_pipeline_is_used(self):
-        state = self.root / ".planning" / "factory"
+        state = self.root / ".planning" / "alphonse"
         state.mkdir(parents=True, exist_ok=True)
         (state / "pipeline.json").write_text(json.dumps(CUSTOM))
         set_harness(self.root, "kiro")
-        env = {k: v for k, v in os.environ.items() if k != "FACTORY_PIPELINE"}
-        env["FACTORY_ROOT"] = str(self.root)
+        env = {k: v for k, v in os.environ.items() if k != "ALPHONSE_PIPELINE"}
+        env["ALPHONSE_ROOT"] = str(self.root)
         r = subprocess.run([sys.executable, "-I", str(TICK), "install", "kiro"], capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((self.agents / f"{SKILL}-tidy.json").exists())
@@ -888,7 +888,7 @@ def front_matter(text):
 
 
 class OtherHarnessStageAgentTests(unittest.TestCase):
-    """Claude Code gets .claude/agents/factory-<stage>.md, OpenCode gets agent.factory-<stage> in opencode.jsonc."""
+    """Claude Code gets .claude/agents/alphonse-<stage>.md, OpenCode gets agent.alphonse-<stage> in opencode.jsonc."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir=SCRATCH)
@@ -994,7 +994,7 @@ class OtherHarnessStageAgentTests(unittest.TestCase):
         root = self.project("claude")
         mine = root / ".claude" / "agents" / f"{SKILL}-build.md"
         mine.parent.mkdir(parents=True)
-        mine.write_text("---\nname: factory-build\ndescription: mine\n---\n\nmine\n")
+        mine.write_text("---\nname: alphonse-build\ndescription: mine\n---\n\nmine\n")
         self.assertEqual(run(root, "install", "claude").returncode, 2)
         self.assertIn("description: mine", mine.read_text())
         other = self.project("opencode-generated")
@@ -1027,7 +1027,7 @@ class OtherHarnessStageAgentTests(unittest.TestCase):
                 self.assertEqual(next(iter(edit.items())), ("*", "deny"))
                 for g in self.tick.NO_WRITE:
                     self.assertEqual(edit[g], "deny")
-        self.assertEqual(cfg["agent"][f"{SKILL}-review"]["permission"]["edit"]["**/.planning/factory/jobs/**"], "allow")
+        self.assertEqual(cfg["agent"][f"{SKILL}-review"]["permission"]["edit"]["**/.planning/alphonse/jobs/**"], "allow")
         self.assertNotIn("**/.worktrees/**", cfg["agent"][f"{SKILL}-review"]["permission"]["edit"])
         self.assertEqual(cfg["agent"][f"{SKILL}-build"]["permission"]["edit"]["**/.worktrees/**"], "allow")
         root = self.project("claude", CUSTOM)
@@ -1087,7 +1087,7 @@ class SetupTests(unittest.TestCase):
     def test_setup_writes_config_and_installs_in_a_bare_project(self):
         r = run(self.root, "setup", "claude")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(json.loads((self.root / ".planning/factory/config.json").read_text())["harness"], "claude")
+        self.assertEqual(json.loads((self.root / ".planning/alphonse/config.json").read_text())["harness"], "claude")
         self.assertEqual(run(self.root, "check", "claude").returncode, 0)
 
     def test_setup_merges_and_keeps_the_projects_own_settings(self):
@@ -1102,7 +1102,7 @@ class SetupTests(unittest.TestCase):
         self.assertIn("Bash(ls)", merged["permissions"]["allow"])
         self.assertIn("Read(.env)", merged["permissions"]["deny"])
         self.assertEqual(run(self.root, "check", "claude").returncode, 0)
-        self.assertEqual((self.settings.parent / "settings.local.json.factory-backup").read_text(), before)
+        self.assertEqual((self.settings.parent / "settings.local.json.alphonse-backup").read_text(), before)
 
     def test_setup_twice_changes_nothing(self):
         self.write_mine()
@@ -1112,16 +1112,16 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.settings.read_text(), first)
 
-    def test_a_rule_the_factory_no_longer_wants_is_removed_but_the_projects_stays(self):
+    def test_a_rule_the_alphonse_no_longer_wants_is_removed_but_the_projects_stays(self):
         self.write_mine()
         run(self.root, "setup", "claude")
         merged = json.loads(self.settings.read_text())
-        merged["permissions"]["allow"].append("Bash(stale-factory-rule)")
-        (self.settings.parent / "hooks" / "factory-managed.json").write_text(json.dumps({"allow": ["Bash(stale-factory-rule)"]}))
+        merged["permissions"]["allow"].append("Bash(stale-alphonse-rule)")
+        (self.settings.parent / "hooks" / "alphonse-managed.json").write_text(json.dumps({"allow": ["Bash(stale-alphonse-rule)"]}))
         self.settings.write_text(json.dumps(merged))
         run(self.root, "install", "claude")
         after = json.loads(self.settings.read_text())["permissions"]["allow"]
-        self.assertNotIn("Bash(stale-factory-rule)", after)
+        self.assertNotIn("Bash(stale-alphonse-rule)", after)
         self.assertIn("Bash(ls)", after)
 
     def test_a_settings_file_that_is_not_json_is_left_alone(self):
@@ -1139,12 +1139,12 @@ class SetupTests(unittest.TestCase):
         shared = self.root / ".claude" / "settings.json"
         shared.write_text(self.settings.read_text())  # what an earlier version left in the shared file
         self.settings.unlink()
-        (self.settings.parent / "settings.local.json.factory-backup").unlink()
-        (shared.parent / "settings.json.factory-backup").write_text(original)
+        (self.settings.parent / "settings.local.json.alphonse-backup").unlink()
+        (shared.parent / "settings.json.alphonse-backup").write_text(original)
         r = run(self.root, "setup", "claude")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(shared.read_text(), original)
-        self.assertFalse((shared.parent / "settings.json.factory-backup").exists())
+        self.assertFalse((shared.parent / "settings.json.alphonse-backup").exists())
         self.assertEqual(run(self.root, "check", "claude").returncode, 0)
 
     def test_generated_files_stay_out_of_git_status(self):
@@ -1156,7 +1156,7 @@ class SetupTests(unittest.TestCase):
 
 
 class AliasTests(unittest.TestCase):
-    """`tick setup` links `factory-stop` into ~/.local/bin and puts that folder on PATH in ~/.zshenv, once."""
+    """`tick setup` links `alphonse-stop` into ~/.local/bin and puts that folder on PATH in ~/.zshenv, once."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir=SCRATCH)
@@ -1165,7 +1165,7 @@ class AliasTests(unittest.TestCase):
         self.root, self.home = base / "proj", base / "home"
         self.root.mkdir()
         self.home.mkdir()
-        self.link = self.home / ".local" / "bin" / "factory-stop"
+        self.link = self.home / ".local" / "bin" / "alphonse-stop"
         self.env = {"HOME": str(self.home), "SHELL": "/bin/zsh"}
 
     def setup_it(self, **extra):
@@ -1176,8 +1176,8 @@ class AliasTests(unittest.TestCase):
         zshenv.write_text("export EDITOR=vim")
         r = self.setup_it()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.link.resolve(), (Path(TICK).parent / "factory-stop").resolve())
-        self.assertTrue(os.access(self.link, os.X_OK), "bin/factory-stop must be executable")
+        self.assertEqual(self.link.resolve(), (Path(TICK).parent / "alphonse-stop").resolve())
+        self.assertTrue(os.access(self.link, os.X_OK), "bin/alphonse-stop must be executable")
         self.assertIn("alias: linked", r.stdout)
         self.assertFalse((self.home / ".zshrc").exists())
         lines = zshenv.read_text().splitlines()
@@ -1195,7 +1195,7 @@ class AliasTests(unittest.TestCase):
         self.setup_it(SHELL="/bin/bash")
         self.assertFalse((self.home / ".zshenv").exists())
 
-    def test_a_file_that_is_not_the_factorys_is_left_alone(self):
+    def test_a_file_that_is_not_the_alphonses_is_left_alone(self):
         self.link.parent.mkdir(parents=True)
         self.link.write_text("mine\n")
         r = self.setup_it()
@@ -1203,10 +1203,10 @@ class AliasTests(unittest.TestCase):
         self.assertIn("skipped", r.stdout)
 
     def test_it_can_be_switched_off(self):
-        self.setup_it(FACTORY_NO_SHELL_ALIAS="1")
+        self.setup_it(ALPHONSE_NO_SHELL_ALIAS="1")
         self.assertFalse(self.link.exists())
         self.assertFalse((self.home / ".zshenv").exists())
-        cfg = self.root / ".planning" / "factory" / "config.json"
+        cfg = self.root / ".planning" / "alphonse" / "config.json"
         cfg.write_text(json.dumps({"harness": "claude", "shell_alias": False}))
         self.setup_it()
         self.assertFalse(self.link.exists())

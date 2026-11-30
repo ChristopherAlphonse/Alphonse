@@ -1,10 +1,10 @@
 """Stack hints only where code is edited or reviewed, landed branches and archived cards, and retire."""
 import json, unittest
 
-from test_job import Factory
+from test_job import Alphonse
 
 
-class TestStackHint(Factory):
+class TestStackHint(Alphonse):
     def hint(self, jid):
         return [l for l in self.ok("queue").stdout.splitlines() if f"\t{jid}\t" in l][0]
 
@@ -60,7 +60,7 @@ class TestStackHint(Factory):
         self.assertIn("*.ts -> typescript-strict-style", hint)
 
 
-class TestLanded(Factory):
+class TestLanded(Alphonse):
     def ready(self, jid):
         self.to_ship(jid)
         self.human("commit", jid)
@@ -118,7 +118,7 @@ class TestLanded(Factory):
         self.assertEqual(self.stage("j"), "rejected")
 
 
-class TestRetire(Factory):
+class TestRetire(Alphonse):
     def retired(self, jid):
         self.ok("retire", jid)
         self.assertEqual(self.stage(jid), "rejected")

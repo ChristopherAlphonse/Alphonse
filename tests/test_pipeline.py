@@ -14,13 +14,13 @@ class Pipeline(Review):
     def setUp(self):
         super().setUp()
         self.file = self.base / "pipeline.json"
-        self.env["FACTORY_PIPELINE"] = str(self.file)
+        self.env["ALPHONSE_PIPELINE"] = str(self.file)
         cat = self.base / "catalog"
         cat.mkdir()
         for i, wf, label, hint in CATALOG:
             (cat / f"{i}.json").write_text(json.dumps({"id": i, "workflow": wf, "label": label, "skill": "", "model": "mid",
                                                        "writes": "notes", "hint": hint}))
-        self.env["FACTORY_CATALOG"] = str(cat)
+        self.env["ALPHONSE_CATALOG"] = str(cat)
 
     def propose(self, *args):
         return self.ok("pipeline", "propose", *args)
@@ -262,29 +262,29 @@ class TestRunning(Pipeline):
 
 
 class TestPerProject(Review):
-    """No FACTORY_PIPELINE: each project keeps its own pipeline in .planning/factory."""
+    """No ALPHONSE_PIPELINE: each project keeps its own pipeline in .planning/alphonse."""
 
     def setUp(self):
         super().setUp()
-        self.env.pop("FACTORY_PIPELINE", None)
+        self.env.pop("ALPHONSE_PIPELINE", None)
 
     def order_in(self, root, wf="build"):
-        out = self.ok("pipeline", "show", extra_env={"FACTORY_ROOT": str(root)}).stdout
+        out = self.ok("pipeline", "show", extra_env={"ALPHONSE_ROOT": str(root)}).stdout
         return next(l for l in out.splitlines() if l.startswith(f"{wf}:"))[len(wf) + 2:].replace("[", "").replace("]", "")
 
     def apply_in(self, root, *args):
         self.stop_servers()
-        self.env["FACTORY_ROOT"] = str(root)
+        self.env["ALPHONSE_ROOT"] = str(root)
         self.ok("pipeline", "propose", *args)
         self.human("applypipe", "")
 
     def test_a_change_in_one_project_never_shows_in_the_other_either_way(self):
-        self.assertNotIn("FACTORY_PIPELINE", self.env)
+        self.assertNotIn("ALPHONSE_PIPELINE", self.env)
         a, b = self.root, self.base / "other"
         b.mkdir()
         self.git("init", "-b", "main", cwd=b)
         self.apply_in(a, "add", "build", "code-review", "build")
-        self.assertTrue((a / ".planning" / "factory" / "pipeline.json").exists())
+        self.assertTrue((a / ".planning" / "alphonse" / "pipeline.json").exists())
         self.assertEqual(self.order_in(a), "shape > spec > build > code-review > polish > ship > ready")
         self.assertEqual(self.order_in(b), BUILD_DEFAULT)
         self.apply_in(b, "add", "build", "qa-review", "build")

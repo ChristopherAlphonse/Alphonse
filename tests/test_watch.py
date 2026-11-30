@@ -2,11 +2,11 @@ from pathlib import Path
 import hashlib, http.client, importlib.machinery, importlib.util, json, os, re, shutil, signal, subprocess, sys, threading, time, unittest
 
 from test_dashboard_build import NODE_24
-from test_job import JOB, Factory
+from test_job import JOB, Alphonse
 import unittest.mock
 
 
-class Watch(Factory):
+class Watch(Alphonse):
     def start_watch(self, job=JOB, env=None):
         p = subprocess.Popen([sys.executable, "-I", str(job), "watch", "0"], cwd=str(self.base), env=env or self.env,
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -37,7 +37,7 @@ class TestWatch(Watch):
         self.assertEqual(self.http_full("GET", "/static/app.js", cookie=False)[0], 403)
         self.assertEqual(self.http_full("GET", "/static/../bin/job")[0], 403)
         self.assertEqual(self.http_full("GET", "/static/nope.js")[0], 403)
-        status, _, headers = self.http_full("GET", "/static/app.js", xfactory=False)
+        status, _, headers = self.http_full("GET", "/static/app.js", xalphonse=False)
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "text/javascript")
 
@@ -52,7 +52,7 @@ class TestWatch(Watch):
             self.assertEqual(self.http_full("GET", f"/static/{name}")[0], 403, name)
 
     def test_a_board_whose_code_changed_says_to_restart(self):
-        copy = self.base / "factory-copy"
+        copy = self.base / "alphonse-copy"
         shutil.copytree(Path(JOB).resolve().parents[1], copy, ignore=shutil.ignore_patterns("tests", "__pycache__"))
         self.start_watch(job=copy / "bin" / "job")
         self.assertIn(b"connecting", self.http("GET", "/")[1])
@@ -62,7 +62,7 @@ class TestWatch(Watch):
         self.assertNotIn(b"connecting", page)
 
     def test_the_jobs_response_flags_a_board_whose_code_changed(self):
-        copy = self.base / "factory-copy"
+        copy = self.base / "alphonse-copy"
         shutil.copytree(Path(JOB).resolve().parents[1], copy, ignore=shutil.ignore_patterns("tests", "__pycache__"))
         self.start_watch(job=copy / "bin" / "job")
         self.assertNotIn("X-Board-Stale", self.http_full("GET", "/api/build/jobs")[2])
@@ -71,13 +71,13 @@ class TestWatch(Watch):
         self.assertEqual(status, 200)
         self.assertEqual(headers.get("X-Board-Stale"), "1")
 
-    def copy_of_factory(self):
-        copy = self.base / "factory-copy"
+    def copy_of_alphonse(self):
+        copy = self.base / "alphonse-copy"
         shutil.copytree(Path(JOB).resolve().parents[1], copy, ignore=shutil.ignore_patterns("tests", "__pycache__"))
         return copy
 
     def test_the_jobs_response_carries_a_stamp_that_changes_when_the_page_does(self):
-        copy = self.copy_of_factory()
+        copy = self.copy_of_alphonse()
         self.start_watch(job=copy / "bin" / "job")
         first = self.http_full("GET", "/api/build/jobs")[2]["X-Dist"]
         self.assertEqual(self.http_full("GET", "/api/build/jobs")[2]["X-Dist"], first)
@@ -85,9 +85,9 @@ class TestWatch(Watch):
         self.assertNotEqual(self.http_full("GET", "/api/build/jobs")[2]["X-Dist"], first)
 
     def test_dev_mode_restarts_the_board_when_its_code_changes(self):
-        copy = self.copy_of_factory()
+        copy = self.copy_of_alphonse()
         p = subprocess.Popen([sys.executable, "-I", str(copy / "bin" / "job"), "watch", "0"], cwd=str(self.base),
-                             env={**self.env, "FACTORY_DEV": "1"}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             env={**self.env, "ALPHONSE_DEV": "1"}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL, text=True)
         self.addCleanup(p.stdout.close)
         self.addCleanup(p.wait)
@@ -110,7 +110,7 @@ class TestWatch(Watch):
         self.assertEqual(self.http_full("GET", f"/?c={self.code}", cookie=False, host="evil.example")[0], 403)
         self.assertEqual(self.http_full("GET", f"/?c={self.code}", cookie=False)[0], 303)
         self.assertEqual(self.http("GET", "/api/build/jobs", cookie=False)[0], 403)
-        self.assertEqual(self.http("GET", "/api/build/jobs", xfactory=False)[0], 403)
+        self.assertEqual(self.http("GET", "/api/build/jobs", xalphonse=False)[0], 403)
         self.assertEqual(self.http("GET", "/api/build/jobs")[0], 200)
 
     def test_a_link_code_always_lands_on_a_clean_root(self):
@@ -127,12 +127,12 @@ class TestWatch(Watch):
         status, _, headers = self.http_full("GET", f"/?c={self.code}", cookie=False)
         self.assertEqual(status, 303)
         cookie = headers["Set-Cookie"].split(";")[0].split("=", 1)[1]
-        self.assertEqual(self.http_full("GET", "/", cookie=cookie, xfactory=False)[0], 200)
+        self.assertEqual(self.http_full("GET", "/", cookie=cookie, xalphonse=False)[0], 200)
         app = (Path(JOB).resolve().parents[1] / "dashboard" / "dist" / "app.js").read_text()
         imported = set(re.findall(r'from "/static/([\w-]+\.js)"', app))
         self.assertIn("ask.js", imported)
         for name in sorted(imported | {"app.js"}):
-            self.assertEqual(self.http_full("GET", f"/static/{name}", cookie=cookie, xfactory=False)[0], 200, name)
+            self.assertEqual(self.http_full("GET", f"/static/{name}", cookie=cookie, xalphonse=False)[0], 200, name)
 
     def test_it_serves_the_board(self):
         self.spec_ready_job()
@@ -168,7 +168,7 @@ class TestWatch(Watch):
         self.start_watch()
         self.no("act", "on")
         (self.state / "chat.sha256").write_text(hashlib.sha256(b"k").hexdigest() + "\n")
-        self.ok("act", "on", extra_env={"FACTORY_CHAT_KEY": "k"})
+        self.ok("act", "on", extra_env={"ALPHONSE_CHAT_KEY": "k"})
         until = (self.state / "act-until").read_text().strip()
         self.assertGreater(until, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
         self.assertEqual(self.http("POST", "/api/build/actoff", body={"id": ""})[0], 200)
@@ -176,7 +176,7 @@ class TestWatch(Watch):
         (self.state / "act-until").write_text("2000-01-01T00:00:00Z\n")
         loader = importlib.machinery.SourceFileLoader("job_act", str(JOB))
         mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("job_act", loader))
-        with unittest.mock.patch.dict(os.environ, {"FACTORY_ROOT": str(self.root)}):
+        with unittest.mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):
             loader.exec_module(mod)
         self.assertEqual(mod.act_until(), "")
         self.assertEqual([e["action"] for e in self.audit_lines() if e["action"].startswith("act-")], ["act-on", "act-off"])
@@ -210,7 +210,7 @@ class TestWatch(Watch):
         for port in ports:
             conn = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
             self.addCleanup(conn.close)
-            conn.request("GET", "/api/build/jobs", headers={"Host": f"127.0.0.1:{port}", "Cookie": cookies, "X-Factory": "1"})
+            conn.request("GET", "/api/build/jobs", headers={"Host": f"127.0.0.1:{port}", "Cookie": cookies, "X-Alphonse": "1"})
             self.assertEqual(conn.getresponse().status, 200, f"board on port {port}")
 
 

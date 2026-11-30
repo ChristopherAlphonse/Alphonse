@@ -1,9 +1,9 @@
 import json, shutil, unittest
 
-from test_job import Factory
+from test_job import Alphonse
 
 
-class Review(Factory):
+class Review(Alphonse):
     def feature(self, files, name="feature/x"):
         """Commit the given files on a branch off main, then return to main."""
         self.git("switch", "-c", name)
@@ -65,7 +65,7 @@ class TestCreate(Review):
         self.assertEqual(job["review"]["head"], tip)
         self.assertEqual(job["review"]["base"], self.git("rev-parse", "main").stdout.strip())
         self.assertEqual(self.git("symbolic-ref", "-q", "HEAD", cwd=self.wt("r"), check=False).stdout.strip(), "")
-        self.assertEqual(self.git("branch", "--list", "factory/*").stdout.strip(), "")
+        self.assertEqual(self.git("branch", "--list", "alphonse/*").stdout.strip(), "")
         self.assertEqual(self.git("status", "--porcelain", cwd=self.wt("r")).stdout, "")
 
     def test_bad_inputs_are_refused_and_leave_nothing_behind(self):

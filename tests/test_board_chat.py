@@ -1,12 +1,12 @@
 """The board chat starts a new conversation after 20 turns on one session, so a resumed chat never grows without end."""
 import fcntl, json, unittest
 
-from test_job import Factory
+from test_job import Alphonse
 
 NEW_CHAT = "Started a new chat to keep it fast. Earlier messages are not carried over."
 
 
-class TestChatTurnCap(Factory):
+class TestChatTurnCap(Alphonse):
     def setUp(self):
         super().setUp()
         self.calls = self.base / "calls.jsonl"

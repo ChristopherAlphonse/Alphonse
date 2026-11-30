@@ -3,30 +3,30 @@ from pathlib import Path
 
 from test_job import JOB
 
-FACTORY = Path(JOB).resolve().parents[1]
+ALPHONSE = Path(JOB).resolve().parents[1]
 
 
 class Nodes(unittest.TestCase):
     """Each built-in stage is a node file: its skill, model tier, write area and hint live there and nowhere else."""
 
     def nodes(self):
-        return {p.stem: json.loads(p.read_text()) for p in (FACTORY / "nodes").glob("*.json")}
+        return {p.stem: json.loads(p.read_text()) for p in (ALPHONSE / "nodes").glob("*.json")}
 
     def test_every_node_skill_is_a_skill_in_this_repo(self):
-        catalog = {p.stem: json.loads(p.read_text()) for p in (FACTORY / "nodes" / "catalog").glob("*.json")}
+        catalog = {p.stem: json.loads(p.read_text()) for p in (ALPHONSE / "nodes" / "catalog").glob("*.json")}
         for sid, n in {**self.nodes(), **catalog}.items():
             if n["skill"]:
                 with self.subTest(sid):
-                    self.assertTrue((FACTORY.parent / n["skill"] / "SKILL.md").is_file())
+                    self.assertTrue((ALPHONSE.parent / n["skill"] / "SKILL.md").is_file())
 
     def run_copy(self, edit, *command):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, True)
-        copy = tmp / "factory"
-        shutil.copytree(FACTORY, copy, ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        copy = tmp / "alphonse"
+        shutil.copytree(ALPHONSE, copy, ignore=shutil.ignore_patterns("tests", "__pycache__"))
         edit(copy / "nodes")
         return subprocess.run([sys.executable, "-I", str(copy / "bin" / "job"), *(command or ("times",))], cwd=tmp,
-                              env={"FACTORY_ROOT": str(tmp), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
+                              env={"ALPHONSE_ROOT": str(tmp), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
 
     def test_a_valid_catalog_loads(self):
         self.assertEqual(self.run_copy(lambda d: None).returncode, 0)

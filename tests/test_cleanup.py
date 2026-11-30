@@ -1,14 +1,14 @@
 """job cleanup stops only the agent group a dead tick recorded, and only while its start time still matches."""
 import json, os, subprocess, sys, time, unittest
 
-from test_job import Factory
+from test_job import Alphonse
 
 
 def start_of(pid):
     return subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
 
 
-class TestCleanup(Factory):
+class TestCleanup(Alphonse):
     def record(self, name, pgid, start):
         d = self.state / "run"
         d.mkdir(parents=True, exist_ok=True)

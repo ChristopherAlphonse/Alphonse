@@ -147,7 +147,9 @@ class Guard:
 
     def test_every_command_the_skill_tells_an_agent_to_run_passes(self):
         skill_md = (SKILL_DIR / "SKILL.md").read_text()
-        job, tick = (SKILL_DIR / "bin" / "job").as_posix(), (SKILL_DIR / "bin" / "tick").as_posix()  # agents type /
+        # The policy names the install folder `alphonse`, whatever this clone is called, so build the paths under that name.
+        bin_dir = SKILL_DIR.parent / SKILL / "bin"
+        job, tick = (bin_dir / "job").as_posix(), (bin_dir / "tick").as_posix()  # agents type /
         documented = {"JOB board": f"{job} board", "TICK setup": f"{tick} setup", 'pgrep -fl "tick loop"': 'pgrep -fl "tick loop"',
                       "nohup TICK loop <harness> > .planning/alphonse/loop.log 2>&1 &":
                           f"nohup {tick} loop {self.harness} > .planning/alphonse/loop.log 2>&1 &"}

@@ -24,7 +24,7 @@ export function request(path: string, options: RequestOptions = {}): Promise<Res
   return fetch(path, {
     ...options,
     credentials: "same-origin",
-    headers: { "X-Factory": "1" },
+    headers: { "X-Alphonse": "1" },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 }

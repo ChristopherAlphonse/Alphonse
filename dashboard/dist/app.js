@@ -33,7 +33,7 @@ import { initWorktrees } from "/static/worktrees.js";
                           
 
 const POLL_INTERVAL_MS = 2000;
-const LAYOUT_STORAGE_KEY = "factory.board";
+const LAYOUT_STORAGE_KEY = "alphonse.board";
 const CANVAS_HORIZONTAL_PADDING = 56;
 const CANVAS_VERTICAL_PADDING = 200;
 const STALE_BOARD_TEXT = "restart the board: its code changed since it started";
@@ -339,7 +339,7 @@ function updateFaviconAndTitle()       {
     (total, boardView) => total + needsHumanCount(boardView),
     0,
   );
-  const faviconHref = `/favicon-${activeBoardId || "factory"}.svg?dot=${waitingJobCount ? 1 : 0}`;
+  const faviconHref = `/favicon-${activeBoardId || "alphonse"}.svg?dot=${waitingJobCount ? 1 : 0}`;
   const faviconLink = document.getElementById("favicon");
   if (faviconLink && faviconLink.getAttribute("href") !== faviconHref) faviconLink.setAttribute("href", faviconHref);
   document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}Alphonse${activeBoardId ? ` · ${currentView().definition.label}` : ""}`;

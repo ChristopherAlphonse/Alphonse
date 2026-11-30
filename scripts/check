@@ -3,7 +3,7 @@
 
 import sys
 
-from _tooling import dashboard_checks, oxlint, ruff
+from _tooling import dashboard_checks, anti_slop, oxlint, ruff
 
 if __name__ == "__main__":
-    sys.exit(ruff("check", ".") or oxlint() or dashboard_checks())
+    sys.exit(ruff("check", ".") or oxlint() or anti_slop() or dashboard_checks())

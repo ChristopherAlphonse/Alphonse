@@ -35,17 +35,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: alphonse/package-lock.json
-      - run: pip install ruff pytest
+      - run: pip install ruff
       - run: npm ci --ignore-scripts
       - name: Stub the sibling skills the tests look up
         run: bash scripts/ci/stub-skills.sh
       - run: npm run check
       - run: npm run test:all
-      - name: DEBUG stray agent process (temporary)
-        if: failure()
-        run: |
-          d=$(mktemp -d); mkdir -p "$d/proj"; ln -s /bin/sleep "$d/claude"
-          pid=$(sh -c "$d/claude 60 >/dev/null 2>&1 & echo \$!"); echo "stray pid $pid"
-          ps -axo pid=,ppid=,pgid=,command= | grep -E "claude|^ *$pid " | head
-          ALPHONSE_ROOT="$d/proj" python bin/job procs || true
-          kill "$pid" || true

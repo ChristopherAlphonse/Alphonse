@@ -1,1 +1,7 @@
+!.claude/settings.json
+.claude/*
+.codegraph/
+.planning/
+.worktrees/
+__pycache__/
 node_modules/

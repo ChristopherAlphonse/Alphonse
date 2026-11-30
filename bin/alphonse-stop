@@ -8,7 +8,7 @@ from pathlib import Path
 
 BIN = Path(__file__).resolve().parent
 sys.path.insert(0, str(BIN))
-import _compat
+import _compat  # noqa: E402 (needs the sys.path entry above)
 
 if sys.argv[1:] == ["--all"]:
     for name in ("board watch", "tick loop"):

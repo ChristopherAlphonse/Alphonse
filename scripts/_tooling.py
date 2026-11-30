@@ -32,6 +32,14 @@ def oxlint():
     return subprocess.run([npx, "--no-install", "oxlint"], cwd=ALPHONSE).returncode
 
 
+def anti_slop():
+    """Run the vendored anti-slop-py linter (Python 3.12+; skipped on older interpreters)."""
+    if sys.version_info < (3, 12):
+        print("anti-slop needs Python 3.12+: skipping", file=sys.stderr)
+        return 0
+    return subprocess.run([sys.executable, str(ALPHONSE / "tools" / "anti_slop")], cwd=ALPHONSE).returncode
+
+
 def dashboard_checks():
     """The generated page must match its source, and the source must typecheck."""
     node = shutil.which("node")

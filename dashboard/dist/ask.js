@@ -53,11 +53,11 @@ const ENGINE_ICONS                         = {
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3h14v18H5V3zm4 4v10h6V7H9z"/></svg>',
 };
 
-const BOT_DISPLAY_NAME = "Factory Bot";
+const BOT_DISPLAY_NAME = "Alphonse Bot";
 const MODE_STORAGE_KEY = "factory-ask-mode";
 const MODE_DESCRIPTIONS                                  = {
   chat: "Chat: answers questions. Changes it prepares wait for your Apply click.",
-  act: "Act: Factory Bot changes the board for you, such as adding or moving a stage.",
+  act: "Act: Alphonse Bot changes the board for you, such as adding or moving a stage.",
 };
 const EFFORT_BAR_COUNT                         = {
   "": 0,
@@ -312,7 +312,7 @@ export function showMode()       {
   const composer = requireElement("ask-input");
   if (composer instanceof HTMLTextAreaElement) {
     composer.placeholder = state.interactionMode === "act"
-      ? "Tell Factory Bot what to change on the board"
+      ? "Tell Alphonse Bot what to change on the board"
       : "Ask anything. Say: add a code review node, or turn on act mode";
   }
 }

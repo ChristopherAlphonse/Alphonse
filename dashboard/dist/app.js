@@ -342,7 +342,7 @@ function updateFaviconAndTitle()       {
   const faviconHref = `/favicon-${activeBoardId || "factory"}.svg?dot=${waitingJobCount ? 1 : 0}`;
   const faviconLink = document.getElementById("favicon");
   if (faviconLink && faviconLink.getAttribute("href") !== faviconHref) faviconLink.setAttribute("href", faviconHref);
-  document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}Factory${activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
+  document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}Alphonse${activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
 }
 
 // ---- canvas

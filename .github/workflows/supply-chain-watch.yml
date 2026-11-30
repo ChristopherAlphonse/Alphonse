@@ -1,6 +1,6 @@
 name: Supply-Chain Watch
 
-# Audits the alphonse/ npm project when a PR is labeled alphonse. The IOC,
+# Audits the alphonse/ npm project when a PR is labeled factory. The IOC,
 # advisory-source and workflow-hardening scripts live at the repo root and run
 # without network calls. Only the label event starts a run: no skipped runs for unlabeled PRs.
 
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   ioc-watch:
-    if: contains(github.event.pull_request.labels.*.name, 'alphonse')
+    if: github.event.label.name == 'factory'
     name: IOC watch
     runs-on: ubuntu-latest
     timeout-minutes: 10

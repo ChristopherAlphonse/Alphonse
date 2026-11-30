@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   check:
-    if: github.event.label.name == 'alphonse'
+    if: github.event.label.name == 'factory'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

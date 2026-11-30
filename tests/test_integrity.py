@@ -55,9 +55,12 @@ class Integrity(Alphonse):
             loader = importlib.machinery.SourceFileLoader("job_under_test", str(JOB))
             mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
             loader.exec_module(mod)
-            with mock.patch.object(mod, "audit_lines", wraps=mod.audit_lines) as reads, contextlib.redirect_stdout(io.StringIO()) as out:  # noqa: TID251
+            reads = []
+            audit_lines = mod.audit_lines
+            mod.audit_lines = lambda *a, **k: reads.append(1) or audit_lines(*a, **k)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
                 mod.cmd_queue()
-        self.assertEqual(reads.call_count, 1)
+        self.assertEqual(len(reads), 1)
         self.assertEqual([l.split("\t")[:2] for l in out.getvalue().splitlines()], [["run", "a"], ["wait", "b"], ["wait", "c"]])
         self.assertEqual({self.stage(j) for j in "abc"}, {"shape"})
 

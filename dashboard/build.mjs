@@ -15,7 +15,8 @@ for (const file of sources) {
   try {
     outputs.set(file.replace(/\.ts$/, ".js"), `// Generated from ${file} by build.mjs. Do not edit.\n${stripTypeScriptTypes(readFileSync(join(dir, file), "utf8"), { mode: "strip" })}`);
   } catch (err) {
-    console.error(`${file}: cannot strip types: ${err.message}`);
+    process.stderr.write(`${file}: cannot strip types: ${err.message}
+`);
     failed = true;
   }
 }
@@ -28,7 +29,8 @@ if (!failed) {
     const current = existsSync(target) ? readFileSync(target, "utf8") : null;
     if (current === output) continue;
     if (check) {
-      console.error(`${target} is ${current === null ? "missing" : "stale"}. Run: node alphonse/dashboard/build.mjs`);
+      process.stderr.write(`${target} is ${current === null ? "missing" : "stale"}. Run: node alphonse/dashboard/build.mjs
+`);
       failed = true;
     } else {
       writeFileSync(target, output);
@@ -39,7 +41,8 @@ if (!failed) {
 const built = new Set(sources.map((f) => f.replace(/\.ts$/, ".js")));
 for (const name of existsSync(dist) ? readdirSync(dist).filter((f) => f.endsWith(".js")).sort() : []) {
   if (!built.has(name)) {
-    console.error(`dist/${name} has no ${name.replace(/\.js$/, ".ts")}`);
+    process.stderr.write(`dist/${name} has no ${name.replace(/\.js$/, ".ts")}
+`);
     failed = true;
   }
 }

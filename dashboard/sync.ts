@@ -36,6 +36,8 @@ const LABELS: Record<Mode, string> = {
   updated: "Updated",
 };
 
+const ICON_KEY_BY_MODE: Partial<Record<Mode, string>> = { outdated: "warn", running: "warn", failed: "bad" };
+
 function modeOf(current: SyncStatus): Mode {
   if (running) return "running";
   if (justUpdated) return "updated";
@@ -96,7 +98,7 @@ function render(): void {
   const mode = modeOf(status);
   const visible = LABELS[mode];
   const spoken = mode === "current" ? `Up to date with skill ${status.version}` : visible;
-  const iconKey = mode === "outdated" || mode === "running" ? "warn" : mode === "failed" ? "bad" : "ok";
+  const iconKey = ICON_KEY_BY_MODE[mode] ?? "ok";
   button.hidden = false;
   button.replaceChildren(createIcon(ICONS[iconKey] ?? ICONS.ok), ...(visible ? [createElement("span", "sync-label", visible)] : []));
   button.className = `sync-${mode}`;

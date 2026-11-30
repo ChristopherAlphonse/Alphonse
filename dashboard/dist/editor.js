@@ -283,7 +283,7 @@ class EditorSession {
       this.savedText.split("\n").flatMap((line, index) => (GUARDED_LINE_START_PATTERN.test(line) ? [index + 1] : [])),
     );
     return Array.from({ length: lineCount(this.textArea.value) }, (_, index) => {
-      const lineButton = createButton(String(index + 1), "ln", () => {});
+      const lineButton = createButton(String(index + 1), "ln");
       lineButton.dataset.n = String(index + 1);
       if (lockedAtOpen.has(index + 1)) {
         lineButton.classList.add("lock");

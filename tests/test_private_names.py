@@ -1,7 +1,7 @@
 from pathlib import Path
 import os, subprocess, tempfile, unittest
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "check-private-names"
 NO_LIST = "no private-names list: set PRIVATE_NAMES_FILE or create ~/.config/calphonse-skills/private-names"
 

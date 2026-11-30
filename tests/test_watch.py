@@ -223,6 +223,7 @@ class TestWatchRebuild(Watch):
         (self.copy / "bin").mkdir(parents=True)
         shutil.copy2(JOB, self.copy / "bin" / "job")
         shutil.copy2(JOB.parent / "board", self.copy / "bin" / "board")
+        shutil.copy2(JOB.parent / "_compat.py", self.copy / "bin" / "_compat.py")
         shutil.copytree(JOB.parent.parent / "dashboard", self.copy / "dashboard")
         shutil.copytree(JOB.parent.parent / "nodes", self.copy / "nodes")
         self.dist = self.copy / "dashboard" / "dist"

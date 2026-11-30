@@ -1,11 +1,16 @@
 """job cleanup stops only the agent group a dead tick recorded, and only while its start time still matches."""
 import json, os, subprocess, sys, time, unittest
+from pathlib import Path
 
 from test_job import Alphonse
 
 
 def start_of(pid):
-    return subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    """The start time bin/job records: clock ticks from /proc where it exists, else the `ps` start time."""
+    try:
+        return int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
 
 
 class TestCleanup(Alphonse):

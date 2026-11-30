@@ -139,7 +139,7 @@ class TestWatch(Watch):
         self.start_watch()
         status, page = self.http("GET", "/")
         self.assertEqual(status, 200)
-        self.assertIn(b"<title>Factory</title>", page)
+        self.assertIn(b"<title>Alphonse</title>", page)
         self.assertIn(b'id="boardtabs"', page)
         jobs = json.loads(self.http("GET", "/api/build/jobs")[1])
         self.assertEqual([j["id"] for j in jobs], ["s"])

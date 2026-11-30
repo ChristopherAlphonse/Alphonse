@@ -1399,9 +1399,9 @@ class TestServer(Factory):
         for stage in mod.BASE_ORDER["build"] + mod.BASE_ORDER["review"] + mod.BASE_ORDER["prove"] + ["gate"]:
             self.assertIn(stage, guide, f"board-agent.md never mentions the {stage} stage")
         self.assertIn("not possible from chat", guide)
-        self.assertIn("Factory Bot", mod.ask_system("a", "build", True))
+        self.assertIn("Alphonse Bot", mod.ask_system("a", "build", True))
         self.assertIn("only handle the factory board", mod.ask_system("a", "build", True))
-        self.assertNotIn("Factory Bot", mod.ask_system("a", "build", False).split("# Factory board assistant")[0])
+        self.assertNotIn("Alphonse Bot", mod.ask_system("a", "build", False).split("# Factory board assistant")[0])
         act = mod.ask_system("a", "build", True)
         self.assertIn("pipeline show|propose|clear", act)
         self.assertIn("never invent one", act)

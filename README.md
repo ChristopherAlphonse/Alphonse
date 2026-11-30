@@ -1,6 +1,6 @@
-# Factory
+# Alphonse
 
-Factory takes a feature from idea to a reviewed, committed change on a local branch. It chains this repo's other skills as stages. A script moves each job stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
+Alphonse takes a feature from idea to a reviewed, committed change on a local branch. It chains this repo's other skills as stages. A script moves each job stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
 
 Agents may use plain `git commit` and `git push`. Force pushes blocked. No agent opens a PR or MR. You can also commit from the board with **Commit locally**.
 
@@ -48,7 +48,7 @@ stateDiagram-v2
 
 Gitignore `.planning/` and `.worktrees/` in the project.
 
-Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/factory run`. Look into a question with no diff ("how good is X?"): `bin/job create <id> "<title>" --investigate`. Check something already built works: `bin/job create <id> "<what to check>" --prove`. In a new project `/factory` sets itself up on first run, and Factory Bot can start the job from the board's chat.
+Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/factory run`. Look into a question with no diff ("how good is X?"): `bin/job create <id> "<title>" --investigate`. Check something already built works: `bin/job create <id> "<what to check>" --prove`. In a new project `/factory` sets itself up on first run, and Alphonse Bot can start the job from the board's chat.
 
 ## Who can do what
 

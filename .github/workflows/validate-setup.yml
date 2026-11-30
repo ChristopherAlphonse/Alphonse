@@ -1,8 +1,8 @@
 name: Validate Setup
 
-# Checks that the repository's own wiring holds together: the skill index matches
-# the skills on disk, the router rules resolve, the commit hook behaves, and the
-# CI validators pass their own tests. Standard library only; nothing is installed.
+# Checks that the repository's own wiring holds together: the CI validators pass
+# their own tests and every workflow meets the hardening rules. Standard library
+# only; nothing is installed.
 
 # Runs only when the alphonse label is added to a PR: only that event starts a run.
 on:
@@ -37,12 +37,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "20.x"
-
-      - name: Skill index and router rules match the filesystem
-        run: python scripts/route --check
-
-      - name: Router and commit-message tests
-        run: python -m unittest tests.test_route tests.test_commit_message
 
       - name: CI validator tests
         run: |

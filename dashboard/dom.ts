@@ -22,11 +22,11 @@ export function requireElement(id: string): HTMLElement {
 export function createButton(
   label: string,
   className: string,
-  onClick: () => void,
+  onClick?: () => void,
 ): HTMLButtonElement {
   const button = createElement("button", className, label);
   button.type = "button";
-  button.onclick = onClick;
+  button.onclick = onClick ?? null;
   return button;
 }
 

@@ -23,11 +23,11 @@ export function requireElement(id        )              {
 export function createButton(
   label        ,
   className        ,
-  onClick            ,
+  onClick             ,
 )                    {
   const button = createElement("button", className, label);
   button.type = "button";
-  button.onclick = onClick;
+  button.onclick = onClick ?? null;
   return button;
 }
 

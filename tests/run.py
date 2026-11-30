@@ -38,7 +38,7 @@ def discover():
 
     def walk(suite):
         for item in suite:
-            if isinstance(item, unittest.TestSuite):
+            if hasattr(item, "__iter__"):  # suites iterate, single tests do not
                 walk(item)
             else:
                 classes.setdefault(item.id().rsplit(".", 1)[0], []).append(item.id())

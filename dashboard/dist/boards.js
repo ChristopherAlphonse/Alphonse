@@ -115,12 +115,10 @@ export const BOARD_DEFINITIONS                                                  
       [job.report.BLOCKERS ?? "-", "blockers"],
       [job.files.length, "files"],
     ],
-    place: (job) =>
-      job.review
-        ? job.review.head
-          ? `${job.review.baseRef} .. ${job.review.headRef}`
-          : "investigation"
-        : (job.branch ?? job.worktree),
+    place: (job) => {
+      if (!job.review) return job.branch ?? job.worktree;
+      return job.review.head ? `${job.review.baseRef} .. ${job.review.headRef}` : "investigation";
+    },
     humanActionPath: () => "unblock",
     statusBits: (job) => [
       ...stackChips(job),

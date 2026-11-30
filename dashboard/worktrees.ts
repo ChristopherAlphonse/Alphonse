@@ -119,7 +119,7 @@ function render(): void {
   const refresh = createButton("Refresh", "sync-run", () => void refreshReport());
   const table = createElement("table", "wt-table");
   const header = createElement("tr");
-  for (const label of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""]) header.append(createElement("th", "", label));
+  for (const column of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""]) header.append(createElement("th", "", column));
   table.append(header, ...report.rows.map(renderRow));
   popover.replaceChildren(head, refresh, ...(notice ? [createElement("p", "sync-head", notice)] : []), table);
 }
@@ -140,9 +140,8 @@ async function removeWorktree(path: string): Promise<void> {
   try {
     const response = await request("/api/worktrees/remove", { method: "POST", body: JSON.stringify({ path }) });
     const body = response.ok ? (await response.json() as Record<string, unknown>) : {};
-    notice = typeof body.output === "string"
-      ? (body.ok === true ? "Removed." : `Refused: ${body.output}`)
-      : "The board did not answer.";
+    if (typeof body.output !== "string") notice = "The board did not answer.";
+    else notice = body.ok === true ? "Removed." : `Refused: ${body.output}`;
   } catch {
     notice = "The board did not answer.";
   }

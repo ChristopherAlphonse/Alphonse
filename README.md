@@ -1,12 +1,28 @@
 # Alphonse
 
-Alphonse is the repo and the app. Its factory mode takes a feature from idea to a reviewed, committed change on a local branch. It chains this repo's other skills as stages. A script moves each job stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
+Alphonse is a set of agent skills and a local board for getting software work done with AI coding agents, without handing them the keys. Agents do the work. A script checks the evidence before anything moves forward, and you approve the steps that matter.
 
-Agents may use plain `git commit` and `git push`. Force pushes blocked. No agent opens a PR or MR. You can also commit from the board with **Commit locally**.
+## Modes
 
-It also reviews an existing branch or diff: a review job scopes the change, runs independent reviewers, reconciles and verifies findings, and writes a report with paste-ready comments. A review never writes code and never posts unless you say so. A prove job checks a finished task works for real and writes a UAT.
+Alphonse works in modes. Each mode is a skill you start from your agent.
 
-Every feature, command, safety layer and setting: [docs/](docs/README.md). `SKILL.md` is the contract an agent follows.
+| Mode | Command | What it does |
+| --- | --- | --- |
+| Factory | `/factory <feature idea>` | Takes a feature from idea to a reviewed, committed change on a local branch. |
+
+Factory chains this repo's other skills as stages. A script moves each job from stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
+
+Factory also runs three other kinds of job:
+
+- **Review.** Scopes an existing branch or diff, runs independent reviewers, verifies the findings, and writes a report with paste-ready comments. A review never writes code and never posts unless you say so.
+- **Investigate.** Answers a question that has no diff, such as "how good is X?".
+- **Prove.** Checks that a finished task works for real and writes a UAT (user acceptance test) document.
+
+## What agents can and cannot do
+
+Agents can edit code in a job's worktree, commit, and push with plain `git commit` and `git push`. Force pushes are blocked. No agent approves a spec, unblocks a parked job, or opens a PR or MR. Those stay with you.
+
+Every feature, command, safety layer and setting is in [docs/](docs/README.md). `SKILL.md` is the contract an agent follows.
 
 ## How a job moves
 

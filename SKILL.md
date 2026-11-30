@@ -51,17 +51,17 @@ A custom stage is not special to you: the queue hint names it, the skill to run 
 
 Each item is a question the stage must answer in its file, or mark `not applicable: <reason>`. A silent skip is a finding.
 
-| Area | Question |
-| --- | --- |
-| Tenant isolation | Does every read, write, cache key, queue message, file path, search index and background job carry the tenant id, taken from the authenticated session and never from the request body? Is there a test where tenant A cannot see tenant B? |
-| Authentication and authorization | Is the permission checked on the server for every new endpoint, action and export, for each role (admin, member, read-only, service account)? Does SSO, SCIM and API-key access behave the same? |
-| Data handling | What personal or customer data does this touch? Is it encrypted at rest and in transit, kept out of logs and error messages, covered by retention, export and deletion on request? |
-| API and event compatibility | Does a public API, webhook payload, SDK or export format change? Is the change additive, versioned, and given a deprecation window? Do existing customer integrations keep working? |
-| Database migrations | Does the migration work while the previous release still runs (expand, then contract)? Does it avoid long locks on big tables, batch its backfill, and state how to undo it? |
-| Rollout and rollback | Is the change behind a feature flag, off by default, enabled by cohort or tenant, with a kill switch? What is the rollback, and does it need a data fix? |
-| Reliability and fairness | Are writes idempotent, calls given timeouts and bounded retries, and heavy work rate-limited per tenant so one customer cannot starve the rest? |
-| Observability and audit | Are there structured logs with the tenant id (never personal data), metrics and an alert for the new failure modes? Is every admin or permission-changing action written to the audit log? |
-| Change evidence | Can the PR body show the ticket, what was reviewed, what tests ran and what the customer-visible impact is, so an auditor can follow it? |
+| Area                             | Question                                                                                                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenant isolation                 | Does every read, write, cache key, queue message, file path, search index and background job carry the tenant id, taken from the authenticated session and never from the request body? Is there a test where tenant A cannot see tenant B? |
+| Authentication and authorization | Is the permission checked on the server for every new endpoint, action and export, for each role (admin, member, read-only, service account)? Does SSO, SCIM and API-key access behave the same?                                            |
+| Data handling                    | What personal or customer data does this touch? Is it encrypted at rest and in transit, kept out of logs and error messages, covered by retention, export and deletion on request?                                                          |
+| API and event compatibility      | Does a public API, webhook payload, SDK or export format change? Is the change additive, versioned, and given a deprecation window? Do existing customer integrations keep working?                                                         |
+| Database migrations              | Does the migration work while the previous release still runs (expand, then contract)? Does it avoid long locks on big tables, batch its backfill, and state how to undo it?                                                                |
+| Rollout and rollback             | Is the change behind a feature flag, off by default, enabled by cohort or tenant, with a kill switch? What is the rollback, and does it need a data fix?                                                                                    |
+| Reliability and fairness         | Are writes idempotent, calls given timeouts and bounded retries, and heavy work rate-limited per tenant so one customer cannot starve the rest?                                                                                             |
+| Observability and audit          | Are there structured logs with the tenant id (never personal data), metrics and an alert for the new failure modes? Is every admin or permission-changing action written to the audit log?                                                  |
+| Change evidence                  | Can the PR body show the ticket, what was reviewed, what tests ran and what the customer-visible impact is, so an auditor can follow it?                                                                                                    |
 
 How the lens is used:
 
@@ -108,16 +108,16 @@ The harness is `harness` in `.planning/alphonse/config.json` (`claude`, `opencod
 
 Each stage's agent writes the file named here with the status line first. `JOB advance` reads that line.
 
-| Stage | Skill | Writes | Advance when |
-| --- | --- | --- | --- |
-| shape | `lets-talk-about-it`, plus `spike` only if the shape rests on an unknown, then `simplify` on `shape.md` | `shape.md` with `STATUS: READY`, or `rejection.md` | to `spec`, or `rejected` |
-| spec | `prd-mode`, then its task list, then `simplify` on `spec.md` and the tasks file; the Enterprise checklist goes below the decisions to approve | `spec.md`, tasks file under `.planning/tasks/` | **user approves on the board**, then to `build` (this creates the local worktree and branch) |
-| build | `swe` plus stack skills, one task at a time, may commit | `build.md` with `STATUS: READY` or `BLOCKED`, and a `## Tests added` section naming each test and the claim it covers (or `NO-TESTS: <reason>` under the STATUS line). Run `JOB progress <id> <done> <total>` after each task | to `gate`, or `needs-human` when blocked |
-| gate | `JOB gate <id>` (a script, not an agent) | `round-N/checks.md` with `GATE: PASS` or `FAIL`, one line per check | to `build-review` on pass, `build` on fail |
-| build-review | `review-blind-spots` plus the stack lens, one read-only reviewer on the gated diff | `build-review.md` with `VERDICT: PASS`, `CHANGES` or `BLOCKED`, one finding per line: `- [blocker\|major\|minor\|nit] path:line what is wrong, VERIFIED (read)` (or `VERIFIED (ran)` with the command, or `[ASSUMPTION]`) | to `polish` on PASS; to `build` on CHANGES, which needs a verified blocker or major finding and uses a round; `needs-human` on BLOCKED, or when the reviewer changed the worktree |
-| polish | `comment-reaper`, then `simplify` on prose touched | `polish.md` with `STATUS: DONE` or `REWORK`. May commit | to `gate` when done, `build` when comment-reaper condemns workaround code that needs a real fix |
-| gate again | `JOB gate <id>` | `round-N/checks.md` | to `ship` on pass |
-| ship | `pr-body-style` (+ `demo-script` optional) | `pr-body.md` with the SaaS sections above and a `Review notes` section for build-review's non-blocking findings, and `commit.md` holding the commit message | **user clicks Commit locally on the board** or the branch already holds a commit, then to `ready` |
+| Stage        | Skill                                                                                                                                         | Writes                                                                                                                                                                                                                        | Advance when                                                                                                                                                                      |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| shape        | `lets-talk-about-it`, plus `spike` only if the shape rests on an unknown, then `simplify` on `shape.md`                                       | `shape.md` with `STATUS: READY`, or `rejection.md`                                                                                                                                                                            | to `spec`, or `rejected`                                                                                                                                                          |
+| spec         | `prd-mode`, then its task list, then `simplify` on `spec.md` and the tasks file; the Enterprise checklist goes below the decisions to approve | `spec.md`, tasks file under `.planning/tasks/`                                                                                                                                                                                | **user approves on the board**, then to `build` (this creates the local worktree and branch)                                                                                      |
+| build        | `swe` plus stack skills, one task at a time, may commit                                                                                       | `build.md` with `STATUS: READY` or `BLOCKED`, and a `## Tests added` section naming each test and the claim it covers (or `NO-TESTS: <reason>` under the STATUS line). Run `JOB progress <id> <done> <total>` after each task | to `gate`, or `needs-human` when blocked                                                                                                                                          |
+| gate         | `JOB gate <id>` (a script, not an agent)                                                                                                      | `round-N/checks.md` with `GATE: PASS` or `FAIL`, one line per check                                                                                                                                                           | to `build-review` on pass, `build` on fail                                                                                                                                        |
+| build-review | `review-blind-spots` plus the stack lens, one read-only reviewer on the gated diff                                                            | `build-review.md` with `VERDICT: PASS`, `CHANGES` or `BLOCKED`, one finding per line: `- [blocker\|major\|minor\|nit] path:line what is wrong, VERIFIED (read)` (or `VERIFIED (ran)` with the command, or `[ASSUMPTION]`)     | to `polish` on PASS; to `build` on CHANGES, which needs a verified blocker or major finding and uses a round; `needs-human` on BLOCKED, or when the reviewer changed the worktree |
+| polish       | `comment-reaper`, then `simplify` on prose touched                                                                                            | `polish.md` with `STATUS: DONE` or `REWORK`. May commit                                                                                                                                                                       | to `gate` when done, `build` when comment-reaper condemns workaround code that needs a real fix                                                                                   |
+| gate again   | `JOB gate <id>`                                                                                                                               | `round-N/checks.md`                                                                                                                                                                                                           | to `ship` on pass                                                                                                                                                                 |
+| ship         | `pr-body-style` (+ `demo-script` optional)                                                                                                    | `pr-body.md` with the SaaS sections above and a `Review notes` section for build-review's non-blocking findings, and `commit.md` holding the commit message                                                                   | **user clicks Commit locally on the board** or the branch already holds a commit, then to `ready`                                                                                 |
 
 ### Build review
 
@@ -125,14 +125,14 @@ One reviewer, not the review workflow's several reviewers with reconcile and ver
 
 Stack skills are suggested by `bin/job` from the files in the job's diff, in the build hint and a review job's review hint. Treat it as a suggestion: use the skills the files you touch need. `JOB stack <id>` refreshes it, and leaving build does it for you.
 
-| If the files include | Use |
-| --- | --- |
-| `.ts`, `.tsx`, `.js`, `.jsx` and variants | `typescript-strict-style` |
-| `.tsx`, `.jsx`, or `next.config.*` | `vercel-react-best-practices` |
-| `proxy.ts`, `proxy.js`, `middleware.ts`, `middleware.js` | `nextjs-proxy-csp-hardening` |
-| `.cs`, `.csproj`, `.sln`, `.cshtml`, `.razor` | `dotnet` |
-| `.py`, `.pyi`, `pyproject.toml`, `uv.lock` | `python` |
-| `.tf`, `cdk.json`, `serverless.yml`, `samconfig.toml` | `aws` |
+| If the files include                                     | Use                           |
+| -------------------------------------------------------- | ----------------------------- |
+| `.ts`, `.tsx`, `.js`, `.jsx` and variants                | `typescript-strict-style`     |
+| `.tsx`, `.jsx`, or `next.config.*`                       | `vercel-react-best-practices` |
+| `proxy.ts`, `proxy.js`, `middleware.ts`, `middleware.js` | `nextjs-proxy-csp-hardening`  |
+| `.cs`, `.csproj`, `.sln`, `.cshtml`, `.razor`            | `dotnet`                      |
+| `.py`, `.pyi`, `pyproject.toml`, `uv.lock`               | `python`                      |
+| `.tf`, `cdk.json`, `serverless.yml`, `samconfig.toml`    | `aws`                         |
 
 If `.planning/` has no codebase map, run `whats-going-on` before Shape.
 
@@ -144,8 +144,8 @@ The `security` reviewer works the Enterprise SaaS lens: it tries to read tenant 
 
 ## Prove workflow
 
-| Stage | Skill | Writes | Advance when |
-| --- | --- | --- | --- |
+| Stage | Skill            | Writes                                                           | Advance when                                                                                                           |
+| ----- | ---------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | prove | `prove-it-works` | `uat.md` with `STATUS: PASS` or `STATUS: FAIL`, and the evidence | to `ready` on either: a FAIL is a result to read, not a loop. `blocked.md` with `STATUS: BLOCKED` parks it on the user |
 
 The agent runs the real thing against fixtures and checks the real result. It never edits code, commits, pushes or posts. Fixes go to a separate build job.
@@ -154,13 +154,13 @@ The agent runs the real thing against fixtures and checks the real result. It ne
 
 A review job runs once, with no rounds. Each stage's agent writes the file named here with the status line first. `JOB advance` reads that line and refuses the move without it. Fixing what a review finds is a separate build job.
 
-| Stage | Skill | Writes (in the job folder) | Advance when |
-| --- | --- | --- | --- |
-| scope | discover the repo's own lint, type, and test tooling for its language, plus `whats-going-on` if `.planning/` has no map, plus the Boundary map below | `scope.md` with `STATUS: READY`, or `rejection.md` | to `review`, or `rejected` |
-| review | see Reviewers, each applying `review-blind-spots` | `round-1/review-<name>.md` with `VERDICT: PASS` or `VERDICT: CHANGES`, findings with severity, file and line, evidence, and a tag, and a `Blind spots` section | to `reconcile` when every reviewer wrote one |
-| reconcile | `reconcile-reviews`, merge step only | `reconcile.md` with `STATUS: READY`, one ranked list that includes every open question from the Boundary map | to `verify` |
-| verify | `prove-it-works` applied to the findings | `verified.md` with `STATUS: READY` | to `report` |
-| report | `simplify` | `report.md` and `comments.md` | to `ready` |
+| Stage     | Skill                                                                                                                                                | Writes (in the job folder)                                                                                                                                     | Advance when                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| scope     | discover the repo's own lint, type, and test tooling for its language, plus `whats-going-on` if `.planning/` has no map, plus the Boundary map below | `scope.md` with `STATUS: READY`, or `rejection.md`                                                                                                             | to `review`, or `rejected`                   |
+| review    | see Reviewers, each applying `review-blind-spots`                                                                                                    | `round-1/review-<name>.md` with `VERDICT: PASS` or `VERDICT: CHANGES`, findings with severity, file and line, evidence, and a tag, and a `Blind spots` section | to `reconcile` when every reviewer wrote one |
+| reconcile | `reconcile-reviews`, merge step only                                                                                                                 | `reconcile.md` with `STATUS: READY`, one ranked list that includes every open question from the Boundary map                                                   | to `verify`                                  |
+| verify    | `prove-it-works` applied to the findings                                                                                                             | `verified.md` with `STATUS: READY`                                                                                                                             | to `report`                                  |
+| report    | `simplify`                                                                                                                                           | `report.md` and `comments.md`                                                                                                                                  | to `ready`                                   |
 
 A reviewer that cannot proceed writes `blocked.md` with `STATUS: BLOCKED`. `JOB advance <id> needs-human` then parks the job, and the user resumes it with Unblock on the board.
 
@@ -188,13 +188,13 @@ Reviewers open each reachable definition and read it. Reviewers raise each unrea
 
 The `code` reviewer's skill follows the files in the diff. Never use a frontend skill on non-frontend code.
 
-| Files in the diff | `code` reviewer uses |
-| --- | --- |
-| `.ts`, `.tsx`, `.js`, `.jsx` and variants | `code-review-frontend`, with `typescript-strict-style`, plus `vercel-react-best-practices` for React |
-| `.py`, `.pyi`, `pyproject.toml` | `python` (its anti-pattern checklist and the sub-skill that fits the change), not `code-review-frontend` |
-| `.cs`, `.csproj`, `.cshtml`, `.razor` | `dotnet`, not `code-review-frontend` |
-| `.tf`, `cdk.json`, `serverless.yml` | `aws`, not `code-review-frontend` |
-| Any other language | The repo's own lint, type, and test tooling, and `review-blind-spots`. No frontend skill |
+| Files in the diff                         | `code` reviewer uses                                                                                     |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `.ts`, `.tsx`, `.js`, `.jsx` and variants | `code-review-frontend`, with `typescript-strict-style`, plus `vercel-react-best-practices` for React     |
+| `.py`, `.pyi`, `pyproject.toml`           | `python` (its anti-pattern checklist and the sub-skill that fits the change), not `code-review-frontend` |
+| `.cs`, `.csproj`, `.cshtml`, `.razor`     | `dotnet`, not `code-review-frontend`                                                                     |
+| `.tf`, `cdk.json`, `serverless.yml`       | `aws`, not `code-review-frontend`                                                                        |
+| Any other language                        | The repo's own lint, type, and test tooling, and `review-blind-spots`. No frontend skill                 |
 
 A mixed diff gets each row that matches, applied only to its own files. `review-blind-spots` applies in every row.
 

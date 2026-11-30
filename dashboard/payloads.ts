@@ -177,6 +177,8 @@ function parseJob(value: unknown): Job {
     canApprove: optionalBoolean(raw.can_approve, "job.can_approve"),
     canCommit: optionalBoolean(raw.can_commit, "job.can_commit"),
     canUnblock: optionalBoolean(raw.can_unblock, "job.can_unblock"),
+    canReview: optionalBoolean(raw.can_review, "job.can_review"),
+    reviewJob: optionalString(raw.review_job, "job.review_job"),
   };
   if (raw.needs === undefined || raw.needs === null) return { ...fields, needs: null, needsHuman: false };
   const waiting: WaitingJob = { ...fields, needs: parseNeeds(raw.needs), needsHuman: true };

@@ -46,7 +46,7 @@ class TestProve(Alphonse):
         file = self.base / "pipeline.json"
         self.env["ALPHONSE_PIPELINE"] = str(file)
         file.write_text(json.dumps({"stages": [], "order": {"build": ["shape", "spec", "build", "review", "polish", "prove", "ship"]}}))
-        self.assertIn("build: shape > spec > build > polish > ship > ready", self.ok("pipeline", "show").stdout)
+        self.assertIn("build: shape > spec > build > build-review > polish > ship > ready", self.ok("pipeline", "show").stdout)
 
 
 if __name__ == "__main__":

@@ -173,10 +173,18 @@ def project_allow():
     if not (isinstance(extra, list) and all(isinstance(x, str) and x.strip() for x in extra)):
         die(f"{path}: `allow` must be a list of non-empty strings")
     checks = cfg.get("checks", "")
-    if not isinstance(checks, str):
-        die(f"{path}: `checks` must be a string")
-    parts = [c.strip() for c in re.split(r"&&|;", checks) if c.strip()]  # harness checks each part
-    return uniq([x.strip() for x in extra] + ([checks.strip()] if checks.strip() else []) + parts)
+    if isinstance(checks, dict) and all(isinstance(v, str) for v in checks.values()):
+        cmds = list(checks.values())
+    elif isinstance(checks, str):
+        cmds = [checks]
+    else:
+        die(f"{path}: `checks` must be a command or a map of name to command")
+    cov = cfg.get("coverage")
+    if isinstance(cov, dict) and isinstance(cov.get("command"), str):
+        cmds.append(cov["command"])
+    cmds = [c.strip() for c in cmds if c.strip()]
+    parts = [p.strip() for c in cmds for p in re.split(r"&&|;", c) if p.strip()]  # harness checks each part
+    return uniq([x.strip() for x in extra] + cmds + parts)
 
 
 def claude_rules(kind):
@@ -689,16 +697,24 @@ def install_claude_settings(fragment):
 
 
 def detect_checks():
-    """The project's own test command when it is plain to see, else empty."""
-    pkg = read_json(ROOT / "package.json").get("scripts", {})
-    if isinstance(pkg, dict) and pkg.get("test") and "no test specified" not in pkg["test"]:
-        return "npm test"
-    if (ROOT / "go.mod").exists():
-        return "go test ./..."
+    """The project's own test, lint and type commands when they are plain to see. One command stays a plain
+    string; several become a map the gate reports one by one. Empty when there is no test command."""
+    found = {}
+    pkg = read_json(ROOT / "package.json").get("scripts", {}) if (ROOT / "package.json").exists() else {}
     pyproject = ROOT / "pyproject.toml"
-    if (ROOT / "pytest.ini").exists() or (pyproject.exists() and "pytest" in pyproject.read_text()):
-        return "pytest"
-    return ""
+    py = pyproject.read_text() if pyproject.exists() else ""
+    if isinstance(pkg, dict) and pkg.get("test") and "no test specified" not in pkg["test"]:
+        found["test"] = "npm test"
+        found.update({"lint": "npm run lint"} if pkg.get("lint") else {})
+        typecheck = next((s for s in ("typecheck", "type-check", "types") if pkg.get(s)), None)
+        found.update({"types": f"npm run {typecheck}"} if typecheck else {})
+    elif (ROOT / "go.mod").exists():
+        found = {"test": "go test ./...", "lint": "go vet ./..."}
+    elif (ROOT / "pytest.ini").exists() or "pytest" in py:
+        found["test"] = "pytest"
+        found.update({"lint": "ruff check ."} if "[tool.ruff" in py else {})
+        found.update({"types": "mypy ."} if "[tool.mypy" in py else {})
+    return found["test"] if list(found) == ["test"] else found or ""
 
 
 BIN = Path(__file__).resolve().parent

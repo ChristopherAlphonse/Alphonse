@@ -8,7 +8,7 @@ name: npmscan
 # embedded in dependency files are included, such as registry URLs and scripts.
 # Non-regular checkout inputs are refused before transmission. The check is
 # warning-only and comments on findings; the full report is in the job summary.
-# Runs only when the factory label is applied: only that event starts a run, so no skipped runs.
+# Runs only when the alphonse label is applied: only that event starts a run, so no skipped runs.
 
 on:
   pull_request:
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   scan:
-    if: contains(github.event.pull_request.labels.*.name, 'factory')
+    if: contains(github.event.pull_request.labels.*.name, 'alphonse')
     name: npmscan dependency check
     runs-on: ubuntu-latest
     # The action gives up on a hung API after about 5 minutes per scanned file.

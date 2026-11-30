@@ -1,4 +1,4 @@
-name: factory
+name: alphonse
 
 on:
   pull_request:
@@ -6,7 +6,7 @@ on:
 
 jobs:
   check:
-    if: github.event.label.name == 'factory'
+    if: github.event.label.name == 'alphonse'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

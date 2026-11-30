@@ -1,6 +1,6 @@
 name: Supply-Chain Watch
 
-# Audits the factory/ npm project when a PR is labeled factory. The IOC,
+# Audits the alphonse/ npm project when a PR is labeled alphonse. The IOC,
 # advisory-source and workflow-hardening scripts live at the repo root and run
 # without network calls. Only the label event starts a run: no skipped runs for unlabeled PRs.
 
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   ioc-watch:
-    if: contains(github.event.pull_request.labels.*.name, 'factory')
+    if: contains(github.event.pull_request.labels.*.name, 'alphonse')
     name: IOC watch
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -35,19 +35,19 @@ jobs:
 
       - name: Install pinned npm provenance verifier
         env:
-          npm_config_cache: ${{ runner.temp }}/factory-npm-cache
+          npm_config_cache: ${{ runner.temp }}/alphonse-npm-cache
         run: |
           npm install --global npm@11.21.2 --ignore-scripts --no-audit --no-fund
           test "$(npm --version)" = "11.21.2"
 
       - name: Install dependencies without lifecycle scripts
         env:
-          npm_config_cache: ${{ runner.temp }}/factory-npm-cache
+          npm_config_cache: ${{ runner.temp }}/alphonse-npm-cache
         run: npm ci --ignore-scripts
 
       - name: Verify registry signatures and advisories
         env:
-          npm_config_cache: ${{ runner.temp }}/factory-npm-cache
+          npm_config_cache: ${{ runner.temp }}/alphonse-npm-cache
         run: |
           npm audit signatures
           npm audit --audit-level=high

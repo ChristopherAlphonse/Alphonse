@@ -5,6 +5,7 @@
   "ignorePatterns": ["dashboard/dist/**", "node_modules/**", ".codegraph/**"],
   "rules": {
     "no-console": "warn",
+    "oxc/no-accumulating-spread": "error",
     "no-debugger": "error",
     "no-alert": "error",
     "no-eval": "error",

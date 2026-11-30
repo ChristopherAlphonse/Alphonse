@@ -76,7 +76,7 @@ def main(argv):
         root = find_root(start_folder(argv).resolve())
         if root:
             print(summary(read_jobs(root)))
-    except Exception:  # a status line must never print a traceback
+    except Exception:  # a status line must never print a traceback  # noqa: BLE001
         pass
 
 

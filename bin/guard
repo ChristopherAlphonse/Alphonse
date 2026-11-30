@@ -194,5 +194,5 @@ if __name__ == "__main__":
         main()
     except SystemExit:
         raise
-    except BaseException as e:  # a crash must not read as "allowed"
+    except BaseException as e:  # a crash must not read as "allowed"  # noqa: BLE001
         block(f"the guard could not read this call ({type(e).__name__})")

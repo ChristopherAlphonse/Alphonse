@@ -1393,7 +1393,7 @@ class TestServer(Alphonse):
         guide = (Path(JOB).resolve().parents[1] / "board-agent.md").read_text()
         spec = importlib.util.spec_from_loader("alphonse_job", importlib.machinery.SourceFileLoader("alphonse_job", str(JOB)))
         mod = importlib.util.module_from_spec(spec)
-        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):
+        with mock.patch.dict(os.environ, {"ALPHONSE_ROOT": str(self.root)}):  # noqa: TID251
             spec.loader.exec_module(mod)
         self.assertIn(guide.strip(), mod.ask_system("a"))
         for stage in mod.BASE_ORDER["build"] + mod.BASE_ORDER["review"] + mod.BASE_ORDER["prove"] + ["gate"]:

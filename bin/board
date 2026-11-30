@@ -640,7 +640,7 @@ class Handler(BaseHTTPRequestHandler):
             action(jid, body)
         except SystemExit:
             return self.send(409, "{}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             if type(e).__name__ == "Refused":
                 return self.send(409, "{}")
             print(f"board request {self.path} failed: {e!r}", file=sys.stderr)

@@ -9,6 +9,11 @@ const BUILD_STAGES          = [
     label: "Feature",
     blurb: "Write the code, then the checks run.",
   },
+  {
+    id: "build-review",
+    label: "Review",
+    blurb: "One reviewer reads the gated diff.",
+  },
   { id: "polish", label: "Polish", blurb: "Strip comments and workarounds." },
   {
     id: "ship",

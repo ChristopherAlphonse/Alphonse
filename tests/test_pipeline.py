@@ -2,7 +2,7 @@ import json, unittest
 
 from test_review_workflow import Review
 
-BUILD_DEFAULT = "shape > spec > build > polish > ship > ready"
+BUILD_DEFAULT = "shape > spec > build > build-review > polish > ship > ready"
 REVIEW_DEFAULT = "scope > review > reconcile > verify > report > ready"
 CATALOG = [("aa", "build", "Aa", "x"), ("extra", "build", "Extra", "Do the extra thing"), ("first", "build", "First", "Runs first"),
            ("intake", "build", "Intake", "x"), ("late", "build", "Late", "x"), ("lint-pass", "build", "Lint pass", "x"),
@@ -64,7 +64,7 @@ class TestPropose(Pipeline):
         self.assertIn("human action", self.no("pipeline", "apply").stderr)
         self.assertIn("human action", self.no("pipeline", "discard").stderr)
         self.apply()
-        self.assertEqual(self.order(), "shape > spec > build > sec-scan > polish > ship > ready")
+        self.assertEqual(self.order(), "shape > spec > build > sec-scan > build-review > polish > ship > ready")
         self.assertEqual([c["id"] for c in self.saved()["stages"]], ["sec-scan"])
         self.assertIn("pending: nothing", self.ok("pipeline", "show").stdout)
 
@@ -146,13 +146,13 @@ class TestBoard(Pipeline):
 
     def test_the_board_gets_the_order_the_labels_and_the_waiting_change(self):
         first = self.stages_payload()
-        self.assertEqual(first["order"], ["shape", "spec", "build", "polish", "ship", "ready"])
+        self.assertEqual(first["order"], ["shape", "spec", "build", "build-review", "polish", "ship", "ready"])
         self.assertEqual((first["custom"], first["proposal"]), ({}, None))
         self.propose("add", "build", "qa-pass", "build")
         self.propose("add", "build", "extra", "shape")
         waiting = self.stages_payload()["proposal"]
         self.assertEqual(sorted(waiting["changed"]), ["extra", "qa-pass"])
-        self.assertEqual(waiting["order"]["build"], ["shape", "extra", "spec", "build", "qa-pass", "polish", "ship", "ready"])
+        self.assertEqual(waiting["order"]["build"], ["shape", "extra", "spec", "build", "qa-pass", "build-review", "polish", "ship", "ready"])
         self.assertEqual(len(waiting["ops"]), 2)
         self.assertFalse(waiting["stale"])
         self.apply()
@@ -199,6 +199,7 @@ class TestRunning(Pipeline):
         self.assertEqual(self.stage("j"), "extra")
 
     def test_with_polish_removed_the_gate_passes_the_job_straight_to_ship(self):
+        self.change("remove", "build", "build-review")
         self.change("remove", "build", "polish")
         self.to_gate("j")
         self.assertIn("GATE: PASS", self.run_gate("j"))
@@ -212,6 +213,8 @@ class TestRunning(Pipeline):
         self.no("advance", "j", "polish")
         self.adv("j", "qa-pass")
         self.wf("j", "qa-pass.md", "STATUS: READY\n")
+        self.adv("j", "build-review")
+        self.wf("j", "build-review.md", "VERDICT: PASS\n")
         self.adv("j", "polish")
         self.wf("j", "polish.md", "STATUS: DONE\n")
         self.adv("j", "gate")
@@ -219,6 +222,7 @@ class TestRunning(Pipeline):
         self.adv("j", "ship")
 
     def test_a_failed_gate_still_sends_the_job_back_to_build_wherever_it_sits(self):
+        self.change("remove", "build", "build-review")
         self.change("remove", "build", "polish")
         self.set_config(checks="false")
         self.to_gate("j", change=False)
@@ -283,13 +287,13 @@ class TestPerProject(Review):
         a, b = self.root, self.base / "other"
         b.mkdir()
         self.git("init", "-b", "main", cwd=b)
-        self.apply_in(a, "add", "build", "code-review", "build")
+        self.apply_in(a, "add", "build", "architecture-review", "build")
         self.assertTrue((a / ".planning" / "alphonse" / "pipeline.json").exists())
-        self.assertEqual(self.order_in(a), "shape > spec > build > code-review > polish > ship > ready")
+        self.assertEqual(self.order_in(a), "shape > spec > build > architecture-review > build-review > polish > ship > ready")
         self.assertEqual(self.order_in(b), BUILD_DEFAULT)
         self.apply_in(b, "add", "build", "qa-review", "build")
-        self.assertEqual(self.order_in(b), "shape > spec > build > qa-review > polish > ship > ready")
-        self.assertEqual(self.order_in(a), "shape > spec > build > code-review > polish > ship > ready")
+        self.assertEqual(self.order_in(b), "shape > spec > build > qa-review > build-review > polish > ship > ready")
+        self.assertEqual(self.order_in(a), "shape > spec > build > architecture-review > build-review > polish > ship > ready")
         for root in (a, b):
             self.assertEqual(self.order_in(root, "review"), REVIEW_DEFAULT)
 

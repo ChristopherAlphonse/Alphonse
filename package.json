@@ -2,7 +2,7 @@
   "description": "Developer commands for the alphonse skill. Run from this folder with npm run <script>.",
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "19.8.1",
+    "@commitlint/config-conventional": "21.2.4",
     "oxlint": "1.95.0",
     "typescript": "^7.0.2"
   },

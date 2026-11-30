@@ -20,7 +20,9 @@ function validateText(text, name) {
   if (text.includes("actions/checkout@") && !/persist-credentials:\s*false/.test(text)) {
     issues.push(`${name}: checkout keeps the GitHub token`);
   }
-  if (/\bwrite-all\b|^\s*contents:\s*write\s*$/m.test(text)) {
+  // Publishing a release needs contents: write; only release.yml may hold it.
+  const writeAllowed = name === "release.yml";
+  if (/\bwrite-all\b/.test(text) || (!writeAllowed && /^\s*contents:\s*write\s*$/m.test(text))) {
     issues.push(`${name}: grants broad write permissions`);
   }
   if (!/timeout-minutes:\s*\d+/.test(text)) issues.push(`${name}: no job timeout`);

@@ -192,8 +192,8 @@ class TestBoardEnds(AutoWatch):
 
     def test_stop_never_signals_a_process_that_is_not_the_board(self):
         other = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(other.wait)  # cleanups run last-in first-out: kill, then wait
         self.addCleanup(other.kill)
-        self.addCleanup(other.wait)
         listener = socket.socket()
         self.addCleanup(listener.close)
         listener.bind(("127.0.0.1", 0))

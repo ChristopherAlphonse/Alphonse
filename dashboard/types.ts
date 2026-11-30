@@ -52,6 +52,8 @@ interface JobFields {
   canApprove?: boolean;
   canCommit?: boolean;
   canUnblock?: boolean;
+  canReview?: boolean;
+  reviewJob?: string;
 }
 
 export interface WaitingJob extends JobFields {

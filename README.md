@@ -35,8 +35,10 @@ stateDiagram-v2
     shape --> rejected: rejection.md
     spec --> build: you approve the spec
     build --> gate: build.md says READY
-    gate --> polish: GATE PASS
+    gate --> build_review: GATE PASS
     gate --> build: GATE FAIL
+    build_review --> polish: VERDICT PASS
+    build_review --> build: CHANGES (a verified blocker)
     polish --> gate: polish.md says DONE
     polish --> build: REWORK
     gate --> ship: GATE PASS after polish
@@ -53,8 +55,10 @@ stateDiagram-v2
 2. In the project, create `.planning/alphonse/config.json` with your harness and the command that must pass before review:
 
    ```json
-   { "harness": "claude", "checks": "npm test" }
+   { "harness": "claude", "checks": { "test": "npm test", "lint": "npm run lint", "types": "npm run typecheck" } }
    ```
+
+   The gate runs each check, and also fails when source changes with no test change.
 
 3. Install the harness policy: `bin/tick setup` (it also writes the config above when it is missing, and merges into `.claude/settings.local.json`, which is not committed). Alphonse skill runs it for you on first use.
 4. Start a job in Claude Code: `/alphonse <feature idea>`.

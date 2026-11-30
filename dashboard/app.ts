@@ -573,6 +573,22 @@ function createNeedsCallout(needs: Needs, job: Job): HTMLElement {
   return box;
 }
 
+function renderReviewHandoff(job: Job): HTMLElement {
+  // A finished build can start a full review of its branch; it waits in the queue like any other job.
+  if (job.reviewJob) {
+    return createSection(createHeading("Review"), createElement("p", "pd", `Review job: ${job.reviewJob}`));
+  }
+  const actionRow = createElement("div", "actions");
+  actionRow.append(
+    createButton("Review this branch", "btn ghost", () => void postAction("reviewbranch", { id: job.id })),
+  );
+  return createSection(
+    createHeading("Review"),
+    createElement("p", "pd", "Start a full review of this branch: several reviewers, then reconcile and verify."),
+    actionRow,
+  );
+}
+
 function renderSkillsSection(job: Job): HTMLElement {
   // Each stage's skill is fixed by its node file, so this only shows it.
   const tags = createElement("div", "tags");
@@ -639,6 +655,7 @@ function renderJobView(job: Job): HTMLElement[] {
       createStats(...boardView.definition.stats(job)),
     ),
     ...(job.needs ? [createSection(createNeedsCallout(job.needs, job))] : []),
+    ...(job.canReview || job.reviewJob ? [renderReviewHandoff(job)] : []),
     ...(statusRows.length
       ? [
           createSection(

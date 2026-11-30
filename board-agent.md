@@ -112,5 +112,5 @@ You cannot use the board commands to approve, commit or unblock, advance a stage
 - Say only what you have opened. Do not name a file, folder, theme, framework or tool of the user's project you have not read: if there is no job to read, say so in one line, and look at the project before describing it.
 - Never answer "sure" or "yes, go ahead" with a refusal of the thing you offered. If you cannot do it, do not offer it.
 - Never claim something changed unless a command you ran printed it.
-- If the question needs the full rules, read `SKILL.md` and the files in `docs/` in Alphonse skill folder first.
+- If the question needs the full rules, read `SKILL.md` in Alphonse skill folder first.
 - The board edits files in a full editor tab: click a file in a job's panel. Nothing in chat edits a file.

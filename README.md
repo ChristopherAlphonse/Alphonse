@@ -22,7 +22,7 @@ Alphonse also runs three other kinds of job:
 
 Agents can edit code in a job's worktree, commit, and push with plain `git commit` and `git push`. Force pushes are blocked. No agent approves a spec, unblocks a parked job, or opens a PR or MR. Those stay with you.
 
-Every feature, command, safety layer and setting is in [docs/](docs/README.md). `SKILL.md` is the contract an agent follows.
+`SKILL.md` is the contract an agent follows.
 
 ## How a job moves
 
@@ -51,16 +51,14 @@ stateDiagram-v2
 
 ## Quick start
 
-1. Link Alphonse and the skills it calls into `~/.claude/skills`: `alphonse`, `lets-talk-about-it`, `prd-mode`, `swe`, `code-review-frontend`, `qa-review`, `test-review`, `comment-reaper`, `prove-it-works`, `pr-body-style`, plus your stack skills.
-2. In the project, create `.planning/alphonse/config.json` with your harness and the command that must pass before review:
+1. Link Alphonse and the skills it calls into `~/.claude/skills`: `alphonse`, `lets-talk-about-it`, `prd-mode`, `swe`, `simplify`, `review-blind-spots`, `reconcile-reviews`, `code-review-frontend`, `qa-review`, `test-review`, `comment-reaper`, `prove-it-works`, `pr-body-style`, plus your stack skills.
+2. Install the harness policy: `bin/tick setup` (the Alphonse skill runs it for you on first use). It detects your harness, writes `.planning/alphonse/config.json` when it is missing (adding `checks` when it can see the repo's test command), and merges into `.claude/settings.local.json`, which is not committed.
+3. Optional: edit `.planning/alphonse/config.json` to set the commands that must pass before review. The gate runs each check, and also fails when source changes with no test change.
 
    ```json
    { "harness": "claude", "checks": { "test": "npm test", "lint": "npm run lint", "types": "npm run typecheck" } }
    ```
 
-   The gate runs each check, and also fails when source changes with no test change.
-
-3. Install the harness policy: `bin/tick setup` (it also writes the config above when it is missing, and merges into `.claude/settings.local.json`, which is not committed). Alphonse skill runs it for you on first use.
 4. Start a job in Claude Code: `/alphonse <feature idea>`.
 5. Open the board: `bin/job board`, then the address it prints.
 6. Click **Approve spec** when the spec is right. At ship, click **Commit locally** only if an agent hasn't already committed the branch.
@@ -86,12 +84,6 @@ Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/alph
 
 | You want | Read |
 | --- | --- |
-| The idea in plain words | [What is Alphonse](docs/what-is-alphonse.md) |
-| Every feature, explained simply | [Features](docs/features.md) |
-| A first job, step by step | [Tutorial](docs/tutorial-first-job.md) |
-| One task done | [How-to guides](docs/how-to.md) |
-| Every command and setting | [Commands and settings](docs/commands.md) |
-| What stops an agent going wrong | [Safety](docs/safety.md) |
+| The full contract an agent follows | [SKILL.md](SKILL.md) |
 | The safety claim and its evidence | [Assurance case](docs/ASSURANCE_CASE.md) |
-| Claude Code, OpenCode and Kiro | [Harnesses](docs/harnesses.md) |
-| Changing Alphonse itself | [Developing](docs/developing.md) |
+| What the board chat assistant knows | [board-agent.md](board-agent.md) |

@@ -25,7 +25,7 @@ bin/tick check            # list files that are missing or differ
 bin/tick print            # print what would be written, without writing
 ```
 
-Files Alphonse wrote carry a stamp (`alphonse-gen v1 sha256:...`). `install` replaces only stamped files and refuses to overwrite a file of that name it did not write. In that case, merge the output of `tick print <harness>` by hand.
+Files Alphonse wrote carry a stamp (`alphonse-gen v1 sha256:...`). `install` always brings its files to the latest. A file of that name it did not write is replaced too, after its text is saved beside it as `<file>.alphonse-backup`. To keep your own changes, copy them back from the backup and merge them by hand.
 
 Generated files go in `.git/info/exclude`, so `git status` stays clean.
 

@@ -873,9 +873,11 @@ class StageAgentTests(unittest.TestCase):
         build = self.agents / f"{SKILL}-build.json"
         build.write_text('{"description": "mine now"}')
         r = run(self.root, "install", "kiro")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn(f"{SKILL}-build.json", r.stderr)
-        self.assertEqual(build.read_text(), '{"description": "mine now"}')
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(f"backed up .kiro/agents/{SKILL}-build.json", r.stdout)
+        self.assertEqual((self.agents / f"{SKILL}-build.json.alphonse-backup").read_text(), '{"description": "mine now"}')
+        self.assertTrue(self.tick.STAMP.search(build.read_text()))
+        self.assertEqual(run(self.root, "check", "kiro").returncode, 0)
 
     def test_a_custom_stage_named_like_a_generated_file_is_refused(self):
         self.pipeline({"order": {"build": ["shape", "spec", "build", "guard", "ship"], "review": REVIEW_ORDER},
@@ -1018,21 +1020,24 @@ class OtherHarnessStageAgentTests(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn(f"agent {SKILL}-old is a generated stage agent that no stage uses", r.stderr)
 
-    def test_an_unstamped_clash_is_refused_and_kept(self):
+    def test_an_unstamped_clash_is_replaced_and_backed_up(self):
         root = self.project("claude")
         mine = root / ".claude" / "agents" / f"{SKILL}-build.md"
         mine.parent.mkdir(parents=True)
         mine.write_text("---\nname: alphonse-build\ndescription: mine\n---\n\nmine\n")
-        self.assertEqual(run(root, "install", "claude").returncode, 2)
-        self.assertIn("description: mine", mine.read_text())
+        self.assertEqual(run(root, "install", "claude").returncode, 0)
+        self.assertIn("description: mine", mine.with_name(mine.name + ".alphonse-backup").read_text())
+        self.assertNotIn("description: mine\n", mine.read_text())
+        self.assertEqual(run(root, "check", "claude").returncode, 0)
         other = self.project("opencode-generated")
         self.install(other, "opencode")
         root = self.project("opencode")
         for text in ('{"model": "keep-me"}', "// mine\n" + (other / "opencode.jsonc").read_text()):
             with self.subTest(text[:12]):
                 (root / "opencode.jsonc").write_text(text)
-                self.assertEqual(run(root, "install", "opencode").returncode, 2)
-                self.assertEqual((root / "opencode.jsonc").read_text(), text)
+                self.assertEqual(run(root, "install", "opencode").returncode, 0)
+                self.assertEqual((root / "opencode.jsonc.alphonse-backup").read_text(), text)
+                self.assertEqual(run(root, "check", "opencode").returncode, 0)
 
     def test_a_generated_opencode_jsonc_without_agents_is_upgraded(self):
         root = self.project("opencode")

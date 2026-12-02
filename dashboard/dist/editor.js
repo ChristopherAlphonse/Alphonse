@@ -113,6 +113,14 @@ function lineAtPosition(text        , position        )         {
   return text.slice(0, position).split("\n").length;
 }
 
+// Same drawing as the board's top-bar toggles: a window with the right pane marked off.
+const PANE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/></svg>';
+
+function withPaneIcon(button                   )                    {
+  button.insertAdjacentHTML("afterbegin", PANE_ICON);
+  return button;
+}
+
 function buildEditorElements(config                    , onSendComment            )                 {
   const root = createElement("div", "ed");
   root.hidden = true;
@@ -146,9 +154,9 @@ function buildEditorElements(config                    , onSendComment          
     root.classList.toggle("edside-off");
     config.persist();
   };
-  const collapseButton = createButton("›", "edcollapse", toggleComments);
+  const collapseButton = withPaneIcon(createButton("", "edcollapse", toggleComments));
   collapseButton.title = "Collapse the comment pane";
-  const edgeTab = createButton("‹", "edtab", toggleComments);
+  const edgeTab = withPaneIcon(createButton("", "edtab", toggleComments));
   edgeTab.title = "Show the comment pane";
   const composerHead = createElement("div", "edh");
   composerHead.append(createElement("span", "", "Comment on lines"), collapseButton);
@@ -281,16 +289,11 @@ class EditorSession {
 
           wireHeader()       {
     const header = createElement("div", "edhead");
-    const commentsToggle = createButton("Comments", "", () => {
-      this.root.classList.toggle("edside-off");
-      this.dependencies.persist();
-    });
     header.append(
       createButton("← Board", "", () => this.dependencies.back()),
       createElement("b", "edname", this.dependencies.fileName),
       this.statusLabel,
       createElement("span", "grow"),
-      commentsToggle,
       createButton("Save", "go", () => void this.saveFile()),
       createButton("Close", "", () => this.requestEditorClose()),
     );

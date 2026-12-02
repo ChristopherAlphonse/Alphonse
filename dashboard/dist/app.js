@@ -749,6 +749,7 @@ function selectJob(jobId        )       {
   const boardView = currentView();
   boardView.openId = jobId;
   document.body.classList.add("with-panel");
+  setEdside(false);
   renderAll();
 }
 
@@ -861,8 +862,22 @@ function leaveEditorIfOpen()          {
   return true;
 }
 
+// `edside`: the panel slides to the right edge and leaves a handle, like the left sidebar's narrow rail.
+function setEdside(collapsed         )       {
+  document.body.classList.toggle("edside", collapsed);
+  const handle = requireElement("edside-toggle");
+  handle.setAttribute("aria-expanded", String(!collapsed));
+  handle.title = collapsed ? "Show panel" : "Collapse panel";
+  requireElement("panel").inert = collapsed;
+}
+
+requireElement("edside-toggle").onclick = () => {
+  setEdside(!document.body.classList.contains("edside"));
+  applyScale();
+};
 requireElement("panel-toggle").onclick = () => {
   if (leaveEditorIfOpen()) return;
+  setEdside(false);
   document.body.classList.toggle("with-panel");
   applyScale();
 };

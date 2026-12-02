@@ -50,6 +50,24 @@ class TestChatTurnCap(Alphonse):
         self.assertEqual(self.ask("fresh")["answer"], "ok")
         self.assertTrue(self.resumed()[-1])
 
+    def test_kiro_turns_share_one_session_across_boards(self):
+        stub = self.fakebin / "kiro-cli"
+        stub.write_text(
+            "#!/usr/bin/env python3\nimport json, sys\n"
+            f"open({str(self.calls)!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+            "a = sys.argv[1:]\n"
+            "sid = a[a.index('--resume-id') + 1] if '--resume-id' in a else 'sess_first'\n"
+            "print(json.dumps({'type': 'runFinished', 'data': {'sessionId': sid, 'status': 'success', 'finalText': 'ok'}}))\n")
+        stub.chmod(0o755)
+        self.board()
+        (self.state / "config.json").write_text(json.dumps({"engines": ["kiro"]}))
+        for board in ("build", "review"):
+            st, body = self.http("POST", "/api/ask", body={"id": "", "board": board, "question": "hi", "session": "", "engine": "kiro"})
+            self.assertEqual((st, json.loads(body)["answer"]), (200, "ok"))
+        calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
+        self.assertNotIn("--resume-id", calls[0])
+        self.assertEqual(calls[1][calls[1].index("--resume-id") + 1], "sess_first")
+
     def test_loading_the_dashboard_starts_no_agent(self):
         marker = self.base / "started"
         for name in ("opencode", "kiro-cli"):

@@ -183,8 +183,55 @@ def ask_args(engine, exe, me, system, question, session, model, effort):
     if engine == "opencode":
         pick = f"{model}#{effort}" if model and effort and "#" not in model else model
         return [exe, "run", "--auto"] + (["--model", pick] if pick else []) + (["--session", session] if session else []) + [prompt], None
-    return ([exe, "chat", "--v3", "--no-interactive", "--trust-tools=execute_bash,fs_read"] + (["--model", model] if model else [])
+    return ([exe, "chat", "--v3", "--output-format", "stream-json", "--trust-tools=execute_bash,fs_read"]
+            + (["--resume-id", session] if session else []) + (["--model", model] if model else [])
             + (["--effort", effort] if effort else []) + [prompt], None)
+
+
+def kiro_result(stdout):
+    """(session id, answer, error) from kiro's stream-json lines: the last runFinished event holds all three."""
+    for line in reversed(stdout.splitlines()):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") == "runFinished":
+            data = event.get("data", {})
+            ok = data.get("status") == "success"
+            return data.get("sessionId", ""), data.get("finalText", "") if ok else "", "" if ok else str(data.get("finalText") or data.get("status") or "kiro failed")
+    return "", "", ""
+
+
+def kiro_answer(r, session, turns, note):
+    sid, answer, error = kiro_result(r.stdout)
+    if r.returncode or error or not answer:
+        if session:
+            save_kiro_session("")
+        return {"error": (error or r.stderr.strip() or r.stdout.strip() or f"kiro exited {r.returncode}")[-500:]}
+    save_kiro_session(sid)
+    count_turn(session, sid, turns)
+    return {"answer": note(answer.strip()), "session": sid}
+
+
+def kiro_session_file():
+    return ENGINE.STATE / "kiro-session"
+
+
+def load_kiro_session():
+    try:
+        return kiro_session_file().read_text().strip()
+    except OSError:
+        return ""
+
+
+def save_kiro_session(session):
+    """One Kiro conversation per project, shared by every board and chat box, so each turn is not a new login-bearing session."""
+    path = kiro_session_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if session:
+        path.write_text(session + "\n")
+    else:
+        path.unlink(missing_ok=True)
 
 
 def ask(board, jid, question, session, engine, model, effort, act=False):
@@ -199,6 +246,8 @@ def ask(board, jid, question, session, engine, model, effort, act=False):
         return {"error": f"{ENGINES[engine]} was not found on PATH"}
     if model and not MODEL_NAME.fullmatch(model):
         return {"error": f"bad model name {model!r}"}
+    if engine == "kiro":
+        session = load_kiro_session()
     turns = CHAT_TURNS.get(session, 0) if session else 0
     fresh = turns >= CHAT_TURN_LIMIT
     if fresh:
@@ -223,6 +272,8 @@ def ask(board, jid, question, session, engine, model, effort, act=False):
         sid = out.get("session_id", "")
         count_turn(session, sid, turns)
         return {"answer": note(out.get("result", "")), "session": sid}
+    if engine == "kiro":
+        return kiro_answer(r, session, turns, note)
     ansi = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
     text = ansi.sub("", r.stdout).strip()
     if r.returncode or not text:

@@ -60,13 +60,14 @@ AREA_TEXT = {
     "code": "the job's worktree under .worktrees/ and the job folder under .planning/alphonse/jobs/",
     "notes": "your own notes in the job folder under .planning/alphonse/jobs/",
 }
-# Claude Code narrows a subagent by tool name only, never by folder, so a stage agent loses only the tools no stage
-# needs. Folder limits stay with the project-wide settings and guard hook.
+
 CLAUDE_TOOLS = ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "NotebookEdit", "TodoWrite", "Skill"]
 CLAUDE_DROPPED = ["Agent", "Task", "WebFetch", "WebSearch"]
 OPENCODE_DROPPED = ["task", "webfetch", "websearch", "codesearch"]
-# Each node file, built-in or from the catalog, names a model tier. A custom stage outside the catalog gets mid.
+
 CLAUDE_TIER = {"large": "opus", "mid": "sonnet", "small": "haiku"}
+
+KIRO_TIER = {"large": "claude-opus-5.5", "mid": "claude-sonnet-5.5", "small": "claude-haiku-5.5"}
 GEN_VERSION = "alphonse-gen v1"
 STAMP = re.compile(r"alphonse-gen v\d+ sha256:[0-9a-f]{64}")
 HARNESS_SOURCE = "set harness in config.json"
@@ -264,7 +265,10 @@ def kiro_gaps(pol):
     gaps = [p for p in pol["deny"] if p not in deny]
     gaps += [p for p in pol["ask"] if p not in deny | ask]
     gaps += [f"write {g}" for g in NO_WRITE if g not in matched("fs_write", "deny")]
-    gaps += guard_gaps("kiro", cfg.get("hooks"))
+    hooks_now = cfg.get("hooks")
+    gaps += guard_gaps("kiro", hooks_now)
+    if not isinstance(hooks_now, dict) or hooks_now.get("agentSpawn") != kiro_hooks()["agentSpawn"]:
+        gaps.append(f"the kiro config must carry the {SKILL} session-start setup hook")
     if cfg.get("allowedTools"):
         gaps.append("agent must not carry allowedTools, which widen the rules")
     return gaps + stage_gaps("kiro")
@@ -341,6 +345,8 @@ def guard_gaps(harness, hooks_now):
     files, hooks = guard_files(harness)
     if harness == "claude":  # the settings file also holds the project's own hooks
         have = isinstance(hooks_now, dict) and hooks["PreToolUse"][0] in hooks_now.get("PreToolUse", [])
+    elif harness == "kiro":  # the orchestrator profile also holds the setup hook
+        have = isinstance(hooks_now, dict) and hooks_now.get("preToolUse") == hooks["preToolUse"]
     else:
         have = hooks_now == hooks
     gaps = [] if have else [f"the {harness} config must carry the {SKILL} guard hook"]
@@ -371,18 +377,25 @@ def policy_files(harness):
         cfg = {"permissions": opencode_rules(), "agent": opencode_stage_agents()}
         return {"opencode.jsonc": json.dumps(cfg, indent=2) + "\n", **guard_files("opencode")[0]}
     if harness == "kiro":
-        files, hooks = guard_files("kiro")
+        files = guard_files("kiro")[0]
         agent = {
             "name": SKILL,
             "description": KIRO_DESCRIPTION,
             "prompt": KIRO_PROMPT,
             "tools": KIRO_TOOLS,
             "resources": [f"skill://.kiro/skills/{SKILL}/SKILL.md"],
-            "hooks": hooks,
+            "hooks": kiro_hooks(),
             "permissions": kiro_permissions(WRITE_ONLY),
         }
         return {f".kiro/agents/{SKILL}.json": json.dumps(agent, indent=2) + "\n", **files, **kiro_stage_files()}
     die(f"unknown harness {harness!r}, expected one of {', '.join(COMMANDS)}")
+
+
+def kiro_hooks():
+    """The orchestrator's hooks: the guard, and a session-start refresh like Claude Code's SessionStart hook.
+    Stage agents get no refresh, so a pass never rewrites the agent files it is running."""
+    setup = f"{PYTHON} {shlex.quote(str(Path(__file__).resolve()))} setup kiro > /dev/null"
+    return {**guard_files("kiro")[1], "agentSpawn": [{"command": setup}]}
 
 
 def kiro_permissions(write_only):
@@ -490,6 +503,7 @@ def kiro_stage_files():
             "name": f"{SKILL}-{sid}",
             "description": f"Alphonse {sid} stage agent. {mark}",
             "prompt": stage_prompt(sid, skill, brief, area),
+            "model": KIRO_TIER[node(sid).get("model", "mid")],
             "tools": STAGE_TOOLS,
             "resources": [f"skill://.kiro/skills/{skill}/SKILL.md"] if skill else [],
             "hooks": {"preToolUse": [{"matcher": "*", "command": guard_command(

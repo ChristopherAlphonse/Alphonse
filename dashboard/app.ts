@@ -938,7 +938,7 @@ async function start(): Promise<void> {
     const modelsByEngine = parseEngines(await response.json() as unknown);
     setAvailableEngines(Object.keys(modelsByEngine), modelsByEngine);
   } catch {
-    // keep the claude default
+    // no engine buttons until the server lists one
   }
   if (activeBoardId) {
     await Promise.all([...viewsByBoardId.keys()].map(pollBoard));

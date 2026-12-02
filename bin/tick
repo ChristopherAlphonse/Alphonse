@@ -804,7 +804,8 @@ def cmd_setup(given=None):
 
 
 def cmd_install(harness):
-    """Write what is missing, replace only stamped stage files, delete stamped orphans, refuse any other clash."""
+    """Write what is missing and bring every generated file to the latest. A file of that name the alphonse did not write
+    is replaced too; its text is first kept beside it as <file>.alphonse-backup. Stamped orphans are deleted."""
     files = policy_files(harness)
     settings = files.pop(CLAUDE_SETTINGS, None)
 
@@ -818,13 +819,14 @@ def cmd_install(harness):
              and any(m in (current(rel) or "") for m in (f"the {SKILL} policy", '"no_write"', f"project's {SKILL} jobs"))}
     clashes = [f for f, text in files.items()
                if (ROOT / f).exists() and current(f) != text and not is_stamped(ROOT / f) and f not in owned]
-    if clashes:
-        die(f"already exists, merge the output of `tick print {harness}` by hand: " + ", ".join(clashes))
-    # Settings go in only after the clash check, so a refused install never leaves them ahead of the guard.
+    for rel in clashes:
+        backup = ROOT / f"{rel}.alphonse-backup"
+        backup.write_text(current(rel))
+        print(f"backed up {rel} as {backup.name}")
     if settings is not None:
         install_claude_settings(json.loads(settings))
         exclude_from_git([CLAUDE_SETTINGS, f"{CLAUDE_SETTINGS}.alphonse-backup", f".claude/hooks/{SKILL}-managed.json"])
-    exclude_from_git([*files, ".planning/", ".worktrees/"])
+    exclude_from_git([*files, *(f"{rel}.alphonse-backup" for rel in clashes), ".planning/", ".worktrees/"])
     for rel in stamped_orphans(harness, files):
         (ROOT / rel).unlink()
         print(f"removed {rel}")

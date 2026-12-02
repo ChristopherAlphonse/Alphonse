@@ -738,6 +738,28 @@ class StageAgentTests(unittest.TestCase):
                 for kind in ("deny", "ask", "allow", "no_write"):
                     self.assertEqual(rules[kind], guard[kind])
 
+    def test_model_per_stage(self):
+        self.pipeline(CUSTOM)
+        self.install()
+        want = {"shape": "claude-opus-5.5", "build": "claude-opus-5.5", "review": "claude-sonnet-5.5",
+                "polish": "claude-haiku-5.5", "tidy": "claude-sonnet-5.5"}
+        self.assertEqual({sid: self.agent(f"{SKILL}-{sid}")["model"] for sid in want}, want)
+        self.assertNotIn("model", self.agent(SKILL))  # the orchestrator runs on the session's model
+
+    def test_only_the_orchestrator_refreshes_setup_at_session_start(self):
+        self.install()
+        spawn = self.agent(SKILL)["hooks"]["agentSpawn"]
+        self.assertEqual(len(spawn), 1)
+        self.assertIn("setup kiro", spawn[0]["command"])
+        self.assertNotIn("agentSpawn", self.agent(f"{SKILL}-build")["hooks"])
+        path = self.agents / f"{SKILL}.json"
+        cfg = json.loads(path.read_text())
+        del cfg["hooks"]["agentSpawn"]
+        path.write_text(json.dumps(cfg))
+        r = run(self.root, "check", "kiro")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("session-start setup hook", r.stderr)
+
     def test_no_stage_agent_has_the_subagent_tool(self):
         self.pipeline(CUSTOM)
         self.install()

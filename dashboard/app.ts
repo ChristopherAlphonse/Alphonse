@@ -365,7 +365,7 @@ function renderTabs(): void {
       return filterButton;
     }),
   );
-  let metaText = `updated ${new Date().toLocaleTimeString()}`;
+  let metaText = "";
   if (pageChanged) metaText = PAGE_CHANGED_TEXT;
   else if (boardIsStale) metaText = STALE_BOARD_TEXT;
   requireElement("meta").textContent = metaText;
@@ -381,6 +381,9 @@ function focusEditor(key: string): void {
   persistEditors();
 }
 
+// The server puts the repo name in the brand, so the tab title can reuse it.
+const projectName = document.querySelector(".brand b")?.textContent || "Alphonse";
+
 function updateFaviconAndTitle(): void {
   const waitingJobCount = [...viewsByBoardId.values()].reduce(
     (total, boardView) => total + needsHumanCount(boardView),
@@ -389,7 +392,7 @@ function updateFaviconAndTitle(): void {
   const faviconHref = `/favicon-${activeBoardId || "alphonse"}.svg?dot=${waitingJobCount ? 1 : 0}`;
   const faviconLink = document.getElementById("favicon");
   if (faviconLink && faviconLink.getAttribute("href") !== faviconHref) faviconLink.setAttribute("href", faviconHref);
-  document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}Alphonse${activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
+  document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}${projectName}${activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
 }
 
 // ---- canvas

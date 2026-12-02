@@ -939,7 +939,7 @@ async function start()                {
     const modelsByEngine = parseEngines(await response.json()           );
     setAvailableEngines(Object.keys(modelsByEngine), modelsByEngine);
   } catch {
-    // keep the claude default
+    // no engine buttons until the server lists one
   }
   if (activeBoardId) {
     await Promise.all([...viewsByBoardId.keys()].map(pollBoard));

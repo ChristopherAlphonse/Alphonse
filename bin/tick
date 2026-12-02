@@ -823,7 +823,8 @@ def cmd_install(harness):
     # Settings go in only after the clash check, so a refused install never leaves them ahead of the guard.
     if settings is not None:
         install_claude_settings(json.loads(settings))
-        exclude_from_git([CLAUDE_SETTINGS, f"{CLAUDE_SETTINGS}.alphonse-backup", f".claude/hooks/{SKILL}-managed.json", *files])
+        exclude_from_git([CLAUDE_SETTINGS, f"{CLAUDE_SETTINGS}.alphonse-backup", f".claude/hooks/{SKILL}-managed.json"])
+    exclude_from_git([*files, ".planning/", ".worktrees/"])
     for rel in stamped_orphans(harness, files):
         (ROOT / rel).unlink()
         print(f"removed {rel}")

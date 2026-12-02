@@ -14,11 +14,11 @@ if sys.argv[1:] == ["--all"]:
     for name in ("board watch", "tick loop"):
         if _compat.WIN:
             for pid, (_, _, cmd) in _compat.table().items():
-                if pid != os.getpid() and f"alphonse/bin/{name}" in cmd.replace("\\", "/"):
+                if pid != os.getpid() and f"alphonse/bin/{name}" in cmd.replace("\\", "/").lower():
                     with contextlib.suppress(ProcessLookupError):
                         _compat.kill_group(pid, True)
         else:
-            subprocess.run(["pkill", "-f", f"alphonse/bin/{name}"])
+            subprocess.run(["pkill", "-if", f"alphonse/bin/{name}"])
     print("alphonse: stopped every board and loop")
 elif sys.argv[1:]:
     sys.exit(__doc__.splitlines()[0])

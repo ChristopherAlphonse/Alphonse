@@ -81,6 +81,12 @@ class TickTests(unittest.TestCase):
             {"permissions": {"allow": [f"Bash({c} *)" for c in BLOCKED]}}))
         self.assertEqual(run(self.root, "check", "claude").returncode, 2)
 
+    def test_install_keeps_its_files_out_of_git_status_for_every_harness(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        run(self.root, "install", "kiro")
+        status = subprocess.run(["git", "status", "--short", "-uall"], cwd=self.root, capture_output=True, text=True).stdout
+        self.assertEqual(status, "")
+
     def test_opencode_comments_and_legacy_format(self):
         run(self.root, "install", "opencode")
         cfg = json.loads((self.root / "opencode.jsonc").read_text())

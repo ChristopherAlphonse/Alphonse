@@ -30,9 +30,9 @@ interface AskState {
 let dependencies: AskDependencies | null = null;
 
 const state: AskState = {
-  availableEngines: ["claude"],
+  availableEngines: [],
   modelsByEngine: {},
-  selectedEngine: "claude",
+  selectedEngine: "",
   interactionMode: "chat",
   actUntil: "",
 };
@@ -360,10 +360,8 @@ export function showEngine(): void {
 
 export function setAvailableEngines(engineNames: string[], modelsByEngine: Record<string, string[]>): void {
   state.modelsByEngine = modelsByEngine;
-  if (engineNames.length) {
-    state.availableEngines = engineNames;
-    state.selectedEngine = engineNames[0];
-  }
+  state.availableEngines = engineNames;
+  state.selectedEngine = engineNames[0] ?? "";
 }
 
 // Read the persisted mode once, before any event can change it.

@@ -109,9 +109,11 @@ NEW_CHAT = "Started a new chat to keep it fast. Earlier messages are not carried
 
 
 def enabled_engines():
-    """Engines the project allows, `engines` in config.json. Only claude by default: a CLI nobody enabled never starts."""
-    allowed = ENGINE.config().get("engines", ["claude"])
-    return [n for n in ENGINES if n in allowed] if isinstance(allowed, list) else ["claude"]
+    """Engines the project allows, `engines` in config.json. Only the project's own harness by default: a CLI nobody enabled never starts."""
+    config = ENGINE.config()
+    default = [config["harness"]] if config.get("harness") in ENGINES else ["claude"]
+    allowed = config.get("engines", default)
+    return [n for n in ENGINES if n in allowed] if isinstance(allowed, list) else default
 
 
 def engines():
@@ -189,7 +191,7 @@ def ask(board, jid, question, session, engine, model, effort, act=False):
     """One chat turn through the chosen CLI for one board."""
     if board not in BOARD_SPECS:
         return {"error": f"no board {board!r}"}
-    engine = engine if engine in ENGINES else "claude"
+    engine = engine if engine in ENGINES else (enabled_engines() or ["claude"])[0]
     if engine not in enabled_engines():
         return {"error": f"{engine} is not enabled. Add it to `engines` in .planning/alphonse/config.json."}
     exe = shutil.which(ENGINES[engine])

@@ -31,9 +31,9 @@ import { parseAskResponse, parseChatTurns,                } from "/static/payloa
 let dependencies                         = null;
 
 const state           = {
-  availableEngines: ["claude"],
+  availableEngines: [],
   modelsByEngine: {},
-  selectedEngine: "claude",
+  selectedEngine: "",
   interactionMode: "chat",
   actUntil: "",
 };
@@ -361,10 +361,8 @@ export function showEngine()       {
 
 export function setAvailableEngines(engineNames          , modelsByEngine                          )       {
   state.modelsByEngine = modelsByEngine;
-  if (engineNames.length) {
-    state.availableEngines = engineNames;
-    state.selectedEngine = engineNames[0];
-  }
+  state.availableEngines = engineNames;
+  state.selectedEngine = engineNames[0] ?? "";
 }
 
 // Read the persisted mode once, before any event can change it.

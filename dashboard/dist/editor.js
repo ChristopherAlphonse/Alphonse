@@ -5,6 +5,17 @@ import { enhanceMermaid } from "/static/mermaid.js";
 
                                                       
                                                                                    
+/** What a page reload must bring back: the draft comment, comment threads, selection, scroll and unsaved edits. */
+                           
+                
+                  
+                          
+                           
+                         
+               
+                       
+                        
+  
                                   
                 
                    
@@ -20,18 +31,23 @@ import { enhanceMermaid } from "/static/mermaid.js";
                       
                                         
                      
+                                                             
+                      
+                                                        
+                               
   
 
                             
                     
                        
+                           
                    
                    
                                                              
                            
   
 
-                      
+                             
                     
                    
                 
@@ -126,12 +142,22 @@ function buildEditorElements(config                    , onSendComment          
     createButton("Send to agent", "go", onSendComment),
   );
   const composer = createElement("div", "edcompose");
-  composer.append(createElement("div", "edh", "Comment on lines"), selectedRangeLabel, selectedQuote, commentInput, sendRow);
+  const toggleComments = ()       => {
+    root.classList.toggle("edside-off");
+    config.persist();
+  };
+  const collapseButton = createButton("›", "edcollapse", toggleComments);
+  collapseButton.title = "Collapse the comment pane";
+  const edgeTab = createButton("‹", "edtab", toggleComments);
+  edgeTab.title = "Show the comment pane";
+  const composerHead = createElement("div", "edh");
+  composerHead.append(createElement("span", "", "Comment on lines"), collapseButton);
+  composer.append(composerHead, selectedRangeLabel, selectedQuote, commentInput, sendRow);
   const threadList = createElement("div", "edthreads");
   const sidebar = createElement("aside", "edside");
   sidebar.append(composer, threadList);
   main.append(sidebar);
-  root.append(banner, main);
+  root.append(banner, main, edgeTab);
   return {
     root, statusLabel, banner, lineNumbers, textArea, previewPane,
     selectedRangeLabel, selectedQuote, commentInput, threadList,
@@ -180,6 +206,7 @@ class EditorSession {
           isClosed = false;
           previewTimeoutId = 0;
           filePollIntervalId = 0;
+          pendingScroll                   = [0, 0];
 
   constructor(dependencies                    ) {
     this.dependencies = dependencies;
@@ -196,6 +223,7 @@ class EditorSession {
     this.selectedQuote = this.elements.selectedQuote;
     this.commentInput = this.elements.commentInput;
     this.threadList = this.elements.threadList;
+    this.restoreState(dependencies.initial);
     this.wireHeader();
     this.wireEvents();
     this.startFilePoll();
@@ -205,16 +233,47 @@ class EditorSession {
     this.selectLineRange(this.selectedLines[0], this.selectedLines[1], false);
   }
 
+  state()              {
+    return {
+      draft: this.commentInput.value,
+      hidden: this.root.classList.contains("edside-off"),
+      lines: this.selectedLines,
+      threads: this.commentThreads,
+      unsaved: this.isDirty() ? this.textArea.value : null,
+      base: this.base,
+      editorScroll: this.root.hidden ? this.pendingScroll[0] : this.textArea.scrollTop,
+      previewScroll: this.root.hidden ? this.pendingScroll[1] : this.previewPane.scrollTop,
+    };
+  }
+
+          restoreState(saved                                )       {
+    if (!saved) return;
+    // Edits made against an older version of the file are dropped: saving them would be refused anyway.
+    if (saved.unsaved !== null && saved.base === this.base) this.textArea.value = saved.unsaved;
+    this.commentInput.value = saved.draft;
+    this.root.classList.toggle("edside-off", saved.hidden);
+    this.selectedLines = saved.lines;
+    this.selectionAnchorLine = saved.lines[0];
+    for (const thread of saved.threads) {
+      this.commentThreads.push({ ...thread, answer: thread.answer || "No answer arrived before the page reloaded." });
+    }
+    this.pendingScroll = [saved.editorScroll, saved.previewScroll];
+    this.renderThreads();
+  }
+
   handle()               {
     return {
       root: this.root,
       dirty: () => this.isDirty(),
+      state: () => this.state(),
       requestClose: () => this.requestEditorClose(),
       hide: () => {
         this.root.hidden = true;
       },
       show: () => {
         this.root.hidden = false;
+        this.textArea.scrollTop = this.pendingScroll[0];
+        this.previewPane.scrollTop = this.pendingScroll[1];
         this.textArea.focus();
       },
     };
@@ -222,11 +281,16 @@ class EditorSession {
 
           wireHeader()       {
     const header = createElement("div", "edhead");
+    const commentsToggle = createButton("Comments", "", () => {
+      this.root.classList.toggle("edside-off");
+      this.dependencies.persist();
+    });
     header.append(
       createButton("← Board", "", () => this.dependencies.back()),
       createElement("b", "edname", this.dependencies.fileName),
       this.statusLabel,
       createElement("span", "grow"),
+      commentsToggle,
       createButton("Save", "go", () => void this.saveFile()),
       createButton("Close", "", () => this.requestEditorClose()),
     );
@@ -244,7 +308,10 @@ class EditorSession {
     }
     this.textArea.addEventListener("scroll", () => {
       this.lineNumbers.scrollTop = this.textArea.scrollTop;
+      this.dependencies.persist();
     });
+    this.previewPane.addEventListener("scroll", () => this.dependencies.persist());
+    this.commentInput.addEventListener("input", () => this.dependencies.persist());
     this.lineNumbers.addEventListener("click", (event) => this.handleLineClick(event));
     this.commentInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void this.sendCommentToAgent();
@@ -307,6 +374,7 @@ class EditorSession {
     const [firstLine, lastLine] = this.selectedLines;
     this.selectedRangeLabel.textContent = `${this.dependencies.fileName}:${formatLineRange(firstLine, lastLine)}`;
     this.selectedQuote.textContent = this.quoteForLines(firstLine, lastLine);
+    this.dependencies.persist();
   }
 
           renderThreads()       {
@@ -404,6 +472,7 @@ class EditorSession {
     const thread                = { firstLine, lastLine, quote: quotedText, note: text, answer: "" };
     this.commentThreads.unshift(thread);
     this.commentInput.value = "";
+    this.dependencies.persist();
     this.renderThreads();
     const commentText = buildCommentText(this.dependencies.jobId, this.dependencies.fileName, firstLine, lastLine, quotedText, text);
     thread.answer = await this.dependencies.comment(commentText);

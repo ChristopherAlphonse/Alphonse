@@ -8,7 +8,7 @@ import {
 } from "/static/ask.js";
 import { BOARD_DEFINITIONS } from "/static/boards.js";
 import { createButton, createChip, createChipRow, createElement, requireElement } from "/static/dom.js";
-import { openEditor, type EditorHandle } from "/static/editor.js";
+import { openEditor, type EditorHandle, type EditorState } from "/static/editor.js";
 import {
   isRecord,
   isStringArray,
@@ -43,7 +43,7 @@ const viewsByBoardId = new Map<string, BoardView>();
 let boardOrder: string[] = [];
 let openBoardIds: string[] = [];
 let activeBoardId: string | null = null;
-type TabbedEditor = EditorHandle & { fileName: string };
+type TabbedEditor = EditorHandle & { fileName: string; boardId: string; jobId: string };
 const editorsByKey = new Map<string, TabbedEditor>();
 let activeEditorKey: string | null = null;
 let currentScale = 1;
@@ -85,6 +85,50 @@ function saveLayout(): void {
     // private window or blocked storage: the layout just is not remembered
   }
 }
+
+// Open editors survive a reload: which files, which one is showing, and each one's draft comment, threads and scroll.
+const EDITORS_STORAGE_KEY = "alphonse.editors";
+interface StoredEditor { boardId: string; jobId: string; fileName: string; state: EditorState }
+interface StoredEditors { open: StoredEditor[]; active: string | null }
+let persistTimer = 0;
+
+function persistEditors(): void {
+  window.clearTimeout(persistTimer);
+  persistTimer = window.setTimeout(writeEditors, 250);
+}
+
+function writeEditors(): void {
+  const stored: StoredEditors = {
+    open: [...editorsByKey.values()].map((editor) => ({
+      boardId: editor.boardId, jobId: editor.jobId, fileName: editor.fileName, state: editor.state(),
+    })),
+    active: activeEditorKey,
+  };
+  try {
+    localStorage.setItem(EDITORS_STORAGE_KEY, JSON.stringify(stored));
+  } catch {
+    // blocked storage: the editors just are not remembered
+  }
+}
+
+function readEditors(): StoredEditors {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(EDITORS_STORAGE_KEY) ?? "null");
+    if (isRecord(raw) && Array.isArray(raw.open)) {
+      return {
+        open: raw.open.filter((item): item is StoredEditor => isRecord(item)
+          && typeof item.boardId === "string" && typeof item.jobId === "string"
+          && typeof item.fileName === "string" && isRecord(item.state)),
+        active: typeof raw.active === "string" ? raw.active : null,
+      };
+    }
+  } catch {
+    // unreadable: start with no editors
+  }
+  return { open: [], active: null };
+}
+
+window.addEventListener("pagehide", writeEditors);
 
 function restoreLayout(): StoredLayout | null {
   try {
@@ -334,6 +378,7 @@ function focusEditor(key: string): void {
   activeEditorKey = key;
   renderTabs();
   handle.show();
+  persistEditors();
 }
 
 function updateFaviconAndTitle(): void {
@@ -699,11 +744,11 @@ const SAVE_ERROR_MESSAGES: Record<number, string> = {
 
 const editorKeyFor = (boardId: string, jobId: string, fileName: string): string => `${boardId}/${jobId}/${fileName}`;
 
-async function openFileEditor(fileName: string): Promise<void> {
+async function openFileEditor(fileName: string, target?: StoredEditor): Promise<void> {
   const boardView = currentView();
-  if (!boardView.openId) return;
-  const boardId = boardView.definition.id;
-  const jobId = boardView.openId;
+  if (!target && !boardView.openId) return;
+  const boardId = target?.boardId ?? boardView.definition.id;
+  const jobId = target?.jobId ?? boardView.openId ?? "";
   const key = editorKeyFor(boardId, jobId, fileName);
   if (editorsByKey.has(key)) return focusEditor(key);
   const snapshot = await readFileSnapshot(boardId, jobId, fileName);
@@ -712,6 +757,8 @@ async function openFileEditor(fileName: string): Promise<void> {
     jobId,
     fileName,
     ...snapshot,
+    initial: target?.state ?? null,
+    persist: persistEditors,
     load: () => readFileSnapshot(boardId, jobId, fileName),
     save: async (text, base) => {
       try {
@@ -731,17 +778,20 @@ async function openFileEditor(fileName: string): Promise<void> {
     comment: (text) => requestAnswer(text),
     back: () => {
       activeEditorKey = null;
+      persistEditors();
       renderAll();
     },
     changed: renderTabs,
     closed: () => {
       editorsByKey.delete(key);
       if (activeEditorKey === key) activeEditorKey = null;
+      persistEditors();
       renderAll();
     },
   });
-  editorsByKey.set(key, { ...editorHandle, fileName });
-  focusEditor(key);
+  editorsByKey.set(key, { ...editorHandle, fileName, boardId, jobId });
+  if (!target) focusEditor(key);
+  persistEditors();
 }
 
 function selectJob(jobId: string): void {
@@ -874,12 +924,6 @@ requireElement("edside-toggle").onclick = () => {
   setEdside(!document.body.classList.contains("edside"));
   applyScale();
 };
-requireElement("panel-toggle").onclick = () => {
-  if (leaveEditorIfOpen()) return;
-  setEdside(false);
-  document.body.classList.toggle("with-panel");
-  applyScale();
-};
 requireElement("side-toggle").onclick = () => {
   if (!leaveEditorIfOpen()) setSidebarCollapsed(!sidebarCollapsed);
 };
@@ -958,6 +1002,13 @@ async function start(): Promise<void> {
   if (activeBoardId) {
     await Promise.all([...viewsByBoardId.keys()].map(pollBoard));
     renderAll();
+    const savedEditors = readEditors();
+    for (const saved of savedEditors.open) {
+      // oxlint-disable-next-line no-await-in-loop -- one at a time keeps the tabs in their saved order
+      if (viewsByBoardId.has(saved.boardId)) await openFileEditor(saved.fileName, saved);
+    }
+    if (savedEditors.active && editorsByKey.has(savedEditors.active)) focusEditor(savedEditors.active);
+    else renderAll();
   }
   initSync();
   initWorktrees();

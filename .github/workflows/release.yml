@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.RELEASE_PR_TOKEN }}
+          token: ${{ secrets.RELEASE_PR_TOKEN || github.token }}
           fetch-depth: 0
       - name: Pick release or release PR
         id: version
@@ -52,7 +52,7 @@ jobs:
       - name: Open or update the release PR
         if: steps.version.outputs.mode == 'pr' && steps.version.outputs.number != ''
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN || github.token }}
           VERSION: ${{ steps.version.outputs.number }}
         run: |
           git config user.name "github-actions[bot]"

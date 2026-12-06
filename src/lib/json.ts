@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Obj = { [key: string]: Json };
 
@@ -60,7 +62,7 @@ export function stripJsonc(text: string): Json {
 /** {} when the file is missing or not JSON, like the Python read_json. */
 export function readJson(path: string, jsonc = false): Json {
   try {
-    const text = require("node:fs").readFileSync(path, "utf8") as string;
+    const text = readFileSync(path, "utf8");
     return jsonc ? stripJsonc(text) : JSON.parse(text);
   } catch {
     return {};

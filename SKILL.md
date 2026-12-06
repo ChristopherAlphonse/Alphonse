@@ -92,6 +92,10 @@ Each layer's strength is in `ASSURANCE_CASE.md`; the per-harness policy files ar
 
 The harness is `harness` in `.planning/alphonse/config.json` (`claude`, `opencode` or `kiro`). Without it `TICK` refuses with "set harness in config.json", and a harness argument that differs from it is refused. `TICK check` exits non-zero when the harness's policy is missing or stale, and `TICK install` writes it. `TICK <harness>` checks, then runs one pass. Tests, linters, formatters in check mode, and type checkers run unattended. Anything no rule names waits for a human: a builder that needs such a command stops and writes `STATUS: BLOCKED`. No agent can edit `config.json`.
 
+## Browser
+
+When a task needs a real web page (check a UI, read a page, take a screenshot), load [browser/SKILL.md](browser/SKILL.md). It drives the user's own Chrome through a shell CLI, so `claude`, `opencode` and `kiro` all use it the same way.
+
 ## Rules
 
 - `JOB` is the only writer of `job.json`. Never edit it. `JOB advance` checks the files that justify a move and refuses the rest.

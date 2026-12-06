@@ -1,4 +1,4 @@
-import json, shutil, subprocess, sys, tempfile, unittest
+import json, os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 from test_tick import SKILL, TICK, run
@@ -26,7 +26,8 @@ class Guard:
 
     def call(self, tool, **args):
         event = {"tool_name": tool, "tool_input": args, "cwd": str(self.root)}
-        return subprocess.run([sys.executable, f"{self.hook}.py", f"{self.hook}.json"], input=json.dumps(event),
+        cmd = ["bun", str(SKILL_DIR / "bin/guard.ts")] if os.environ.get("GUARD_IMPL") == "ts" else [sys.executable, f"{self.hook}.py"]
+        return subprocess.run([*cmd, f"{self.hook}.json"], input=json.dumps(event),
                               capture_output=True, text=True).returncode
 
     def write(self, path):

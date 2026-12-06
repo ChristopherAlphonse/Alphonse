@@ -65,7 +65,6 @@ import {
 
 export const serialized = <T>(fn: () => T): T => locked(STATE, fn);
 const humanOnly = (): void => need(isHuman(), "this is a human action, use the board");
-const exists = existsSync;
 
 /** True only when ALPHONSE_CHAT_KEY, which the board hands to its own chat turns, hashes to the file the board wrote. */
 export function fromChatBar(): boolean {
@@ -158,7 +157,7 @@ export function cmdCreate(jid: string, title: string, ...given: string[]): void 
         ? null
         : resolveReview(opts[1] ?? "", opts[2] ?? "", repo ?? ROOT);
     const d = jobdir(jid);
-    need(!exists(d), `${jid} exists`);
+    need(!existsSync(d), `${jid} exists`);
     mkdirSync(d, { recursive: true });
     const job: Job = {
       id: jid,
@@ -357,7 +356,7 @@ export function cmdEdit(jid: string, name: string, oldText: string, newText: str
     const job = loadJob(jid);
     const dir = resolve(jobdir(jid));
     const p = resolve(dir, name);
-    need(p.startsWith(`${dir}/`) && p.endsWith(".md") && exists(p), `no job file ${pyRepr(name)}`);
+    need(p.startsWith(`${dir}/`) && p.endsWith(".md") && existsSync(p), `no job file ${pyRepr(name)}`);
     const text = readFileSync(p, "utf8");
     const count = text.split(oldText).length - 1;
     need(count === 1, `old text must appear exactly once in ${name}, found ${count}`);
@@ -447,7 +446,7 @@ export function cmdApprove(jid: string, what: string): void {
     enforce(job);
     const cur = job.stage;
     need(cur === "spec", `${jid} is at ${cur}`);
-    need(exists(join(jobdir(jid), SPEC_FILE)), "spec.md missing");
+    need(existsSync(join(jobdir(jid), SPEC_FILE)), "spec.md missing");
     const to = specForward(job);
     // Record approval, then complete the spec -> build transition atomically so a recorded approval can never be left sitting at spec.
     job.approvals.spec = now();
@@ -471,9 +470,9 @@ export function cmdCommit(jid: string): void {
     need(job.stage === "ship", `${jid} is at ${job.stage}`);
     need(!job.commit, "already committed");
     need(!branchHasCommit(job), "the branch already holds a commit");
-    need(exists(join(d, "pr-body.md")), "pr-body.md missing");
+    need(existsSync(join(d, "pr-body.md")), "pr-body.md missing");
     const msg = join(d, "commit.md");
-    need(exists(msg) && readFileSync(msg, "utf8").trim(), "commit.md missing or empty");
+    need(existsSync(msg) && readFileSync(msg, "utf8").trim(), "commit.md missing or empty");
     const cwd = job.worktree;
     need(cwd, "no worktree");
     const checks = kv(join(d, `round-${job.round}`, CHECKS_FILE));
@@ -508,7 +507,7 @@ export function cmdReviewBranch(jid: string): void {
     const tip = job.tip || job.commit;
     need(base && tip && base !== tip, `${jid} has no commit to review`);
     let rid = `${jid}-review`;
-    for (let n = 2; exists(jobdir(rid)); n++) {
+    for (let n = 2; existsSync(jobdir(rid)); n++) {
       rid = `${jid}-review-${n}`;
     }
     cmdCreate(
@@ -531,13 +530,13 @@ export function cmdClose(jid: string): void {
   serialized(() => {
     const job = loadJob(jid);
     need(job.stage === "ship", `${jid} is at ${job.stage}, only a job at ship can be closed`);
-    need(exists(join(jobdir(jid), "pr-body.md")), "pr-body.md missing");
+    need(existsSync(join(jobdir(jid), "pr-body.md")), "pr-body.md missing");
     need(
       kv(join(jobdir(jid), `round-${job.round}`, CHECKS_FILE))["GATE"] === "PASS",
       "no passing gate in this round",
     );
     const wt = job.worktree;
-    need(wt && exists(wt), "no worktree to close");
+    need(wt && existsSync(wt), "no worktree to close");
     need(
       !git(["status", "--porcelain"], wt).stdout.trim(),
       "uncommitted files in the worktree: commit or discard them first",

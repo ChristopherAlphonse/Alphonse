@@ -36,27 +36,24 @@ export function flock(fd: number, path: string, nonblock = false): void {
   }
 }
 
-let depth = 0;
+// The state dir this process already holds the lock for, so a nested call does not deadlock.
+let heldDir: string | null = null;
 
 export function locked<T>(stateDir: string, fn: () => T, nonblock = false): T {
-  if (depth > 0) {
-    depth++;
-    try {
-      return fn();
-    } finally {
-      depth--;
-    }
+  if (heldDir === stateDir) {
+    return fn();
   }
   mkdirSync(stateDir, { recursive: true });
   const path = join(stateDir, "job.lock");
   const fd = openSync(path, "w");
   try {
     flock(fd, path, nonblock);
-    depth = 1;
+    const previous = heldDir;
+    heldDir = stateDir;
     try {
       return fn();
     } finally {
-      depth = 0;
+      heldDir = previous;
     }
   } finally {
     closeSync(fd);

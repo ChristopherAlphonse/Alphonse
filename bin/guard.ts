@@ -38,7 +38,7 @@ const cached = (key: string, make: () => RegExp) => {
 function shellGlob(pattern: string): RegExp {
   return cached("s" + pattern, () => {
     const star = (s: string) => [...s].map((c) => (c === "*" ? ".*" : escapeRe(c))).join("");
-    return new RegExp(pattern.split("*/").map(star).join("\\S*/") + "$", "s");
+    return new RegExp("^" + pattern.split("*/").map(star).join("\\S*/") + "$", "s");
   });
 }
 
@@ -51,7 +51,7 @@ function pathGlob(pattern: string): RegExp {
       else if (pattern[i] === "*") (out += "[^/]*"), (i += 1);
       else (out += escapeRe(pattern[i]!)), (i += 1);
     }
-    return new RegExp(out + "$");
+    return new RegExp("^" + out + "$");
   });
 }
 

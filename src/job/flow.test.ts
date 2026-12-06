@@ -175,3 +175,22 @@ test("a chat turn for an unknown board or a bad model name is refused", async ()
   );
   expect(model.error).toContain("bad model name");
 });
+
+test("Act mode runs claude on haiku at low effort unless the user chose; Chat mode adds neither", async () => {
+  const seen = join(fakeBin, "args");
+  fakeClaude(`echo "$@" > "${seen}"\necho '{"result":"ok","session_id":"s2"}'`);
+  const ask = async (body: object): Promise<string> => {
+    await post("/api/ask", { board: "build", id: "", question: "x", engine: "claude", ...body });
+    return readFileSync(seen, "utf8");
+  };
+  const chat = await ask({ mode: "chat" });
+  expect(chat).not.toContain("--model");
+  expect(chat).not.toContain("--effort");
+  const act = await ask({ mode: "act" });
+  expect(act).toContain("--model haiku");
+  expect(act).toContain("--effort low");
+  const chosen = await ask({ mode: "act", model: "opus", effort: "high" });
+  expect(chosen).toContain("--model opus");
+  expect(chosen).toContain("--effort high");
+  expect(chosen).not.toContain("haiku");
+});

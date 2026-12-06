@@ -25,7 +25,7 @@ const MODE_STORAGE_KEY = "alphonse-ask-mode";
 const MODES = ["chat", "act"];
 const MODE_DESCRIPTIONS = {
   chat: "Chat: answers questions. Changes it prepares wait for your Apply click.",
-  act: "Act: Alphonse Bot changes the board for you, such as adding or moving a stage."
+  act: "Act: Alphonse Bot changes the board for you, such as adding or moving a stage. On claude it uses haiku at low effort unless you pick a model or effort."
 };
 const EFFORT_BAR_COUNT = {
   "": 0,

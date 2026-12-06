@@ -2,7 +2,8 @@
 // ALPHONSE_IMPL=ts.
 import { Refused } from "../src/lib/errors.ts";
 import { BLOCKED } from "../src/tick/policy.ts";
-import { TICK } from "../src/tick/env.ts";
+import { die, isHarness } from "../src/tick/env.ts";
+import { cmdLoop, cmdRun, cmdStop } from "../src/tick/run.ts";
 import {
   cmdAlias,
   cmdCheck,

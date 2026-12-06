@@ -203,8 +203,9 @@ function registerAskEvents(): void {
   };
 
   const composerElement = requireElement("ask-input");
-  if (!(composerElement instanceof HTMLTextAreaElement))
+  if (!(composerElement instanceof HTMLTextAreaElement)) {
     throw new Error("ask-input is not a textarea");
+  }
   const formElement = requireElement("ask-form");
   if (!(formElement instanceof HTMLFormElement)) throw new Error("ask-form is not a form");
 

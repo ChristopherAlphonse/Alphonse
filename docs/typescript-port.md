@@ -74,10 +74,11 @@ Rollback of any phase is the one-line revert of its default.
 
 - [x] Prove the approach on the smallest security-critical file: `bin/guard.ts` passes all 76 tests in `tests/test_guard.py` (`GUARD_IMPL=ts`).
 - [x] Layout, decided: new TypeScript goes in `src/` (`src/lib/*`, `src/job/*`, `src/tick/*`, `src/board/*`). `bin/guard.ts` stays in `bin/` because it is a hook script run directly. A command's `bin/<name>` becomes a launcher only in the phase that ports it, because a launcher with no TypeScript behind it has nothing to run, and renaming the Python source breaks the tests that load it by path. An extensionless launcher is a `#!/usr/bin/env bun` file with `import "../src/<name>.ts"`.
+- [x] Toolchain, decided: `tsconfig.base.json` holds the strict flags (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax` and the rest). `src/` and `bin/` extend it. `dashboard/` keeps its older options, because the full set gives 177 errors there and fixing them is its own PR (it also needs `dashboard/dist` rebuilt). `npm run check` runs `oxfmt --check`, `oxlint`, type-aware `oxlint` on `bin` and `src` (`lint:types`, backed by `tsrs`), `tsrs --fast` on all three projects, and `bun test src`. `tsc` stays as `typecheck:reference` until `tsrs` has been compared on more of the port; on a probe file with three errors they printed the same diagnostics.
 - [x] Add `tsconfig` for `src/` (it also covers `bin/*.ts`) and extend `npm run typecheck` to cover it. `oxlint` already scans everything; `bin/guard.ts` had 28 lint errors, now fixed.
 - [x] `ALPHONSE_IMPL`, decided: it is added to a command's launcher and test helper in the phase that ports that command. The guard already has its own switch, `GUARD_IMPL=ts`, in `tests/test_guard.py`.
 - [x] Add a `bun test` script (`npm run test:ts`) and one smoke test (`src/smoke.test.ts`: the guard blocks when its rules file is missing). Not yet wired into `npm run verify` or CI, which wait on the CI Bun step below.
-- [ ] CI installs Bun, pinned by version and checksum like the other actions.
+- [x] CI installs Bun, pinned by version and checksum: the `bun` npm package (1.4.5) is in `package-lock.json`, and `ci.yml` runs its installer after `npm ci --ignore-scripts`. No new action is needed. `engines` in `package.json` requires Bun 1.4.5 or newer.
 
 **Exit:** `npm run verify` is green with both toolchains and an empty `src/` builds and tests.
 
@@ -170,13 +171,13 @@ The largest file, so it goes last and in four steps. Each step is its own PR wit
 
 ## Progress
 
-| Phase                    | Status                                                                                                                                                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Foundations           | Almost done: guard proof of concept, `bun test` script and smoke test, `src/tsconfig.json` with typecheck, lint clean, layout and launcher decisions. Left: Bun in CI, which needs a pinned action commit SHA |
-| 1. Guard cutover         | Not started                                                                                                                                                                                                   |
-| 2. Shared core           | Not started                                                                                                                                                                                                   |
-| 3. Small commands        | Not started                                                                                                                                                                                                   |
-| 4. `tick`                | Not started                                                                                                                                                                                                   |
-| 5. `board` and dashboard | Not started                                                                                                                                                                                                   |
-| 6. `job` (6a to 6d)      | Not started                                                                                                                                                                                                   |
-| 7. Retire Python         | Not started                                                                                                                                                                                                   |
+| Phase                    | Status                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundations           | Done: guard proof of concept, strict tsconfig base, `bun test`, type-aware lint, layout and launcher decisions, Bun in CI |
+| 1. Guard cutover         | Not started                                                                                                               |
+| 2. Shared core           | Not started                                                                                                               |
+| 3. Small commands        | Not started                                                                                                               |
+| 4. `tick`                | Not started                                                                                                               |
+| 5. `board` and dashboard | Not started                                                                                                               |
+| 6. `job` (6a to 6d)      | Not started                                                                                                               |
+| 7. Retire Python         | Not started                                                                                                               |

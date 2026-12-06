@@ -33,12 +33,17 @@ function nextVersion(lastTag, commits) {
 // collide with the existing release, so stop and say why.
 function assertTagsReachable(lastTag, allTags) {
   if (!lastTag && allTags.length > 0) {
-    throw new Error(`release tags exist (${allTags.slice(0, 3).join(", ")}...) but none is reachable from HEAD; re-point them onto the rewritten history`);
+    throw new Error(
+      `release tags exist (${allTags.slice(0, 3).join(", ")}...) but none is reachable from HEAD; re-point them onto the rewritten history`,
+    );
   }
 }
 
 function git(...args) {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  }).trim();
 }
 
 function main() {
@@ -51,10 +56,14 @@ function main() {
   assertTagsReachable(lastTag, git("tag", "--list", "v[0-9]*").split("\n").filter(Boolean));
   const range = lastTag ? [`${lastTag}..HEAD`] : [];
   const log = git("log", "--format=%s%x1f%b%x1e", ...range);
-  const commits = log.split("\x1e").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
-    const [subject, body] = entry.split("\x1f");
-    return { subject, body };
-  });
+  const commits = log
+    .split("\x1e")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      const [subject, body] = entry.split("\x1f");
+      return { subject, body };
+    });
   const version = nextVersion(lastTag, commits);
   process.stdout.write(version ? `${version}\n` : "");
 }

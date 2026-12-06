@@ -60,12 +60,12 @@ A change is only a proposal until applied, and then affects this project only. F
 1. Run `pipeline show`. It prints each workflow's order, "a stage can go after:" with every place a new stage may go, and "nodes you can add:".
 2. Build one command from what the user said:
 
-   | The user wants | Command |
-   | --- | --- |
-   | a new stage | `pipeline propose add WORKFLOW NODE AFTER` |
-   | a stage gone | `pipeline propose remove WORKFLOW ID` |
-   | a stage somewhere else | `pipeline propose move WORKFLOW ID AFTER` |
-   | to drop what is pending | `pipeline clear` |
+   | The user wants          | Command                                    |
+   | ----------------------- | ------------------------------------------ |
+   | a new stage             | `pipeline propose add WORKFLOW NODE AFTER` |
+   | a stage gone            | `pipeline propose remove WORKFLOW ID`      |
+   | a stage somewhere else  | `pipeline propose move WORKFLOW ID AFTER`  |
+   | to drop what is pending | `pipeline clear`                           |
 
 3. Fill the arguments the same way each time:
    - `WORKFLOW` is the workflow the catalog lists for that node.

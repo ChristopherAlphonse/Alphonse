@@ -2,45 +2,29 @@
 import { createButton, createElement, createIcon, requireElement } from "/static/dom.js";
 import { request } from "/static/payloads.js";
 
-                       
-               
-                 
-               
-                  
-                         
-                
-                
-                 
-                
-                   
-                     
-                  
- 
-
-                          
-               
-                    
-                      
- 
-
 const REFRESH_MS = 30_000;
-const BRANCH_ICON = ["M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "M6 3v12", "M18 9a9 9 0 0 1-9 9"];
-let report                        = null;
+const BRANCH_ICON = [
+  "M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  "M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  "M6 3v12",
+  "M18 9a9 9 0 0 1-9 9",
+];
+let report = null;
 let notice = "";
 let confirming = "";
 
-function text(value         , fallback = "")         {
+function text(value, fallback = "") {
   return typeof value === "string" ? value : fallback;
 }
 
-function count(value         )         {
+function count(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-function parseRow(raw         )                     {
+function parseRow(raw) {
   if (typeof raw !== "object" || raw === null) return null;
-  const row = raw                           ;
-  const job = typeof row.job === "object" && row.job !== null ? (row.job                           ) : null;
+  const row = raw;
+  const job = typeof row.job === "object" && row.job !== null ? row.job : null;
   return {
     path: text(row.path),
     branch: text(row.branch, "(detached)"),
@@ -53,54 +37,64 @@ function parseRow(raw         )                     {
     main: row.main === true,
     jobLabel: job ? `${text(job.id)} (${text(job.stage)})` : "",
     removable: row.removable === true,
-    flags: Array.isArray(row.flags) ? row.flags.filter((flag)                 => typeof flag === "string") : [],
+    flags: Array.isArray(row.flags) ? row.flags.filter((flag) => typeof flag === "string") : [],
   };
 }
 
-function parseReport(raw         )                        {
+function parseReport(raw) {
   if (typeof raw !== "object" || raw === null) return null;
-  const body = raw                           ;
-  const rows = Array.isArray(body.worktrees) ? body.worktrees.map(parseRow).filter((r)                   => r !== null) : [];
+  const body = raw;
+  const rows = Array.isArray(body.worktrees)
+    ? body.worktrees.map(parseRow).filter((r) => r !== null)
+    : [];
   return { base: text(body.base, "(none)"), attention: count(body.attention), rows };
 }
 
-function age(days               )         {
+function age(days) {
   if (days === null) return "";
   return days === 0 ? "today" : `${days}d ago`;
 }
 
-function cell(row                     , value        , className = "")       {
+function cell(row, value, className = "") {
   row.append(createElement("td", className, value));
 }
 
-function renderRow(row             )                      {
+function renderRow(row) {
   const tr = createElement("tr", row.flags.length && !row.main ? "wt-attn" : "");
   const where = createElement("td", "wt-path");
-  where.append(createElement("b", "", row.main ? `${row.branch} (main checkout)` : row.branch), createElement("small", "", row.path));
+  where.append(
+    createElement("b", "", row.main ? `${row.branch} (main checkout)` : row.branch),
+    createElement("small", "", row.path),
+  );
   tr.append(where);
   cell(tr, row.jobLabel || (row.main ? "" : "none"));
   cell(tr, row.dirty ? `${row.dirty} changed` : "clean", row.dirty ? "wt-warn" : "");
   cell(tr, row.main ? "" : `+${row.ahead} / -${row.behind}`);
   const last = createElement("td", "wt-last");
-  last.append(createElement("span", "", row.subject), createElement("small", "", `${row.head} ${age(row.ageDays)}`.trim()));
+  last.append(
+    createElement("span", "", row.subject),
+    createElement("small", "", `${row.head} ${age(row.ageDays)}`.trim()),
+  );
   tr.append(last);
   cell(tr, row.flags.join(", "), "wt-flags");
   const action = createElement("td");
   if (row.removable) {
     const confirm = confirming === row.path;
-    action.append(createButton(confirm ? "Confirm remove" : "Remove", "sync-run", () => {
-      if (confirm) void removeWorktree(row.path);
-      else {
-        confirming = row.path;
-        render();
-      }
-    }));
+    action.append(
+      createButton(confirm ? "Confirm remove" : "Remove", "sync-run", () => {
+        if (confirm) void removeWorktree(row.path);
+        else {
+          confirming = row.path;
+          render();
+        }
+      }),
+    );
   }
   tr.append(action);
   return tr;
 }
 
-function render()       {
+function render() {
   const button = requireElement("wt-btn");
   const popover = requireElement("wt-pop");
   if (!report) {
@@ -111,36 +105,53 @@ function render()       {
   const label = report.attention
     ? `${report.rows.length} worktrees, ${report.attention} need a look`
     : `${report.rows.length} worktrees`;
-  button.replaceChildren(createIcon(BRANCH_ICON), createElement("span", "wt-label", "Worktrees"), createElement("span", "wt-count", String(report.rows.length)));
+  button.replaceChildren(
+    createIcon(BRANCH_ICON),
+    createElement("span", "wt-label", "Worktrees"),
+    createElement("span", "wt-count", String(report.rows.length)),
+  );
   if (report.attention) button.append(createElement("span", "wt-dot"));
   button.className = report.attention ? "wt-attn-btn" : "";
   button.title = label;
   button.setAttribute("aria-label", label);
-  const head = createElement("p", "sync-head", `Every worktree of this repository, compared with ${report.base}. Read-only.`);
+  const head = createElement(
+    "p",
+    "sync-head",
+    `Every worktree of this repository, compared with ${report.base}. Read-only.`,
+  );
   const refresh = createButton("Refresh", "sync-run", () => void refreshReport());
   const table = createElement("table", "wt-table");
   const header = createElement("tr");
-  for (const column of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""]) header.append(createElement("th", "", column));
+  for (const column of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""])
+    header.append(createElement("th", "", column));
   table.append(header, ...report.rows.map(renderRow));
-  popover.replaceChildren(head, refresh, ...(notice ? [createElement("p", "sync-head", notice)] : []), table);
+  popover.replaceChildren(
+    head,
+    refresh,
+    ...(notice ? [createElement("p", "sync-head", notice)] : []),
+    table,
+  );
 }
 
-async function refreshReport()                {
+async function refreshReport() {
   try {
     const response = await request("/api/worktrees");
     if (!response.ok) throw new Error(`status ${response.status}`);
-    report = parseReport(await response.json()           );
+    report = parseReport(await response.json());
   } catch {
     report = null;
   }
   render();
 }
 
-async function removeWorktree(path        )                {
+async function removeWorktree(path) {
   confirming = "";
   try {
-    const response = await request("/api/worktrees/remove", { method: "POST", body: JSON.stringify({ path }) });
-    const body = response.ok ? (await response.json()                           ) : {};
+    const response = await request("/api/worktrees/remove", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    });
+    const body = response.ok ? await response.json() : {};
     if (typeof body.output !== "string") notice = "The board did not answer.";
     else notice = body.ok === true ? "Removed." : `Refused: ${body.output}`;
   } catch {
@@ -149,7 +160,7 @@ async function removeWorktree(path        )                {
   await refreshReport();
 }
 
-export function initWorktrees()       {
+export function initWorktrees() {
   requireElement("wt-btn").onclick = () => {
     const popover = requireElement("wt-pop");
     requireElement("sync-pop").hidden = true;

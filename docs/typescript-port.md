@@ -10,29 +10,29 @@ This page is the plan for moving `bin/*` from Python to TypeScript on [Bun](http
 - **One toolchain.** Today a change needs Python, ruff, the Python `anti_slop` tool, Node, `tsc` and oxlint. After the port it needs Bun, `tsc` and oxlint.
 - **Faster hooks.** The guard runs before tool calls. Measured on the same allowed command, 50 runs each:
 
-  | Command | Mean per call |
-  | --- | --- |
-  | `python3 bin/guard` | 29 ms |
-  | `bun bin/guard.ts` | 9 ms |
-  | `python3 -c pass` (floor for Python) | 13 ms |
-  | `bun` on an empty script (floor for Bun) | 4 ms |
-  | `node` on an empty script | 25 ms |
+  | Command                                  | Mean per call |
+  | ---------------------------------------- | ------------- |
+  | `python3 bin/guard`                      | 29 ms         |
+  | `bun bin/guard.ts`                       | 9 ms          |
+  | `python3 -c pass` (floor for Python)     | 13 ms         |
+  | `bun` on an empty script (floor for Bun) | 4 ms          |
+  | `node` on an empty script                | 25 ms         |
 
   The gain is about 20 ms per call. It is real but small next to an agent round trip, so speed is a bonus and not the reason. Use Bun and not Node: Node starts slower than Python.
 
 ## What exists today
 
-| File | Lines | Role |
-| --- | --- | --- |
-| `bin/job` | 2,177 | Job state, pipeline, gate, worktrees, review, cleanup, `watch`. About 157 functions. |
-| `bin/tick` | 1,071 | `setup`, `install`, `check`, policy and hook generation, the `loop`. About 66 functions. |
-| `bin/board` | 979 | The local board server, agent chat engines (Claude, Kiro, OpenCode), sync, dashboard rebuild. About 50 functions. |
-| `bin/guard` | 198 | The tool-call guard hook. Fails closed. |
-| `bin/_compat.py` | 119 | `flock`, process table, `kill_group`, Windows branches. |
-| `bin/status`, `bin/alphonse-stop` | 84, 29 | Small commands. |
-| `tests/*.py` | about 5,400 | 17 files. `test_job.py` (1,587) and `test_tick.py` (1,250) are the largest. |
-| `scripts/*`, `pyproject.toml` | small | Python tooling wrappers, ruff config. |
-| `tools/anti_slop/` | 42 files | A Python lint tool the repo ships. |
+| File                              | Lines       | Role                                                                                                              |
+| --------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `bin/job`                         | 2,177       | Job state, pipeline, gate, worktrees, review, cleanup, `watch`. About 157 functions.                              |
+| `bin/tick`                        | 1,071       | `setup`, `install`, `check`, policy and hook generation, the `loop`. About 66 functions.                          |
+| `bin/board`                       | 979         | The local board server, agent chat engines (Claude, Kiro, OpenCode), sync, dashboard rebuild. About 50 functions. |
+| `bin/guard`                       | 198         | The tool-call guard hook. Fails closed.                                                                           |
+| `bin/_compat.py`                  | 119         | `flock`, process table, `kill_group`, Windows branches.                                                           |
+| `bin/status`, `bin/alphonse-stop` | 84, 29      | Small commands.                                                                                                   |
+| `tests/*.py`                      | about 5,400 | 17 files. `test_job.py` (1,587) and `test_tick.py` (1,250) are the largest.                                       |
+| `scripts/*`, `pyproject.toml`     | small       | Python tooling wrappers, ruff config.                                                                             |
+| `tools/anti_slop/`                | 42 files    | A Python lint tool the repo ships.                                                                                |
 
 The harness uses only the Python standard library. No third-party Python package needs a replacement.
 
@@ -73,10 +73,10 @@ Rollback of any phase is the one-line revert of its default.
 ### Phase 0: Foundations
 
 - [x] Prove the approach on the smallest security-critical file: `bin/guard.ts` passes all 76 tests in `tests/test_guard.py` (`GUARD_IMPL=ts`).
-- [ ] Layout: put TypeScript in `src/` (`src/lib/*`, `src/job/*`, `src/tick/*`, `src/board/*`) and keep `bin/<name>` as thin launchers. Settle in this phase how an extensionless launcher is run by Bun (`#!/usr/bin/env bun` plus `import "../src/job.ts"`).
-- [ ] Add `tsconfig` for `src/` and extend `npm run typecheck` and `oxlint` to cover it.
-- [ ] Add `ALPHONSE_IMPL` to the launchers and to the test helpers.
-- [ ] Add a `bun test` script and one smoke test, wired into `npm run verify` and CI.
+- [x] Layout, decided: new TypeScript goes in `src/` (`src/lib/*`, `src/job/*`, `src/tick/*`, `src/board/*`). `bin/guard.ts` stays in `bin/` because it is a hook script run directly. A command's `bin/<name>` becomes a launcher only in the phase that ports it, because a launcher with no TypeScript behind it has nothing to run, and renaming the Python source breaks the tests that load it by path. An extensionless launcher is a `#!/usr/bin/env bun` file with `import "../src/<name>.ts"`.
+- [x] Add `tsconfig` for `src/` (it also covers `bin/*.ts`) and extend `npm run typecheck` to cover it. `oxlint` already scans everything; `bin/guard.ts` had 28 lint errors, now fixed.
+- [x] `ALPHONSE_IMPL`, decided: it is added to a command's launcher and test helper in the phase that ports that command. The guard already has its own switch, `GUARD_IMPL=ts`, in `tests/test_guard.py`.
+- [x] Add a `bun test` script (`npm run test:ts`) and one smoke test (`src/smoke.test.ts`: the guard blocks when its rules file is missing). Not yet wired into `npm run verify` or CI, which wait on the CI Bun step below.
 - [ ] CI installs Bun, pinned by version and checksum like the other actions.
 
 **Exit:** `npm run verify` is green with both toolchains and an empty `src/` builds and tests.
@@ -157,26 +157,26 @@ The largest file, so it goes last and in four steps. Each step is its own PR wit
 
 ## Risks and open questions
 
-| Risk | What to do |
-| --- | --- |
-| A missing `bun` makes the guard hook fail open. | Wrap the hook command so it exits 2. Test it. (Phase 1.) |
-| `flock` has no Bun built-in. | Decide the locking approach before porting `job`. (Phase 2.) |
-| Windows support. | Keep it with a Bun-compatible branch, or say plainly that it is dropped. Do not let it drift. |
-| Subtle regex differences. | The first port already hit one: Python `re.match` anchors at the start and JavaScript `RegExp.test` does not. Use anchored regexes in the port and add tests for each pattern family. |
-| Python `shlex` and `os.path.realpath` semantics. | Covered by the guard port. Reuse `src/lib` helpers and keep their tests. |
-| Bun version drift. | Pin the version in CI and in `package.json` (`engines`). |
-| Users who only have Python. | State Bun as a requirement in the README and in `tick check`, with a clear error. |
-| `job` is large. | Split into modules during the port (`state`, `pipeline`, `gate`, `git`, `cleanup`) so each reviews on its own. |
+| Risk                                             | What to do                                                                                                                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A missing `bun` makes the guard hook fail open.  | Wrap the hook command so it exits 2. Test it. (Phase 1.)                                                                                                                              |
+| `flock` has no Bun built-in.                     | Decide the locking approach before porting `job`. (Phase 2.)                                                                                                                          |
+| Windows support.                                 | Keep it with a Bun-compatible branch, or say plainly that it is dropped. Do not let it drift.                                                                                         |
+| Subtle regex differences.                        | The first port already hit one: Python `re.match` anchors at the start and JavaScript `RegExp.test` does not. Use anchored regexes in the port and add tests for each pattern family. |
+| Python `shlex` and `os.path.realpath` semantics. | Covered by the guard port. Reuse `src/lib` helpers and keep their tests.                                                                                                              |
+| Bun version drift.                               | Pin the version in CI and in `package.json` (`engines`).                                                                                                                              |
+| Users who only have Python.                      | State Bun as a requirement in the README and in `tick check`, with a clear error.                                                                                                     |
+| `job` is large.                                  | Split into modules during the port (`state`, `pipeline`, `gate`, `git`, `cleanup`) so each reviews on its own.                                                                        |
 
 ## Progress
 
-| Phase | Status |
-| --- | --- |
-| 0. Foundations | Started: guard proof of concept |
-| 1. Guard cutover | Not started |
-| 2. Shared core | Not started |
-| 3. Small commands | Not started |
-| 4. `tick` | Not started |
-| 5. `board` and dashboard | Not started |
-| 6. `job` (6a to 6d) | Not started |
-| 7. Retire Python | Not started |
+| Phase                    | Status                                                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundations           | Almost done: guard proof of concept, `bun test` script and smoke test, `src/tsconfig.json` with typecheck, lint clean, layout and launcher decisions. Left: Bun in CI, which needs a pinned action commit SHA |
+| 1. Guard cutover         | Not started                                                                                                                                                                                                   |
+| 2. Shared core           | Not started                                                                                                                                                                                                   |
+| 3. Small commands        | Not started                                                                                                                                                                                                   |
+| 4. `tick`                | Not started                                                                                                                                                                                                   |
+| 5. `board` and dashboard | Not started                                                                                                                                                                                                   |
+| 6. `job` (6a to 6d)      | Not started                                                                                                                                                                                                   |
+| 7. Retire Python         | Not started                                                                                                                                                                                                   |

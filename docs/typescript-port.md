@@ -138,6 +138,8 @@ Split by concern, in this order, one PR each:
 - [ ] Dashboard rebuild: replace `dashboard/build.mjs` with `bun build`, and check `dist` stays in step (`dashboard:check`).
 - [ ] Share request and response types between `src/board` and `dashboard/types.ts`, then delete the duplicates.
 
+**Order problem found when starting Phase 5:** the board is a thin HTTP shell over `bin/job`, not a separate program. `bin/board` loads `bin/job` as a module (`load_engine()`) and calls it in-process: `all_jobs`, `snapshot`, `jobdir`, `pipeline_order`, `pipeline_custom`, `proposal_state`, `act_until`, `config`, `audit`, `ACTIONS` (every board button) and the `CTX.human` flag, which is what marks a request as coming from a person. A TypeScript board cannot run until those exist in TypeScript, which is most of Phase 6 (6a read paths, 6b transitions and `ACTIONS`). The pieces that do not touch `job` (static files and CSP, sessions, favicons, chat log, sync, worktree report and remove, agent engines, ports, idle exit) can be ported first but would have nothing to serve.
+
 **Exit:** `test_watch.py`, `test_autowatch.py`, `test_board_chat.py`, `test_dashboard_build.py` pass under both values. A manual check: start the board, click through a job, chat, and stop it.
 
 ### Phase 6: `job`

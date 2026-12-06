@@ -18,6 +18,7 @@ fi
 
 # Ignore git comment lines; block any other line carrying the trailer.
 if grep -viE '^[[:space:]]*#' "$msg" | grep -qiF 'co-authored-by'; then
-  echo "commit blocked: remove the Co-Authored-By trailer from the message" >&2
+  echo "commit blocked: remove the Co-Authored-By trailer from the message (repo policy)." >&2
+  echo "Other commit rules: header 'type(scope): subject'; body lines at most 100 characters." >&2
   exit 1
 fi

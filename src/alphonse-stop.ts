@@ -14,10 +14,27 @@ if (process.platform === "win32") {
 }
 
 if (arg === "--all" && !extra.length) {
-  for (const name of ["board watch", "tick(\\.ts)? loop"]) {
+  const pids = (name: string): number[] =>
+    Bun.spawnSync(["pgrep", "-if", `alphonse/bin/${name}`])
+      .stdout.toString()
+      .split("\n")
+      .filter(Boolean)
+      .map(Number);
+  const targets = ["board(\\.ts)? watch", "tick(\\.ts)? loop"];
+  const found = targets.flatMap(pids);
+  for (const name of targets) {
     Bun.spawnSync(["pkill", "-if", `alphonse/bin/${name}`]);
   }
-  console.log("alphonse: stopped every board and loop");
+  Bun.sleepSync(500);
+  const left = targets.flatMap(pids);
+  console.log(
+    left.length
+      ? `alphonse: ${left.length} process(es) still running: ${left.join(" ")}`
+      : found.length
+        ? `alphonse: stopped ${found.length} board/loop process(es)`
+        : "alphonse: nothing was running",
+  );
+  process.exit(left.length ? 1 : 0);
 } else if (arg !== undefined) {
   console.error(USAGE);
   process.exit(1);

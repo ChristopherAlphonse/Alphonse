@@ -2,7 +2,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { Refused, die, need } from "../lib/errors.ts";
+import { EXIT, Refused, die, need } from "../lib/errors.ts";
 import { locked } from "../lib/lock.ts";
 import { registerOwner } from "./owners.ts";
 import { pipeline } from "./pipeline.ts";
@@ -334,7 +334,7 @@ export function pyRepr(s: string): string {
       out += "\\r";
     } else if (ch === "\t") {
       out += "\\t";
-    } else if (code < 0x20 || code === 0x7f) {
+    } else if (code < 0x20 || code === EXIT.okx7f) {
       out += `\\x${code.toString(16).padStart(2, "0")}`;
     } else {
       out += ch;
@@ -486,9 +486,9 @@ export function cmdCommit(jid: string): void {
     );
     const hits = protectedHits(cwd, baseOf(job));
     need(!hits.length, `protected paths touched: ${hits.join(", ")}`);
-    need(git(["add", "-A"], cwd).code === 0, "git add failed");
+    need(git(["add", "-A"], cwd).code === EXIT.ok, "git add failed");
     const r = git(["commit", "-F", msg], cwd);
-    need(r.code === 0, `git commit refused: ${(r.stdout + r.stderr).trim().slice(-600)}`);
+    need(r.code === EXIT.ok, `git commit refused: ${(r.stdout + r.stderr).trim().slice(-600)}`);
     job.commit = job.tip = git(["rev-parse", "HEAD"], cwd).stdout.trim();
     saveJob(job);
     audit("commit", jid, job.commit);
@@ -630,7 +630,10 @@ export function cmdUnblock(jid: string): void {
     if (job.worktree) {
       if (review) {
         const r = git(["reset", "--hard", review.head], job.worktree);
-        need(r.code === 0, `could not restore the reviewed commit: ${r.stderr.trim().slice(-300)}`);
+        need(
+          r.code === EXIT.ok,
+          `could not restore the reviewed commit: ${r.stderr.trim().slice(-300)}`,
+        );
       }
       releaseHooks(job);
       job.tip = git(["rev-parse", "HEAD"], job.worktree).stdout.trim();

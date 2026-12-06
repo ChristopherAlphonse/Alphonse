@@ -1,6 +1,6 @@
 // The TypeScript `tick`: every command. `bin/tick` hands these to it when
 // ALPHONSE_IMPL=ts.
-import { Refused } from "../src/lib/errors.ts";
+import { EXIT, Refused } from "../src/lib/errors.ts";
 import { BLOCKED } from "../src/tick/policy.ts";
 import { die, isHarness } from "../src/tick/env.ts";
 import { cmdLoop, cmdRun, cmdStop } from "../src/tick/run.ts";
@@ -58,8 +58,8 @@ try {
 } catch (e) {
   if (e instanceof Refused) {
     console.error(`refused: ${e.message}`);
-    process.exit(2); // tick refuses with 2, also for a pipeline that bin/job would refuse with 1
+    process.exit(EXIT.blocked); // tick refuses with 2, also for a pipeline that bin/job would refuse with 1
   }
   throw e;
 }
-process.exit(0);
+process.exit(EXIT.ok);

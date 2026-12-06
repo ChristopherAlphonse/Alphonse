@@ -76,19 +76,20 @@ function buildEditorElements(config, onSendComment) {
   const sendRow = createElement("div", "edsend");
   sendRow.append(createElement("span", "edhint", "Cmd+Enter sends. Unsaved edits are saved first."), createButton("Send to agent", "go", onSendComment));
   const composer = createElement("div", "edcompose");
-  const toggleComments = () => {
-    root.classList.toggle("edside-off");
+  const closeModal = createButton("×", "iconbtn edclose", () => {
+    root.classList.add("edside-off");
     config.persist();
-  };
-  const edgeTab = createButton("", "edtab", toggleComments);
-  edgeTab.insertAdjacentHTML("afterbegin", CHEVRON_ICON);
-  edgeTab.title = "Collapse or show the comment pane";
-  composer.append(createElement("div", "edh", "Comment on lines"), selectedRangeLabel, selectedQuote, commentInput, sendRow);
+  });
+  closeModal.setAttribute("aria-label", "Close comment");
+  closeModal.title = "Close";
+  const composeHead = createElement("div", "edhrow");
+  composeHead.append(createElement("div", "edh", "Comment on lines"), closeModal);
+  composer.append(composeHead, selectedRangeLabel, selectedQuote, commentInput, sendRow);
   const threadList = createElement("div", "edthreads");
   const sidebar = createElement("aside", "edside");
   sidebar.append(composer, threadList);
   main.append(sidebar);
-  root.append(banner, main, edgeTab);
+  root.append(banner, main);
   return {
     root,
     statusLabel,
@@ -239,6 +240,12 @@ class EditorSession {
       if ((event.metaKey || event.ctrlKey) && event.key === "s") {
         event.preventDefault();
         this.saveFile();
+      }
+      if (event.key === "Escape" && !this.root.classList.contains("edside-off")) {
+        event.preventDefault();
+        this.root.classList.add("edside-off");
+        this.textArea.focus();
+        this.dependencies.persist();
       }
     });
   }

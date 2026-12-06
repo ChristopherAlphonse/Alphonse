@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkCommands } from "../lib/config.ts";
-import { need } from "../lib/errors.ts";
+import { EXIT, need } from "../lib/errors.ts";
 import { enforce, sourceAndTests } from "./logic.ts";
 import { fingerprint, protectedHits } from "./repo.ts";
 import {
@@ -33,7 +33,7 @@ function runCheck(
   if (r.exitedDueToTimeout) {
     return [false, `timed out after ${limit}s`];
   }
-  return [r.exitCode === 0, r.stdout.toString() + r.stderr.toString()];
+  return [r.exitCode === EXIT.ok, r.stdout.toString() + r.stderr.toString()];
 }
 
 /** A diff that changes source must change a test, or build.md must say why not. */

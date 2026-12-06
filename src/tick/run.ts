@@ -14,6 +14,7 @@ import { constants as osConstants } from "node:os";
 import { join } from "node:path";
 import { exitWhenOrphaned, registerOwner } from "../job/owners.ts";
 import { commandOf, killGroup, procStart, spawnDetached, terminate } from "../lib/compat.ts";
+import { EXIT } from "../lib/errors.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { LockBusy, flock } from "../lib/lock.ts";
 import { audit } from "../lib/time.ts";
@@ -161,7 +162,7 @@ export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
     process.exit(await runPass(harness, ctl.signal));
   } catch (e) {
     if (e instanceof Interrupted) {
-      process.exit(130);
+      process.exit(EXIT.interrupted);
     }
     throw e;
   }

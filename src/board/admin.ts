@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { allJobs, audit, now, ROOT, SKILL_DIR, STATE } from "../job/state.ts";
+import { EXIT } from "../lib/errors.ts";
 import { pyDumps } from "../lib/json.ts";
 import { flock } from "../lib/lock.ts";
 import { type Obj, arr, obj, parseObj, strs, txt } from "../lib/value.ts";
@@ -51,7 +52,7 @@ async function exec(
 /** stdout of a git call that must succeed, or null. */
 async function gitText(args: string[], cwd: string, timeoutMs = 10_000): Promise<string | null> {
   const r = await exec(["git", ...args], cwd, timeoutMs);
-  return r && r.code === 0 ? r.out.trim() : null;
+  return r && r.code === EXIT.ok ? r.out.trim() : null;
 }
 
 export async function skillVersion(): Promise<string> {
@@ -85,7 +86,7 @@ export async function syncStatus(boardStale: boolean): Promise<Obj> {
   const r = await runTick("check", 30_000);
   const log = syncLogTail();
   return {
-    policy_current: r?.code === 0,
+    policy_current: r?.code === EXIT.ok,
     board_stale: boardStale,
     version: await skillVersion(),
     last: log.at(-1) ?? null,
@@ -105,7 +106,7 @@ export async function runSync(
   syncing = true;
   try {
     const r = await runTick("setup");
-    const ok = r?.code === 0;
+    const ok = r?.code === EXIT.ok;
     const code = r ? r.code : -1;
     const output = r ? (r.out + r.err).trim() : "setup did not finish";
     const entry: Obj = {
@@ -307,7 +308,7 @@ export async function removeWorktree(path: string): Promise<Obj> {
       60_000,
     );
     entry = r
-      ? { ok: r.code === 0, output: (r.out + r.err).trim() || "removed" }
+      ? { ok: r.code === EXIT.ok, output: (r.out + r.err).trim() || "removed" }
       : { ok: false, output: "git did not finish" };
   }
   Object.assign(entry, { ts: now(), path, branch: row ? row["branch"] : null });

@@ -1304,13 +1304,10 @@ body.dragging #canvas {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr;
-}
-.ed .edmain {
-  grid-template-columns: minmax(0, 1fr) var(--edw);
+  grid-template-columns: minmax(0, 1fr);
 }
 .ed .edmain.split {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--edw);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .ed .edwrap {
   display: flex;
@@ -1421,13 +1418,25 @@ body.dragging #canvas {
   }
 }
 
-/* Comments sidebar in the full-screen editor */
+/* Comment modal in the full-screen editor (opens on text selection) */
 .ed .edside {
+  position: absolute;
+  top: 72px;
+  right: 20px;
+  bottom: 20px;
+  width: min(420px, calc(100vw - 40px));
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-left: 1px solid var(--hair);
-  background: var(--surface);
+  border: 1px solid var(--hair-2);
+  border-radius: var(--r-panel);
+  background: var(--elev);
+  backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow:
+    0 0 0 1px var(--hair-2),
+    0 24px 64px -24px rgba(0, 0, 0, 0.6);
+  z-index: 4;
+  overflow: hidden;
 }
 .ed .edcompose {
   padding: 14px 16px;
@@ -1436,10 +1445,21 @@ body.dragging #canvas {
   flex-direction: column;
   gap: 8px;
 }
+.ed .edhrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .ed .edh {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-3);
+}
+.ed .edclose {
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
 }
 .ed .edref {
   font: 12px var(--mono);

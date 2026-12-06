@@ -249,8 +249,7 @@ function showActDefaults(): void {
 
 function updateEffortBars(): void {
   const effective =
-    selectMenus.effort.value ||
-    (selectMenus.effort.placeholder === ACT_EFFORT ? ACT_EFFORT : "");
+    selectMenus.effort.value || (selectMenus.effort.placeholder === ACT_EFFORT ? ACT_EFFORT : "");
   const barCount = EFFORT_BAR_COUNT[effective] ?? 0;
   for (const [index, bar] of document.querySelectorAll("#effort-icon .b").entries()) {
     bar.classList.toggle("on", index < barCount);

@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { findOwner } from "../job/owners.ts";
+import { EXIT } from "../lib/errors.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, same, strs, uniq, txt } from "../lib/value.ts";
 import {
@@ -141,7 +142,7 @@ function unmergeSharedSettings(side: string): void {
 
 function git(args: string[]): string {
   const r = Bun.spawnSync(["git", ...args], { cwd: ROOT });
-  return r.exitCode === 0 ? r.stdout.toString().trim() : "";
+  return r.exitCode === EXIT.ok ? r.stdout.toString().trim() : "";
 }
 
 const realLoose = (p: string): string => {

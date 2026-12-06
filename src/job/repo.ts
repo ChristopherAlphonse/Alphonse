@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { need } from "../lib/errors.ts";
+import { EXIT, need } from "../lib/errors.ts";
 import { git, gitFiles, gitOut } from "../lib/git.ts";
 import {
   ARCHIVE,
@@ -39,7 +39,7 @@ export function resolveRepo(path: string): string {
     isDir(repo) &&
     (() => {
       const top = git(["rev-parse", "--show-toplevel"], repo);
-      return top.code === 0 && realpathSync(top.stdout.trim()) === realpathSync(repo);
+      return top.code === EXIT.ok && realpathSync(top.stdout.trim()) === realpathSync(repo);
     })();
   need(ok, `--repo ${path} is not the top of a git repo`);
   return realpathSync(repo);
@@ -55,16 +55,16 @@ export function resolveReview(
   }
   const rev = (ref: string): string => {
     const r = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], repo);
-    need(r.code === 0, `unknown ref ${ref}`);
+    need(r.code === EXIT.ok, `unknown ref ${ref}`);
     return r.stdout.trim();
   };
   const head = rev(headRef);
   const base = rev(baseRef);
   const mb = git(["merge-base", base, head], repo);
-  need(mb.code === 0, "the refs share no history");
+  need(mb.code === EXIT.ok, "the refs share no history");
   const mergeBase = mb.stdout.trim();
   need(
-    git(["diff", "--quiet", mergeBase, head], repo).code === 1,
+    git(["diff", "--quiet", mergeBase, head], repo).code === EXIT.fail,
     "nothing to review: the diff is empty",
   );
   return { base_ref: baseRef, head_ref: headRef, base: mergeBase, head };
@@ -102,7 +102,7 @@ function ticketBranch(jid: string, repo: string): string {
   const m = /^[a-z]+-\d+(?=-|$)/.exec(jid);
   const name = `feature/${(m ? m[0] : jid).toUpperCase()}`;
   need(
-    git(["rev-parse", "--verify", "--quiet", `refs/heads/${name}`], repo).code === 0,
+    git(["rev-parse", "--verify", "--quiet", `refs/heads/${name}`], repo).code === EXIT.ok,
     `branch ${name} does not exist. Create it yourself (and keep the main working tree off it); the alphonse never creates a branch`,
   );
   return name;
@@ -118,7 +118,7 @@ export function makeWorktree(job: Job): void {
     ? ["worktree", "add", "--detach", wt, job.review.head]
     : ["worktree", "add", wt, branch ?? ""];
   const r = git(cmd, repoOf(job));
-  need(r.code === 0, `worktree failed: ${r.stderr.trim()}`);
+  need(r.code === EXIT.ok, `worktree failed: ${r.stderr.trim()}`);
   job.worktree = wt;
   job.branch = branch;
   const head = git(["rev-parse", "HEAD"], wt).stdout.trim();
@@ -133,7 +133,7 @@ export function releaseHooks(job: Job): void {
   const hdir = join(STATE, "hooks", job.id);
   if (wt && existsSync(wt)) {
     const r = git(["config", "--worktree", "--get", "core.hooksPath"], wt);
-    if (r.code === 0 && r.stdout.trim() === hdir) {
+    if (r.code === EXIT.ok && r.stdout.trim() === hdir) {
       git(["config", "--worktree", "--unset", "core.hooksPath"], wt);
     }
   }
@@ -152,7 +152,7 @@ export function releaseWorktree(job: Job): void {
       return;
     }
     const r = git(["worktree", "remove", wt], repoOf(job));
-    if (r.code !== 0) {
+    if (r.code !== EXIT.ok) {
       console.error(`kept ${wt}: ${r.stderr.trim().slice(-200)}`);
       return;
     }
@@ -172,7 +172,7 @@ export function fingerprint(cwd: string): string {
       ["read-tree", "HEAD"],
       ["add", "-A"],
     ]) {
-      need(git(args, cwd, env).code === 0, `git ${args[0]} failed`);
+      need(git(args, cwd, env).code === EXIT.ok, `git ${args[0]} failed`);
     }
     return git(["write-tree"], cwd, env).stdout.trim();
   } finally {
@@ -203,17 +203,19 @@ export function branchLanded(job: Job): boolean {
   if (!main || !tip || !ref(`${tip}^{commit}`)) {
     return false;
   }
-  if (git(["merge-base", "--is-ancestor", tip, main], repo).code === 0) {
+  if (git(["merge-base", "--is-ancestor", tip, main], repo).code === EXIT.ok) {
     return true;
   }
   const base = git(["merge-base", tip, main], repo).stdout.trim();
   const files = base ? git(["diff", "--name-only", "--no-renames", "-z", base, tip], repo) : null;
-  if (!files || files.code !== 0) {
+  if (!files || files.code !== EXIT.ok) {
     return false;
   }
   const names = files.stdout.split("\0").filter(Boolean);
   const env = { ...process.env, GIT_LITERAL_PATHSPECS: "1" };
-  return git(["diff", "--quiet", "--no-ext-diff", main, tip, "--", ...names], repo, env).code === 0;
+  return (
+    git(["diff", "--quiet", "--no-ext-diff", main, tip, "--", ...names], repo, env).code === EXIT.ok
+  );
 }
 
 /** Delete a finished job's branch, but only if its work is in main and no live job still uses it. */
@@ -222,7 +224,7 @@ export function dropMergedBranch(job: Job): void {
   const repo = repoOf(job);
   if (
     !branch ||
-    git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], repo).code !== 0
+    git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], repo).code !== EXIT.ok
   ) {
     return;
   }
@@ -235,9 +237,9 @@ export function dropMergedBranch(job: Job): void {
     return;
   }
   let what: string;
-  if (git(["branch", "-d", branch], repo).code === 0) {
+  if (git(["branch", "-d", branch], repo).code === EXIT.ok) {
     what = "merged";
-  } else if (branchLanded(job) && git(["branch", "-D", branch], repo).code === 0) {
+  } else if (branchLanded(job) && git(["branch", "-D", branch], repo).code === EXIT.ok) {
     what = "landed";
   } else {
     console.error(`kept branch ${branch}: not merged yet`);

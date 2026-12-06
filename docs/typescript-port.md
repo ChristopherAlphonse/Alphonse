@@ -122,6 +122,8 @@ Split by concern, in this order, one PR each:
 3. Installers: `merge_claude_settings`, `unmerge_shared_settings`, `install_claude_settings`, stage file generation, `cmd_setup`, `cmd_install`, `cmd_print`, `cmd_alias`.
 4. The loop: `run_pass`, `loop_step`, `cmd_loop`, `cmd_run`, `cmd_stop`, timeouts and process-group stop.
 
+**Order problem found when starting Phase 4:** steps 3 and 4 cannot be ported before part of Phase 6a. `tick` loads `bin/job` as a Python module (`job_module()`) and reads `read_state`, `BASE_ORDER`, `NODES`, `load_catalog` and `PIPELINE_FILE` to build the stage agent files and the `stamp()` hash. The stamp is a sha256 over Python's `json.dumps(..., sort_keys=True)`, so the TypeScript copy must reproduce that text exactly. Steps 1 and 2 (policy builders, gap checks without stage files) stand alone. Port the pipeline and node reading from 6a first, then steps 3 and 4.
+
 **Exit:** all of `test_tick.py` (1,250 lines) runs under both values, with the in-process parts ported to `bun test`. `probe_harness.py` still passes.
 
 ### Phase 5: `board` and the dashboard

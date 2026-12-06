@@ -76,7 +76,7 @@ function readWatch(): Obj {
 
 /** Start a board that outlives this process. Returns [pid, port, url], or null when it did not come up in time. */
 export async function startBoard(): Promise<[number, number, string] | null> {
-  const child = spawn("bun", [OWN[0] ?? "", "watch", "auto"], {
+  const child = spawn(process.execPath, [OWN[0] ?? "", "watch", "auto"], {
     cwd: ROOT,
     env: { ...process.env, ALPHONSE_ROOT: ROOT },
     detached: true,

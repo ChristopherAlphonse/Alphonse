@@ -78,6 +78,8 @@ interface StoredLayout {
   openTabs: string[];
   active: string;
   sideCollapsed: boolean;
+  // absent in layouts saved by an older page
+  edside?: boolean;
 }
 
 function saveLayout(): void {
@@ -86,6 +88,7 @@ function saveLayout(): void {
     openTabs: openBoardIds,
     active: activeBoardId ?? "",
     sideCollapsed: sidebarCollapsed,
+    edside: document.body.classList.contains("edside"),
   };
   try {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
@@ -184,6 +187,7 @@ function restoreLayout(): StoredLayout | null {
       openTabs: raw["openTabs"],
       active: raw["active"],
       sideCollapsed: raw["sideCollapsed"],
+      edside: typeof raw["edside"] === "boolean" ? raw["edside"] : undefined,
     };
   } catch {
     return null;
@@ -1153,6 +1157,7 @@ function setEdside(collapsed: boolean): void {
   handle.setAttribute("aria-expanded", String(!collapsed));
   handle.title = collapsed ? "Show panel" : "Collapse panel";
   requireElement("panel").inert = collapsed;
+  saveLayout();
 }
 
 requireElement("edside-toggle").onclick = () => {
@@ -1237,7 +1242,9 @@ async function start(): Promise<void> {
       ? savedLayout.active
       : (openBoardIds[0] ?? null);
   document.body.classList.add("with-panel");
-  setSidebarCollapsed(savedLayout?.sideCollapsed ?? false);
+  // first visit: both side panels start closed
+  setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
+  setEdside(savedLayout?.edside ?? true);
   showMode();
   void restoreChat();
   try {

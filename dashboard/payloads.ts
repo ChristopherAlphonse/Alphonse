@@ -340,9 +340,11 @@ export function parseAskResponse(value: unknown): {
   session?: string | undefined;
   error?: string | undefined;
   actUntil?: string | undefined;
+  model?: string | undefined;
 } {
   const raw = expectRecord(value, "ask response");
   return {
+    model: optionalString(raw["model"], "ask response.model"),
     actUntil: optionalString(raw["act_until"], "ask response.act_until"),
     answer: optionalString(raw["answer"], "ask response.answer"),
     session: optionalString(raw["session"], "ask response.session"),

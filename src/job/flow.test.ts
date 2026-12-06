@@ -42,7 +42,7 @@ const setChecks = (checks: string) =>
     join(root, ".planning", "alphonse", "config.json"),
     JSON.stringify({ harness: "claude", checks }),
   );
-type Reply = { answer?: string; session?: string; error?: string };
+type Reply = { answer?: string; session?: string; error?: string; model?: string };
 const json = async (r: Response): Promise<Reply> => {
   const v: unknown = await r.json();
   return v as Reply; // eslint-disable-line typescript/no-unsafe-type-assertion -- test helper
@@ -62,7 +62,9 @@ const fakeClaude = (script: string) => {
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "alphonse-flow-"));
   fakeBin = mkdtempSync(join(tmpdir(), "alphonse-fakebin-"));
-  fakeClaude(`echo '{"result":"hello from claude","session_id":"s1"}'`);
+  fakeClaude(
+    `echo '{"result":"hello from claude","session_id":"s1","modelUsage":{"claude-test-1":{}}}'`,
+  );
   git(root, "init", "-q", "-b", "main");
   git(root, "config", "user.email", "t@e.invalid");
   git(root, "config", "user.name", "T");
@@ -139,6 +141,7 @@ test("a chat turn goes through the agent CLI and the answer is logged", async ()
   });
   const out = await json(res);
   expect(out.answer).toBe("hello from claude");
+  expect(out.model).toBe("claude-test-1"); // which model answered, so the board can say what Default is
   expect(out.session).toBe("s1");
   const chat = await (
     await fetch(`http://${host}/api/chat`, { headers: { cookie, "x-alphonse": "1" } })

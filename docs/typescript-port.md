@@ -107,10 +107,11 @@ Port what every later phase needs, with `bun test` unit tests for each:
 
 ### Phase 3: Small commands
 
-- [ ] `bin/status` (84 lines).
-- [ ] `bin/alphonse-stop` (29 lines), including the symlink setup in `tick setup`.
+- [x] `bin/status` is now `bin/status.ts`, self-contained like the guard. `tick install` copies it to `.claude/hooks/alphonse-status.ts`, runs it with `bun`, and deletes an older install's `alphonse-status.py`. The Python `bin/status` is gone: nothing needs it for a differential test.
+- [x] `bin/alphonse-stop` is a Bun launcher over `src/alphonse-stop.ts`. The symlink setup in `tick alias` is unchanged. It still stops the Python `board` and `tick` by name, so the `pkill` patterns stay until Phases 4 and 5.
+- [ ] Windows: `alphonse-stop` exits with "not ported yet". It needs `src/lib/compat` (Phase 2) or the decision to drop Windows.
 
-**Exit:** `test_cleanup.py` and the alias tests in `test_tick.py` pass under both values.
+**Exit:** the status tests in `test_tick.py` and the alias tests in `test_autowatch.py` and `test_tick.py` pass on the TypeScript commands. There is no `ALPHONSE_IMPL` switch for these two: like the guard, the Python copies were removed.
 
 ### Phase 4: `tick`
 
@@ -176,7 +177,7 @@ The largest file, so it goes last and in four steps. Each step is its own PR wit
 | 0. Foundations           | Done: guard proof of concept, strict tsconfig base, `bun test`, type-aware lint, layout and launcher decisions, Bun in CI |
 | 1. Guard cutover         | Done: `tick install` writes the Bun guard, fail-closed wrapper, differential test                                         |
 | 2. Shared core           | Done: `src/lib/*` with 29 `bun test` tests, flock interop with Python checked by hand                                     |
-| 3. Small commands        | Not started                                                                                                               |
+| 3. Small commands        | Done on macOS and Linux: `status.ts` and the `alphonse-stop` launcher. Windows `alphonse-stop` waits on Phase 2           |
 | 4. `tick`                | Not started                                                                                                               |
 | 5. `board` and dashboard | Not started                                                                                                               |
 | 6. `job` (6a to 6d)      | Not started                                                                                                               |

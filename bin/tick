@@ -366,14 +366,14 @@ def policy_files(harness):
     if harness == "claude":
         perms = {kind: claude_rules(kind) for kind in ("deny", "ask", "allow")}
         files, hooks = guard_files("claude")
-        status_rel = f".claude/hooks/{SKILL}-status.py"
-        status = {"type": "command", "command": f"{PYTHON} {shlex.quote(str(ROOT / status_rel))} --claude"}
+        status_rel = f".claude/hooks/{SKILL}-status.ts"
+        status = {"type": "command", "command": f"bun {shlex.quote(str(ROOT / status_rel))} --claude"}
         # Hooks skip the guard, so a guard older than the skill cannot block its own refresh.
         setup = {"type": "command",
                  "command": f"{SETUP_HOOK_MARK}{shlex.quote(str(Path(__file__).resolve()))} setup claude > /dev/null"}
         hooks = {**hooks, "SessionStart": [{"hooks": [setup]}]}
         settings = {"permissions": perms, "hooks": hooks, "statusLine": status}
-        files[status_rel] = (Path(__file__).resolve().parent / "status").read_text()
+        files[status_rel] = (Path(__file__).resolve().parent / "status.ts").read_text()
         return {CLAUDE_SETTINGS: json.dumps(settings, indent=2) + "\n", **files, **claude_stage_files()}
     if harness == "opencode":
         cfg = {"permissions": opencode_rules(), "agent": opencode_stage_agents()}
@@ -615,7 +615,7 @@ def log(harness, detail):
 
 
 def is_alphonse_command(text):
-    return isinstance(text, str) and any(m in text for m in (f"{SKILL}-guard.py", f"{SKILL}-guard.ts", f"{SKILL}-status.py", SETUP_HOOK_MARK))
+    return isinstance(text, str) and any(m in text for m in (f"{SKILL}-guard.py", f"{SKILL}-guard.ts", f"{SKILL}-status.py", f"{SKILL}-status.ts", SETUP_HOOK_MARK))
 
 
 def merge_claude_settings(existing, ours, managed):
@@ -832,10 +832,11 @@ def cmd_install(harness):
         install_claude_settings(json.loads(settings))
         exclude_from_git([CLAUDE_SETTINGS, f"{CLAUDE_SETTINGS}.alphonse-backup", f".claude/hooks/{SKILL}-managed.json"])
     exclude_from_git([*files, *(f"{rel}.alphonse-backup" for rel in clashes), ".planning/", ".worktrees/"])
-    old_guard = ROOT / GUARD_DIR[harness] / f"{SKILL}-guard.py"  # the Python guard an older install wrote
-    if any(m in (current(old_guard.relative_to(ROOT).as_posix()) or "") for m in LEGACY_MARKS):
-        old_guard.unlink()
-        print(f"removed {old_guard.relative_to(ROOT).as_posix()}")
+    for old in (ROOT / GUARD_DIR[harness] / f"{SKILL}-guard.py", ROOT / ".claude" / "hooks" / f"{SKILL}-status.py"):
+        # the Python guard and status line an older install wrote
+        if any(m in (current(old.relative_to(ROOT).as_posix()) or "") for m in LEGACY_MARKS):
+            old.unlink()
+            print(f"removed {old.relative_to(ROOT).as_posix()}")
     for rel in stamped_orphans(harness, files):
         (ROOT / rel).unlink()
         print(f"removed {rel}")

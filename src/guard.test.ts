@@ -21,6 +21,7 @@ function writeRules(value: unknown): string {
 }
 
 const rulesPath = writeRules(rules);
+const rulesAllowing = (p: string) => writeRules({ ...rules, ask: [], allow: [...rules.allow, p] });
 
 function run(event: unknown, rulesFile = rulesPath) {
   const input = typeof event === "string" ? event : JSON.stringify(event);
@@ -64,7 +65,7 @@ test("operators inside quotes do not split", () => {
 });
 
 test("force pushes and remote deletes block, plain pushes pass", () => {
-  expect(bash("git push origin main")).toBe(0);
+  expect(bash("git push origin feature")).toBe(0);
   expect(bash("git push -f origin main")).toBe(2);
   expect(bash("git push -uf origin main")).toBe(2);
   expect(bash("git push origin +main")).toBe(2);
@@ -154,4 +155,27 @@ test("a tool it does not know passes through", () => {
   expect(
     run({ tool_name: "Read", tool_input: { file_path: "/etc/passwd" }, cwd: dir }).exitCode,
   ).toBe(0);
+});
+
+test("commits and pushes to main or master block, with a message that says what to do", () => {
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), "guard-repo-")));
+  const sh = (c: string) => Bun.spawnSync(["sh", "-c", c], { cwd: repo });
+  sh("git init -q -b master && git config user.email a@b && git config user.name a && git commit -q --allow-empty -m x");
+  const open = rulesAllowing("git commit*");
+  const at = (command: string) =>
+    Bun.spawnSync(["bun", guard, open], {
+      cwd: repo,
+      stdin: new TextEncoder().encode(JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: repo })),
+    });
+  const onMaster = at("git commit -m x");
+  expect(onMaster.exitCode).toBe(2);
+  expect(onMaster.stderr.toString()).toContain("feature branch");
+  expect(at("git push origin main").exitCode).toBe(2);
+  expect(at("git push origin HEAD:master").exitCode).toBe(2);
+  expect(at("git push").exitCode).toBe(2);
+  expect(at("git push origin feature").exitCode).toBe(0);
+  sh("git checkout -q -b feature");
+  expect(at("git commit -m x").exitCode).toBe(0);
+  expect(at("git push").exitCode).toBe(0);
+  expect(at("git push origin main").exitCode).toBe(2);
 });

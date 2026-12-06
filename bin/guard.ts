@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // Proof-of-concept Bun port of bin/guard. Same contract: `guard RULES.json` reads {tool_name, tool_input, cwd} on
 // stdin, exits 2 to block, and fails closed (anything it cannot read, parse, or match is blocked).
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -250,11 +251,50 @@ function checkWrites(rules: Rules, cwd: string, args: Args) {
   }
 }
 
+const gitOut = (cwd: string, ...args: string[]) => {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : "";
+};
+
+function trunks(cwd: string): string[] {
+  const head = gitOut(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
+  return ["main", "master", head].filter(Boolean);
+}
+
+const TRUNK_HELP =
+  "Work on a feature branch in your own worktree, commit there, push that branch and open a PR or MR. If you cannot get onto a branch, stop and tell the user. Do not retry here, rename around it, or look for a bypass.";
+
+function checkTrunk(segment: string, w: string[], at: number, verb: string, cwd: string) {
+  const trunk = trunks(cwd);
+  const here = gitOut(cwd, "rev-parse", "--abbrev-ref", "HEAD");
+  if (verb === "commit") {
+    if (trunk.includes(here)) {
+      block(`\`${segment}\` commits to ${here}, the default branch. ${TRUNK_HELP}`);
+    }
+    return;
+  }
+  const args = w.slice(at + 1);
+  const refs = args.filter((a) => !a.startsWith("-")).slice(1);
+  const dest = refs.map((r) => (r.includes(":") ? r.split(":").pop() ?? "" : r).replace(/^\+|^refs\/heads\//g, ""));
+  const toTrunk =
+    dest.some((d) => trunk.includes(d) || (d === "HEAD" && trunk.includes(here))) ||
+    (!refs.length && trunk.includes(here)) ||
+    args.includes("--all");
+  if (toTrunk) {
+    block(`\`${segment}\` pushes to the default branch. ${TRUNK_HELP}`);
+  }
+}
+
 /** Read `git push` as git does: `-uf` and `+ref` force, `:ref` and `--prune` delete. A glob cannot see `-uf`. */
-function checkPush(segment: string) {
+function checkPush(segment: string, cwd: string) {
   const w = words(segment);
-  const at = w.indexOf("push");
+  const at = w.findIndex((x) => x === "push" || x === "commit");
   if (at < 0 || !w.slice(0, at).includes("git")) {
+    return;
+  }
+  const verb = w[at] ?? "";
+  checkTrunk(segment, w, at, verb, cwd);
+  if (verb === "commit") {
     return;
   }
   for (const a of w.slice(at + 1)) {
@@ -360,7 +400,7 @@ function checkShell(rules: Rules, cwd: string, command: string) {
     }
   }
   for (const s of segments) {
-    checkPush(s);
+    checkPush(s, cwd);
     checkFlags(s);
     if (!anyMatch(rules.allow, s, shellGlob)) {
       block(`\`${s}\` is not on the allow list`);

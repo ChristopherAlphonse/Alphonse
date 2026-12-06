@@ -479,15 +479,15 @@ export function cmdCommit(jid: string): void {
     const checks = kv(join(d, `round-${job.round}`, CHECKS_FILE));
     need(checks["GATE"] === "PASS", "no passing gate in this round");
     need(
-      checks["TREE"] === fingerprint(cwd as string),
+      checks["TREE"] === fingerprint(cwd),
       "working tree changed since the gate passed, rerun the gate",
     );
-    const hits = protectedHits(cwd as string, baseOf(job));
+    const hits = protectedHits(cwd, baseOf(job));
     need(!hits.length, `protected paths touched: ${hits.join(", ")}`);
-    need(git(["add", "-A"], cwd as string).code === 0, "git add failed");
-    const r = git(["commit", "-F", msg], cwd as string);
+    need(git(["add", "-A"], cwd).code === 0, "git add failed");
+    const r = git(["commit", "-F", msg], cwd);
     need(r.code === 0, `git commit refused: ${(r.stdout + r.stderr).trim().slice(-600)}`);
-    job.commit = job.tip = git(["rev-parse", "HEAD"], cwd as string).stdout.trim();
+    job.commit = job.tip = git(["rev-parse", "HEAD"], cwd).stdout.trim();
     saveJob(job);
     audit("commit", jid, job.commit);
     console.log(job.commit);
@@ -539,10 +539,10 @@ export function cmdClose(jid: string): void {
     const wt = job.worktree;
     need(wt && exists(wt), "no worktree to close");
     need(
-      !git(["status", "--porcelain"], wt as string).stdout.trim(),
+      !git(["status", "--porcelain"], wt).stdout.trim(),
       "uncommitted files in the worktree: commit or discard them first",
     );
-    const head = git(["rev-parse", "HEAD"], wt as string).stdout.trim();
+    const head = git(["rev-parse", "HEAD"], wt).stdout.trim();
     need(head !== baseOf(job), "nothing is committed on the job branch yet");
     job.commit = job.tip = job.commit || head;
     job.stage = "ready";

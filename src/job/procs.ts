@@ -8,7 +8,6 @@ import { cmdPrune } from "./commands.ts";
 import { auditedState } from "./logic.ts";
 import { exeName } from "./owners.ts";
 import { STATE, TERMINAL, audit, auditLines, config, now } from "./state.ts";
-import { locked } from "../lib/lock.ts";
 
 const AGENT_CLIS = new Set(["claude", "opencode", "opencode-pty", "kiro", "kiro-cli"]);
 const runDir = join(STATE, "run");
@@ -162,7 +161,7 @@ export function cmdCleanup(): void {
     }
     if (alive(pgid, start as number | string | null)) {
       killGroupHard(pgid);
-      locked(STATE, () => audit("cleanup", "", `stopped orphan agent group ${pgid}`));
+      audit("cleanup", "", `stopped orphan agent group ${pgid}`);
       console.log(`stopped orphan agent group ${pgid}`);
     }
     rmSync(rec, { force: true });

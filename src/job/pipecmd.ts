@@ -278,7 +278,7 @@ function apply(): void {
     prop?.["base"] === stateKey(nowState),
     "the pipeline changed since this was proposed: discard it and propose again",
   );
-  const comp = compileState(pending as State);
+  const comp = compileState(pending);
   const parked = new Set(["gate", "ready", "rejected", "needs-human"]);
   const stuck = allJobs()
     .filter((j) => {
@@ -298,14 +298,8 @@ function apply(): void {
   );
   writePrivateText(pipelineFile(ROOT), `${pyDumps(pending, { indent: 2, sortKeys: true })}\n`);
   rmSync(PROPOSAL_FILE, { force: true });
-  audit(
-    "pipeline-apply",
-    "",
-    stageOps(nowState, pending as State)
-      .join("; ")
-      .slice(0, 300),
-  );
-  console.log(orderText(pending as State));
+  audit("pipeline-apply", "", stageOps(nowState, pending).join("; ").slice(0, 300));
+  console.log(orderText(pending));
 }
 
 export function cmdPipeline(...args: string[]): void {

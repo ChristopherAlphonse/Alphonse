@@ -83,5 +83,13 @@ case "${1:-}" in
   stop)   cmd_stop ;;
   status) cmd_status ;;
   run)    shift; cmd_run "${1:-$INTERVAL_DEFAULT}" ;;
-  *)      echo "usage: $(basename "$0") {start [seconds]|stop|status|run [seconds]}" >&2; exit 2 ;;
+  *)      echo "usage: $(basename "$0") {start [seconds]|stop|status|run [seconds]}" >&2;
+          echo "       start launches run in the background" >&2;
+          echo "       stop signals run to exit" >&2;
+          echo "       status shows whether run is running and the last 10 log lines" >&2;
+          echo "       run is the loop that commits and pushes every N seconds" >&2;
+          echo "       default interval is $INTERVAL_DEFAULT seconds" >&2;
+          echo "" >&2;
+          echo "EXAMPLE: scripts/autocommit start 35" >&2; exit 1 ;;
+
 esac

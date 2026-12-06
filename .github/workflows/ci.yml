@@ -37,6 +37,7 @@ jobs:
           cache-dependency-path: alphonse/package-lock.json
       - run: pip install ruff
       - run: npm ci --ignore-scripts
+      - run: node node_modules/bun/install.js && npx --no-install bun --version
       - name: Stub the sibling skills the tests look up
         run: bash scripts/ci/stub-skills.sh
       - run: npm run check

@@ -121,7 +121,9 @@ async function runAgent(
       child.stderr?.on("data", (d: Buffer) => (err += d.toString()));
       if (stdin !== null) {
         // An agent that exits before reading its prompt closes the pipe; without a handler that EPIPE kills the board.
-        child.stdin?.on("error", (e) => console.log(`${engine} closed its stdin early: ${e.message}`));
+        child.stdin?.on("error", (e) =>
+          console.log(`${engine} closed its stdin early: ${e.message}`),
+        );
         child.stdin?.end(stdin);
       }
       const code = await new Promise<number>((resolve, reject) => {

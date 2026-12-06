@@ -6,6 +6,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -15,7 +16,7 @@ import { LockBusy, flock } from "../lib/lock.ts";
 import { pyDumps } from "../lib/json.ts";
 import { ROOT, STATE, SKILL_DIR, audit, config, now } from "../job/state.ts";
 import { askSystem } from "../job/board.ts";
-import { type Obj, isObj, obj } from "../lib/value.ts";
+import { type Obj, isObj, obj, txt } from "../lib/value.ts";
 
 export const ENGINES: Record<string, string> = {
   claude: "claude",
@@ -207,11 +208,11 @@ function kiroResult(stdout: string): [string, string, string] {
     if (isObj(event) && event["type"] === "runFinished") {
       const data = obj(event["data"]);
       const ok = data["status"] === "success";
-      const text = String(data["finalText"] ?? "");
+      const text = txt(data["finalText"]);
       return [
-        String(data["sessionId"] ?? ""),
+        txt(data["sessionId"]),
         ok ? text : "",
-        ok ? "" : String(data["finalText"] || data["status"] || "kiro failed"),
+        ok ? "" : txt(data["finalText"] || data["status"]) || "kiro failed",
       ];
     }
   }
@@ -322,11 +323,11 @@ export async function ask(
     }
     const o = obj(out);
     if (o["is_error"]) {
-      return { error: String(o["result"] ?? "claude reported an error").slice(0, 500) };
+      return { error: (txt(o["result"]) || "claude reported an error").slice(0, 500) };
     }
-    const sid = String(o["session_id"] ?? "");
+    const sid = txt(o["session_id"]);
     countTurn(session, sid, turns);
-    return { answer: note(String(o["result"] ?? "")), session: sid };
+    return { answer: note(txt(o["result"])), session: sid };
   }
   if (engine === "kiro") {
     const [sid, answer, error] = kiroResult(r.out);

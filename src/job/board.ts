@@ -47,6 +47,7 @@ export function askSystem(jid: string, board = "build", act = false): string {
   const review = board === "review";
   const rules = standingRules();
   return (
+    // eslint-disable-next-line prefer-template
     `You are the alphonse ${review ? "review " : ""}board's assistant, working in ${ROOT}. Job state is under .planning/alphonse/jobs/. ` +
     `The user is looking at ${review ? "review" : "job"} ${jid || "(none)"}. ` +
     (review

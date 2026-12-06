@@ -12,7 +12,7 @@ import {
 import { basename, join, resolve, sep } from "node:path";
 import { Refused } from "../lib/errors.ts";
 import { pyDumps, writePrivate } from "../lib/json.ts";
-import { type Obj, isObj } from "../lib/value.ts";
+import { type Obj, isObj, parseObj, txt } from "../lib/value.ts";
 import { ACTIONS } from "../job/board.ts";
 import { actUntil, editAllowed } from "../job/commands.ts";
 import { BASE_ORDER, pipeline } from "../job/pipeline.ts";
@@ -180,7 +180,8 @@ function chatTail(): Obj[] {
       .slice(-CHAT_SHOWN)
       .flatMap((l) => {
         try {
-          return [JSON.parse(l) as Obj];
+          const o = parseObj(l);
+          return o ? [o] : [];
         } catch {
           return [];
         }
@@ -216,8 +217,8 @@ function applyForAct(): string {
     .join("\n")}`;
 }
 
-const jsonRes = (code: number, body: unknown, extra: Record<string, string> = {}): Response =>
-  send(code, typeof body === "string" ? body : pyDumps(body as Obj), "application/json", extra);
+const jsonRes = (code: number, body: Obj | string, extra: Record<string, string> = {}): Response =>
+  send(code, typeof body === "string" ? body : pyDumps(body), "application/json", extra);
 
 function send(
   code: number,
@@ -408,8 +409,8 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
           order: comp[board]?.order ?? [],
           custom: Object.fromEntries(
             custom.map((c) => [
-              String(c["id"]),
-              { label: c["label"], blurb: c["brief"] || c["label"] },
+              txt(c["id"]),
+              { label: c["label"] ?? null, blurb: c["brief"] || c["label"] || null },
             ]),
           ),
           proposal: proposalSummary(),
@@ -476,7 +477,7 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
       act = act || Boolean(actUntil()); // the user may have asked for Act mode in this very turn
       out["act_until"] = actUntil();
       if (act && !out["error"]) {
-        out["answer"] = `${String(out["answer"] ?? "")}\n\n${applyForAct()}`.trim();
+        out["answer"] = `${txt(out["answer"])}\n\n${applyForAct()}`.trim();
       }
       chatAppend({
         ts: new Date().toISOString().slice(0, 19),

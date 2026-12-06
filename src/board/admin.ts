@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { allJobs, audit, now, ROOT, SKILL_DIR, STATE } from "../job/state.ts";
 import { pyDumps } from "../lib/json.ts";
 import { flock } from "../lib/lock.ts";
-import { type Obj } from "../lib/value.ts";
+import { type Obj, arr, obj, parseObj, strs, txt } from "../lib/value.ts";
 
 const SYNC_LOG = "sync.log";
 const WORKTREE_LOG = "worktrees.log";
@@ -69,7 +69,8 @@ function syncLogTail(n = 10): Obj[] {
     const lines = readFileSync(join(STATE, SYNC_LOG), "utf8").split("\n").filter(Boolean).slice(-n);
     return lines.flatMap((l) => {
       try {
-        return [JSON.parse(l) as Obj];
+        const o = parseObj(l);
+        return o ? [o] : [];
       } catch {
         return [];
       }
@@ -116,7 +117,7 @@ export async function runSync(
     };
     mkdirSync(STATE, { recursive: true });
     appendFileSync(join(STATE, SYNC_LOG), `${pyDumps(entry)}\n`);
-    audit("sync", "", `${ok ? "ok" : "failed"} exit ${code} at ${String(entry["version"])}`);
+    audit("sync", "", `${ok ? "ok" : "failed"} exit ${code} at ${txt(entry["version"])}`);
     if (ok && boardStale()) {
       const boardState = join(ROOT, ".planning", "alphonse-board");
       mkdirSync(boardState, { recursive: true });
@@ -134,7 +135,7 @@ export async function runSync(
         setTimeout(retire, 3000);
       } else {
         entry["ok"] = false;
-        entry["output"] = `${String(entry["output"])}\nthe new board did not start`;
+        entry["output"] = `${txt(entry["output"])}\nthe new board did not start`;
       }
     }
     return entry;
@@ -206,7 +207,7 @@ async function inspect(
   const row: Obj & { flags: string[] } = {
     ...entry,
     main: rp === mainPath,
-    job: (jobs.get(rp) ?? null) as Obj | null,
+    job: jobs.get(rp) ?? null,
     dirty: 0,
     ahead: 0,
     behind: 0,
@@ -280,7 +281,7 @@ export async function worktreeReport(): Promise<Obj> {
   const report: Obj = {
     base,
     worktrees: rows,
-    attention: rows.filter((r) => (r["flags"] as string[]).length && !r["main"]).length,
+    attention: rows.filter((r) => strs(r["flags"]).length && !r["main"]).length,
   };
   worktreeCache = { at: Date.now(), report };
   return report;
@@ -289,8 +290,8 @@ export async function worktreeReport(): Promise<Obj> {
 /** The Remove button. The server decides again, from a fresh look, whether this worktree may go. Nothing is forced and the branch stays. */
 export async function removeWorktree(path: string): Promise<Obj> {
   worktreeCache = null;
-  const rows = (await worktreeReport())["worktrees"] as Obj[];
-  const row = rows.find((r) => real(String(r["path"])) === real(path)) ?? null;
+  const rows = arr((await worktreeReport())["worktrees"]).map(obj);
+  const row = rows.find((r) => real(txt(r["path"])) === real(path)) ?? null;
   let entry: Obj;
   if (!row || !row["removable"]) {
     entry = {
@@ -299,9 +300,9 @@ export async function removeWorktree(path: string): Promise<Obj> {
         "refused: that worktree is not one the board may remove (unknown, main, owned by a job, changed, not merged, or locked)",
     };
   } else {
-    const missing = (row["flags"] as string[]).includes("missing");
+    const missing = strs(row["flags"]).includes("missing");
     const r = await exec(
-      ["git", ...(missing ? ["worktree", "prune"] : ["worktree", "remove", String(row["path"])])],
+      ["git", ...(missing ? ["worktree", "prune"] : ["worktree", "remove", txt(row["path"])])],
       ROOT,
       60_000,
     );

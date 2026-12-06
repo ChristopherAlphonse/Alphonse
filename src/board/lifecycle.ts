@@ -24,7 +24,7 @@ import {
   STATE as JOB_STATE,
   audit,
 } from "../job/state.ts";
-import { type Obj, isObj } from "../lib/value.ts";
+import { type Obj, isObj, txt } from "../lib/value.ts";
 import { chatKey } from "./engines.ts";
 import { handler, lastRequest, rebuildDashboard, secrets, token } from "./server.ts";
 
@@ -85,7 +85,7 @@ export async function startBoard(): Promise<[number, number, string] | null> {
   const line = await new Promise<string>((done) => {
     let buf = "";
     const timer = setTimeout(() => done(""), 10_000);
-    child.stdout?.on("data", (d: Buffer) => {
+    child.stdout.on("data", (d: Buffer) => {
       buf += d.toString();
       if (buf.includes("\n")) {
         clearTimeout(timer);
@@ -98,7 +98,7 @@ export async function startBoard(): Promise<[number, number, string] | null> {
     });
   });
   const m = /^watch: (127\.0\.0\.1:(\d+)\/\?c=\S+)/.exec(line);
-  child.stdout?.destroy();
+  child.stdout.destroy();
   if (!m || !child.pid) {
     child.kill();
     return null;
@@ -121,12 +121,12 @@ export async function cmdEnsure(): Promise<void> {
     const pid = Number(info["pid"]);
     if (info["url"] && pidAlive(pid) && (await listening(Number(info["port"] ?? 0)))) {
       if (JSON.stringify(info["fingerprint"] ?? fingerprint()) === JSON.stringify(fingerprint())) {
-        console.log(String(info["url"]));
+        console.log(txt(info["url"]));
         return;
       }
       await cmdStop(true);
       console.error(
-        `board replaced: its code changed since it started. The old link (${String(info["url"])}) no longer works.`,
+        `board replaced: its code changed since it started. The old link (${txt(info["url"])}) no longer works.`,
       );
     }
     const started = await startBoard();
@@ -169,7 +169,7 @@ function shutDown(): void {
     )) {
       try {
         const info: unknown = JSON.parse(readFileSync(join(run, f), "utf8"));
-        if (isObj(info) && alive(Number(info["pgid"]), info["start"] as number | string | null)) {
+        if (isObj(info) && alive(Number(info["pgid"]), Number(info["start"]))) {
           killGroup(Number(info["pgid"]));
         }
       } catch {

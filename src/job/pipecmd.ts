@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { need } from "../lib/errors.ts";
 import { pyDumps } from "../lib/json.ts";
-import { type Obj, arr, isObj, obj, same } from "../lib/value.ts";
+import { type Obj, arr, isObj, same } from "../lib/value.ts";
 import { locked } from "../lib/lock.ts";
 import { workflowOf } from "./logic.ts";
 import {

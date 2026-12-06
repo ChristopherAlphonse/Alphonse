@@ -30,6 +30,7 @@ import {
 } from "./state.ts";
 
 export { git, gitFiles, gitOut };
+export { detectStack as detectStackFiles } from "./state.ts";
 
 /** Validate --repo: it must be the top of a git repo. */
 export function resolveRepo(path: string): string {

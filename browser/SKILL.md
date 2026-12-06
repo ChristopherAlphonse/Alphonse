@@ -11,7 +11,7 @@ Path: `browse` (CLI) → local bridge (starts itself) → extension in the user'
 
 ## One-time setup (the user)
 
-In Chrome, open the extensions page, turn on Developer mode, Load unpacked `alphonse/browser/extension`. After the extension's code changes, press its reload button once.
+Skill links for Claude Code, Kiro and OpenCode are created by `browser/scripts/install`, which the root `scripts/link-agents` runs every session and git pull. Chrome does not let a script load an extension, so the one manual step is: `browse launch` opens the extensions page in your Chrome and copies the folder path; turn on Developer mode, Load unpacked, paste it. After the extension's code changes, press its reload button once.
 
 ## Loop
 

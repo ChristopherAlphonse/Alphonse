@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
+import { resolve } from "node:path";
 
 const STATE = process.env.BROWSE_STATE ?? `${homedir()}/.cache/browse`;
 const EVENTS = `${STATE}/events.jsonl`;
@@ -319,7 +320,16 @@ const commands: Record<string, () => Promise<unknown>> = {
       }
       await Bun.sleep(250);
     }
-    return "bridge up, but the extension is NOT connected. Open your own Chrome, go to the extensions page, turn on Developer mode, Load unpacked the alphonse/browser/extension folder, then click its toolbar icon on a tab to grant that tab.";
+    // One-time setup that Chrome will not let a script do: open the extensions page in the user's own Chrome and hand over the folder path.
+    const folder = resolve(import.meta.dir, "../extension");
+    if (process.platform === "darwin") {
+      spawn("open", ["-a", "Google Chrome", `${"chrome:"}//extensions`], {
+        stdio: "ignore",
+      }).unref();
+      const clip = spawn("pbcopy");
+      clip.stdin.end(folder);
+    }
+    return `bridge up, but the extension is NOT connected. In your Chrome: turn on Developer mode, Load unpacked, choose ${folder} (copied to the clipboard on macOS; opened the extensions page for you). Do this once.`;
   },
   async bridge() {
     await bridge();

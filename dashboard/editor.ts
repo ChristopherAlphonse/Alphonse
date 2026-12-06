@@ -35,9 +35,8 @@ export type EditorDependencies = {
   persist: () => void;
   /** The state saved before the last reload, if any. */
   initial?: EditorState | null;
-  /** Optional job action shown in the header (approve/unblock). */
-  actionLabel?: string;
-  action?: () => Promise<void>;
+  /** The job's pending human action (approve/unblock), or null when none. Read on every refresh. */
+  action?: () => { label: string; run: () => Promise<void> } | null;
 };
 
 export type EditorHandle = {
@@ -46,6 +45,8 @@ export type EditorHandle = {
   state: () => EditorState;
   show: () => void;
   hide: () => void;
+  /** Re-read the job's pending action and show or hide its header button. */
+  refresh: () => void;
   /** Close it, asking first when there are unsaved edits. */
   requestClose: () => void;
 };
@@ -128,10 +129,6 @@ function lineEndOffset(text: string, lineNumber: number): number {
 function lineAtPosition(text: string, position: number): number {
   return text.slice(0, position).split("\n").length;
 }
-
-// The board panel's edge tab: a chevron that points right to collapse and flips when collapsed.
-const CHEVRON_ICON =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
 function buildEditorElements(
   config: EditorDependencies,
@@ -223,6 +220,9 @@ class EditorSession {
   private readonly elements: EditorElements;
   private readonly root: HTMLDivElement;
   private readonly statusLabel: HTMLSpanElement;
+  private readonly actionButton = createButton("", "go");
+  private scrollLeader: HTMLElement | null = null;
+  private scrollLeaderTimeoutId = 0;
   private readonly banner: HTMLDivElement;
   private readonly lineNumbers: HTMLDivElement;
   private readonly textArea: HTMLTextAreaElement;
@@ -261,6 +261,7 @@ class EditorSession {
     this.threadList = this.elements.threadList;
     this.restoreState(dependencies.initial);
     this.wireHeader();
+    this.refreshAction();
     this.wireEvents();
     this.startFilePoll();
     document.body.append(this.root);
@@ -311,6 +312,7 @@ class EditorSession {
       dirty: () => this.isDirty(),
       state: () => this.state(),
       requestClose: () => this.requestEditorClose(),
+      refresh: () => this.refreshAction(),
       hide: () => {
         this.root.hidden = true;
       },
@@ -323,6 +325,26 @@ class EditorSession {
     };
   }
 
+  // shortcut: matches by scroll fraction, not by line, so a tall image or diagram drifts; upgrade to heading anchors if it bothers.
+  private followScroll(source: HTMLElement, target: HTMLElement): void {
+    if (this.scrollLeader !== null && this.scrollLeader !== source) {
+      return; // this event is the echo of our own write to the other pane
+    }
+    this.scrollLeader = source;
+    window.clearTimeout(this.scrollLeaderTimeoutId);
+    this.scrollLeaderTimeoutId = window.setTimeout(() => (this.scrollLeader = null), 100);
+    const sourceRange = source.scrollHeight - source.clientHeight;
+    const targetRange = target.scrollHeight - target.clientHeight;
+    target.scrollTop = sourceRange > 0 ? (source.scrollTop / sourceRange) * targetRange : 0;
+  }
+
+  private refreshAction(): void {
+    const pending = this.dependencies.action?.() ?? null;
+    this.actionButton.hidden = pending === null;
+    this.actionButton.textContent = pending?.label ?? "";
+    this.actionButton.onclick = pending ? () => void pending.run() : null;
+  }
+
   private wireHeader(): void {
     const header = createElement("div", "edhead");
     header.append(
@@ -330,6 +352,7 @@ class EditorSession {
       createElement("b", "edname", this.dependencies.fileName),
       this.statusLabel,
       createElement("span", "grow"),
+      this.actionButton,
       createButton("Save", "go", () => void this.saveFile()),
       createButton("Close", "", () => this.requestEditorClose()),
     );
@@ -347,9 +370,13 @@ class EditorSession {
     }
     this.textArea.addEventListener("scroll", () => {
       this.lineNumbers.scrollTop = this.textArea.scrollTop;
+      this.followScroll(this.textArea, this.previewPane);
       this.dependencies.persist();
     });
-    this.previewPane.addEventListener("scroll", () => this.dependencies.persist());
+    this.previewPane.addEventListener("scroll", () => {
+      this.followScroll(this.previewPane, this.textArea);
+      this.dependencies.persist();
+    });
     this.commentInput.addEventListener("input", () => this.dependencies.persist());
     this.lineNumbers.addEventListener("click", (event) => this.handleLineClick(event));
     this.commentInput.addEventListener("keydown", (event) => {

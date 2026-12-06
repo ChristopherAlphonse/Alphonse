@@ -11,12 +11,16 @@
     "test:ts": "bun test src",
     "test:all": "python scripts/test all",
     "verify": "npm run check && npm run test:all",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "npm run typecheck:tsrs:fast",
+    "lint:types": "oxlint bin src --type-aware --type-check",
+    "typecheck:tsrs": "tsrs -p dashboard/tsconfig.json --noEmit && tsrs -p bin/tsconfig.json --noEmit && tsrs -p src/tsconfig.json --noEmit",
+    "typecheck:tsrs:fast": "tsrs -p dashboard/tsconfig.json --noEmit --fast && tsrs -p bin/tsconfig.json --noEmit --fast && tsrs -p src/tsconfig.json --noEmit --fast",
+    "typecheck:reference": "tsc -p dashboard/tsconfig.json && tsc -p bin/tsconfig.json && tsc -p src/tsconfig.json",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
     "format": "oxfmt .",
     "format:check": "oxfmt . --check",
-    "check": "bun run format:check && bun run lint && bun run typecheck",
+    "check": "bun run format:check && bun run lint && bun run lint:types && bun run typecheck && bun run test:ts",
     "fix": "oxlint . --fix && oxfmt ."
   },
   "devDependencies": {
@@ -25,6 +29,7 @@
     "@types/bun": "1.4.5",
     "oxfmt": "^0.81.0",
     "oxlint": "1.95.0",
+    "tsrs": "7.1.0-rc.1",
     "typescript": "^7.0.2"
   }
 }

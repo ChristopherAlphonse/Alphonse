@@ -26,8 +26,9 @@ function validateText(text, name) {
     issues.push(`${name}: grants broad write permissions`);
   }
   if (!/timeout-minutes:\s*\d+/.test(text)) issues.push(`${name}: no job timeout`);
-  if (/schedule:/.test(text) && !/concurrency:/.test(text))
+  if (/schedule:/.test(text) && !/concurrency:/.test(text)) {
     issues.push(`${name}: scheduled workflow has no concurrency group`);
+  }
 
   return issues;
 }

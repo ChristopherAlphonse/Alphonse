@@ -145,8 +145,9 @@ function render(): void {
   const refresh = createButton("Refresh", "sync-run", () => void refreshReport());
   const table = createElement("table", "wt-table");
   const header = createElement("tr");
-  for (const column of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""])
+  for (const column of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""]) {
     header.append(createElement("th", "", column));
+  }
   table.append(header, ...report.rows.map(renderRow));
   popover.replaceChildren(
     head,

@@ -5,7 +5,16 @@
 //
 // Works under any harness: run it from a shell, `watch -n 5`, or a tmux status-right.
 // `tick install claude` copies this file into the project and wires it into Claude Code's statusLine.
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const TERMINAL = new Set(["ready", "rejected"]); // mirrors bin/job
@@ -87,28 +96,85 @@ export function summary(jobs: Job[]): string {
   return `alphonse: ${parts.length ? parts.join(" | ") : "idle"}`;
 }
 
-async function startFolder(argv: string[]): Promise<string> {
+type Start = { folder: string; transcript: string };
+
+async function startFolder(argv: string[]): Promise<Start> {
   const at = argv.indexOf("--root");
   if (at >= 0) {
-    return resolve(argv[at + 1] ?? "");
+    return { folder: resolve(argv[at + 1] ?? ""), transcript: "" };
   }
   if (argv.includes("--claude")) {
-    const data: { workspace?: { current_dir?: string }; cwd?: string } = JSON.parse(
-      (await Bun.stdin.text()) || "{}",
-    );
+    const data: { workspace?: { current_dir?: string }; cwd?: string; transcript_path?: string } =
+      JSON.parse((await Bun.stdin.text()) || "{}");
     const where = data.workspace?.current_dir || data.cwd;
     if (where) {
-      return resolve(where);
+      return { folder: resolve(where), transcript: data.transcript_path ?? "" };
     }
   }
-  return resolve(process.env["ALPHONSE_ROOT"] || process.cwd());
+  return { folder: resolve(process.env["ALPHONSE_ROOT"] || process.cwd()), transcript: "" };
+}
+
+const TAIL = 262_144;
+const USAGE_KEYS = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"];
+
+/** Size of the last request in a Claude Code transcript (JSONL), read from its tail. Null when it cannot be read. */
+function contextTokens(transcript: string): number | null {
+  try {
+    const size = statSync(transcript).size;
+    const len = Math.min(size, TAIL);
+    const buf = Buffer.alloc(len);
+    const fd = openSync(transcript, "r");
+    try {
+      readSync(fd, buf, 0, len, size - len);
+    } finally {
+      closeSync(fd);
+    }
+    for (const line of buf.toString().split("\n").reverse()) {
+      try {
+        const usage: unknown = JSON.parse(line)?.message?.usage;
+        if (typeof usage === "object" && usage !== null) {
+          const n = (k: string): number => {
+            const v: unknown = Reflect.get(usage, k);
+            return typeof v === "number" ? v : 0;
+          };
+          return USAGE_KEYS.reduce((sum, k) => sum + n(k), 0);
+        }
+      } catch {
+        continue; // a half line at the cut, or a line with no usage
+      }
+    }
+  } catch {
+    // no transcript, no gauge
+  }
+  return null;
+}
+
+/** "ctx 62%", plus a nudge past the board's compaction limit. The window and limit are the same config keys the chat bar uses. */
+export function gauge(tokens: number, config: { compact_window?: unknown; compact_at?: unknown }): string {
+  const pick = (v: unknown, dflt: number): number => (typeof v === "number" && v > 0 ? v : dflt);
+  const pct = Math.round((tokens * 100) / pick(config.compact_window, 200_000));
+  return pct >= pick(config.compact_at, 50)
+    ? `ctx ${pct}% - /clear to restart; open jobs reload from the handoff`
+    : `ctx ${pct}%`;
+}
+
+function readConfig(root: string): { compact_window?: unknown; compact_at?: unknown } {
+  try {
+    const v: unknown = JSON.parse(readFileSync(join(root, ".planning", "alphonse", "config.json"), "utf8"));
+    return typeof v === "object" && v !== null ? v : {};
+  } catch {
+    return {};
+  }
 }
 
 async function main(argv: string[]): Promise<void> {
   try {
-    const root = findRoot(realpathSync(await startFolder(argv)));
+    const start = await startFolder(argv);
+    const root = findRoot(realpathSync(start.folder));
     if (root) {
-      console.log(summary(readJobs(root)));
+      const used = start.transcript ? contextTokens(start.transcript) : null;
+      const line = summary(readJobs(root));
+      console.log(used === null ? line : `${line} | ${gauge(used, readConfig(root))}`);
     }
   } catch {
     // a status line must never print a traceback

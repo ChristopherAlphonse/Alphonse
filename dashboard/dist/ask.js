@@ -42,14 +42,16 @@ function requireDependencies() {
   }
   return dependencies;
 }
+const SPEAKER = { me: "You", bot: "Agent" };
 function appendChatBubble(className, text, revealSheet = true, author = "") {
   const sheet = requireElement("ask-sheet");
   if (revealSheet) {
     sheet.hidden = false;
   }
   const line = createElement("div", className);
-  if (author) {
-    line.append(createElement("div", "botname", author));
+  const name = author || SPEAKER[className] || "";
+  if (name) {
+    line.append(createElement("div", "botname", name));
   }
   if (className === "bot") {
     line.append(renderMarkdown(text));

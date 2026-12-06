@@ -76,14 +76,18 @@ function requireDependencies(): AskDependencies {
   return dependencies;
 }
 
+// Who is talking, so a short message is not mistaken for the agent's, or the other way round.
+const SPEAKER: Record<string, string> = { me: "You", bot: "Agent" };
+
 function appendChatBubble(className: string, text: string, revealSheet = true, author = ""): void {
   const sheet = requireElement("ask-sheet");
   if (revealSheet) {
     sheet.hidden = false;
   }
   const line = createElement("div", className);
-  if (author) {
-    line.append(createElement("div", "botname", author));
+  const name = author || SPEAKER[className] || "";
+  if (name) {
+    line.append(createElement("div", "botname", name));
   }
   // The agent writes markdown. What you typed, and errors, stay as text.
   if (className === "bot") {

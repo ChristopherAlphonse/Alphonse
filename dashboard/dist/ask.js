@@ -1,11 +1,36 @@
 // Generated from ask.ts by build.mjs. Do not edit.
 import { createButton, createElement, requireElement } from "/static/dom.js";
 import { renderMarkdown } from "/static/markdown.js";
-import { parseAskResponse, parseChatTurns } from "/static/payloads.js";
+import { parseAskResponse, parseChatTurns,                } from "/static/payloads.js";
+                                                  
 
-let dependencies = null;
+                           
+                     
+                           
+                                         
+                                                
+ 
 
-const state = {
+                                      
+                                                   
+
+                   
+                
+                        
+                     
+ 
+
+                    
+                             
+                                           
+                         
+                                   
+                   
+ 
+
+let dependencies                         = null;
+
+const state           = {
   availableEngines: [],
   modelsByEngine: {},
   selectedEngine: "",
@@ -13,14 +38,14 @@ const state = {
   actUntil: "",
 };
 
-const ENGINE_LABELS = {
+const ENGINE_LABELS                         = {
   claude: "Claude Code",
   opencode: "OpenCode",
   kiro: "Kiro",
 };
 
 // Simple drawn marks, not the official logos: the page may not load outside images.
-const ENGINE_ICONS = {
+const ENGINE_ICONS                         = {
   claude:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#d97757" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></g></svg>',
   kiro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#9046ff" d="M12 2.5c-4.4 0-7.5 3.3-7.5 7.9v8.6c0 1.2 1.3 1.8 2.2 1l1.5-1.3c.5-.4 1.2-.4 1.7 0l1.1 1c.6.5 1.4.5 2 0l1.1-1c.5-.4 1.2-.4 1.7 0l1.5 1.3c.9.8 2.2.2 2.2-1v-8.6c0-4.6-3.1-7.9-7.5-7.9z"/><circle cx="9.2" cy="10.5" r="1.3" fill="#fff"/><circle cx="14.8" cy="10.5" r="1.3" fill="#fff"/></svg>',
@@ -30,12 +55,12 @@ const ENGINE_ICONS = {
 
 const BOT_DISPLAY_NAME = "Alphonse Bot";
 const MODE_STORAGE_KEY = "alphonse-ask-mode";
-const MODES = ["chat", "act"];
-const MODE_DESCRIPTIONS = {
+const MODES                             = ["chat", "act"];
+const MODE_DESCRIPTIONS                                  = {
   chat: "Chat: answers questions. Changes it prepares wait for your Apply click.",
   act: "Act: Alphonse Bot changes the board for you, such as adding or moving a stage.",
 };
-const EFFORT_BAR_COUNT = {
+const EFFORT_BAR_COUNT                         = {
   "": 0,
   low: 1,
   medium: 2,
@@ -43,16 +68,16 @@ const EFFORT_BAR_COUNT = {
   xhigh: 4,
   max: 4,
 };
-const openMenuCloseCallbacks = new Set();
+const openMenuCloseCallbacks = new Set            ();
 
-function requireDependencies() {
+function requireDependencies()                  {
   if (!dependencies) {
     throw new Error("ask is not initialized");
   }
   return dependencies;
 }
 
-function appendChatBubble(className, text, revealSheet = true, author = "") {
+function appendChatBubble(className        , text        , revealSheet = true, author = "")       {
   const sheet = requireElement("ask-sheet");
   if (revealSheet) {
     sheet.hidden = false;
@@ -72,13 +97,13 @@ function appendChatBubble(className, text, revealSheet = true, author = "") {
 }
 
 // Bring back the saved chat after a reload. The log stays closed until you open it.
-export async function restoreChat() {
+export async function restoreChat()                {
   try {
     const response = await requireDependencies().request("/api/chat");
     if (!response.ok) {
       return;
     }
-    const savedTurns = await response.json();
+    const savedTurns          = await response.json();
     for (const turn of parseChatTurns(savedTurns)) {
       appendChatBubble("me", turn.question, false);
       if (turn.answer || turn.error) {
@@ -96,24 +121,29 @@ export async function restoreChat() {
 }
 
 /** Each callback removes itself from the set, so close from a copy. */
-function closeOpenMenus() {
+function closeOpenMenus()       {
   // oxlint-disable-next-line unicorn/no-useless-spread
   for (const closeCallback of [...openMenuCloseCallbacks]) {
     closeCallback();
   }
 }
 
-function createMenu(menuId, placeholder, options, onSelectionChange) {
+function createMenu(
+  menuId        ,
+  placeholder        ,
+  options              ,
+  onSelectionChange             ,
+)          {
   const triggerButton = requireElement(`${menuId}-btn`);
   const popup = requireElement(`${menuId}-pop`);
   const label = requireElement(`${menuId}-label`);
-  const menu = { value: "", options, render };
-  const closeMenu = () => {
+  const menu          = { value: "", options, render };
+  const closeMenu = ()       => {
     popup.hidden = true;
     triggerButton.setAttribute("aria-expanded", "false");
     openMenuCloseCallbacks.delete(closeMenu);
   };
-  function render() {
+  function render()       {
     const currentOption = menu.options.find((option) => option.value === menu.value);
     label.textContent = currentOption && menu.value ? currentOption.label : placeholder;
     popup.replaceChildren(
@@ -170,7 +200,7 @@ const selectMenus = {
   ),
 };
 
-function updateEffortBars() {
+function updateEffortBars()       {
   const barCount = EFFORT_BAR_COUNT[selectMenus.effort.value] ?? 0;
   for (const [index, bar] of document.querySelectorAll("#effort-icon .b").entries()) {
     bar.classList.toggle("on", index < barCount);
@@ -179,7 +209,7 @@ function updateEffortBars() {
 
 updateEffortBars();
 
-function registerAskEvents() {
+function registerAskEvents()       {
   requireElement("ask-history").onclick = () => {
     const sheet = requireElement("ask-sheet");
     sheet.hidden = !sheet.hidden;
@@ -236,12 +266,12 @@ function registerAskEvents() {
   });
 }
 
-export function initializeAsk(newDependencies) {
+export function initializeAsk(newDependencies                 )       {
   dependencies = newDependencies;
   registerAskEvents();
 }
 
-export async function requestAnswer(question) {
+export async function requestAnswer(question        )                  {
   const askDependencies = requireDependencies();
   const boardView = askDependencies.getView();
   requireElement("ask-q").textContent =
@@ -262,7 +292,7 @@ export async function requestAnswer(question) {
       method: "POST",
       body: JSON.stringify(requestBody),
     });
-    const payload = await response.json();
+    const payload          = await response.json();
     const reply = parseAskResponse(payload);
     boardView.session = reply.session ?? boardView.session;
     const answerText = reply.error ?? reply.answer ?? "";
@@ -287,7 +317,7 @@ export async function requestAnswer(question) {
 }
 
 /** Act mode the chat turned on ends on the server too. If that fails, stay in Act: the server still lets the agent change the board. */
-async function endActOnServer() {
+async function endActOnServer()                   {
   try {
     const askDependencies = requireDependencies();
     const response = await askDependencies.request(
@@ -300,7 +330,7 @@ async function endActOnServer() {
   }
 }
 
-async function chooseMode(mode) {
+async function chooseMode(mode                 )                {
   if (mode === "chat" && state.actUntil) {
     if (!(await endActOnServer())) {
       requireElement("meta").textContent = "could not end Act mode: it is still on";
@@ -317,7 +347,7 @@ async function chooseMode(mode) {
   showMode();
 }
 
-export function showMode() {
+export function showMode()       {
   requireElement("modes").replaceChildren(
     ...MODES.map((mode) => {
       const modeButton = createButton(
@@ -343,7 +373,7 @@ export function showMode() {
   }
 }
 
-export function showEngine() {
+export function showEngine()       {
   const askDependencies = requireDependencies();
   requireElement("engines").replaceChildren(
     ...state.availableEngines.map((engineName) => {
@@ -386,14 +416,17 @@ export function showEngine() {
   requireElement("model-wrap").hidden = !state.modelsByEngine[state.selectedEngine]?.length;
 }
 
-export function setAvailableEngines(engineNames, modelsByEngine) {
+export function setAvailableEngines(
+  engineNames          ,
+  modelsByEngine                          ,
+)       {
   state.modelsByEngine = modelsByEngine;
   state.availableEngines = engineNames;
   state.selectedEngine = engineNames[0] ?? "";
 }
 
 // Read the persisted mode once, before any event can change it.
-state.interactionMode = (() => {
+state.interactionMode = (()                  => {
   try {
     return localStorage.getItem(MODE_STORAGE_KEY) === "act" ? "act" : "chat";
   } catch {

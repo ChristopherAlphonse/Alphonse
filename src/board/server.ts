@@ -21,11 +21,11 @@ import { snapshot } from "../job/logic.ts";
 import { ROOT, SKILL_DIR, allJobs, asHuman, jobdir, type Job } from "../job/state.ts";
 import { removeWorktree, runSync, syncStatus, worktreeReport } from "./admin.ts";
 import { ask, modelChoices } from "./engines.ts";
-import { startBoard, state as BOARD_STATE, stale } from "./lifecycle.ts";
 import { spawnSync } from "node:child_process";
 
 const DASH_DIR = join(SKILL_DIR, "dashboard");
 const DIST_DIR = join(DASH_DIR, "dist");
+const BOARD_STATE = join(ROOT, ".planning", "alphonse-board");
 const CHAT_LOG = join(BOARD_STATE, "chat.jsonl");
 const CHAT_SHOWN = 200;
 const CHAT_MAX_BYTES = 1_000_000;
@@ -258,7 +258,7 @@ const jobFile = (board: string, jid: string, name: string): string | null => {
 
 const str = (body: Obj, k: string): string => (typeof body[k] === "string" ? body[k] : "");
 
-async function postSave(board: string, jid: string, body: Obj): Promise<Response> {
+function postSave(board: string, jid: string, body: Obj): Response {
   const p = jobFile(board, jid, str(body, "name"));
   const { text, base } = body;
   if (!p) {
@@ -284,7 +284,12 @@ async function postSave(board: string, jid: string, body: Obj): Promise<Response
   }
 }
 
-export type Ctx = { port: number; shutdown: () => void };
+export type Ctx = {
+  port: number;
+  shutdown: () => void;
+  stale: () => boolean;
+  startBoard: () => Promise<[number, number, string] | null>;
+};
 
 export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
   return async (req) => {
@@ -323,7 +328,7 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         page = page
           .replace("<title>Alphonse</title>", () => `<title>${name}</title>`)
           .replace("<b>Alphonse</b>", () => `<b>${name}</b>`);
-        if (stale()) {
+        if (ctx.stale()) {
           page = page.replace('<span id="meta">connecting</span>', () => STALE_META);
         }
         return send(200, page, "text/html; charset=utf-8");
@@ -368,7 +373,7 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         return jsonRes(403, "{}");
       }
       if (path === "/api/sync") {
-        return jsonRes(200, await syncStatus(stale()));
+        return jsonRes(200, await syncStatus(ctx.stale()));
       }
       if (path === "/api/worktrees") {
         return jsonRes(200, await worktreeReport());
@@ -414,7 +419,7 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         rebuildDashboard();
         return jsonRes(200, JSON.stringify(allJobs().filter(spec[1]).map(snapshot)), {
           "X-Dist": distStamp(),
-          ...(stale() ? { "X-Board-Stale": "1" } : {}),
+          ...(ctx.stale() ? { "X-Board-Stale": "1" } : {}),
         });
       }
       const p = jobFile(board, q.get("job") ?? "", q.get("name") ?? "");
@@ -453,7 +458,7 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
       return jsonRes(200, await removeWorktree(str(body, "path")));
     }
     if (path === "/api/sync/run") {
-      return jsonRes(200, await runSync(stale, startBoard, ctx.shutdown));
+      return jsonRes(200, await runSync(ctx.stale, ctx.startBoard, ctx.shutdown));
     }
     if (path === "/api/ask") {
       let act = str(body, "mode") === "act" || Boolean(actUntil());

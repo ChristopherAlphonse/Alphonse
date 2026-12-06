@@ -53,9 +53,15 @@ const sha = (s: string): string => createHash("sha256").update(s).digest("hex");
 function listening(port: number): Promise<boolean> {
   return new Promise((done) => {
     const s = connect({ host: "127.0.0.1", port, timeout: 300 });
-    s.on("connect", () => (s.destroy(), done(true)));
+    s.on("connect", () => {
+      s.destroy();
+      done(true);
+    });
     s.on("error", () => done(false));
-    s.on("timeout", () => (s.destroy(), done(false)));
+    s.on("timeout", () => {
+      s.destroy();
+      done(false);
+    });
   });
 }
 
@@ -86,7 +92,10 @@ export async function startBoard(): Promise<[number, number, string] | null> {
         done(buf);
       }
     });
-    child.on("exit", () => (clearTimeout(timer), done(buf)));
+    child.on("exit", () => {
+      clearTimeout(timer);
+      done(buf);
+    });
   });
   const m = /^watch: (127\.0\.0\.1:(\d+)\/\?c=\S+)/.exec(line);
   child.stdout?.destroy();
@@ -182,7 +191,7 @@ export async function cmdWatch(port: string): Promise<void> {
   mkdirSync(JOB_STATE, { recursive: true });
   writePrivate(join(JOB_STATE, HASH_FILE), `${sha(token(32))}\n`);
   writePrivate(join(JOB_STATE, CHAT_HASH_FILE), `${sha(chatKey.value)}\n`);
-  const ctx = { port: 0, shutdown: shutDown };
+  const ctx = { port: 0, shutdown: shutDown, stale, startBoard };
   const serve = (p: number) =>
     Bun.serve({ hostname: "127.0.0.1", port: p, idleTimeout: 255, fetch: handler(ctx) });
   let srv: ReturnType<typeof serve> | undefined;

@@ -15,7 +15,12 @@ import {
   createElement,
   requireElement,
 } from "/static/dom.js";
-import { openEditor, parseEditorState } from "/static/editor.js";
+import {
+  openEditor,
+  parseEditorState,
+                    
+                   
+} from "/static/editor.js";
 import {
   isRecord,
   isStringArray,
@@ -29,6 +34,7 @@ import {
 import { drawWires } from "/static/wires.js";
 import { initSync } from "/static/sync.js";
 import { initWorktrees } from "/static/worktrees.js";
+                                                                                            
 
 const POLL_INTERVAL_MS = 2000;
 const LAYOUT_STORAGE_KEY = "alphonse.board";
@@ -38,20 +44,20 @@ const STALE_BOARD_TEXT = "restart the board: its code changed since it started";
 const PAGE_CHANGED_TEXT = "page code changed: save your edits, then reload";
 
 // ---- state: one View per board, plus which boards are open as tabs
-const viewsByBoardId = new Map();
-let boardOrder = [];
-let openBoardIds = [];
-let activeBoardId = null;
-
-const editorsByKey = new Map();
-let activeEditorKey = null;
+const viewsByBoardId = new Map                   ();
+let boardOrder           = [];
+let openBoardIds           = [];
+let activeBoardId                = null;
+                                                                                        
+const editorsByKey = new Map                      ();
+let activeEditorKey                = null;
 let currentScale = 1;
 let sidebarCollapsed = false;
 let boardIsStale = false;
-let pageStamp = null;
+let pageStamp                = null;
 let pageChanged = false;
 
-function currentView() {
+function currentView()            {
   if (!activeBoardId) {
     throw new Error("no active board");
   }
@@ -62,15 +68,21 @@ function currentView() {
   return boardView;
 }
 
-function currentJob() {
+function currentJob()                  {
   const boardView = currentView();
   return boardView.jobs.find((job) => job.id === boardView.openId);
 }
 
 // The persisted keys stay terse so a layout saved by an older page still loads.
+                        
+                  
+                     
+                 
+                         
+ 
 
-function saveLayout() {
-  const layout = {
+function saveLayout()       {
+  const layout               = {
     order: boardOrder,
     openTabs: openBoardIds,
     active: activeBoardId ?? "",
@@ -85,16 +97,25 @@ function saveLayout() {
 
 // Open editors survive a reload: which files, which one is showing, and each one's draft comment, threads and scroll.
 const EDITORS_STORAGE_KEY = "alphonse.editors";
-
+                        
+                  
+                
+                   
+                     
+ 
+                         
+                       
+                        
+ 
 let persistTimer = 0;
 
-function persistEditors() {
+function persistEditors()       {
   window.clearTimeout(persistTimer);
   persistTimer = window.setTimeout(writeEditors, 250);
 }
 
-function writeEditors() {
-  const stored = {
+function writeEditors()       {
+  const stored                = {
     open: [...editorsByKey.values()].map((editor) => ({
       boardId: editor.boardId,
       jobId: editor.jobId,
@@ -110,7 +131,7 @@ function writeEditors() {
   }
 }
 
-function parseStoredEditor(item) {
+function parseStoredEditor(item         )                      {
   if (!isRecord(item)) {
     return null;
   }
@@ -127,13 +148,15 @@ function parseStoredEditor(item) {
   return { boardId, jobId, fileName, state };
 }
 
-function readEditors() {
+function readEditors()                {
   try {
-    const raw = JSON.parse(localStorage.getItem(EDITORS_STORAGE_KEY) ?? "null");
+    const raw          = JSON.parse(localStorage.getItem(EDITORS_STORAGE_KEY) ?? "null");
     if (isRecord(raw) && Array.isArray(raw["open"])) {
       const active = raw["active"];
       return {
-        open: raw["open"].map(parseStoredEditor).filter((editor) => editor !== null),
+        open: raw["open"]
+          .map(parseStoredEditor)
+          .filter((editor)                         => editor !== null),
         active: typeof active === "string" ? active : null,
       };
     }
@@ -145,9 +168,9 @@ function readEditors() {
 
 window.addEventListener("pagehide", writeEditors);
 
-function restoreLayout() {
+function restoreLayout()                      {
   try {
-    const raw = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY) ?? "null");
+    const raw          = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY) ?? "null");
     if (
       !isRecord(raw) ||
       !isStringArray(raw["order"]) ||
@@ -168,7 +191,7 @@ function restoreLayout() {
   }
 }
 
-async function postAction(action, body) {
+async function postAction(action        , body                         )                {
   const boardId = activeBoardId;
   if (!boardId) {
     return;
@@ -187,7 +210,7 @@ async function postAction(action, body) {
   await pollBoard(boardId);
 }
 
-function stageIdFor(boardView, job) {
+function stageIdFor(boardView           , job     )         {
   if (job.stage === "needs-human") {
     return job.parkedFrom ?? boardView.definition.homeStage;
   }
@@ -200,11 +223,11 @@ function stageIdFor(boardView, job) {
   return job.stage;
 }
 
-function isFinished(job) {
+function isFinished(job     )          {
   return job.stage === "ready" || job.stage === "rejected";
 }
 
-function isVisible(boardView, job) {
+function isVisible(boardView           , job     )          {
   if (boardView.filter === "needs") {
     return job.needs !== null;
   }
@@ -214,18 +237,18 @@ function isVisible(boardView, job) {
   return true;
 }
 
-function needsHumanCount(boardView) {
+function needsHumanCount(boardView           )         {
   return boardView.jobs.filter((job) => job.needs !== null).length;
 }
 
 // ---- left sidebar: every board, draggable into the tab strip
-function boardIcon(boardId) {
+function boardIcon(boardId        )              {
   const icon = createElement("span", "bico");
   icon.innerHTML = BOARD_DEFINITIONS[boardId]?.icon ?? "";
   return icon;
 }
 
-function renderSidebar() {
+function renderSidebar()       {
   const list = requireElement("boardlist");
   list.replaceChildren(
     ...boardOrder.map((boardId) => {
@@ -270,7 +293,7 @@ function renderSidebar() {
   );
 }
 
-function setSidebarCollapsed(collapsed) {
+function setSidebarCollapsed(collapsed         )       {
   sidebarCollapsed = collapsed;
   document.body.classList.toggle("side-collapsed", collapsed);
   requireElement("side-toggle").setAttribute("aria-expanded", String(!collapsed));
@@ -279,7 +302,7 @@ function setSidebarCollapsed(collapsed) {
 }
 
 // ---- drag and drop
-function dragStart(event, boardId) {
+function dragStart(event           , boardId        )       {
   event.dataTransfer?.setData("text/plain", boardId);
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = "move";
@@ -290,7 +313,7 @@ function dragStart(event, boardId) {
   }
 }
 
-function dragEnd(event) {
+function dragEnd(event           )       {
   document.body.classList.remove("dragging");
   if (event.target instanceof HTMLElement) {
     event.target.classList.remove("drag");
@@ -298,15 +321,15 @@ function dragEnd(event) {
   requireElement("boardtabs").classList.remove("over");
 }
 
-function dropTabIndex(clientX) {
-  const tabs = [...requireElement("boardtabs").querySelectorAll(".btab")];
+function dropTabIndex(clientX        )         {
+  const tabs = [...requireElement("boardtabs").querySelectorAll             (".btab")];
   const index = tabs.findIndex(
     (tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2,
   );
   return index < 0 ? tabs.length : index;
 }
 
-function dropOnTabs(event) {
+function dropOnTabs(event           )       {
   event.preventDefault();
   document.body.classList.remove("dragging");
   const boardId = event.dataTransfer?.getData("text/plain") ?? "";
@@ -328,7 +351,7 @@ function dropOnTabs(event) {
 }
 
 // ---- tabs and filters
-function openBoard(boardId) {
+function openBoard(boardId        )       {
   if (!viewsByBoardId.has(boardId)) {
     return;
   }
@@ -341,7 +364,7 @@ function openBoard(boardId) {
   renderAll();
 }
 
-function closeBoard(boardId) {
+function closeBoard(boardId        )       {
   if (openBoardIds.length < 2) {
     return;
   }
@@ -356,7 +379,7 @@ function closeBoard(boardId) {
   renderAll();
 }
 
-function renderEditorTab(key, handle) {
+function renderEditorTab(key        , handle              )              {
   const tab = createElement("div", `btab etab${key === activeEditorKey ? " on" : ""}`);
   tab.title = `Editing ${handle.fileName}`;
   tab.append(createElement("span", "ename", handle.fileName));
@@ -375,7 +398,7 @@ function renderEditorTab(key, handle) {
   return tab;
 }
 
-function renderTabs() {
+function renderTabs()       {
   const strip = requireElement("boardtabs");
   strip.replaceChildren(
     ...openBoardIds.map((boardId) => {
@@ -418,7 +441,7 @@ function renderTabs() {
   }
   const boardView = currentView();
   const finishedJobCount = boardView.jobs.filter(isFinished).length;
-  const filterDefinitions = [
+  const filterDefinitions                                     = [
     ["all", "Pipeline", 0, ""],
     ["needs", "Needs you", needsHumanCount(boardView), ""],
     ["done", boardView.definition.doneLabel, finishedJobCount, "ok"],
@@ -448,7 +471,7 @@ function renderTabs() {
   updateFaviconAndTitle();
 }
 
-function focusEditor(key) {
+function focusEditor(key        )       {
   const handle = editorsByKey.get(key);
   if (!handle) {
     return;
@@ -462,7 +485,7 @@ function focusEditor(key) {
 // The server puts the repo name in the brand, so the tab title can reuse it.
 const projectName = document.querySelector(".brand b")?.textContent || "Alphonse";
 
-function updateFaviconAndTitle() {
+function updateFaviconAndTitle()       {
   const waitingJobCount = [...viewsByBoardId.values()].reduce(
     (total, boardView) => total + needsHumanCount(boardView),
     0,
@@ -476,7 +499,7 @@ function updateFaviconAndTitle() {
 }
 
 // ---- canvas
-function renderStageNode(boardView, stage, jobs) {
+function renderStageNode(boardView           , stage       , jobs       )              {
   const hasWaitingJob = jobs.some((job) => job.needs !== null);
   const node = createElement(
     "section",
@@ -507,11 +530,11 @@ function renderStageNode(boardView, stage, jobs) {
   return node;
 }
 
-function repoLabel(job) {
+function repoLabel(job     )         {
   return job.repo?.split("/").pop() ?? "";
 }
 
-function renderCanvas() {
+function renderCanvas()       {
   const boardView = currentView();
   const repoNames = boardView.jobs.length
     ? [...new Set(boardView.jobs.map(repoLabel))].sort()
@@ -552,7 +575,7 @@ function renderCanvas() {
   applyScale();
 }
 
-function renderAll() {
+function renderAll()       {
   renderSidebar();
   renderTabs();
   renderCanvas();
@@ -560,7 +583,7 @@ function renderAll() {
   showEngine();
 }
 
-function applyScale() {
+function applyScale()       {
   if (!activeBoardId) {
     return;
   }
@@ -584,13 +607,13 @@ function applyScale() {
 }
 
 // ---- side panel
-function createSection(...children) {
+function createSection(...children                        )              {
   const section = createElement("div", "sec");
-  section.append(...children.filter((child) => child !== null));
+  section.append(...children.filter((child)                       => child !== null));
   return section;
 }
 
-function createHeading(text, count) {
+function createHeading(text        , count         )              {
   const heading = createElement("h3", "", text);
   if (count !== undefined) {
     heading.append(createElement("span", "c", String(count)));
@@ -598,7 +621,7 @@ function createHeading(text, count) {
   return heading;
 }
 
-function createStats(...pairs) {
+function createStats(...pairs                             )              {
   const box = createElement("div", "stats");
   for (const [value, label] of pairs) {
     const stat = createElement("div");
@@ -608,7 +631,7 @@ function createStats(...pairs) {
   return box;
 }
 
-function stateClass(job) {
+function stateClass(job     )         {
   if (job.needs !== null) {
     return "warn";
   }
@@ -621,7 +644,7 @@ function stateClass(job) {
   return "ok";
 }
 
-function createListRow(job) {
+function createListRow(job     )                    {
   const rowButton = createElement("button", "lrow");
   rowButton.type = "button";
   const text = createElement("div", "rt");
@@ -642,7 +665,10 @@ function createListRow(job) {
   return rowButton;
 }
 
-function createProposalBox(boardView, proposal) {
+function createProposalBox(
+  boardView           ,
+  proposal                                    ,
+)              {
   const box = createElement("div", "callout");
   const orderStrip = createElement("div", "porder");
   for (const stageId of proposal.stageOrderByBoard[boardView.definition.id] ?? []) {
@@ -662,7 +688,7 @@ function createProposalBox(boardView, proposal) {
       ? "The pipeline changed after this was prepared. Discard it and ask again."
       : "Nothing changes until you click Apply.",
   );
-  const runAction = async (action) => {
+  const runAction = async (action                             )                => {
     try {
       const response = await request(`/api/${boardView.definition.id}/${action}`, {
         method: "POST",
@@ -691,7 +717,7 @@ function createProposalBox(boardView, proposal) {
   return box;
 }
 
-function renderOverview() {
+function renderOverview()                {
   const boardView = currentView();
   const waitingJobs = boardView.jobs.filter((job) => job.needs !== null);
   const header = createElement("div", "ph");
@@ -744,7 +770,7 @@ function renderOverview() {
   ];
 }
 
-function createNeedsCallout(needs, job) {
+function createNeedsCallout(needs       , job     )              {
   const box = createElement("div", "callout amber");
   box.append(
     createElement("b", "", `Needs you: ${needs.action}`),
@@ -761,7 +787,7 @@ function createNeedsCallout(needs, job) {
   return box;
 }
 
-function renderReviewHandoff(job) {
+function renderReviewHandoff(job     )              {
   // A finished build can start a full review of its branch; it waits in the queue like any other job.
   if (job.reviewJob) {
     return createSection(
@@ -788,7 +814,7 @@ function renderReviewHandoff(job) {
   );
 }
 
-function renderSkillsSection(job) {
+function renderSkillsSection(job     )              {
   // Each stage's skill is fixed by its node file, so this only shows it.
   const tags = createElement("div", "tags");
   const names = [job.stageSkill, ...job.stack].filter((name) => name);
@@ -799,7 +825,7 @@ function renderSkillsSection(job) {
   return createSection(createHeading("Skills"), tags);
 }
 
-function renderStageNote(job) {
+function renderStageNote(job     )              {
   const noteInput = createElement("textarea");
   noteInput.rows = 2;
   noteInput.placeholder = `Note for the ${job.stage} stage. The next agent follows it.`;
@@ -818,7 +844,7 @@ function renderStageNote(job) {
 const GIT_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-12 3-12 8"/></svg>';
 
-function createPlaceBox(where) {
+function createPlaceBox(where        )              {
   const box = createElement("div", "pp");
   const icon = createElement("span");
   icon.innerHTML = GIT_ICON;
@@ -826,7 +852,7 @@ function createPlaceBox(where) {
   return box;
 }
 
-function renderJobView(job) {
+function renderJobView(job     )                {
   const boardView = currentView();
   const header = createElement("div", "ph");
   header.append(
@@ -882,7 +908,7 @@ function renderJobView(job) {
   ];
 }
 
-function renderPanel() {
+function renderPanel()       {
   if (document.activeElement?.tagName === "TEXTAREA") {
     return;
   }
@@ -890,7 +916,13 @@ function renderPanel() {
   requireElement("panel").replaceChildren(...(job ? renderJobView(job) : renderOverview()));
 }
 
-async function readFileSnapshot(boardId, jobId, fileName) {
+                                               
+
+async function readFileSnapshot(
+  boardId        ,
+  jobId        ,
+  fileName        ,
+)                           {
   try {
     const response = await request(
       `/api/${boardId}/file?job=${encodeURIComponent(jobId)}&name=${encodeURIComponent(fileName)}`,
@@ -903,15 +935,16 @@ async function readFileSnapshot(boardId, jobId, fileName) {
   }
 }
 
-const SAVE_ERROR_MESSAGES = {
+const SAVE_ERROR_MESSAGES                         = {
   409: "The file changed on disk after you opened it. Reload, then edit again.",
   422: "Lines like STATUS: and VERDICT: steer the board. They cannot be edited here.",
   400: "That edit was refused.",
 };
 
-const editorKeyFor = (boardId, jobId, fileName) => `${boardId}/${jobId}/${fileName}`;
+const editorKeyFor = (boardId        , jobId        , fileName        )         =>
+  `${boardId}/${jobId}/${fileName}`;
 
-async function openFileEditor(fileName, target) {
+async function openFileEditor(fileName        , target               )                {
   const boardView = currentView();
   if (!target && !boardView.openId) {
     return;
@@ -975,7 +1008,7 @@ async function openFileEditor(fileName, target) {
   persistEditors();
 }
 
-function selectJob(jobId) {
+function selectJob(jobId        )       {
   const boardView = currentView();
   boardView.openId = jobId;
   document.body.classList.add("with-panel");
@@ -983,15 +1016,15 @@ function selectJob(jobId) {
   renderAll();
 }
 
-function closeJob() {
+function closeJob()       {
   currentView().openId = null;
   renderAll();
 }
 
 // ---- polling: every board, so the sidebar and tab badges stay live
-const inflightByBoardId = new Map();
+const inflightByBoardId = new Map                       ();
 
-function pollBoard(boardId) {
+function pollBoard(boardId               )                {
   if (!boardId) {
     return Promise.resolve();
   }
@@ -1008,7 +1041,7 @@ function pollBoard(boardId) {
   return pending;
 }
 
-function applyStages(boardView, payload) {
+function applyStages(boardView           , payload               )       {
   const builtInById = new Map(boardView.builtInStages.map((stage) => [stage.id, stage]));
   boardView.definition.stages = payload.stageOrder.flatMap((stageId) => {
     const custom = payload.customStages[stageId];
@@ -1020,7 +1053,7 @@ function applyStages(boardView, payload) {
   boardView.proposal = payload.proposal;
 }
 
-async function fetchJobs(boardView) {
+async function fetchJobs(boardView           )                {
   try {
     const [jobsResponse, stagesResponse] = await Promise.all([
       request(`/api/${boardView.definition.id}/jobs`),
@@ -1073,7 +1106,7 @@ async function fetchJobs(boardView) {
 let pollTimeoutId = 0;
 let pollingStopped = false;
 
-function pollLoop() {
+function pollLoop()       {
   if (pollingStopped) {
     return;
   }
@@ -1083,7 +1116,7 @@ function pollLoop() {
   pollTimeoutId = window.setTimeout(pollLoop, POLL_INTERVAL_MS);
 }
 
-function stopPolling() {
+function stopPolling()       {
   pollingStopped = true;
   window.clearTimeout(pollTimeoutId);
 }
@@ -1105,7 +1138,7 @@ requireElement("zoom-fit").onclick = () => {
 };
 
 // The editor covers the board, so a board control first takes you back to the board.
-function leaveEditorIfOpen() {
+function leaveEditorIfOpen()          {
   if (!activeEditorKey) {
     return false;
   }
@@ -1115,7 +1148,7 @@ function leaveEditorIfOpen() {
 }
 
 // `edside`: the panel slides to the right edge and leaves a handle, like the left sidebar's narrow rail.
-function setEdside(collapsed) {
+function setEdside(collapsed         )       {
   document.body.classList.toggle("edside", collapsed);
   const handle = requireElement("edside-toggle");
   handle.setAttribute("aria-expanded", String(!collapsed));
@@ -1162,14 +1195,14 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---- start
-async function start() {
+async function start()                {
   initializeAsk({ request, getView: currentView, viewsByBoardId, pollBoard });
   try {
     const response = await request("/api/boards");
     if (!response.ok) {
       throw new Error(`status ${response.status}`);
     }
-    const boards = parseBoards(await response.json());
+    const boards = parseBoards((await response.json())           );
     for (const board of boards) {
       const definition = BOARD_DEFINITIONS[board.id];
       if (!definition) {
@@ -1213,7 +1246,7 @@ async function start() {
     if (!response.ok) {
       throw new Error(`status ${response.status}`);
     }
-    const modelsByEngine = parseEngines(await response.json());
+    const modelsByEngine = parseEngines((await response.json())           );
     setAvailableEngines(Object.keys(modelsByEngine), modelsByEngine);
   } catch {
     // no engine buttons until the server lists one

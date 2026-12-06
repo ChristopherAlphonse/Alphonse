@@ -16,7 +16,6 @@ import { pyDumps } from "../lib/json.ts";
 import { ROOT, STATE, SKILL_DIR, audit, config, now } from "../job/state.ts";
 import { askSystem } from "../job/board.ts";
 import { type Obj, isObj, obj } from "../lib/value.ts";
-import { realpathSync } from "node:fs";
 
 export const ENGINES: Record<string, string> = {
   claude: "claude",
@@ -122,8 +121,14 @@ async function runAgent(
           }
           reject(new Error(`timed out after ${ASK_TIMEOUT / 1000}s`));
         }, ASK_TIMEOUT);
-        child.on("error", (e) => (clearTimeout(timer), reject(e)));
-        child.on("close", (c) => (clearTimeout(timer), resolve(c ?? -1)));
+        child.on("error", (e) => {
+          clearTimeout(timer);
+          reject(e);
+        });
+        child.on("close", (c) => {
+          clearTimeout(timer);
+          resolve(c ?? -1);
+        });
       });
       audit("agent", "", `${engine} pgid ${pid} exit ${code}`);
       if (code && AUTH_FAILURE.test(`${out}\n${err}`)) {
@@ -238,6 +243,7 @@ function countTurn(old: string, now_: string, turns: number): void {
   }
 }
 
+// eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
 
 /** One chat turn through the chosen CLI for one board. */

@@ -17,7 +17,7 @@ if [ ! -r "$msg" ]; then
 fi
 
 # Ignore git comment lines; block any other line carrying the trailer.
-if awk '!/^[[:space:]]*#/ && tolower($0) ~ /co-authored-by/ { found=1 } END { exit found ? 0 : 1 }' "$msg"; then
+if grep -viE '^[[:space:]]*#' "$msg" | grep -qiF 'co-authored-by'; then
   echo "commit blocked: remove the Co-Authored-By trailer from the message" >&2
   exit 1
 fi

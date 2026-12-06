@@ -24,18 +24,23 @@ cmd_run() {
   log "autocommit+push loop started (pid $$), branch $(git branch --show-current)"
   while [[ ! -f "$STOP_FILE" ]]; do
     sleep "$interval"
-    [[ -n "$(git status --porcelain)" ]] || continue
-    if ! git add . || ! git commit -q -m "chore: autosave $(date '+%Y-%m-%d %H:%M:%S')"; then
-      log "commit failed"
-      continue
-    fi
     local branch
     branch="$(git branch --show-current)"
-    log "committed [$branch]: $(git log --oneline -1)"
-    if [[ -n "$branch" ]] && git push -u origin "$branch" >>"$LOG_FILE" 2>&1; then
-      log "pushed $branch"
-    else
-      log "PUSH FAILED ${branch:-detached HEAD}"
+    if [[ -n "$(git status --porcelain)" ]]; then
+      if ! git add . || ! git commit -q -m "chore: autosave $(date '+%Y-%m-%d %H:%M:%S')"; then
+        log "commit failed"
+        continue
+      fi
+      log "committed [$branch]: $(git log --oneline -1)"
+    fi
+    # push whenever the branch is ahead of its remote, so a failed push is retried on the next tick
+    [[ -n "$branch" ]] || continue
+    if [[ "$(git rev-list --count "origin/$branch..HEAD" 2>/dev/null || echo 1)" != 0 ]]; then
+      if git push -u origin "$branch" >>"$LOG_FILE" 2>&1; then
+        log "pushed $branch"
+      else
+        log "PUSH FAILED $branch"
+      fi
     fi
   done
   log "autocommit loop stopped"

@@ -43,10 +43,10 @@ const log = (harness: string, detail: string) =>
 function passTimeout(): number {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
   const value = cfg["pass_timeout"] ?? 7200;
-  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
-    die(`${CONFIG}: \`pass_timeout\` must be a positive number of seconds`);
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) {
+    return value;
   }
-  return value;
+  die(`${CONFIG}: \`pass_timeout\` must be a positive number of seconds`);
 }
 
 const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
@@ -99,10 +99,7 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
   try {
     // Its own process group, so a timeout also stops every agent the pass started.
     const child = spawnDetached(argv as [string, ...string[]], { cwd: ROOT, stdio: "inherit" });
-    const pid = child.pid;
-    if (pid === undefined) {
-      die(`${argv[0]} did not start`);
-    }
+    const pid = child.pid ?? die(`${argv[0]} did not start`);
     const exited = new Promise<number>((resolve) => {
       child.on("exit", (code, sig) => {
         resolve(code ?? -(sig ? (osConstants.signals[sig] ?? 1) : 1));

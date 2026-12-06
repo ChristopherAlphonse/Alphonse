@@ -1,6 +1,6 @@
 # Porting the harness from Python to TypeScript
 
-Status: **in progress.** Phases 0 and 1 are done. Everything else is planned.
+Status: **in progress.** Phases 0 to 2 are done. Everything else is planned.
 
 This page is the plan for moving `bin/*` from Python to TypeScript on [Bun](https://bun.sh), one phase at a time, until the Python implementation can be deleted. Each phase is one or more small pull requests. The repo works, and both implementations pass the tests, at every merge.
 
@@ -96,12 +96,12 @@ Rollback of any phase is the one-line revert of its default.
 
 Port what every later phase needs, with `bun test` unit tests for each:
 
-- [ ] `compat`: process alive, process start time, process table, `kill_group`, `terminate`, detached spawn. Includes the Windows branch or the decision to drop it.
-- [ ] Locking. Decide between `bun:ffi` to libc `flock`, a lock directory with a PID and start-time check, or `proper-lockfile`-style semantics. The choice must keep `locked`/`serialized` behaviour from `bin/job`.
-- [ ] JSON and JSONC reading (`strip_jsonc`, `read_json`), atomic and private file writes (`write_private`).
-- [ ] Git helpers (`git_out`, `git_files`, `git_text`).
-- [ ] Time, audit line format, `die`.
-- [ ] Config loading and `check_commands` (`docs/commands.md` is the spec).
+- [x] `src/lib/compat.ts`: process alive, start time, process table, `killGroup`, `terminate`, detached spawn. **Decision: Windows is not ported.** Each call throws "not supported on Windows" there. Say so if you need it and it becomes its own PR (`bun:ffi` to kernel32, or PowerShell as `_compat.py` does).
+- [x] `src/lib/lock.ts`. **Decision: `bun:ffi` to libc `flock`** on the same `job.lock` file as `bin/job`, so Python and TypeScript exclude each other while both exist, and a crashed holder frees the lock. Re-entrant per process; the callback must be synchronous (a lock held across an `await` is shared by everything interleaved with it, so `board` needs a decision in Phase 5).
+- [x] `src/lib/json.ts`: `stripJsonc`, `readJson`, `writePrivate`, and `pyDumps`, which prints JSON byte for byte like Python `json.dumps` (`", "` and `": "` separators, escaped non-ASCII, `indent`, `sort_keys`) so the golden-state diff of `.planning/alphonse/**` is clean. Floats are the one gap (`1.0` vs `1`).
+- [x] `src/lib/git.ts`: `git`, `gitOut`, `gitFiles`. There is no `git_text` in the Python source, so there is nothing to port.
+- [x] `src/lib/time.ts` (`now`, `audit`) and `src/lib/errors.ts` (`die`, `need`, `Refused`, `runMain`). `die` throws; the entry point sets the exit code (1 for `job`, 2 for `tick`).
+- [x] `src/lib/config.ts`: `loadConfig`, `checkCommands`, and the defaults and protected-path floor from `bin/job`.
 
 **Exit:** each helper has a test that matches the Python behaviour, including the error paths.
 
@@ -175,7 +175,7 @@ The largest file, so it goes last and in four steps. Each step is its own PR wit
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | 0. Foundations           | Done: guard proof of concept, strict tsconfig base, `bun test`, type-aware lint, layout and launcher decisions, Bun in CI |
 | 1. Guard cutover         | Done: `tick install` writes the Bun guard, fail-closed wrapper, differential test                                         |
-| 2. Shared core           | Not started                                                                                                               |
+| 2. Shared core           | Done: `src/lib/*` with 29 `bun test` tests, flock interop with Python checked by hand                                     |
 | 3. Small commands        | Not started                                                                                                               |
 | 4. `tick`                | Not started                                                                                                               |
 | 5. `board` and dashboard | Not started                                                                                                               |

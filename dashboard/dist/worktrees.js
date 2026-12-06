@@ -1,6 +1,6 @@
 // Generated from worktrees.ts by build.mjs. Do not edit.
 import { createButton, createElement, createIcon, requireElement } from "/static/dom.js";
-import { request } from "/static/payloads.js";
+import { isRecord, request } from "/static/payloads.js";
 
 const REFRESH_MS = 30_000;
 const BRANCH_ICON = [
@@ -22,36 +22,44 @@ function count(value) {
 }
 
 function parseRow(raw) {
-  if (typeof raw !== "object" || raw === null) return null;
+  if (!isRecord(raw)) {
+    return null;
+  }
   const row = raw;
-  const job = typeof row.job === "object" && row.job !== null ? row.job : null;
+  const job = isRecord(row["job"]) ? row["job"] : null;
   return {
-    path: text(row.path),
-    branch: text(row.branch, "(detached)"),
-    head: text(row.head).slice(0, 7),
-    subject: text(row.subject),
-    ageDays: typeof row.age_days === "number" ? row.age_days : null,
-    dirty: count(row.dirty),
-    ahead: count(row.ahead),
-    behind: count(row.behind),
-    main: row.main === true,
-    jobLabel: job ? `${text(job.id)} (${text(job.stage)})` : "",
-    removable: row.removable === true,
-    flags: Array.isArray(row.flags) ? row.flags.filter((flag) => typeof flag === "string") : [],
+    path: text(row["path"]),
+    branch: text(row["branch"], "(detached)"),
+    head: text(row["head"]).slice(0, 7),
+    subject: text(row["subject"]),
+    ageDays: typeof row["age_days"] === "number" ? row["age_days"] : null,
+    dirty: count(row["dirty"]),
+    ahead: count(row["ahead"]),
+    behind: count(row["behind"]),
+    main: row["main"] === true,
+    jobLabel: job ? `${text(job["id"])} (${text(job["stage"])})` : "",
+    removable: row["removable"] === true,
+    flags: Array.isArray(row["flags"])
+      ? row["flags"].filter((flag) => typeof flag === "string")
+      : [],
   };
 }
 
 function parseReport(raw) {
-  if (typeof raw !== "object" || raw === null) return null;
+  if (!isRecord(raw)) {
+    return null;
+  }
   const body = raw;
-  const rows = Array.isArray(body.worktrees)
-    ? body.worktrees.map(parseRow).filter((r) => r !== null)
+  const rows = Array.isArray(body["worktrees"])
+    ? body["worktrees"].map(parseRow).filter((r) => r !== null)
     : [];
-  return { base: text(body.base, "(none)"), attention: count(body.attention), rows };
+  return { base: text(body["base"], "(none)"), attention: count(body["attention"]), rows };
 }
 
 function age(days) {
-  if (days === null) return "";
+  if (days === null) {
+    return "";
+  }
   return days === 0 ? "today" : `${days}d ago`;
 }
 
@@ -82,8 +90,9 @@ function renderRow(row) {
     const confirm = confirming === row.path;
     action.append(
       createButton(confirm ? "Confirm remove" : "Remove", "sync-run", () => {
-        if (confirm) void removeWorktree(row.path);
-        else {
+        if (confirm) {
+          void removeWorktree(row.path);
+        } else {
           confirming = row.path;
           render();
         }
@@ -110,7 +119,9 @@ function render() {
     createElement("span", "wt-label", "Worktrees"),
     createElement("span", "wt-count", String(report.rows.length)),
   );
-  if (report.attention) button.append(createElement("span", "wt-dot"));
+  if (report.attention) {
+    button.append(createElement("span", "wt-dot"));
+  }
   button.className = report.attention ? "wt-attn-btn" : "";
   button.title = label;
   button.setAttribute("aria-label", label);
@@ -122,8 +133,9 @@ function render() {
   const refresh = createButton("Refresh", "sync-run", () => void refreshReport());
   const table = createElement("table", "wt-table");
   const header = createElement("tr");
-  for (const column of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""])
+  for (const column of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""]) {
     header.append(createElement("th", "", column));
+  }
   table.append(header, ...report.rows.map(renderRow));
   popover.replaceChildren(
     head,
@@ -136,7 +148,9 @@ function render() {
 async function refreshReport() {
   try {
     const response = await request("/api/worktrees");
-    if (!response.ok) throw new Error(`status ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`status ${response.status}`);
+    }
     report = parseReport(await response.json());
   } catch {
     report = null;
@@ -151,9 +165,14 @@ async function removeWorktree(path) {
       method: "POST",
       body: JSON.stringify({ path }),
     });
-    const body = response.ok ? await response.json() : {};
-    if (typeof body.output !== "string") notice = "The board did not answer.";
-    else notice = body.ok === true ? "Removed." : `Refused: ${body.output}`;
+    const json = response.ok ? await response.json() : {};
+    const body = isRecord(json) ? json : {};
+    const output = body["output"];
+    if (typeof output !== "string") {
+      notice = "The board did not answer.";
+    } else {
+      notice = body["ok"] === true ? "Removed." : `Refused: ${output}`;
+    }
   } catch {
     notice = "The board did not answer.";
   }
@@ -165,7 +184,9 @@ export function initWorktrees() {
     const popover = requireElement("wt-pop");
     requireElement("sync-pop").hidden = true;
     popover.hidden = !popover.hidden;
-    if (!popover.hidden) void refreshReport();
+    if (!popover.hidden) {
+      void refreshReport();
+    }
   };
   void refreshReport();
   window.setInterval(() => void refreshReport(), REFRESH_MS);

@@ -4,8 +4,12 @@
 const MAX_DIAGRAM_SOURCE_LENGTH = 50_000;
 
 function isMermaidLibrary(value) {
-  if (typeof value !== "object" || value === null) return false;
-  if (!("initialize" in value) || !("render" in value)) return false;
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if (!("initialize" in value) || !("render" in value)) {
+    return false;
+  }
   return typeof value.initialize === "function" && typeof value.render === "function";
 }
 
@@ -16,13 +20,18 @@ function currentLibrary() {
 
 function loadMermaidLibrary() {
   const loaded = currentLibrary();
-  if (loaded) return Promise.resolve(loaded);
+  if (loaded) {
+    return Promise.resolve(loaded);
+  }
   return new Promise((resolve, reject) => {
     const scriptElement = document.createElement("script");
     scriptElement.src = "/frame/mermaid.js";
     scriptElement.onload = () => {
       const library = currentLibrary();
-      if (!library) return reject(new Error("the library did not load"));
+      if (!library) {
+        reject(new Error("the library did not load"));
+        return;
+      }
       library.initialize({ startOnLoad: false, securityLevel: "strict", theme: "dark" });
       resolve(library);
     };
@@ -41,15 +50,20 @@ function showDiagram(svgMarkup) {
   reportToParent({ type: "drawn", svg: svgMarkup, height: document.documentElement.scrollHeight });
 }
 
-addEventListener("message", async (messageEvent) => {
-  if (messageEvent.source !== parent || messageEvent.data?.type !== "draw") return;
+async function draw(cachedSvg, source) {
   try {
-    if (typeof messageEvent.data.svg === "string") return showDiagram(messageEvent.data.svg);
+    if (typeof cachedSvg === "string") {
+      showDiagram(cachedSvg);
+      return;
+    }
+    if (typeof source !== "string") {
+      throw new Error("no diagram source");
+    }
+    if (source.length > MAX_DIAGRAM_SOURCE_LENGTH) {
+      throw new Error(`the diagram is longer than ${MAX_DIAGRAM_SOURCE_LENGTH} characters`);
+    }
     const library = await loadMermaidLibrary();
-    const { svg } = await library.render(
-      "diagram",
-      String(messageEvent.data.source).slice(0, MAX_DIAGRAM_SOURCE_LENGTH),
-    );
+    const { svg } = await library.render("diagram", source);
     showDiagram(svg);
   } catch (error) {
     reportToParent({
@@ -57,4 +71,15 @@ addEventListener("message", async (messageEvent) => {
       message: error instanceof Error ? error.message : String(error),
     });
   }
+}
+
+addEventListener("message", (messageEvent) => {
+  const data = messageEvent.data;
+  if (messageEvent.source !== parent || typeof data !== "object" || data === null) {
+    return;
+  }
+  if (!("type" in data) || data.type !== "draw") {
+    return;
+  }
+  void draw("svg" in data ? data.svg : undefined, "source" in data ? data.source : undefined);
 });

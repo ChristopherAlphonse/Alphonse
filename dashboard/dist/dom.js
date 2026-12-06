@@ -1,8 +1,12 @@
 // Generated from dom.ts by build.mjs. Do not edit.
 export function createElement(tag, className, text) {
   const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text != null) element.textContent = text;
+  if (className) {
+    element.className = className;
+  }
+  if (text != null) {
+    element.textContent = text;
+  }
   return element;
 }
 
@@ -12,7 +16,17 @@ export function createChip(text, className = "") {
 
 export function requireElement(id) {
   const element = document.getElementById(id);
-  if (!element) throw new Error(`missing element #${id}`);
+  if (!element) {
+    throw new Error(`missing element #${id}`);
+  }
+  return element;
+}
+
+export function requireButton(id) {
+  const element = requireElement(id);
+  if (!(element instanceof HTMLButtonElement)) {
+    throw new Error(`#${id} is not a button`);
+  }
   return element;
 }
 

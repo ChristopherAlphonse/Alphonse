@@ -1,6 +1,7 @@
 import { createButton, createElement } from "/static/dom.js";
 import { renderMarkdown } from "/static/markdown.js";
 import { enhanceMermaid } from "/static/mermaid.js";
+import { isRecord } from "/static/payloads.js";
 
 export type Snapshot = { text: string; base: string };
 export type SaveResult = { ok: true; base: string } | { ok: false; error: string };
@@ -102,10 +103,23 @@ function formatLineRange(firstLine: number, lastLine: number): string {
   return firstLine === lastLine ? `${firstLine}` : `${firstLine}-${lastLine}`;
 }
 
+/** Offset of the first character of a 1-based line; the end of the text when the line is past the last one. */
 function lineStartOffset(text: string, lineNumber: number): number {
   let offset = 0;
-  for (let line = 1; line < lineNumber; line++) offset = text.indexOf("\n", offset) + 1;
+  for (let line = 1; line < lineNumber; line++) {
+    const newline = text.indexOf("\n", offset);
+    if (newline < 0) {
+      return text.length;
+    }
+    offset = newline + 1;
+  }
   return offset;
+}
+
+/** Offset just past the last character of a line, before its newline. */
+function lineEndOffset(text: string, lineNumber: number): number {
+  const newline = text.indexOf("\n", lineStartOffset(text, lineNumber));
+  return newline < 0 ? text.length : newline;
 }
 
 function lineAtPosition(text: string, position: number): number {
@@ -225,6 +239,7 @@ class EditorSession {
   private visibleLineCount = 0;
   private wasDirty = false;
   private isClosed = false;
+  private isSaving = false;
   private previewTimeoutId = 0;
   private filePollIntervalId = 0;
   private pendingScroll: [number, number] = [0, 0];
@@ -268,9 +283,13 @@ class EditorSession {
   }
 
   private restoreState(saved: EditorState | null | undefined): void {
-    if (!saved) return;
+    if (!saved) {
+      return;
+    }
     // Edits made against an older version of the file are dropped: saving them would be refused anyway.
-    if (saved.unsaved !== null && saved.base === this.base) this.textArea.value = saved.unsaved;
+    if (saved.unsaved !== null && saved.base === this.base) {
+      this.textArea.value = saved.unsaved;
+    }
     this.commentInput.value = saved.draft;
     this.root.classList.toggle("edside-off", saved.hidden);
     this.selectedLines = saved.lines;
@@ -333,7 +352,9 @@ class EditorSession {
     this.commentInput.addEventListener("input", () => this.dependencies.persist());
     this.lineNumbers.addEventListener("click", (event) => this.handleLineClick(event));
     this.commentInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void this.sendCommentToAgent();
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        void this.sendCommentToAgent();
+      }
     });
     this.root.addEventListener("keydown", (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "s") {
@@ -345,11 +366,15 @@ class EditorSession {
 
   private handleLineClick(event: MouseEvent): void {
     const lineNumber = Number(
-      (event.target instanceof HTMLElement ? event.target.dataset.n : undefined) ?? 0,
+      (event.target instanceof HTMLElement ? event.target.dataset["n"] : undefined) ?? 0,
     );
-    if (!lineNumber) return;
+    if (!lineNumber) {
+      return;
+    }
     this.selectLineRange(event.shiftKey ? this.selectionAnchorLine : lineNumber, lineNumber, true);
-    if (!event.shiftKey) this.selectionAnchorLine = lineNumber;
+    if (!event.shiftKey) {
+      this.selectionAnchorLine = lineNumber;
+    }
   }
 
   private quoteForLines(firstLine: number, lastLine: number): string {
@@ -377,7 +402,7 @@ class EditorSession {
     );
     return Array.from({ length: lineCount(this.textArea.value) }, (_, index) => {
       const lineButton = createButton(String(index + 1), "ln");
-      lineButton.dataset.n = String(index + 1);
+      lineButton.dataset["n"] = String(index + 1);
       if (lockedAtOpen.has(index + 1)) {
         lineButton.classList.add("lock");
         lineButton.title = "This line steers the board and cannot be changed here";
@@ -394,7 +419,7 @@ class EditorSession {
     }
     for (const lineButton of this.lineNumbers.children) {
       const lineNumber = Number(
-        lineButton instanceof HTMLElement ? lineButton.dataset.n : undefined,
+        lineButton instanceof HTMLElement ? lineButton.dataset["n"] : undefined,
       );
       lineButton.classList.toggle(
         "on",
@@ -444,10 +469,9 @@ class EditorSession {
     this.selectedLines = [Math.min(firstLine, lastLine), Math.max(firstLine, lastLine)];
     if (focus) {
       const [selectedStart, selectedEnd] = this.selectedLines;
-      const end = lineStartOffset(this.textArea.value, selectedEnd + 1);
       this.textArea.setSelectionRange(
         lineStartOffset(this.textArea.value, selectedStart),
-        end > 0 ? end - 1 : this.textArea.value.length,
+        lineEndOffset(this.textArea.value, selectedEnd),
       );
       this.textArea.focus();
     }
@@ -483,26 +507,43 @@ class EditorSession {
 
   private async saveFile(): Promise<void> {
     const text = this.textArea.value;
-    if (!this.isDirty()) return;
+    if (!this.isDirty() || this.isSaving) {
+      return; // a second save against the same base would be refused as a conflict
+    }
     if (guardedLines(text).join("\n") !== guardedLines(this.savedText).join("\n")) {
-      return this.showMessageBanner(
+      this.showMessageBanner(
         "Lines like STATUS: and VERDICT: steer the board. Put them back to save.",
       );
+      return;
     }
-    const result = await this.dependencies.save(text, this.base);
-    if (!result.ok) return this.showMessageBanner(result.error);
-    this.savedText = text;
-    this.base = result.base;
-    this.banner.hidden = true;
-    this.visibleLineCount = 0;
-    this.renderStatus("Saved");
+    this.isSaving = true;
+    try {
+      const result = await this.dependencies.save(text, this.base);
+      if (!result.ok) {
+        this.showMessageBanner(result.error);
+        return;
+      }
+      this.savedText = text;
+      this.base = result.base;
+      this.banner.hidden = true;
+      this.visibleLineCount = 0;
+      this.renderStatus("Saved");
+    } finally {
+      this.isSaving = false;
+    }
   }
 
   private async sendCommentToAgent(): Promise<void> {
     const text = this.commentInput.value.trim();
-    if (!text) return;
-    if (this.isDirty()) await this.saveFile();
-    if (this.isDirty()) return;
+    if (!text) {
+      return;
+    }
+    if (this.isDirty()) {
+      await this.saveFile();
+    }
+    if (this.isDirty()) {
+      return;
+    }
     const [firstLine, lastLine] = this.selectedLines;
     const quotedText = this.quoteForLines(firstLine, lastLine)
       .trim()
@@ -527,7 +568,11 @@ class EditorSession {
       quotedText,
       text,
     );
-    thread.answer = await this.dependencies.comment(commentText);
+    try {
+      thread.answer = await this.dependencies.comment(commentText);
+    } catch {
+      thread.answer = "The agent did not answer.";
+    }
     this.renderThreads();
   }
 
@@ -535,11 +580,18 @@ class EditorSession {
     this.filePollIntervalId = window.setInterval(() => void this.pollFile(), FILE_POLL_INTERVAL_MS);
   }
 
+  private hasClosed(): boolean {
+    return this.isClosed; // read through a method: the flag can flip while pollFile awaits
+  }
+
   private async pollFile(): Promise<void> {
-    if (this.isClosed) return;
+    if (this.hasClosed()) {
+      return;
+    }
     const snapshot = await this.dependencies.load();
-    if (this.isClosed) return;
-    if (!snapshot || snapshot.base === this.base) return;
+    if (this.hasClosed() || !snapshot || snapshot.base === this.base) {
+      return;
+    }
     if (this.isDirty()) {
       this.showMessageBanner(
         "The file changed on disk. Saving will be refused until you reload.",
@@ -560,7 +612,10 @@ class EditorSession {
   }
 
   private requestEditorClose(): void {
-    if (!this.isDirty()) return this.closeEditor();
+    if (!this.isDirty()) {
+      this.closeEditor();
+      return;
+    }
     this.showMessageBanner(
       "You have unsaved changes.",
       createButton("Discard and close", "", () => this.closeEditor()),
@@ -569,6 +624,60 @@ class EditorSession {
       }),
     );
   }
+}
+
+const isLineNumber = (value: unknown): value is number =>
+  Number.isInteger(value) && Number(value) >= 1;
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+function parseThread(raw: unknown): CommentThread | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const { firstLine, lastLine, quote, note, answer } = raw;
+  if (
+    !isLineNumber(firstLine) ||
+    !isLineNumber(lastLine) ||
+    typeof quote !== "string" ||
+    typeof note !== "string" ||
+    typeof answer !== "string"
+  ) {
+    return null;
+  }
+  return { firstLine, lastLine, quote, note, answer };
+}
+
+/** The saved editor state from localStorage, or null when it is not the shape this page writes. */
+export function parseEditorState(raw: unknown): EditorState | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const { draft, hidden, lines, threads, unsaved, base, editorScroll, previewScroll } = raw;
+  if (
+    typeof draft !== "string" ||
+    typeof hidden !== "boolean" ||
+    !Array.isArray(lines) ||
+    !isLineNumber(lines[0]) ||
+    !isLineNumber(lines[1]) ||
+    !Array.isArray(threads) ||
+    (unsaved !== null && typeof unsaved !== "string") ||
+    typeof base !== "string" ||
+    !isFiniteNumber(editorScroll) ||
+    !isFiniteNumber(previewScroll)
+  ) {
+    return null;
+  }
+  return {
+    draft,
+    hidden,
+    lines: [lines[0], lines[1]],
+    threads: threads.map(parseThread).filter((thread): thread is CommentThread => thread !== null),
+    unsaved,
+    base,
+    editorScroll,
+    previewScroll,
+  };
 }
 
 /** A line-numbered text editor for one job file, with the rendered file beside it and comments tied to line ranges. It lives in a tab. */

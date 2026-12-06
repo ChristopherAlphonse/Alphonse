@@ -12,7 +12,9 @@ const install = Bun.spawnSync(["python3", join(root, "bin", "tick"), "install", 
   env,
   cwd: project,
 });
-if (install.exitCode !== 0) throw new Error(install.stderr.toString());
+if (install.exitCode !== 0) {
+  throw new Error(install.stderr.toString());
+}
 
 const settings = JSON.parse(readFileSync(join(project, ".claude", "settings.local.json"), "utf8"));
 const command: string = settings.hooks.PreToolUse[0].hooks[0].command;
@@ -52,7 +54,6 @@ test("a guard that crashes blocks with exit 2", () => {
   expect(broken.exitCode).toBe(2);
 });
 
-// The Python guard is the oracle until Phase 7 deletes it.
 test("the TypeScript guard matches the Python guard on every sample command", async () => {
   const rules: Record<string, string[]> = JSON.parse(readFileSync(rulesFile, "utf8"));
   const samples = [
@@ -97,8 +98,12 @@ test("the TypeScript guard matches the Python guard on every sample command", as
       exit(["bun", join(root, "bin", "guard.ts"), rulesFile], input),
       exit(["python3", join(root, "bin", "guard"), rulesFile], input),
     ]);
-    if (ts !== py) diffs.push(`${JSON.stringify(e.tool_input)}: ts=${ts} py=${py}`);
+    if (ts !== py) {
+      diffs.push(`${JSON.stringify(e.tool_input)}: ts=${ts} py=${py}`);
+    }
   };
-  for (let i = 0; i < events.length; i += 16) await Promise.all(events.slice(i, i + 16).map(check));
+  for (let i = 0; i < events.length; i += 16) {
+    await Promise.all(events.slice(i, i + 16).map(check));
+  }
   expect(diffs).toEqual([]);
 }, 120_000);

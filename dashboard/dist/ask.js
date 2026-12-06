@@ -30,6 +30,7 @@ const ENGINE_ICONS = {
 
 const BOT_DISPLAY_NAME = "Alphonse Bot";
 const MODE_STORAGE_KEY = "alphonse-ask-mode";
+const MODES = ["chat", "act"];
 const MODE_DESCRIPTIONS = {
   chat: "Chat: answers questions. Changes it prepares wait for your Apply click.",
   act: "Act: Alphonse Bot changes the board for you, such as adding or moving a stage.",
@@ -45,18 +46,27 @@ const EFFORT_BAR_COUNT = {
 const openMenuCloseCallbacks = new Set();
 
 function requireDependencies() {
-  if (!dependencies) throw new Error("ask is not initialized");
+  if (!dependencies) {
+    throw new Error("ask is not initialized");
+  }
   return dependencies;
 }
 
 function appendChatBubble(className, text, revealSheet = true, author = "") {
   const sheet = requireElement("ask-sheet");
-  if (revealSheet) sheet.hidden = false;
+  if (revealSheet) {
+    sheet.hidden = false;
+  }
   const line = createElement("div", className);
-  if (author) line.append(createElement("div", "botname", author));
+  if (author) {
+    line.append(createElement("div", "botname", author));
+  }
   // The agent writes markdown. What you typed, and errors, stay as text.
-  if (className === "bot") line.append(renderMarkdown(text));
-  else line.textContent = text;
+  if (className === "bot") {
+    line.append(renderMarkdown(text));
+  } else {
+    line.textContent = text;
+  }
   requireElement("ask-log").append(line);
   sheet.scrollTop = sheet.scrollHeight;
 }
@@ -65,7 +75,9 @@ function appendChatBubble(className, text, revealSheet = true, author = "") {
 export async function restoreChat() {
   try {
     const response = await requireDependencies().request("/api/chat");
-    if (!response.ok) return;
+    if (!response.ok) {
+      return;
+    }
     const savedTurns = await response.json();
     for (const turn of parseChatTurns(savedTurns)) {
       appendChatBubble("me", turn.question, false);
@@ -86,7 +98,9 @@ export async function restoreChat() {
 /** Each callback removes itself from the set, so close from a copy. */
 function closeOpenMenus() {
   // oxlint-disable-next-line unicorn/no-useless-spread
-  for (const closeCallback of [...openMenuCloseCallbacks]) closeCallback();
+  for (const closeCallback of [...openMenuCloseCallbacks]) {
+    closeCallback();
+  }
 }
 
 function createMenu(menuId, placeholder, options, onSelectionChange) {
@@ -128,7 +142,9 @@ function createMenu(menuId, placeholder, options, onSelectionChange) {
     event.stopPropagation();
     const wasMenuOpen = !popup.hidden;
     closeOpenMenus();
-    if (wasMenuOpen) return;
+    if (wasMenuOpen) {
+      return;
+    }
     render();
     popup.hidden = false;
     triggerButton.setAttribute("aria-expanded", "true");
@@ -156,9 +172,9 @@ const selectMenus = {
 
 function updateEffortBars() {
   const barCount = EFFORT_BAR_COUNT[selectMenus.effort.value] ?? 0;
-  document
-    .querySelectorAll("#effort-icon .b")
-    .forEach((bar, index) => bar.classList.toggle("on", index < barCount));
+  for (const [index, bar] of document.querySelectorAll("#effort-icon .b").entries()) {
+    bar.classList.toggle("on", index < barCount);
+  }
 }
 
 updateEffortBars();
@@ -174,10 +190,13 @@ function registerAskEvents() {
   };
 
   const composerElement = requireElement("ask-input");
-  if (!(composerElement instanceof HTMLTextAreaElement))
+  if (!(composerElement instanceof HTMLTextAreaElement)) {
     throw new Error("ask-input is not a textarea");
+  }
   const formElement = requireElement("ask-form");
-  if (!(formElement instanceof HTMLFormElement)) throw new Error("ask-form is not a form");
+  if (!(formElement instanceof HTMLFormElement)) {
+    throw new Error("ask-form is not a form");
+  }
 
   composerElement.addEventListener("input", () => {
     composerElement.style.height = "auto";
@@ -192,7 +211,9 @@ function registerAskEvents() {
   formElement.onsubmit = (event) => {
     event.preventDefault();
     const question = composerElement.value.trim();
-    if (!question) return;
+    if (!question) {
+      return;
+    }
     composerElement.value = "";
     composerElement.style.height = "auto";
     void requestAnswer(question);
@@ -204,7 +225,9 @@ function registerAskEvents() {
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape") {
+      return;
+    }
     if (openMenuCloseCallbacks.size) {
       closeOpenMenus();
       return;
@@ -221,7 +244,8 @@ export function initializeAsk(newDependencies) {
 export async function requestAnswer(question) {
   const askDependencies = requireDependencies();
   const boardView = askDependencies.getView();
-  requireElement("ask-q").textContent = `${boardView.definition.label}: ${question.split("\n")[0]}`;
+  requireElement("ask-q").textContent =
+    `${boardView.definition.label}: ${question.split("\n")[0] ?? ""}`;
   appendChatBubble("me", question);
   try {
     const requestBody = {
@@ -262,32 +286,44 @@ export async function requestAnswer(question) {
   }
 }
 
+/** Act mode the chat turned on ends on the server too. If that fails, stay in Act: the server still lets the agent change the board. */
+async function endActOnServer() {
+  try {
+    const askDependencies = requireDependencies();
+    const response = await askDependencies.request(
+      `/api/${askDependencies.getView().definition.id}/actoff`,
+      { method: "POST", body: JSON.stringify({ id: "" }) },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function chooseMode(mode) {
+  if (mode === "chat" && state.actUntil) {
+    if (!(await endActOnServer())) {
+      requireElement("meta").textContent = "could not end Act mode: it is still on";
+      return;
+    }
+    state.actUntil = "";
+  }
+  state.interactionMode = mode;
+  try {
+    localStorage.setItem(MODE_STORAGE_KEY, mode);
+  } catch {
+    // the choice just is not remembered
+  }
+  showMode();
+}
+
 export function showMode() {
   requireElement("modes").replaceChildren(
-    ...["chat", "act"].map((mode) => {
+    ...MODES.map((mode) => {
       const modeButton = createButton(
         mode === "chat" ? "Chat" : "Act",
         `mode${mode === state.interactionMode ? " on" : ""}`,
-        () => {
-          if (mode === "chat" && state.actUntil) {
-            // Act mode the chat turned on ends here, on the server too.
-            state.actUntil = "";
-            void requireDependencies().request(
-              `/api/${requireDependencies().getView().definition.id}/actoff`,
-              {
-                method: "POST",
-                body: JSON.stringify({ id: "" }),
-              },
-            );
-          }
-          state.interactionMode = mode;
-          try {
-            localStorage.setItem(MODE_STORAGE_KEY, mode);
-          } catch {
-            // the choice just is not remembered
-          }
-          showMode();
-        },
+        () => void chooseMode(mode),
       );
       modeButton.title =
         mode === "act" && state.actUntil
@@ -329,7 +365,9 @@ export function showEngine() {
       );
       engineButton.onclick = () => {
         state.selectedEngine = engineName;
-        for (const boardView of askDependencies.viewsByBoardId.values()) boardView.session = "";
+        for (const boardView of askDependencies.viewsByBoardId.values()) {
+          boardView.session = "";
+        }
         showEngine();
       };
       return engineButton;

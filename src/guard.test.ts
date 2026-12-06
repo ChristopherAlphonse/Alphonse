@@ -121,6 +121,11 @@ test("OpenCode patch text is read for file names", () => {
   expect(run({ tool_name: "patch", tool_input: { patchText }, cwd: dir }).exitCode).toBe(2);
 });
 
+test("a patch that moves a file onto a protected path is blocked", () => {
+  const patchText = `*** Update File: ${join(dir, "a.txt")}\n*** Move to: ${join(dir, ".env")}\n`;
+  expect(run({ tool_name: "patch", tool_input: { patchText }, cwd: dir }).exitCode).toBe(2);
+});
+
 test("write_only confines writes to its globs", () => {
   const confined = writeRules({ ...rules, write_only: [`${dir}/**`] });
   const inside = run(

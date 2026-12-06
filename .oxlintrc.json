@@ -69,5 +69,6 @@
     "unicorn/error-message": "error",
     "unicorn/no-array-for-each": "warn",
     "unicorn/no-useless-length-check": "error"
-  }
+  },
+  "overrides": [{ "files": ["**/*.ts"], "rules": { "curly": ["error", "all"] } }]
 }

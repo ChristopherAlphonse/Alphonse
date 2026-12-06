@@ -1679,6 +1679,14 @@ body.dragging #canvas {
 #wt-pop[hidden] {
   display: none;
 }
+.wt-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wt-bar .sync-head {
+  margin: 0;
+}
 .wt-table {
   width: 100%;
   margin-top: 12px;

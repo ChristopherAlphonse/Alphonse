@@ -50,7 +50,7 @@ function lineAtPosition(text, position) {
 }
 const CHEVRON_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 function buildEditorElements(config, onSendComment) {
-  const root = createElement("div", "ed");
+  const root = createElement("div", "ed edside-off");
   root.hidden = true;
   const statusLabel = createElement("span", "edstate");
   const banner = createElement("div", "edbanner");
@@ -180,7 +180,7 @@ class EditorSession {
       this.textArea.value = saved.unsaved;
     }
     this.commentInput.value = saved.draft;
-    this.root.classList.toggle("edside-off", saved.hidden);
+    this.root.classList.add("edside-off");
     this.selectedLines = saved.lines;
     this.selectionAnchorLine = saved.lines[0];
     for (const thread of saved.threads) {
@@ -292,6 +292,13 @@ class EditorSession {
     this.selectedQuote.textContent = this.quoteForLines(firstLine, lastLine);
     this.dependencies.persist();
   }
+  openCommentPane() {
+    if (!this.root.classList.contains("edside-off")) {
+      return;
+    }
+    this.root.classList.remove("edside-off");
+    this.dependencies.persist();
+  }
   renderThreads() {
     this.threadList.replaceChildren(...this.commentThreads.map((thread) => createThreadCard(thread, this.dependencies.fileName, (firstLine, lastLine) => {
       this.selectLineRange(firstLine, lastLine, true);
@@ -322,6 +329,7 @@ class EditorSession {
       const [selectedStart, selectedEnd] = this.selectedLines;
       this.textArea.setSelectionRange(lineStartOffset(this.textArea.value, selectedStart), lineEndOffset(this.textArea.value, selectedEnd));
       this.textArea.focus();
+      this.openCommentPane();
     }
     this.renderLineNumbers();
   }
@@ -335,6 +343,9 @@ class EditorSession {
       lineAtPosition(this.textArea.value, last)
     ];
     this.selectionAnchorLine = this.selectedLines[0];
+    if (start !== end) {
+      this.openCommentPane();
+    }
     this.renderLineNumbers();
   }
   showMessageBanner(text, ...actions) {

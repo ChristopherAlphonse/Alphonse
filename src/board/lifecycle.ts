@@ -36,8 +36,16 @@ const IDLE_EXIT = 1800; // seconds without a request before the board stops itse
 const OWN = [join(SKILL_DIR, "bin", "board.ts"), join(SKILL_DIR, "bin", "job.ts")];
 const BOARD_BIN = join(SKILL_DIR, "bin", "board");
 
+// The board and the job engine run from bin/ and src/, so a change to any of those files makes this board stale.
+const sources = (): string[] => [
+  ...OWN,
+  ...[...new Bun.Glob("**/*.ts").scanSync(join(SKILL_DIR, "src"))]
+    .filter((f) => !f.endsWith(".test.ts"))
+    .toSorted()
+    .map((f) => join(SKILL_DIR, "src", f)),
+];
 const fingerprint = (): number[][] =>
-  OWN.map((p) => [Number(statSync(p, { bigint: true }).mtimeNs), statSync(p).size]);
+  sources().map((p) => [Number(statSync(p, { bigint: true }).mtimeNs), statSync(p).size]);
 const startedAs = JSON.stringify(fingerprint());
 
 export function stale(): boolean {

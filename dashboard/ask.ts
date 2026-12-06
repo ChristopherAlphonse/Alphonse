@@ -16,6 +16,10 @@ type MenuOption = { value: string; label: string };
 interface AskMenu {
   value: string;
   options: MenuOption[];
+  /** What the button says when nothing is picked. */
+  placeholder: string;
+  /** What the first row of the open menu says. */
+  defaultLabel: string;
   render: () => void;
 }
 
@@ -140,7 +144,7 @@ function createMenu(
   const triggerButton = requireElement(`${menuId}-btn`);
   const popup = requireElement(`${menuId}-pop`);
   const label = requireElement(`${menuId}-label`);
-  const menu: AskMenu = { value: "", options, render };
+  const menu: AskMenu = { value: "", options, placeholder, defaultLabel: "Default", render };
   const closeMenu = (): void => {
     popup.hidden = true;
     triggerButton.setAttribute("aria-expanded", "false");
@@ -148,9 +152,9 @@ function createMenu(
   };
   function render(): void {
     const currentOption = menu.options.find((option) => option.value === menu.value);
-    label.textContent = currentOption && menu.value ? currentOption.label : placeholder;
+    label.textContent = currentOption && menu.value ? currentOption.label : menu.placeholder;
     popup.replaceChildren(
-      ...[{ value: "", label: "Default" }, ...menu.options].map((option) => {
+      ...[{ value: "", label: menu.defaultLabel }, ...menu.options].map((option) => {
         const optionButton = createButton(
           "",
           `popitem${option.value === menu.value ? " on" : ""}`,
@@ -203,8 +207,27 @@ const selectMenus = {
   ),
 };
 
+/** Act mode on claude runs cheap unless the user picks (the server does the same). Say so on the buttons. */
+const ACT_MODEL = "haiku";
+const ACT_EFFORT = "low";
+
+function showActDefaults(): void {
+  const cheap =
+    (state.interactionMode === "act" || Boolean(state.actUntil)) && state.selectedEngine === "claude";
+  selectMenus.model.placeholder = cheap ? ACT_MODEL : "model";
+  selectMenus.model.defaultLabel = cheap ? `Default (${ACT_MODEL})` : "Default";
+  selectMenus.effort.placeholder = cheap ? ACT_EFFORT : "effort";
+  selectMenus.effort.defaultLabel = cheap ? `Default (${ACT_EFFORT})` : "Default";
+  selectMenus.model.render();
+  selectMenus.effort.render();
+  updateEffortBars();
+}
+
 function updateEffortBars(): void {
-  const barCount = EFFORT_BAR_COUNT[selectMenus.effort.value] ?? 0;
+  const effective =
+    selectMenus.effort.value ||
+    (selectMenus.effort.placeholder === ACT_EFFORT ? ACT_EFFORT : "");
+  const barCount = EFFORT_BAR_COUNT[effective] ?? 0;
   for (const [index, bar] of document.querySelectorAll("#effort-icon .b").entries()) {
     bar.classList.toggle("on", index < barCount);
   }
@@ -374,6 +397,7 @@ export function showMode(): void {
         ? "Tell Alphonse Bot what to change on the board"
         : "Ask anything. Say: add a code review node, or turn on act mode";
   }
+  showActDefaults();
 }
 
 export function showEngine(): void {
@@ -415,7 +439,7 @@ export function showEngine(): void {
   if (!selectMenus.model.options.some((option) => option.value === selectMenus.model.value)) {
     selectMenus.model.value = "";
   }
-  selectMenus.model.render();
+  showActDefaults();
   requireElement("model-wrap").hidden = !state.modelsByEngine[state.selectedEngine]?.length;
 }
 

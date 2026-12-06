@@ -445,6 +445,9 @@ function renderAll() {
   renderCanvas();
   renderPanel();
   showEngine();
+  for (const editor of editorsByKey.values()) {
+    editor.refresh();
+  }
 }
 function applyScale() {
   if (!activeBoardId) {
@@ -690,6 +693,17 @@ async function openFileEditor(fileName, target) {
       }
     },
     comment: (text) => requestAnswer(text),
+    action: () => {
+      const view = viewsByBoardId.get(boardId);
+      const job = view?.jobs.find((candidate) => candidate.id === jobId);
+      if (!view || !job?.needs) {
+        return null;
+      }
+      return {
+        label: job.needs.action,
+        run: () => postAction(view.definition.humanActionPath(job), { id: job.id })
+      };
+    },
     back: () => {
       activeEditorKey = null;
       persistEditors();

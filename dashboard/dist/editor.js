@@ -117,6 +117,9 @@ class EditorSession {
   elements;
   root;
   statusLabel;
+  actionButton = createButton("", "go");
+  scrollLeader = null;
+  scrollLeaderTimeoutId = 0;
   banner;
   lineNumbers;
   textArea;
@@ -154,6 +157,7 @@ class EditorSession {
     this.threadList = this.elements.threadList;
     this.restoreState(dependencies.initial);
     this.wireHeader();
+    this.refreshAction();
     this.wireEvents();
     this.startFilePoll();
     document.body.append(this.root);
@@ -199,6 +203,7 @@ class EditorSession {
       dirty: () => this.isDirty(),
       state: () => this.state(),
       requestClose: () => this.requestEditorClose(),
+      refresh: () => this.refreshAction(),
       hide: () => {
         this.root.hidden = true;
       },
@@ -210,9 +215,26 @@ class EditorSession {
       }
     };
   }
+  followScroll(source, target) {
+    if (this.scrollLeader !== null && this.scrollLeader !== source) {
+      return;
+    }
+    this.scrollLeader = source;
+    window.clearTimeout(this.scrollLeaderTimeoutId);
+    this.scrollLeaderTimeoutId = window.setTimeout(() => this.scrollLeader = null, 100);
+    const sourceRange = source.scrollHeight - source.clientHeight;
+    const targetRange = target.scrollHeight - target.clientHeight;
+    target.scrollTop = sourceRange > 0 ? source.scrollTop / sourceRange * targetRange : 0;
+  }
+  refreshAction() {
+    const pending = this.dependencies.action?.() ?? null;
+    this.actionButton.hidden = pending === null;
+    this.actionButton.textContent = pending?.label ?? "";
+    this.actionButton.onclick = pending ? () => void pending.run() : null;
+  }
   wireHeader() {
     const header = createElement("div", "edhead");
-    header.append(createButton("← Board", "", () => this.dependencies.back()), createElement("b", "edname", this.dependencies.fileName), this.statusLabel, createElement("span", "grow"), createButton("Save", "go", () => void this.saveFile()), createButton("Close", "", () => this.requestEditorClose()));
+    header.append(createButton("← Board", "", () => this.dependencies.back()), createElement("b", "edname", this.dependencies.fileName), this.statusLabel, createElement("span", "grow"), this.actionButton, createButton("Save", "go", () => void this.saveFile()), createButton("Close", "", () => this.requestEditorClose()));
     this.root.prepend(header);
   }
   wireEvents() {
@@ -226,9 +248,13 @@ class EditorSession {
     }
     this.textArea.addEventListener("scroll", () => {
       this.lineNumbers.scrollTop = this.textArea.scrollTop;
+      this.followScroll(this.textArea, this.previewPane);
       this.dependencies.persist();
     });
-    this.previewPane.addEventListener("scroll", () => this.dependencies.persist());
+    this.previewPane.addEventListener("scroll", () => {
+      this.followScroll(this.previewPane, this.textArea);
+      this.dependencies.persist();
+    });
     this.commentInput.addEventListener("input", () => this.dependencies.persist());
     this.lineNumbers.addEventListener("click", (event) => this.handleLineClick(event));
     this.commentInput.addEventListener("keydown", (event) => {

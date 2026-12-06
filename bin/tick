@@ -305,7 +305,7 @@ const RULES = %(rules)s;
 export const AlphonseGuard = async ({ directory }) => ({
   "tool.execute.before": async (input, output) => {
     const event = { tool_name: input.tool, tool_input: output.args ?? {}, cwd: directory };
-    const run = spawnSync(%(python)s, [GUARD, RULES], { input: JSON.stringify(event), encoding: "utf8" });
+    const run = spawnSync("bun", [GUARD, RULES], { input: JSON.stringify(event), encoding: "utf8" });
     if (run.status !== 0) throw new Error(run.stderr || "blocked by the alphonse policy: the guard did not run");
   },
 });
@@ -318,8 +318,10 @@ def guard_rules(harness, write_only):
 
 
 def guard_command(harness, rules_rel):
-    py = str(ROOT / f"{GUARD_DIR[harness]}/{SKILL}-guard.py")
-    return f"{PYTHON} {shlex.quote(py)} {shlex.quote(str(ROOT / rules_rel))}"
+    ts = shlex.quote(str(ROOT / f"{GUARD_DIR[harness]}/{SKILL}-guard.ts"))
+    # A hook that cannot start exits 1, which Claude Code reads as "allowed". Every failure here must exit 2.
+    missing = f'echo "{SKILL} guard: bun is not on PATH, blocking this call" >&2; exit 2'
+    return f"command -v bun >/dev/null 2>&1 || {{ {missing}; }}; bun {ts} {shlex.quote(str(ROOT / rules_rel))} || exit 2"
 
 
 def guard_files(harness):
@@ -328,8 +330,8 @@ def guard_files(harness):
     Returns ({relative path: text}, hook config for the harness, or None when the harness loads files itself).
     """
     base = f"{GUARD_DIR[harness]}/{SKILL}-guard"
-    py, js = str(ROOT / f"{base}.py"), str(ROOT / f"{base}.json")
-    files = {f"{base}.py": (Path(__file__).resolve().parent / "guard").read_text(),
+    ts, js = str(ROOT / f"{base}.ts"), str(ROOT / f"{base}.json")
+    files = {f"{base}.ts": (Path(__file__).resolve().parent / "guard.ts").read_text(),
              f"{base}.json": guard_rules(harness, WRITE_ONLY)}
     command = guard_command(harness, f"{base}.json")
     if harness == "kiro":
@@ -337,7 +339,7 @@ def guard_files(harness):
     if harness == "claude":
         matcher = "Bash|Write|Edit|MultiEdit|NotebookEdit"
         return files, {"PreToolUse": [{"matcher": matcher, "hooks": [{"type": "command", "command": command}]}]}
-    plugin = OPENCODE_PLUGIN % {"python": json.dumps(PYTHON), "guard": json.dumps(py), "rules": json.dumps(js)}
+    plugin = OPENCODE_PLUGIN % {"guard": json.dumps(ts), "rules": json.dumps(js)}
     return {**files, f".opencode/plugins/{SKILL}-guard.js": plugin}, None
 
 
@@ -613,7 +615,7 @@ def log(harness, detail):
 
 
 def is_alphonse_command(text):
-    return isinstance(text, str) and any(m in text for m in (f"{SKILL}-guard.py", f"{SKILL}-status.py", SETUP_HOOK_MARK))
+    return isinstance(text, str) and any(m in text for m in (f"{SKILL}-guard.py", f"{SKILL}-guard.ts", f"{SKILL}-status.py", SETUP_HOOK_MARK))
 
 
 def merge_claude_settings(existing, ours, managed):
@@ -803,6 +805,9 @@ def cmd_setup(given=None):
     cmd_alias()
 
 
+LEGACY_MARKS = (f"the {SKILL} policy", '"no_write"', f"project's {SKILL} jobs")  # text only a file we wrote holds
+
+
 def cmd_install(harness):
     """Write what is missing and bring every generated file to the latest. A file of that name the alphonse did not write
     is replaced too; its text is first kept beside it as <file>.alphonse-backup. Stamped orphans are deleted."""
@@ -816,7 +821,7 @@ def cmd_install(harness):
             return None
     # An older alphonse's guard or status hook is replaced; a file of that name the alphonse never wrote is not.
     owned = {rel for rel in files if Path(rel).name.startswith((f"{SKILL}-guard", f"{SKILL}-status"))
-             and any(m in (current(rel) or "") for m in (f"the {SKILL} policy", '"no_write"', f"project's {SKILL} jobs"))}
+             and any(m in (current(rel) or "") for m in LEGACY_MARKS)}
     clashes = [f for f, text in files.items()
                if (ROOT / f).exists() and current(f) != text and not is_stamped(ROOT / f) and f not in owned]
     for rel in clashes:
@@ -827,6 +832,10 @@ def cmd_install(harness):
         install_claude_settings(json.loads(settings))
         exclude_from_git([CLAUDE_SETTINGS, f"{CLAUDE_SETTINGS}.alphonse-backup", f".claude/hooks/{SKILL}-managed.json"])
     exclude_from_git([*files, *(f"{rel}.alphonse-backup" for rel in clashes), ".planning/", ".worktrees/"])
+    old_guard = ROOT / GUARD_DIR[harness] / f"{SKILL}-guard.py"  # the Python guard an older install wrote
+    if any(m in (current(old_guard.relative_to(ROOT).as_posix()) or "") for m in LEGACY_MARKS):
+        old_guard.unlink()
+        print(f"removed {old_guard.relative_to(ROOT).as_posix()}")
     for rel in stamped_orphans(harness, files):
         (ROOT / rel).unlink()
         print(f"removed {rel}")

@@ -134,7 +134,7 @@ function buildEditorElements(
   config: EditorDependencies,
   onSendComment: () => void,
 ): EditorElements {
-  const root = createElement("div", "ed");
+  const root = createElement("div", "ed edside-off");
   root.hidden = true;
   const statusLabel = createElement("span", "edstate");
   const banner = createElement("div", "edbanner");
@@ -293,7 +293,8 @@ class EditorSession {
       this.textArea.value = saved.unsaved;
     }
     this.commentInput.value = saved.draft;
-    this.root.classList.toggle("edside-off", saved.hidden);
+    // The comment pane is hidden by default and opens only when lines are selected.
+    this.root.classList.add("edside-off");
     this.selectedLines = saved.lines;
     this.selectionAnchorLine = saved.lines[0];
     for (const thread of saved.threads) {
@@ -435,6 +436,14 @@ class EditorSession {
     this.dependencies.persist();
   }
 
+  private openCommentPane(): void {
+    if (!this.root.classList.contains("edside-off")) {
+      return;
+    }
+    this.root.classList.remove("edside-off");
+    this.dependencies.persist();
+  }
+
   private renderThreads(): void {
     this.threadList.replaceChildren(
       ...this.commentThreads.map((thread) =>
@@ -476,6 +485,7 @@ class EditorSession {
         lineEndOffset(this.textArea.value, selectedEnd),
       );
       this.textArea.focus();
+      this.openCommentPane();
     }
     this.renderLineNumbers();
   }
@@ -489,6 +499,9 @@ class EditorSession {
       lineAtPosition(this.textArea.value, last),
     ];
     this.selectionAnchorLine = this.selectedLines[0];
+    if (start !== end) {
+      this.openCommentPane();
+    }
     this.renderLineNumbers();
   }
 

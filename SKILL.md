@@ -1,6 +1,7 @@
 ---
 name: alphonse
-description: Take a feature for an enterprise SaaS product from idea to a reviewed local commit by chaining this repo's skills as stages (shape, spec, build, build-review, polish, ship) on a board. Every job is held to a multi-tenant, security-first, compliance-ready bar: tenant isolation, authorization, safe migrations, API compatibility, staged rollout, audit trail. Use when the user wants a whole feature driven end to end, a software factory, a pipeline, or the board. Also runs read-only code reviews of a branch or diff as review jobs, with a verified report and paste-ready comments. Agents may use plain git commit and push; force pushes, PRs and MRs stay out of reach; a review never edits code or posts unless the user says so.
+description: >
+ Take a feature for an enterprise SaaS product from idea to a reviewed local commit by chaining this repo's skills as stages (shape, spec, build, build-review, polish, ship) on a board. Every job is held to a multi-tenant, security-first, compliance-ready bar: tenant isolation, authorization, safe migrations, API compatibility, staged rollout, audit trail. Use when the user wants a whole feature driven end to end, a software factory, a pipeline, or the board. Also runs read-only code reviews of a branch or diff as review jobs, with a verified report and paste-ready comments. Agents may use plain git commit and push; force pushes, PRs and MRs stay out of reach; a review never edits code or posts unless the user says so.
 ---
 
 # Alphonse

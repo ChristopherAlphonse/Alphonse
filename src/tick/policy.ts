@@ -79,7 +79,7 @@ function loadPolicy(harness: Harness): Rules {
           if (!m) {
             die(`${file}: only Bash(...) rules belong here, got ${JSON.stringify(r)}`);
           }
-          out[kind].push(m?.[1] ?? "");
+          out[kind].push(m[1] ?? "");
         }
       }
     } else if (harness === "opencode") {

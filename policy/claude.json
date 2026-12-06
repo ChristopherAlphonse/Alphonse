@@ -213,6 +213,7 @@
       "Bash(pnpm run check*)",
       "Bash(pnpm run format:check*)",
       "Bash(bun test*)",
+      "Bash(bun *browser/scripts/browse.ts*)",
       "Bash(tsc --noEmit*)",
       "Bash(npx tsc --noEmit*)",
       "Bash(eslint *)",

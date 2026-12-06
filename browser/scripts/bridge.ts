@@ -1,0 +1,190 @@
+// The local relay: the extension dials in, the CLI posts commands. A web page must never reach it.
+import { randomUUID } from "node:crypto";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  BRIDGE_HOST,
+  BRIDGE_PIDFILE,
+  BRIDGE_PORT,
+  EXTENSION_REPLY_TIMEOUT_MS,
+  HTTP_BAD_REQUEST,
+  HTTP_FORBIDDEN,
+  HTTP_UNAUTHORIZED,
+  PROTOCOL_VERSION,
+  STATE_DIR,
+  TOKEN_FILE,
+  TOKEN_FILE_MODE,
+} from "./config.ts";
+import { EventStore, Tracker, type EventKind } from "./events.ts";
+import { ignoreFailure } from "./util.ts";
+
+type Reply = { resolve: (value: unknown) => void; reject: (error: Error) => void };
+type Request = { op: string; tab?: string; kinds?: EventKind[]; pattern?: string };
+type Socket = { send(message: string): void };
+type ExtensionMessage = {
+  id?: number;
+  result?: unknown;
+  error?: string;
+  event?: { tab: string; method: string; params: Record<string, unknown> };
+};
+
+const EXTENSION_ORIGIN_PREFIX = "chrome-extension://";
+const forbid = (why: string) => new Response(why, { status: HTTP_FORBIDDEN });
+
+/** Sends commands to the one connected extension and matches each answer to its question. */
+class Relay {
+  private socket: Socket | null = null;
+  private nextId = 0;
+  private readonly pending = new Map<number, Reply>();
+
+  get connected(): boolean {
+    return this.socket !== null;
+  }
+
+  attach(socket: Socket): void {
+    this.socket = socket;
+  }
+
+  detach(): void {
+    this.socket = null;
+  }
+
+  call(request: object): Promise<unknown> {
+    const socket = this.socket;
+    if (!socket) {
+      return Promise.reject(
+        new Error("extension not connected; load browser/extension in Chrome (see SKILL.md)"),
+      );
+    }
+    return new Promise((resolve, reject) => {
+      const id = ++this.nextId;
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`extension did not answer in ${EXTENSION_REPLY_TIMEOUT_MS / 1000}s`));
+      }, EXTENSION_REPLY_TIMEOUT_MS);
+      this.pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
+      socket.send(JSON.stringify({ id, ...request }));
+    });
+  }
+
+  settle(message: ExtensionMessage): void {
+    const reply = message.id === undefined ? undefined : this.pending.get(message.id);
+    if (message.id === undefined || !reply) {
+      return;
+    }
+    this.pending.delete(message.id);
+    if (message.error) {
+      reply.reject(new Error(message.error));
+    } else {
+      reply.resolve(message.result);
+    }
+  }
+}
+
+/** Starts the server. Bun keeps the process alive while it listens, until something kills it. */
+export function runBridge(): void {
+  mkdirSync(STATE_DIR, { recursive: true });
+  writeFileSync(BRIDGE_PIDFILE, String(process.pid));
+  const token = randomUUID();
+  writeFileSync(TOKEN_FILE, token);
+  chmodSync(TOKEN_FILE, TOKEN_FILE_MODE);
+
+  const relay = new Relay();
+  const store = new EventStore();
+  const trackers = new Map<string, Tracker>();
+
+  const onEvent = ({ tab, method, params }: NonNullable<ExtensionMessage["event"]>): void => {
+    let tracker = trackers.get(tab);
+    if (!tracker) {
+      tracker = new Tracker();
+      trackers.set(tab, tracker);
+    }
+    const { line, dialogAnswer } = tracker.react(method, params);
+    if (line) {
+      store.add(tab, line);
+    }
+    if (dialogAnswer !== undefined) {
+      // A dialog freezes the page until answered. If the answer fails the page is already gone, so there is nothing to do.
+      relay
+        .call({
+          op: "cdp",
+          tab,
+          method: "Page.handleJavaScriptDialog",
+          params: { accept: dialogAnswer },
+        })
+        .catch(ignoreFailure);
+    }
+  };
+
+  const answer = (request: Request): Promise<unknown> => {
+    switch (request.op) {
+      case "status":
+        return Promise.resolve({ ext: relay.connected, version: PROTOCOL_VERSION });
+      case "events":
+        return Promise.resolve(
+          store.query(request.tab ?? "", request.kinds ?? [], request.pattern),
+        );
+      default:
+        return relay.call(request);
+    }
+  };
+
+  Bun.serve({
+    hostname: BRIDGE_HOST,
+    port: BRIDGE_PORT,
+    async fetch(req, server) {
+      if (req.headers.get("host") !== `${BRIDGE_HOST}:${BRIDGE_PORT}`) {
+        return forbid("bad host");
+      }
+      const { pathname } = new URL(req.url);
+      if (pathname === "/ping") {
+        return new Response("ok");
+      }
+      const origin = req.headers.get("origin");
+      if (pathname === "/ext") {
+        if (!origin?.startsWith(EXTENSION_ORIGIN_PREFIX)) {
+          return forbid("extension only");
+        }
+        return server.upgrade(req)
+          ? undefined
+          : new Response("upgrade failed", { status: HTTP_BAD_REQUEST });
+      }
+      if (origin) {
+        return forbid("browser pages are not allowed");
+      }
+      if (req.headers.get("authorization") !== `Bearer ${token}`) {
+        return new Response("unauthorized", { status: HTTP_UNAUTHORIZED });
+      }
+      let request: Request;
+      try {
+        request = (await req.json()) as Request;
+      } catch {
+        return new Response("body must be JSON", { status: HTTP_BAD_REQUEST });
+      }
+      return answer(request).then(
+        (result) => Response.json({ result }),
+        (error: Error) => Response.json({ error: error.message }),
+      );
+    },
+    websocket: {
+      open: (ws) => relay.attach(ws),
+      close: () => relay.detach(),
+      message(_ws, data) {
+        const message = JSON.parse(String(data)) as ExtensionMessage;
+        if (message.event) {
+          onEvent(message.event);
+        } else {
+          relay.settle(message);
+        }
+      },
+    },
+  });
+}

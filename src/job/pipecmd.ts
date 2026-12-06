@@ -1,0 +1,331 @@
+// `job pipeline`: show, propose, apply, clear. Ported from bin/job (Phase 6b).
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { need } from "../lib/errors.ts";
+import { pyDumps } from "../lib/json.ts";
+import { type Obj, arr, isObj, obj, same } from "../lib/value.ts";
+import { locked } from "../lib/lock.ts";
+import { workflowOf } from "./logic.ts";
+import {
+  BASE_ORDER,
+  BUILTIN_IDS,
+  type State,
+  checkState,
+  compileState,
+  loadCatalog,
+  pipelineFile,
+  readState,
+} from "./pipeline.ts";
+import { ROOT, STATE, allJobs, audit, isHuman } from "./state.ts";
+
+const PROPOSAL_FILE = join(STATE, "pipeline-proposal.json");
+const PROPOSE_USAGE =
+  "usage: pipeline propose add WORKFLOW NODE AFTER | remove WORKFLOW ID | move WORKFLOW ID AFTER (WORKFLOW is build, review or prove, NODE is a node from the catalog, AFTER is a stage id or start)";
+const WFS = Object.keys(BASE_ORDER);
+const order = (state: State, wf: string): string[] => arr(state.order[wf]).map(String);
+
+const copyState = (s: State): State => JSON.parse(JSON.stringify(s)) as State;
+const stateKey = (s: State): string => pyDumps(s, { sortKeys: true });
+
+function writePrivateText(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, text, { mode: 0o600 });
+  renameSync(tmp, path);
+}
+
+function readProposal(): Obj | null {
+  try {
+    const v: unknown = JSON.parse(readFileSync(PROPOSAL_FILE, "utf8"));
+    return isObj(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+const catalogText = (cat: Record<string, Obj>): string =>
+  Object.entries(cat)
+    .map(([i, n]) => `${i} (${String(n["workflow"])}: ${String(n["label"])})`)
+    .join(", ") || "none";
+
+function place(ord: string[], sid: string, after: string): void {
+  if (after === "start") {
+    ord.unshift(sid);
+    return;
+  }
+  need(
+    ord.includes(after),
+    `${after} is not a stage here: choose start or one of ${ord.join(", ")}`,
+  );
+  ord.splice(ord.indexOf(after) + 1, 0, sid);
+}
+
+function insertStage(state: State, wf: string, stage: Obj, after: string): State {
+  need(
+    !state.stages.some((c) => isObj(c) && c["id"] === stage["id"]),
+    `${String(stage["id"])} already exists`,
+  );
+  const next = copyState(state);
+  next.stages.push(stage);
+  const ord = order(next, wf);
+  place(ord, String(stage["id"]), after);
+  next.order[wf] = ord;
+  return next;
+}
+
+function opAdd(state: State, wf = "", cid = "", after = ""): State {
+  need(WFS.includes(wf), "workflow must be build, review or prove");
+  need(!BUILTIN_IDS.has(cid), `${cid} is a built-in stage name`);
+  const cat = loadCatalog();
+  const n = cat[cid];
+  need(n, `${cid} is not in the node catalog. Nodes you can add: ${catalogText(cat)}`);
+  need(n?.["workflow"] === wf, `${cid} is a ${String(n?.["workflow"])} node, not a ${wf} one`);
+  return insertStage(
+    state,
+    wf,
+    {
+      id: cid,
+      workflow: wf,
+      label: n["label"] ?? "",
+      brief: n["hint"] ?? "",
+      ...(n["skill"] ? { skill: n["skill"] } : {}),
+    },
+    after,
+  );
+}
+
+function opRemove(state: State, wf = "", sid = ""): State {
+  need(WFS.includes(wf) && order(state, wf).includes(sid), `${sid} is not a ${wf} stage`);
+  const next = copyState(state);
+  next.order[wf] = order(next, wf).filter((x) => x !== sid);
+  next.stages = next.stages.filter((c) => !(isObj(c) && c["id"] === sid));
+  return next;
+}
+
+function opMove(state: State, wf = "", sid = "", after = ""): State {
+  need(WFS.includes(wf) && order(state, wf).includes(sid), `${sid} is not a ${wf} stage`);
+  need(after !== sid, "a stage cannot follow itself");
+  const next = copyState(state);
+  const ord = order(next, wf).filter((x) => x !== sid);
+  place(ord, sid, after);
+  next.order[wf] = ord;
+  return next;
+}
+
+/** Every `after` value where a new stage would keep the order sound. */
+function validPlaces(state: State, wf: string): string[] {
+  const out: string[] = [];
+  for (const after of ["start", ...order(state, wf)]) {
+    try {
+      const trial = insertStage(
+        state,
+        wf,
+        { id: "zz-trial", workflow: wf, label: "Trial", brief: "" },
+        after,
+      );
+      if (!checkState(trial).length) {
+        out.push(after);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return out;
+}
+
+function orderText(state: State): string {
+  const ids = new Set(state.stages.filter(isObj).map((c) => String(c["id"])));
+  const comp = compileState(state);
+  return WFS.map(
+    (wf) => `${wf}: ${(comp[wf]?.order ?? []).map((x) => (ids.has(x) ? `[${x}]` : x)).join(" > ")}`,
+  ).join("\n");
+}
+
+/** The longest run of stages that kept their relative order, so a move is reported as one move. */
+function stayPut(old: string[], now: string[]): Set<string> {
+  let best: string[] = [];
+  old.forEach((x, i) => {
+    const run = [x];
+    for (const y of old.slice(i + 1)) {
+      if (now.indexOf(y) > now.indexOf(run.at(-1) ?? "")) {
+        run.push(y);
+      }
+    }
+    if (run.length > best.length) {
+      best = run;
+    }
+  });
+  return new Set(best);
+}
+
+function stageOps(old: State, now: State): string[] {
+  const ops: string[] = [];
+  for (const wf of WFS) {
+    const a = order(old, wf);
+    const b = order(now, wf);
+    const labels = new Map(
+      now.stages.filter(isObj).map((c) => [String(c["id"]), String(c["label"])]),
+    );
+    const commonA = a.filter((x) => b.includes(x));
+    const commonB = b.filter((x) => a.includes(x));
+    const keep = commonA.length ? stayPut(commonA, commonB) : new Set<string>();
+    b.forEach((x, i) => {
+      const before = i ? (b[i - 1] ?? "start") : "start";
+      if (!a.includes(x)) {
+        ops.push(`add ${x} (${labels.get(x) ?? x}) after ${before} in ${wf}`);
+      } else if (!keep.has(x)) {
+        ops.push(`move ${x} after ${before} in ${wf}`);
+      }
+    });
+    ops.push(...a.filter((x) => !b.includes(x)).map((x) => `remove ${x} from ${wf}`));
+  }
+  return ops;
+}
+
+function changedIds(old: State, now: State): string[] {
+  const out: string[] = [];
+  for (const wf of WFS) {
+    const a = order(old, wf);
+    const b = order(now, wf);
+    const keep = stayPut(
+      a.filter((x) => b.includes(x)),
+      b.filter((x) => a.includes(x)),
+    );
+    out.push(...b.filter((x) => !a.includes(x) || !keep.has(x)));
+  }
+  return out;
+}
+
+const proposalState = (prop: Obj | null): State | null => {
+  const s = prop?.["state"];
+  return isObj(s) && !checkState(s as unknown as State).length ? (s as unknown as State) : null;
+};
+
+/** The pending change for the board: what it does, and the pipeline it would give. null when nothing waits. */
+export function proposalSummary(): Obj | null {
+  const prop = readProposal();
+  const nowState = readState(ROOT);
+  const pending = proposalState(prop);
+  if (!prop || !pending) {
+    return null;
+  }
+  const ops = stageOps(nowState, pending);
+  if (!ops.length) {
+    return null;
+  }
+  const comp = compileState(pending);
+  return {
+    ops,
+    order: Object.fromEntries(Object.entries(comp).map(([wf, c]) => [wf, c.order])),
+    changed: changedIds(nowState, pending),
+    stale: !same(prop["base"], stateKey(nowState)),
+  };
+}
+
+function show(): void {
+  const state = readState(ROOT);
+  console.log(orderText(state));
+  console.log(
+    "the gate runs by itself after build and polish. These stay true: build after spec; polish after build; ship last. For reviews: scope, review, report stay; report last. The prove board has one stage, prove.",
+  );
+  console.log(
+    `a stage can go after: ${WFS.map((wf) => `${wf}: ${validPlaces(state, wf).join(", ")}`).join("; ")}`,
+  );
+  console.log(`nodes you can add: ${catalogText(loadCatalog())}`);
+  const prop = proposalSummary();
+  console.log(
+    `pending: ${prop ? `${arr(prop["ops"]).join("; ")} (waits for the user to click Apply on the board)` : "nothing"}`,
+  );
+}
+
+function propose(op: string, a: string[]): void {
+  const prop = readProposal();
+  const nowState = readState(ROOT);
+  const base = stateKey(nowState);
+  const pending = proposalState(prop);
+  const state = prop && prop["base"] === base && pending ? pending : nowState;
+  const arity: Record<string, [number, number]> = { add: [3, 3], remove: [2, 2], move: [3, 3] };
+  const range = arity[op];
+  need(range && range[0] <= a.length && a.length <= range[1], PROPOSE_USAGE);
+  const next = { add: opAdd, remove: opRemove, move: opMove }[op as "add"](
+    state,
+    ...(a as [string, string, string]),
+  );
+  const errs = checkState(next);
+  need(!errs.length, errs.join("; "));
+  writePrivateText(
+    PROPOSAL_FILE,
+    `${pyDumps({ base, state: next }, { indent: 2, sortKeys: true })}\n`,
+  );
+  audit("pipeline-propose", "", a.join(" ").slice(0, 200));
+  console.log(orderText(next));
+  console.log(
+    `proposed: ${stageOps(nowState, next).join("; ")}. Nothing changes until the user clicks Apply on the board.`,
+  );
+}
+
+function clear(): void {
+  rmSync(PROPOSAL_FILE, { force: true });
+  console.log("pending change discarded");
+}
+
+function apply(): void {
+  const prop = readProposal();
+  const nowState = readState(ROOT);
+  const pending = proposalState(prop);
+  need(prop && pending, "no pending pipeline change");
+  need(
+    prop?.["base"] === stateKey(nowState),
+    "the pipeline changed since this was proposed: discard it and propose again",
+  );
+  const comp = compileState(pending as State);
+  const parked = new Set(["gate", "ready", "rejected", "needs-human"]);
+  const stuck = allJobs()
+    .filter((j) => {
+      const next = comp[workflowOf(j)]?.next ?? {};
+      return (
+        (!(j.stage in next) && !parked.has(j.stage)) ||
+        (j.stage === "needs-human" &&
+          j.parked_from !== undefined &&
+          j.parked_from !== "gate" &&
+          !(j.parked_from in next))
+      );
+    })
+    .map((j) => j.id);
+  need(
+    !stuck.length,
+    `jobs are at a stage this removes (${stuck.join(", ")}): finish or move them first`,
+  );
+  writePrivateText(pipelineFile(ROOT), `${pyDumps(pending, { indent: 2, sortKeys: true })}\n`);
+  rmSync(PROPOSAL_FILE, { force: true });
+  audit(
+    "pipeline-apply",
+    "",
+    stageOps(nowState, pending as State)
+      .join("; ")
+      .slice(0, 300),
+  );
+  console.log(orderText(pending as State));
+}
+
+export function cmdPipeline(...args: string[]): void {
+  locked(STATE, () => {
+    need(
+      args.length,
+      "usage: pipeline show | propose add|remove|move ... | clear | apply | discard",
+    );
+    const [sub = "", ...rest] = args;
+    if (sub === "show") {
+      return show();
+    }
+    if (sub === "apply" || sub === "discard" || sub === "clear") {
+      need(!rest.length, `pipeline ${sub} takes no arguments`);
+      if (sub !== "clear") {
+        need(isHuman(), "this is a human action, use the board");
+      }
+      return sub === "apply" ? apply() : clear();
+    }
+    need(sub === "propose" && rest.length, PROPOSE_USAGE);
+    return propose(rest[0] ?? "", rest.slice(1));
+  });
+}

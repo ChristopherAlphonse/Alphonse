@@ -52,13 +52,17 @@ export const workflowOf = (job: Job): string =>
 export function compOf(job: Job): Comp {
   const route = job.route;
   if (route !== "quick" && route !== "lean") {
-    return need(pipeline(ROOT)[workflowOf(job)], "no such workflow");
+    const comp = pipeline(ROOT)[workflowOf(job)];
+    need(comp, "no such workflow");
+    return comp;
   }
   const state = readState(ROOT);
   state.order["build"] = arr(state.order["build"]).filter((x) =>
     route === "quick" ? QUICK.includes(txt(x)) : x !== "shape",
   );
-  return need(compileState(state)["build"], "no build workflow");
+  const build = compileState(state)["build"];
+  need(build, "no build workflow");
+  return build;
 }
 
 export function transitions(job: Job): Record<string, Set<string>> {

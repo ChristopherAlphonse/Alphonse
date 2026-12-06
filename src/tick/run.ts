@@ -102,6 +102,7 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
     const pid = child.pid ?? die(`${argv[0]} did not start`);
     const exited = new Promise<number>((resolve) => {
       child.on("exit", (code, sig) => {
+        // eslint-disable-next-line typescript/no-unnecessary-condition -- a signalled child reports null at runtime
         resolve(code ?? -(sig ? (osConstants.signals[sig] ?? 1) : 1));
       });
     });
@@ -117,15 +118,14 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
       }),
     );
     try {
-      let timedOut = false;
-      let interrupted = false;
+      const flags = { timedOut: false, interrupted: false };
       const stop = () => stopGroup(pid, exited);
       const timer = setTimeout(() => {
-        timedOut = true;
+        flags.timedOut = true;
         void stop();
       }, limit);
       const onAbort = () => {
-        interrupted = true;
+        flags.interrupted = true;
         void stop();
       };
       signal?.addEventListener("abort", onAbort, { once: true });
@@ -135,10 +135,10 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
       const code = await exited;
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
-      if (interrupted) {
+      if (flags.interrupted) {
         throw new Interrupted();
       }
-      const result = timedOut ? 124 : code;
+      const result = flags.timedOut ? 124 : code;
       log(harness, `exit ${result}`);
       return result;
     } finally {

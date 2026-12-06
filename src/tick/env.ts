@@ -16,4 +16,6 @@ export const isHarness = (h: unknown): h is Harness => HARNESSES.some((x) => x =
 import { die as refuse } from "../lib/errors.ts";
 
 /** tick refuses with exit code 2. */
-export const die = (msg: string): never => refuse(msg, 2);
+export function die(msg: string): never {
+  return refuse(msg, 2);
+}

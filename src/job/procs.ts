@@ -4,6 +4,9 @@ import { join } from "node:path";
 import { ProcessGone, alive, killGroup, procStart, procTable, terminate } from "../lib/compat.ts";
 import { need } from "../lib/errors.ts";
 import { obj, txt } from "../lib/value.ts";
+
+const startOf = (v: unknown): number | string | null =>
+  typeof v === "string" || typeof v === "number" ? v : null;
 import { cmdPrune } from "./commands.ts";
 import { auditedState } from "./logic.ts";
 import { exeName } from "./owners.ts";

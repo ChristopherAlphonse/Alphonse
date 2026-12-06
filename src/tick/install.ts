@@ -331,7 +331,7 @@ export function harnessFor(given?: string): Harness {
   if (given !== undefined && given !== chosen) {
     die(`config.json says harness '${txt(chosen)}', not '${given}'`);
   }
-  return chosen as Harness;
+  return chosen;
 }
 
 /** Make this project ready, whatever state it is in, and ask nothing. */
@@ -342,7 +342,7 @@ export function cmdSetup(given?: string): void {
     if (!isHarness(chosen)) {
       die(`could not tell which harness this is. Run \`tick setup ${HARNESSES.join("|")}\`.`);
     }
-    const cfg: Obj = { harness: chosen as string };
+    const cfg: Obj = { harness: chosen };
     const checks = detectChecks();
     if (checks) {
       cfg["checks"] = checks;

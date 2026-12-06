@@ -1,5 +1,5 @@
 // Generated from editor.ts by scripts/build-dashboard.ts. Do not edit.
-import { createButton, createElement } from "/static/dom.js";
+import { createButton, createElement, noAutofill } from "/static/dom.js";
 import { renderMarkdown } from "/static/markdown.js";
 import { enhanceMermaid } from "/static/mermaid.js";
 import { isRecord } from "/static/payloads.js";
@@ -59,6 +59,7 @@ function buildEditorElements(config, onSendComment) {
   const textArea = createElement("textarea");
   textArea.wrap = "off";
   textArea.spellcheck = false;
+  noAutofill(textArea);
   textArea.value = config.text;
   const previewPane = createElement("div", "edprev");
   const wrap = createElement("div", "edwrap");
@@ -71,6 +72,7 @@ function buildEditorElements(config, onSendComment) {
   commentInput.placeholder = "Say what should change in these lines";
   commentInput.rows = 4;
   commentInput.spellcheck = false;
+  noAutofill(commentInput);
   const sendRow = createElement("div", "edsend");
   sendRow.append(createElement("span", "edhint", "Cmd+Enter sends. Unsaved edits are saved first."), createButton("Send to agent", "go", onSendComment));
   const composer = createElement("div", "edcompose");

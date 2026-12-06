@@ -2204,6 +2204,8 @@ COMMANDS = {
 }
 
 if __name__ == "__main__":
+    if os.environ.get("ALPHONSE_IMPL") == "ts" and not _compat.WIN:
+        os.execvp("bun", ["bun", str(SELF.parent / "job.ts"), *sys.argv[1:]])  # the TypeScript port
     name, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
     if name in HUMAN_ONLY:
         die(f"{name} is a human action: use the board")

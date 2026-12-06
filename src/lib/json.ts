@@ -1,66 +1,20 @@
-import { readFileSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname } from "node:path";
 
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-export type Obj = { [key: string]: Json };
-
-export const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-export const isArr = (v: unknown): v is Json[] => Array.isArray(v);
-export const obj = (v: unknown): Obj => (isObj(v) ? v : {});
-export const arr = (v: unknown): Json[] => (isArr(v) ? v : []);
-export const strs = (v: unknown): string[] => arr(v).filter((x): x is string => typeof x === "string");
-
-const ESCAPES: Record<string, string> = { '"': '\\"', "\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t", "\b": "\\b", "\f": "\\f" };
-
-function quote(s: string): string {
-  let out = '"';
-  for (const ch of s) {
-    const code = ch.codePointAt(0) ?? 0;
-    if (ESCAPES[ch]) {
-      out += ESCAPES[ch];
-    } else if (code < 0x20 || code > 0x7e && code !== 0x7f) {
-      for (let i = 0; i < ch.length; i++) {
-        out += `\\u${ch.charCodeAt(i).toString(16).padStart(4, "0")}`;
-      }
-    } else {
-      out += ch;
-    }
-  }
-  return `${out}"`;
-}
-
-/** Python's json.dumps: ensure_ascii, `, ` and `: ` separators, indent and sort_keys. Needed so generated files and hashes match byte for byte. */
-export function pyDumps(v: Json | undefined, indent = 0, sortKeys = false, level = 0): string {
-  if (v === undefined || v === null) {
-    return "null";
-  }
-  if (typeof v === "string") {
-    return quote(v);
-  }
-  if (typeof v !== "object") {
-    return String(v);
-  }
-  const pad = (n: number) => " ".repeat(indent * n);
-  const open = indent ? `\n${pad(level + 1)}` : "";
-  const sep = indent ? `,\n${pad(level + 1)}` : ", ";
-  const close = indent ? `\n${pad(level)}` : "";
-  if (Array.isArray(v)) {
-    return v.length ? `[${open}${v.map((x) => pyDumps(x, indent, sortKeys, level + 1)).join(sep)}${close}]` : "[]";
-  }
-  const keys = sortKeys ? Object.keys(v).sort() : Object.keys(v);
-  const body = keys.map((k) => `${quote(k)}: ${pyDumps(v[k], indent, sortKeys, level + 1)}`);
-  return keys.length ? `{${open}${body.join(sep)}${close}}` : "{}";
-}
-
-export const same = (a: Json | undefined, b: Json | undefined): boolean => pyDumps(a, 0, true) === pyDumps(b, 0, true);
-
-export const uniq = <T>(items: T[]): T[] => [...new Set(items)];
-
-export function stripJsonc(text: string): Json {
+export function stripJsonc(text: string): unknown {
   return JSON.parse(text.replace(/^\s*\/\/.*$/gm, ""));
 }
 
-/** {} when the file is missing or not JSON, like the Python read_json. */
-export function readJson(path: string, jsonc = false): Json {
+export function readJson(path: string, jsonc = false): unknown {
   try {
     const text = readFileSync(path, "utf8");
     return jsonc ? stripJsonc(text) : JSON.parse(text);
@@ -69,7 +23,110 @@ export function readJson(path: string, jsonc = false): Json {
   }
 }
 
-/** Python shlex.quote. */
-export function shquote(s: string): string {
-  return s === "" ? "''" : /^[\p{L}\p{N}_@%+=:,./-]+$/u.test(s) ? s : `'${s.replaceAll("'", `'"'"'`)}'`;
+export function writePrivate(path: string, text: string, mode = 0o600): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  const fd = openSync(tmp, "wx", mode);
+  try {
+    try {
+      writeFileSync(fd, text);
+    } finally {
+      closeSync(fd);
+    }
+    chmodSync(tmp, mode);
+    renameSync(tmp, path);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
+}
+
+function unicodeEscape(ch: string): string {
+  let out = "";
+  for (let i = 0; i < ch.length; i++) {
+    out += `\\u${ch.charCodeAt(i).toString(16).padStart(4, "0")}`;
+  }
+  return out;
+}
+
+const SHORT_ESCAPES: Readonly<Record<string, string>> = {
+  '"': '\\"',
+  "\\": "\\\\",
+  "\n": "\\n",
+  "\r": "\\r",
+  "\t": "\\t",
+  "\b": "\\b",
+  "\f": "\\f",
+};
+
+function quote(s: string): string {
+  let out = '"';
+  for (const ch of s) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (Object.hasOwn(SHORT_ESCAPES, ch)) {
+      out += SHORT_ESCAPES[ch];
+    } else if (code < 0x20 || code > 0x7e) {
+      out += unicodeEscape(ch);
+    } else {
+      out += ch;
+    }
+  }
+  return `${out}"`;
+}
+
+function compareKeys([a]: readonly [string, unknown], [b]: readonly [string, unknown]): number {
+  return Buffer.compare(Buffer.from(a), Buffer.from(b));
+}
+
+const DEPTH_MAX = 256;
+
+function isPlainObject(v: object): boolean {
+  const proto: unknown = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+export function pyDumps(
+  value: unknown,
+  opts: { indent?: number; sortKeys?: boolean } = {},
+): string {
+  const { indent, sortKeys = false } = opts;
+  const walk = (v: unknown, depth: number): string => {
+    if (depth > DEPTH_MAX) {
+      throw new RangeError("value is nested too deep, or refers to itself");
+    }
+    if (v === null) {
+      return "null";
+    }
+    if (typeof v === "string") {
+      return quote(v);
+    }
+    if (typeof v === "number") {
+      if (!Number.isFinite(v)) {
+        throw new RangeError(`cannot serialise ${v}`);
+      }
+      return JSON.stringify(v);
+    }
+    if (typeof v === "boolean") {
+      return JSON.stringify(v);
+    }
+    const open = indent === undefined ? "" : `\n${" ".repeat(indent * (depth + 1))}`;
+    const close = indent === undefined ? "" : `\n${" ".repeat(indent * depth)}`;
+    const sep = indent === undefined ? ", " : `,${open}`;
+    if (Array.isArray(v)) {
+      return v.length ? `[${open}${v.map((x) => walk(x, depth + 1)).join(sep)}${close}]` : "[]";
+    }
+    if (typeof v === "object" && isPlainObject(v)) {
+      const entries = Object.entries(v);
+      if (sortKeys) {
+        entries.sort(compareKeys);
+      }
+      return entries.length
+        ? `{${open}${entries.map(([k, x]) => `${quote(k)}: ${walk(x, depth + 1)}`).join(sep)}${close}}`
+        : "{}";
+    }
+    throw new TypeError(
+      `cannot serialise ${typeof v === "object" ? "a class instance" : typeof v}`,
+    );
+  };
+  return walk(value, 0);
 }

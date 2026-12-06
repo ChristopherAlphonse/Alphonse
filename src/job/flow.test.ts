@@ -40,7 +40,7 @@ const round = (id: string): number =>
 const setChecks = (checks: string) =>
   writeFileSync(
     join(root, ".planning", "alphonse", "config.json"),
-    JSON.stringify({ harness: "claude", checks }),
+    JSON.stringify({ harness: "claude", engines: ["claude", "opencode"], checks }),
   );
 type Reply = {
   answer?: string;
@@ -222,6 +222,22 @@ test("a chat past the compaction limit is summarised and continued in a new sess
   const off = await ask({ session: "s3", compact: false });
   expect(String(off.answer)).not.toContain("Compacted");
   expect(readFileSync(seen, "utf8").split("CALL ").slice(1)).toHaveLength(4); // one more call, no summary
+});
+
+test("opencode chats keep one session: the board makes the id and passes it back each turn", async () => {
+  const seen = join(fakeBin, "opencode-calls");
+  rmSync(seen, { force: true });
+  writeFileSync(join(fakeBin, "opencode"), `#!/bin/sh\necho "CALL $@" >> "${seen}"\necho "hi"\n`);
+  chmodSync(join(fakeBin, "opencode"), 0o755);
+  const ask = (body: object) =>
+    post("/api/ask", { board: "build", id: "", question: "x", engine: "opencode", ...body }).then(json);
+  const first = await ask({});
+  expect(first.session).toMatch(/^alphonse-/);
+  const second = await ask({ session: first.session });
+  expect(second.session).toBe(first.session);
+  const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
+  expect(calls[0]).toContain(`--session ${first.session}`);
+  expect(calls[1]).toContain(`--session ${first.session}`);
 });
 
 test("handoff prints the open jobs and saves them for the next session", () => {

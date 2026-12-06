@@ -310,9 +310,12 @@ export async function ask(
       session = "";
     }
   } // oxfmt-ignore
+  if (engine === "opencode" && !session) {
+    session = `alphonse-${crypto.randomUUID()}`; // opencode prints no session id, but `--session` creates the one it is given
+  }
   const system = askSystem(jid, board, act) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
   const used = (answer: string, reported = 0): number =>
-    reported || (session ? (chatTokens.get(session) ?? 0) : estimate(system)) + estimate(question) + estimate(answer);
+    reported || (chatTokens.get(session) ?? estimate(system)) + estimate(question) + estimate(answer);
   const extra = (tokens: number): Obj => ({ context_pct: Math.round((tokens * 100) / window) });
   const note = (answer: string): string => (seed ? `${COMPACTED}\n\n${answer}` : answer);
   const [args, stdin] = askArgs(
@@ -393,5 +396,5 @@ export async function ask(
   }
   const tokens = used(text);
   countTurn(session, session, tokens);
-  return { answer: note(text), ...extra(tokens) };
+  return { answer: note(text), session, ...extra(tokens) };
 }

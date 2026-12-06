@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { BASE_ORDER, loadCatalog, loadNodes, pipelineBytes, readState } from "../job/pipeline.ts";
+import { BASE_ORDER, NODES, loadCatalog, pipelineBytes, readState } from "../job/pipeline.ts";
 import { pyDumps } from "../lib/json.ts";
 import { type Json, type Obj, isObj, obj, same, shquote } from "../lib/value.ts";
 import {
@@ -85,7 +85,7 @@ export const AlphonseGuard = async ({ directory }) => ({
 `;
 
 const state = () => readState(ROOT);
-const nodes = loadNodes();
+const nodes = NODES;
 const catalog = () => loadCatalog();
 export const node = (sid: string): Obj => nodes[sid] ?? catalog()[sid] ?? {};
 const text = (v: Json | undefined): string => (typeof v === "string" ? v : "");

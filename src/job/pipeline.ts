@@ -1,5 +1,5 @@
 // The read side of bin/job's pipeline: built-in nodes, the catalog, and pipeline.json. Ported from bin/job (Phase 6a).
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { Refused, need } from "../lib/errors.ts";
 import { type Json, type Obj, arr, isObj, obj } from "../lib/value.ts";
@@ -267,7 +267,7 @@ function orderProblems(wf: string, order: Json | undefined, customIds: Set<strin
   return errs;
 }
 
-function checkState(state: State): string[] {
+export function checkState(state: State): string[] {
   const errs = checkCustom(state.stages);
   const customs = state.stages.filter(isObj);
   const idOf = (c: Obj) => (isText(c["id"]) ? c["id"] : null);
@@ -333,3 +333,87 @@ export const pipelineBytes = (root: string): Buffer => {
     return Buffer.alloc(0);
   }
 };
+
+export const GATE_HINT = "job gate <id>: it passes the job on, or sends it back to build";
+export const NODES = loadNodes();
+export { BUILTIN_IDS, MAX_BRIEF, MAX_LABEL, WORKFLOWS };
+
+const stageHints = (wf: string): Record<string, string> => {
+  const out = Object.fromEntries(
+    (BASE_ORDER[wf] ?? []).map((sid) => [sid, String(NODES[sid]?.["hint"] ?? "")]),
+  );
+  return wf === "build" ? { ...out, gate: GATE_HINT } : out;
+};
+
+export type Comp = {
+  transitions: Record<string, Set<string>>;
+  hints: Record<string, string>;
+  custom: Record<string, Obj>;
+  order: string[];
+  next: Record<string, string>;
+};
+
+const customHint = (c: Obj): string => {
+  const skill = c["skill"] ? `${String(c["skill"])} -> ` : "";
+  return `${c["brief"] ? `${String(c["brief"])}: ` : ""}${skill}${String(c["id"])}.md (STATUS: READY, or STATUS: BLOCKED if you cannot go on)`;
+};
+
+/** Each workflow's transitions, hints, display order and next-stage map, from the order list. */
+export function compileState(state: State): Record<string, Comp> {
+  const customs = new Map(state.stages.filter(isObj).map((c) => [String(c["id"]), c]));
+  const out: Record<string, Comp> = {};
+  for (const wf of WORKFLOWS) {
+    const hintsBase = stageHints(wf);
+    const seq = arr(state.order[wf]).map(String);
+    const next: Record<string, string> = Object.fromEntries(
+      seq.map((x, i) => [x, seq[i + 1] ?? "ready"]),
+    );
+    const transitions: Record<string, Set<string>> = {};
+    const hints: Record<string, string> = {};
+    const mine: Record<string, Obj> = {};
+    for (const x of seq) {
+      const n = next[x] ?? "ready";
+      const custom = customs.get(x);
+      if (custom) {
+        transitions[x] = new Set([n, "needs-human"]);
+        hints[x] = customHint(custom);
+        mine[x] = custom;
+        continue;
+      }
+      hints[x] = hintsBase[x] ?? "";
+      if (wf !== "build") {
+        transitions[x] = new Set([n, "needs-human", ...(x === "scope" ? ["rejected"] : [])]);
+      } else {
+        const fixed: Record<string, string[]> = {
+          shape: [n, "rejected"],
+          spec: [n],
+          build: ["gate", "needs-human"],
+          polish: ["gate", "build", "needs-human"],
+        };
+        transitions[x] = new Set(fixed[x] ?? [n, "build", "needs-human"]);
+      }
+    }
+    if (wf === "build") {
+      hints["gate"] = hintsBase["gate"] ?? "";
+    }
+    out[wf] = { transitions, hints, custom: mine, order: [...seq, "ready"], next };
+  }
+  return out;
+}
+
+let cache: { key: string; comp: Record<string, Comp> } | null = null;
+
+/** The compiled pipeline. Rebuilt only when pipeline.json changes. */
+export function pipeline(root: string): Record<string, Comp> {
+  let key = "0:0";
+  try {
+    const st = statSync(pipelineFile(root));
+    key = `${st.mtimeMs}:${st.size}`;
+  } catch {
+    // no file means the default order
+  }
+  if (cache?.key !== key) {
+    cache = { key, comp: compileState(readState(root)) };
+  }
+  return cache.comp;
+}

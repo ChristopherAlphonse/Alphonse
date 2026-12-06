@@ -46,7 +46,7 @@ function passTimeout(): number {
   if (typeof value === "number" && Number.isInteger(value) && value > 0) {
     return value;
   }
-  die(`${CONFIG}: \`pass_timeout\` must be a positive number of seconds`);
+  return die(`${CONFIG}: \`pass_timeout\` must be a positive number of seconds`);
 }
 
 const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>

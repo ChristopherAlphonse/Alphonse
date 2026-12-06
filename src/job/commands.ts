@@ -356,7 +356,10 @@ export function cmdEdit(jid: string, name: string, oldText: string, newText: str
     const job = loadJob(jid);
     const dir = resolve(jobdir(jid));
     const p = resolve(dir, name);
-    need(p.startsWith(`${dir}/`) && p.endsWith(".md") && existsSync(p), `no job file ${pyRepr(name)}`);
+    need(
+      p.startsWith(`${dir}/`) && p.endsWith(".md") && existsSync(p),
+      `no job file ${pyRepr(name)}`,
+    );
     const text = readFileSync(p, "utf8");
     const count = text.split(oldText).length - 1;
     need(count === 1, `old text must appear exactly once in ${name}, found ${count}`);

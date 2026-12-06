@@ -8,24 +8,9 @@ import {
 } from "/static/dom.js";
 import { isRecord, request } from "/static/payloads.js";
 
-                     
-             
-              
-                 
-                  
-                     
- 
-
-                      
-                         
-                      
-                  
-                   
- 
-
 const REFRESH_MS = 30_000;
-                                     
-const ICONS                                     = {
+
+const ICONS = {
   ok: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M8 12l3 3 5-6"],
   warn: [
     "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
@@ -39,13 +24,11 @@ const ICONS                                     = {
     "M12 17h.01",
   ],
 };
-let status                    = null;
+let status = null;
 let running = false;
 let justUpdated = false;
 
-                                                                      
-
-const LABELS                       = {
+const LABELS = {
   current: "Up to date",
   outdated: "Update now",
   failed: "Retry update",
@@ -53,13 +36,13 @@ const LABELS                       = {
   updated: "Updated",
 };
 
-const ICON_KEY_BY_MODE                                 = {
+const ICON_KEY_BY_MODE = {
   outdated: "warn",
   running: "warn",
   failed: "bad",
 };
 
-function modeOf(current            )       {
+function modeOf(current) {
   if (running) {
     return "running";
   }
@@ -73,22 +56,22 @@ function modeOf(current            )       {
   return summary(current).level === "warn" ? "outdated" : "current";
 }
 
-function openPopover()       {
+function openPopover() {
   requireElement("wt-pop").hidden = true;
   requireElement("sync-pop").hidden = false;
 }
 
-function togglePopover()       {
+function togglePopover() {
   const popover = requireElement("sync-pop");
   requireElement("wt-pop").hidden = true;
   popover.hidden = !popover.hidden;
 }
 
-function stringOr(value         , fallback        )         {
+function stringOr(value, fallback) {
   return typeof value === "string" ? value : fallback;
 }
 
-function parseEntry(raw         )                   {
+function parseEntry(raw) {
   if (!isRecord(raw)) {
     return null;
   }
@@ -101,14 +84,12 @@ function parseEntry(raw         )                   {
   };
 }
 
-function parseStatus(raw         )                    {
+function parseStatus(raw) {
   if (!isRecord(raw)) {
     return null;
   }
   const rawLog = raw["log"];
-  const log = Array.isArray(rawLog)
-    ? rawLog.map(parseEntry).filter((e)                 => e !== null)
-    : [];
+  const log = Array.isArray(rawLog) ? rawLog.map(parseEntry).filter((e) => e !== null) : [];
   return {
     policyCurrent: raw["policy_current"] === true,
     boardStale: raw["board_stale"] === true,
@@ -117,7 +98,7 @@ function parseStatus(raw         )                    {
   };
 }
 
-function summary(current            )                                  {
+function summary(current) {
   const last = current.log.at(-1);
   if (current.boardStale || !current.policyCurrent) {
     return { text: "Update available", level: "warn" };
@@ -128,7 +109,7 @@ function summary(current            )                                  {
   return { text: `Synced ${current.version}`, level: "ok" };
 }
 
-function render()       {
+function render() {
   const button = requireButton("sync-btn");
   const popover = requireElement("sync-pop");
   if (!status) {
@@ -180,20 +161,20 @@ function render()       {
   popover.replaceChildren(head, run, log);
 }
 
-async function refresh()                {
+async function refresh() {
   try {
     const response = await request("/api/sync");
     if (!response.ok) {
       throw new Error(`status ${response.status}`);
     }
-    status = parseStatus((await response.json())           );
+    status = parseStatus(await response.json());
   } catch {
     status = null;
   }
   render();
 }
 
-async function runSync()                {
+async function runSync() {
   if (running) {
     return;
   }
@@ -201,7 +182,7 @@ async function runSync()                {
   render();
   try {
     const response = await request("/api/sync/run", { method: "POST", body: "{}" });
-    const entry = response.ok ? parseEntry((await response.json())           ) : null;
+    const entry = response.ok ? parseEntry(await response.json()) : null;
     if (entry?.restartUrl) {
       requireElement("meta").textContent = "board updated, moving to the new one";
       window.setTimeout(() => {
@@ -227,12 +208,12 @@ async function runSync()                {
   }, 3000);
 }
 
-function closePopovers()       {
+function closePopovers() {
   requireElement("sync-pop").hidden = true;
   requireElement("wt-pop").hidden = true;
 }
 
-export function initSync()       {
+export function initSync() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       closePopovers();

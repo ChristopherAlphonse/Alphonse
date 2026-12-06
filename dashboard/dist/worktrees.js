@@ -2,27 +2,6 @@
 import { createButton, createElement, createIcon, requireElement } from "/static/dom.js";
 import { isRecord, request } from "/static/payloads.js";
 
-                       
-               
-                 
-               
-                  
-                         
-                
-                
-                 
-                
-                   
-                     
-                  
- 
-
-                          
-               
-                    
-                      
- 
-
 const REFRESH_MS = 30_000;
 const BRANCH_ICON = [
   "M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
@@ -30,19 +9,19 @@ const BRANCH_ICON = [
   "M6 3v12",
   "M18 9a9 9 0 0 1-9 9",
 ];
-let report                        = null;
+let report = null;
 let notice = "";
 let confirming = "";
 
-function text(value         , fallback = "")         {
+function text(value, fallback = "") {
   return typeof value === "string" ? value : fallback;
 }
 
-function count(value         )         {
+function count(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-function parseRow(raw         )                     {
+function parseRow(raw) {
   if (!isRecord(raw)) {
     return null;
   }
@@ -61,34 +40,34 @@ function parseRow(raw         )                     {
     jobLabel: job ? `${text(job["id"])} (${text(job["stage"])})` : "",
     removable: row["removable"] === true,
     flags: Array.isArray(row["flags"])
-      ? row["flags"].filter((flag)                 => typeof flag === "string")
+      ? row["flags"].filter((flag) => typeof flag === "string")
       : [],
   };
 }
 
-function parseReport(raw         )                        {
+function parseReport(raw) {
   if (!isRecord(raw)) {
     return null;
   }
   const body = raw;
   const rows = Array.isArray(body["worktrees"])
-    ? body["worktrees"].map(parseRow).filter((r)                   => r !== null)
+    ? body["worktrees"].map(parseRow).filter((r) => r !== null)
     : [];
   return { base: text(body["base"], "(none)"), attention: count(body["attention"]), rows };
 }
 
-function age(days               )         {
+function age(days) {
   if (days === null) {
     return "";
   }
   return days === 0 ? "today" : `${days}d ago`;
 }
 
-function cell(row                     , value        , className = "")       {
+function cell(row, value, className = "") {
   row.append(createElement("td", className, value));
 }
 
-function renderRow(row             )                      {
+function renderRow(row) {
   const tr = createElement("tr", row.flags.length && !row.main ? "wt-attn" : "");
   const where = createElement("td", "wt-path");
   where.append(
@@ -124,7 +103,7 @@ function renderRow(row             )                      {
   return tr;
 }
 
-function render()       {
+function render() {
   const button = requireElement("wt-btn");
   const popover = requireElement("wt-pop");
   if (!report) {
@@ -166,27 +145,27 @@ function render()       {
   );
 }
 
-async function refreshReport()                {
+async function refreshReport() {
   try {
     const response = await request("/api/worktrees");
     if (!response.ok) {
       throw new Error(`status ${response.status}`);
     }
-    report = parseReport((await response.json())           );
+    report = parseReport(await response.json());
   } catch {
     report = null;
   }
   render();
 }
 
-async function removeWorktree(path        )                {
+async function removeWorktree(path) {
   confirming = "";
   try {
     const response = await request("/api/worktrees/remove", {
       method: "POST",
       body: JSON.stringify({ path }),
     });
-    const json          = response.ok ? await response.json() : {};
+    const json = response.ok ? await response.json() : {};
     const body = isRecord(json) ? json : {};
     const output = body["output"];
     if (typeof output !== "string") {
@@ -200,7 +179,7 @@ async function removeWorktree(path        )                {
   await refreshReport();
 }
 
-export function initWorktrees()       {
+export function initWorktrees() {
   requireElement("wt-btn").onclick = () => {
     const popover = requireElement("wt-pop");
     requireElement("sync-pop").hidden = true;

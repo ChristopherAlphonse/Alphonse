@@ -2,27 +2,19 @@
 import { createElement } from "/static/dom.js";
 import { isRecord, parseFeatureFlags, request } from "/static/payloads.js";
 
-                                                    
-                            
-                            
-                           
-                              
-                               
-  
-
 // Diagrams are drawn inside a sandboxed frame (see mermaid-frame.ts). The page never runs Mermaid itself.
-const framesByElement = new Map                           ();
-const diagramsBySource = new Map                      ();
-let availabilityPromise                          = null;
+const framesByElement = new Map();
+const diagramsBySource = new Map();
+let availabilityPromise = null;
 
-function isMermaidAvailable()                   {
+function isMermaidAvailable() {
   if (!availabilityPromise) {
     availabilityPromise = request("/api/features")
       .then(async (response) => {
         if (!response.ok) {
           return false;
         }
-        const flags          = await response.json();
+        const flags = await response.json();
         return parseFeatureFlags(flags).mermaid;
       })
       .catch(() => false);
@@ -30,14 +22,14 @@ function isMermaidAvailable()                   {
   return availabilityPromise;
 }
 
-function showDiagramError(container             , diagramSource        , message        )       {
+function showDiagramError(container, diagramSource, message) {
   const pre = createElement("pre", "mermaid-failed");
   pre.append(createElement("code", "", diagramSource));
   container.replaceChildren(createElement("div", "mmd-err", `Diagram error: ${message}`), pre);
 }
 
 /** What the sandboxed frame posted. Anything that is not the expected shape reads as an empty message. */
-function parseFrameMessage(data         )                      {
+function parseFrameMessage(data) {
   if (!isRecord(data)) {
     return {};
   }
@@ -50,7 +42,7 @@ function parseFrameMessage(data         )                      {
   };
 }
 
-window.addEventListener("message", (messageEvent                       ) => {
+window.addEventListener("message", (messageEvent) => {
   for (const [frame, diagramSource] of framesByElement) {
     if (!frame.isConnected) {
       framesByElement.delete(frame);
@@ -71,7 +63,7 @@ window.addEventListener("message", (messageEvent                       ) => {
   }
 });
 
-function createDiagram(diagramSource        )              {
+function createDiagram(diagramSource) {
   const diagramBox = createElement("div", "mmd");
   const frame = createElement("iframe");
   frame.setAttribute("sandbox", "allow-scripts");
@@ -93,8 +85,8 @@ function createDiagram(diagramSource        )              {
 }
 
 /** Swaps each ```mermaid block under `root` for a drawn diagram. Call it before `root` is attached; blocks are collected at once. */
-export async function enhanceMermaid(root            )                {
-  const codeBlocks = [...root.querySelectorAll             ("pre.mermaid")];
+export async function enhanceMermaid(root) {
+  const codeBlocks = [...root.querySelectorAll("pre.mermaid")];
   if (!codeBlocks.length || !(await isMermaidAvailable())) {
     return;
   }

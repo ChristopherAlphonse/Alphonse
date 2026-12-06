@@ -4,9 +4,9 @@ Alphonse runs its agents through one of three harnesses. The project's `harness`
 
 | Harness    | Command a pass runs                                             | Policy files `tick setup` writes                                                                                                                                     |
 | ---------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude`   | `claude -p <prompt>`                                            | `.claude/settings.local.json`, `.claude/hooks/alphonse-guard.py` and `.json`, `.claude/hooks/alphonse-status.ts`, one `.claude/agents/alphonse-<stage>.md` per stage |
-| `opencode` | `opencode run <prompt>`                                         | `opencode.jsonc`, `.opencode/guard/alphonse-guard.py` and `.json`, `.opencode/plugins/alphonse-guard.js`                                                             |
-| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `.kiro/hooks/alphonse-guard*.json` and `.py`, and stage agents under `.kiro/agents/`                                                   |
+| `claude`   | `claude -p <prompt>`                                            | `.claude/settings.local.json`, `.claude/hooks/alphonse-guard.ts` and `.json`, `.claude/hooks/alphonse-status.ts`, one `.claude/agents/alphonse-<stage>.md` per stage |
+| `opencode` | `opencode run <prompt>`                                         | `opencode.jsonc`, `.opencode/guard/alphonse-guard.ts` and `.json`, `.opencode/plugins/alphonse-guard.js`                                                             |
+| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, and stage agents under `.kiro/agents/`                                                   |
 
 ## What the policy does
 

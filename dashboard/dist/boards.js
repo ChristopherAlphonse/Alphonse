@@ -1,7 +1,6 @@
 // Generated from boards.ts by build.mjs. Do not edit.
-                                                                    
 
-const BUILD_STAGES          = [
+const BUILD_STAGES = [
   { id: "shape", label: "Shape", blurb: "Decide what to build, or reject it." },
   { id: "spec", label: "Spec", blurb: "Write the plan. You approve it here." },
   {
@@ -23,12 +22,12 @@ const BUILD_STAGES          = [
   { id: "ready", label: "Ready", blurb: "Commit on the branch." },
 ];
 
-const PROVE_STAGES          = [
+const PROVE_STAGES = [
   { id: "prove", label: "Prove", blurb: "Run it for real and write the UAT." },
   { id: "ready", label: "Ready", blurb: "UAT written. Nothing was edited." },
 ];
 
-const REVIEW_STAGES          = [
+const REVIEW_STAGES = [
   {
     id: "scope",
     label: "Scope",
@@ -57,18 +56,18 @@ const REVIEW_STAGES          = [
   { id: "ready", label: "Ready", blurb: "Report written. Nothing was posted." },
 ];
 
-function reviewVerdictChips(job     )                                   {
+function reviewVerdictChips(job) {
   return Object.entries(job.reviews).map(([reviewerName, verdict]) => ({
     text: verdict ? `${reviewerName} ${verdict}` : `${reviewerName} ...`,
     cls: verdict ?? "",
   }));
 }
 
-function stackChips(job     )                                     {
+function stackChips(job) {
   return job.stack.length ? [job.stack.map((stackName) => ({ text: stackName }))] : [];
 }
 
-function humanActionPath(job     )         {
+function humanActionPath(job) {
   if (job.canApprove) {
     return "approve";
   }
@@ -78,7 +77,7 @@ function humanActionPath(job     )         {
   return "unblock";
 }
 
-export const BOARD_DEFINITIONS                                                        = {
+export const BOARD_DEFINITIONS = {
   build: {
     blurb: "Take a feature from idea to a local commit.",
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/></svg>',

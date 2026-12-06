@@ -18,29 +18,31 @@ Upgrading: the `.kiro/hooks/*.json` format arrived in IDE 1.0 and CLI V3. In CLI
 ```json
 {
   "version": "v1",
-  "hooks": [{
-    "name": "Lint on save",
-    "trigger": "PostFileSave",
-    "matcher": "\\.(ts|tsx)$",
-    "action": { "type": "command", "command": "npx eslint --fix" },
-    "timeout": 60,
-    "enabled": true
-  }]
+  "hooks": [
+    {
+      "name": "Lint on save",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(ts|tsx)$",
+      "action": { "type": "command", "command": "npx eslint --fix" },
+      "timeout": 60,
+      "enabled": true
+    }
+  ]
 }
 ```
 
-| Field | Required | Meaning |
-|---|:-:|---|
-| `version` | Yes | Always `"v1"` for now |
-| `hooks[].name` | Yes | A readable name for the hook |
-| `hooks[].description` | No | Only for people reading the file |
-| `hooks[].trigger` | Yes | The event that runs the hook, in PascalCase (`PreToolUse`, `Stop`, `PostFileSave`, …) |
-| `hooks[].matcher` | No | Tool events: a tool selector or a regex against the tool ID. File events: a regex against the file path. Leave it out to match everything. |
-| `hooks[].action.type` | Yes | `"command"` runs a shell command. `"agent"` adds a prompt to the conversation. |
-| `hooks[].action.command` / `.prompt` | One of them | `command` goes with `type: "command"`, `prompt` with `type: "agent"` |
-| `hooks[].timeout` | No | Seconds a command may run. Default 60. `0` means no limit. Ignored for agent actions. |
-| `hooks[].enabled` | No | `false` turns the hook off without deleting it |
-| `hooks[].confirm` | No | `Stop` command hooks only: ask the user before the command runs (see below) |
+| Field                                |  Required   | Meaning                                                                                                                                    |
+| ------------------------------------ | :---------: | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`                            |     Yes     | Always `"v1"` for now                                                                                                                      |
+| `hooks[].name`                       |     Yes     | A readable name for the hook                                                                                                               |
+| `hooks[].description`                |     No      | Only for people reading the file                                                                                                           |
+| `hooks[].trigger`                    |     Yes     | The event that runs the hook, in PascalCase (`PreToolUse`, `Stop`, `PostFileSave`, …)                                                      |
+| `hooks[].matcher`                    |     No      | Tool events: a tool selector or a regex against the tool ID. File events: a regex against the file path. Leave it out to match everything. |
+| `hooks[].action.type`                |     Yes     | `"command"` runs a shell command. `"agent"` adds a prompt to the conversation.                                                             |
+| `hooks[].action.command` / `.prompt` | One of them | `command` goes with `type: "command"`, `prompt` with `type: "agent"`                                                                       |
+| `hooks[].timeout`                    |     No      | Seconds a command may run. Default 60. `0` means no limit. Ignored for agent actions.                                                      |
+| `hooks[].enabled`                    |     No      | `false` turns the hook off without deleting it                                                                                             |
+| `hooks[].confirm`                    |     No      | `Stop` command hooks only: ask the user before the command runs (see below)                                                                |
 
 A **command action** runs in the project root and gets the event as JSON on STDIN. An **agent action** adds its prompt to the current conversation.
 
@@ -61,33 +63,33 @@ Each option's `run` flag decides whether the hook's command runs when that optio
 
 ## Triggers
 
-| Trigger | IDE | CLI | Web | Notes |
-|---|:-:|:-:|:-:|---|
-| Prompt Submit | ✓ | ✓ | ✓ | Can't block a prompt in the CLI |
-| Agent Stop | ✓ | ✓ | ✓ | Can ask the agent to keep working |
-| Subagent Stop | — | V3 | — | Runs when an `invoke_sub_agent` subagent finishes a turn |
-| Session Start | ✓ | V3 | ✓ | `AgentSpawn` and `agentSpawn` also work as names |
-| Session End | — | V3 | — | Output is never read |
-| Pre Compaction | ✓ | V3 3.1.0+ | — | Exit 2 cancels the compaction |
-| Post Compaction | ✓ | V3 3.1.0+ | — | Gets `summary` and `summary_path` |
-| Pre Tool Use | ✓ | ✓ | ✓ | **The one Alphonse's guard uses** |
-| Permission Request | ✓ | V3 3.4.0+ | — | Answers a prompt that would otherwise wait for a person |
-| Post Tool Use | ✓ | ✓ | ✓ | The tool has already run |
-| File Create / Save / Delete | ✓ | V3 | — | Fire only on the agent's changes |
-| Pre / Post Task Execution | ✓ | V3 | — | Spec tasks |
-| Manual | — | Listed only | ✓ | V3 lists these hooks but can't run them |
+| Trigger                     | IDE |     CLI     | Web | Notes                                                    |
+| --------------------------- | :-: | :---------: | :-: | -------------------------------------------------------- |
+| Prompt Submit               |  ✓  |      ✓      |  ✓  | Can't block a prompt in the CLI                          |
+| Agent Stop                  |  ✓  |      ✓      |  ✓  | Can ask the agent to keep working                        |
+| Subagent Stop               |  —  |     V3      |  —  | Runs when an `invoke_sub_agent` subagent finishes a turn |
+| Session Start               |  ✓  |     V3      |  ✓  | `AgentSpawn` and `agentSpawn` also work as names         |
+| Session End                 |  —  |     V3      |  —  | Output is never read                                     |
+| Pre Compaction              |  ✓  |  V3 3.1.0+  |  —  | Exit 2 cancels the compaction                            |
+| Post Compaction             |  ✓  |  V3 3.1.0+  |  —  | Gets `summary` and `summary_path`                        |
+| Pre Tool Use                |  ✓  |      ✓      |  ✓  | **The one Alphonse's guard uses**                        |
+| Permission Request          |  ✓  |  V3 3.4.0+  |  —  | Answers a prompt that would otherwise wait for a person  |
+| Post Tool Use               |  ✓  |      ✓      |  ✓  | The tool has already run                                 |
+| File Create / Save / Delete |  ✓  |     V3      |  —  | Fire only on the agent's changes                         |
+| Pre / Post Task Execution   |  ✓  |     V3      |  —  | Spec tasks                                               |
+| Manual                      |  —  | Listed only |  ✓  | V3 lists these hooks but can't run them                  |
 
 ## Exit codes
 
-| Trigger | 0 | 1 | 2 | Other |
-|---|---|---|---|---|
-| Pre Tool Use | Allow (or a JSON decision on STDOUT) | Warn, allow | **Block, STDERR goes to the agent** | Warn, allow |
-| Permission Request | Uses the JSON decision; with no valid decision, shows the prompt | Prompt | Deny | Prompt |
-| Post Tool Use | OK | Warn | Warn | Warn |
-| Prompt Submit | STDOUT goes into the agent's context | CLI: the prompt is still sent, and the output goes to the agent | same | same |
-| Agent Stop | Done, unless STDOUT has `decision: "block"`, which starts another turn | Start another turn | Done, output dropped | Done, output dropped |
-| Session Start / Agent Spawn | STDOUT goes into the agent's context | Warn | Warn | Warn |
-| Pre Compaction | Compaction goes ahead (CLI: STDOUT goes into context, up to 3,000 chars) | — | Cancel compaction | — |
+| Trigger                     | 0                                                                        | 1                                                               | 2                                   | Other                |
+| --------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------- | -------------------- |
+| Pre Tool Use                | Allow (or a JSON decision on STDOUT)                                     | Warn, allow                                                     | **Block, STDERR goes to the agent** | Warn, allow          |
+| Permission Request          | Uses the JSON decision; with no valid decision, shows the prompt         | Prompt                                                          | Deny                                | Prompt               |
+| Post Tool Use               | OK                                                                       | Warn                                                            | Warn                                | Warn                 |
+| Prompt Submit               | STDOUT goes into the agent's context                                     | CLI: the prompt is still sent, and the output goes to the agent | same                                | same                 |
+| Agent Stop                  | Done, unless STDOUT has `decision: "block"`, which starts another turn   | Start another turn                                              | Done, output dropped                | Done, output dropped |
+| Session Start / Agent Spawn | STDOUT goes into the agent's context                                     | Warn                                                            | Warn                                | Warn                 |
+| Pre Compaction              | Compaction goes ahead (CLI: STDOUT goes into context, up to 3,000 chars) | —                                                               | Cancel compaction                   | —                    |
 
 For Agent Stop, `"block"` means "keep working". It doesn't block anything.
 
@@ -112,7 +114,13 @@ In CLI 3.6 and later, hook output over 3,000 characters is saved to a file. The 
 A hook that exits 0 can print a JSON decision on STDOUT:
 
 ```json
-{ "hookSpecificOutput": { "permissionDecision": "deny", "permissionDecisionReason": "…", "updatedInput": { } } }
+{
+  "hookSpecificOutput": {
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "…",
+    "updatedInput": {}
+  }
+}
 ```
 
 - `permissionDecision` is `allow`, `ask` or `deny`. `allow` skips only the prompt this one call would have shown. It never overrides a policy `deny`, a protected path or an organization prompt.
@@ -152,6 +160,6 @@ These came from checking the generated Kiro config against this page. None is fi
 1. **Windows shell calls skip the guard.** `bin/guard` checks shell commands only for tool names in `SHELL_TOOLS` (`execute_bash`, `Bash`, `bash`). Kiro on Windows calls its shell tool `execute_pwsh`. The guard treats that as an unknown tool and exits 0, so it allows the call. That contradicts the guard's own "fails closed" promise.
 2. **MCP tools pass unchecked.** `mcp_*` calls aren't shell or write tools, so the guard allows them. The agent profile's `tools` list doesn't include MCP today, but nothing in the guard enforces that.
 3. **Hook key spelling.** The generated profile uses `"preToolUse"`. Standalone hook files require PascalCase triggers (`PreToolUse`), and Kiro lists camelCase aliases for only some triggers. Inline profile hooks have their own format, so check the [configuration reference](https://kiro.dev/docs/custom-agents/configuration-reference.md#hooks-field) to see whether `preToolUse` is the legacy inline form.
-5. **Global hooks run next to the guard.** In CLI V3, a user's `~/.kiro/hooks/` loads in every workspace. A global `PreToolUse` hook that runs after the guard could return `updatedInput`, and the guard would never see the new input. Kiro's permission rules still check the new input, but `--trust-all-tools` skips their `ask` rules. A deny from any hook still wins, so a global hook can't simply undo a block. Check the order hooks run in before relying on the guard alone.
-6. **Timeout.** Command hooks time out after 60 seconds by default. The guard is fast, but Kiro's docs don't say whether a timed-out `PreToolUse` hook blocks the call or allows it.
-4. **`tools: ["grep", "glob"]`.** `grep` isn't a V3 tool ID or tag for matchers. This page doesn't cover the profile's `tools` field, so check whether these names still resolve.
+4. **Global hooks run next to the guard.** In CLI V3, a user's `~/.kiro/hooks/` loads in every workspace. A global `PreToolUse` hook that runs after the guard could return `updatedInput`, and the guard would never see the new input. Kiro's permission rules still check the new input, but `--trust-all-tools` skips their `ask` rules. A deny from any hook still wins, so a global hook can't simply undo a block. Check the order hooks run in before relying on the guard alone.
+5. **Timeout.** Command hooks time out after 60 seconds by default. The guard is fast, but Kiro's docs don't say whether a timed-out `PreToolUse` hook blocks the call or allows it.
+6. **`tools: ["grep", "glob"]`.** `grep` isn't a V3 tool ID or tag for matchers. This page doesn't cover the profile's `tools` field, so check whether these names still resolve.

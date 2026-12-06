@@ -29,7 +29,8 @@ function loadMermaidLibrary(): Promise<MermaidLibrary> {
       library.initialize({ startOnLoad: false, securityLevel: "strict", theme: "dark" });
       resolve(library);
     };
-    scriptElement.onerror = () => reject(new Error("ALPHONSE_MERMAID is not set, so diagrams stay as code"));
+    scriptElement.onerror = () =>
+      reject(new Error("ALPHONSE_MERMAID is not set, so diagrams stay as code"));
     document.head.append(scriptElement);
   });
 }
@@ -43,14 +44,23 @@ function showDiagram(svgMarkup: string): void {
   reportToParent({ type: "drawn", svg: svgMarkup, height: document.documentElement.scrollHeight });
 }
 
-addEventListener("message", async (messageEvent: MessageEvent<{ type?: string; source?: unknown; svg?: unknown }>) => {
-  if (messageEvent.source !== parent || messageEvent.data?.type !== "draw") return;
-  try {
-    if (typeof messageEvent.data.svg === "string") return showDiagram(messageEvent.data.svg);
-    const library = await loadMermaidLibrary();
-    const { svg } = await library.render("diagram", String(messageEvent.data.source).slice(0, MAX_DIAGRAM_SOURCE_LENGTH));
-    showDiagram(svg);
-  } catch (error) {
-    reportToParent({ type: "error", message: error instanceof Error ? error.message : String(error) });
-  }
-});
+addEventListener(
+  "message",
+  async (messageEvent: MessageEvent<{ type?: string; source?: unknown; svg?: unknown }>) => {
+    if (messageEvent.source !== parent || messageEvent.data?.type !== "draw") return;
+    try {
+      if (typeof messageEvent.data.svg === "string") return showDiagram(messageEvent.data.svg);
+      const library = await loadMermaidLibrary();
+      const { svg } = await library.render(
+        "diagram",
+        String(messageEvent.data.source).slice(0, MAX_DIAGRAM_SOURCE_LENGTH),
+      );
+      showDiagram(svg);
+    } catch (error) {
+      reportToParent({
+        type: "error",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  },
+);

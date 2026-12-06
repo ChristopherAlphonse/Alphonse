@@ -6,8 +6,8 @@ Alphonse is a set of agent skills and a local board for getting software work do
 
 Alphonse works in modes. Each mode is a skill you start from your agent.
 
-| Mode | Command | What it does |
-| --- | --- | --- |
+| Mode     | Command                    | What it does                                                                 |
+| -------- | -------------------------- | ---------------------------------------------------------------------------- |
 | Alphonse | `/alphonse <feature idea>` | Takes a feature from idea to a reviewed, committed change on a local branch. |
 
 Alphonse chains this repo's other skills as stages. A script moves each job from stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
@@ -56,7 +56,10 @@ stateDiagram-v2
 3. Optional: edit `.planning/alphonse/config.json` to set the commands that must pass before review. The gate runs each check, and also fails when source changes with no test change.
 
    ```json
-   { "harness": "claude", "checks": { "test": "npm test", "lint": "npm run lint", "types": "npm run typecheck" } }
+   {
+     "harness": "claude",
+     "checks": { "test": "npm test", "lint": "npm run lint", "types": "npm run typecheck" }
+   }
    ```
 
 4. Start a job in Claude Code: `/alphonse <feature idea>`.
@@ -70,23 +73,23 @@ Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/alph
 
 ## Who can do what
 
-| Action | Agent | You, on the board |
-| --- | --- | --- |
-| Create, advance, gate, route, progress | yes, through `bin/job` | no need |
-| Edit code in the worktree | yes, may commit | |
-| Approve the spec | no | yes |
-| Commit | yes, plain `git commit` | yes, one click |
-| Unblock a parked job | no | yes |
-| Push | yes, plain `git push` | your own step |
-| Open a PR or MR | no | your own step, outside Alphonse |
+| Action                                 | Agent                   | You, on the board               |
+| -------------------------------------- | ----------------------- | ------------------------------- |
+| Create, advance, gate, route, progress | yes, through `bin/job`  | no need                         |
+| Edit code in the worktree              | yes, may commit         |                                 |
+| Approve the spec                       | no                      | yes                             |
+| Commit                                 | yes, plain `git commit` | yes, one click                  |
+| Unblock a parked job                   | no                      | yes                             |
+| Push                                   | yes, plain `git push`   | your own step                   |
+| Open a PR or MR                        | no                      | your own step, outside Alphonse |
 
 ## Where to read more
 
-| You want | Read |
-| --- | --- |
-| The full contract an agent follows | [SKILL.md](SKILL.md) |
-| The safety claim and its evidence | [Assurance case](ASSURANCE_CASE.md) |
-| Every command and setting | [Commands and settings](docs/commands.md) |
-| Claude Code, OpenCode and Kiro | [Harnesses](docs/harnesses.md) |
-| How releases and versions work | [Releases](docs/releases.md) |
-| What the board chat assistant knows | [board-agent.md](board-agent.md) |
+| You want                            | Read                                      |
+| ----------------------------------- | ----------------------------------------- |
+| The full contract an agent follows  | [SKILL.md](SKILL.md)                      |
+| The safety claim and its evidence   | [Assurance case](ASSURANCE_CASE.md)       |
+| Every command and setting           | [Commands and settings](docs/commands.md) |
+| Claude Code, OpenCode and Kiro      | [Harnesses](docs/harnesses.md)            |
+| How releases and versions work      | [Releases](docs/releases.md)              |
+| What the board chat assistant knows | [board-agent.md](board-agent.md)          |

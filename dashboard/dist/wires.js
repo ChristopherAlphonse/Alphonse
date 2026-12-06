@@ -1,15 +1,7 @@
 // Generated from wires.ts by build.mjs. Do not edit.
-                                    
-
-                  
-               
-                
-              
-                 
- 
 
 // A right-angle route with rounded corners, like Floorplan's connectors.
-function routeWithRoundedCorners(points                              , radius = 12)         {
+function routeWithRoundedCorners(points, radius = 12) {
   let pathData = `M${points[0][0]},${points[0][1]}`;
   for (let pointIndex = 1; pointIndex < points.length - 1; pointIndex++) {
     const [previousX, previousY] = points[pointIndex - 1];
@@ -24,28 +16,24 @@ function routeWithRoundedCorners(points                              , radius = 
   return `${pathData} L${lastPoint[0]},${lastPoint[1]}`;
 }
 
-export function drawWires(svg             , lanes             , scale        )       {
+export function drawWires(svg, lanes, scale) {
   const base = lanes.getBoundingClientRect();
   const svgNamespace = "http://www.w3.org/2000/svg";
-  const relativeBounds = (rect         )         => ({
+  const relativeBounds = (rect) => ({
     left: (rect.left - base.left) / scale,
     right: (rect.right - base.left) / scale,
     top: (rect.top - base.top) / scale,
     bottom: (rect.bottom - base.top) / scale,
   });
-  const wireShapes               = [];
-  const createSvgElement =                                       (
-    tag   ,
-    attributes                        ,
-    className        ,
-  )                          => {
+  const wireShapes = [];
+  const createSvgElement = (tag, attributes, className) => {
     const element = document.createElementNS(svgNamespace, tag);
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
     element.setAttribute("class", className);
     return element;
   };
-  for (const stageRow of document.querySelectorAll             (".nodes")) {
-    const stageNodes = [...stageRow.children]                 ;
+  for (const stageRow of document.querySelectorAll(".nodes")) {
+    const stageNodes = [...stageRow.children];
     for (let nodeIndex = 0; nodeIndex + 1 < stageNodes.length; nodeIndex++) {
       const fromBounds = relativeBounds(stageNodes[nodeIndex].getBoundingClientRect());
       const toBounds = relativeBounds(stageNodes[nodeIndex + 1].getBoundingClientRect());
@@ -53,7 +41,7 @@ export function drawWires(svg             , lanes             , scale        )  
       const fromCenterY = (fromBounds.top + fromBounds.bottom) / 2;
       const toCenterY = (toBounds.top + toBounds.bottom) / 2;
       const wrapsBelow = toBounds.top > fromBounds.bottom;
-      const wireRoute                               = wrapsBelow
+      const wireRoute = wrapsBelow
         ? [
             [fromBounds.right, fromCenterY],
             [fromBounds.right + 28, fromCenterY],
@@ -68,7 +56,9 @@ export function drawWires(svg             , lanes             , scale        )  
             [(fromBounds.right + toBounds.left) / 2, toCenterY],
             [toBounds.left, toCenterY],
           ];
-      wireShapes.push(createSvgElement("path", { d: routeWithRoundedCorners(wireRoute) }, `wire${isLit}`));
+      wireShapes.push(
+        createSvgElement("path", { d: routeWithRoundedCorners(wireRoute) }, `wire${isLit}`),
+      );
       for (const [endpointX, endpointY] of [wireRoute[0], wireRoute[wireRoute.length - 1]]) {
         wireShapes.push(
           createSvgElement(

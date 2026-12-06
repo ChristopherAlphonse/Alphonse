@@ -59,7 +59,8 @@ function nullableString(value: unknown, label: string): string | null {
 
 function optionalNumber(value: unknown, label: string): number | undefined {
   if (value === undefined || value === null) return undefined;
-  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${label}: expected a number`);
+  if (typeof value !== "number" || !Number.isFinite(value))
+    throw new Error(`${label}: expected a number`);
   return value;
 }
 
@@ -78,7 +79,8 @@ function stringArray(value: unknown, label: string): string[] {
 function stringRecord(value: unknown, label: string): Record<string, string> {
   const record = expectRecord(value, label);
   const result: Record<string, string> = {};
-  for (const [key, entry] of Object.entries(record)) result[key] = expectString(entry, `${label}.${key}`);
+  for (const [key, entry] of Object.entries(record))
+    result[key] = expectString(entry, `${label}.${key}`);
   return result;
 }
 
@@ -134,16 +136,22 @@ function parseReviews(value: unknown): Record<string, ReviewVerdict | null> {
   if (value === undefined || value === null) return {};
   const raw = expectRecord(value, "job.reviews");
   const reviews: Record<string, ReviewVerdict | null> = {};
-  for (const [reviewerName, verdict] of Object.entries(raw)) reviews[reviewerName] = parseReviewVerdict(verdict);
+  for (const [reviewerName, verdict] of Object.entries(raw))
+    reviews[reviewerName] = parseReviewVerdict(verdict);
   return reviews;
 }
 
 function parseProgress(value: unknown): [number, number] | undefined {
   if (value === undefined || value === null) return undefined;
-  if (!Array.isArray(value) || value.length !== 2) throw new Error("job.progress: expected two numbers");
+  if (!Array.isArray(value) || value.length !== 2)
+    throw new Error("job.progress: expected two numbers");
   const [completedCount, totalCount] = value;
-  if (typeof completedCount !== "number" || !Number.isFinite(completedCount)
-    || typeof totalCount !== "number" || !Number.isFinite(totalCount)) {
+  if (
+    typeof completedCount !== "number" ||
+    !Number.isFinite(completedCount) ||
+    typeof totalCount !== "number" ||
+    !Number.isFinite(totalCount)
+  ) {
     throw new Error("job.progress: expected two numbers");
   }
   return [completedCount, totalCount];
@@ -159,14 +167,18 @@ function parseJob(value: unknown): Job {
     roundLimit: optionalNumber(raw.round_limit, "job.round_limit"),
     reviewers: stringArray(raw.reviewers, "job.reviewers"),
     stack: stringArray(raw.stack, "job.stack"),
-    briefs: raw.briefs === undefined || raw.briefs === null ? undefined : stringRecord(raw.briefs, "job.briefs"),
+    briefs:
+      raw.briefs === undefined || raw.briefs === null
+        ? undefined
+        : stringRecord(raw.briefs, "job.briefs"),
     stageSkill: optionalString(raw.stage_skill, "job.stage_skill") ?? "",
     branch: nullableString(raw.branch, "job.branch"),
     worktree: nullableString(raw.worktree, "job.worktree"),
     repo: optionalString(raw.repo, "job.repo") ?? null,
     commit: optionalString(raw.commit, "job.commit") ?? null,
     note: optionalString(raw.note, "job.note") ?? "",
-    review: raw.review === undefined || raw.review === null ? undefined : parseReviewRange(raw.review),
+    review:
+      raw.review === undefined || raw.review === null ? undefined : parseReviewRange(raw.review),
     activity: parseActivity(raw.activity),
     parkedFrom: optionalString(raw.parked_from, "job.parked_from"),
     progress: parseProgress(raw.progress),
@@ -180,7 +192,8 @@ function parseJob(value: unknown): Job {
     canReview: optionalBoolean(raw.can_review, "job.can_review"),
     reviewJob: optionalString(raw.review_job, "job.review_job"),
   };
-  if (raw.needs === undefined || raw.needs === null) return { ...fields, needs: null, needsHuman: false };
+  if (raw.needs === undefined || raw.needs === null)
+    return { ...fields, needs: null, needsHuman: false };
   const waiting: WaitingJob = { ...fields, needs: parseNeeds(raw.needs), needsHuman: true };
   return waiting;
 }
@@ -195,7 +208,8 @@ function parseProposal(value: unknown): Proposal | null {
   const raw = expectRecord(value, "proposal");
   const order = expectRecord(raw.order, "proposal.order");
   const stageOrderByBoard: Record<string, string[]> = {};
-  for (const [boardId, stages] of Object.entries(order)) stageOrderByBoard[boardId] = stringArray(stages, `proposal.order.${boardId}`);
+  for (const [boardId, stages] of Object.entries(order))
+    stageOrderByBoard[boardId] = stringArray(stages, `proposal.order.${boardId}`);
   const isStale = optionalBoolean(raw.stale, "proposal.stale") ?? false;
   return {
     operations: stringArray(raw.ops, "proposal.ops"),
@@ -237,7 +251,8 @@ export function parseBoards(value: unknown): { id: string; label: string }[] {
 export function parseEngines(value: unknown): Record<string, string[]> {
   const raw = expectRecord(value, "engines");
   const choices: Record<string, string[]> = {};
-  for (const [engineName, models] of Object.entries(raw)) choices[engineName] = stringArray(models, `engines.${engineName}`);
+  for (const [engineName, models] of Object.entries(raw))
+    choices[engineName] = stringArray(models, `engines.${engineName}`);
   return choices;
 }
 
@@ -271,7 +286,12 @@ export function parseFeatureFlags(value: unknown): { mermaid: boolean } {
   return { mermaid: optionalBoolean(raw.mermaid, "features.mermaid") ?? false };
 }
 
-export function parseAskResponse(value: unknown): { answer?: string; session?: string; error?: string; actUntil?: string } {
+export function parseAskResponse(value: unknown): {
+  answer?: string;
+  session?: string;
+  error?: string;
+  actUntil?: string;
+} {
   const raw = expectRecord(value, "ask response");
   return {
     actUntil: optionalString(raw.act_until, "ask response.act_until"),

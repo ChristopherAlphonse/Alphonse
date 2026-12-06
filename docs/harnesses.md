@@ -2,11 +2,11 @@
 
 Alphonse runs its agents through one of three harnesses. The project's `harness` in `.planning/alphonse/config.json` picks it. PATH is never read, and `tick` refuses a harness that differs from the config.
 
-| Harness | Command a pass runs | Policy files `tick setup` writes |
-| --- | --- | --- |
-| `claude` | `claude -p <prompt>` | `.claude/settings.local.json`, `.claude/hooks/alphonse-guard.py` and `.json`, `.claude/hooks/alphonse-status.py`, one `.claude/agents/alphonse-<stage>.md` per stage |
-| `opencode` | `opencode run <prompt>` | `opencode.jsonc`, `.opencode/guard/alphonse-guard.py` and `.json`, `.opencode/plugins/alphonse-guard.js` |
-| `kiro` | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `.kiro/hooks/alphonse-guard*.json` and `.py`, and stage agents under `.kiro/agents/` |
+| Harness    | Command a pass runs                                             | Policy files `tick setup` writes                                                                                                                                     |
+| ---------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude`   | `claude -p <prompt>`                                            | `.claude/settings.local.json`, `.claude/hooks/alphonse-guard.py` and `.json`, `.claude/hooks/alphonse-status.py`, one `.claude/agents/alphonse-<stage>.md` per stage |
+| `opencode` | `opencode run <prompt>`                                         | `opencode.jsonc`, `.opencode/guard/alphonse-guard.py` and `.json`, `.opencode/plugins/alphonse-guard.js`                                                             |
+| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `.kiro/hooks/alphonse-guard*.json` and `.py`, and stage agents under `.kiro/agents/`                                                   |
 
 ## What the policy does
 

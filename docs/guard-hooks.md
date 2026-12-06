@@ -7,15 +7,15 @@
 
 ## What `tick install` registers
 
-| | Claude Code | Kiro |
-|---|---|---|
-| Where | `.claude/settings.local.json` | `.kiro/agents/alphonse*.json`, inline `hooks` |
-| Event | `PreToolUse` | `preToolUse` |
-| Matcher | `Bash\|Write\|Edit\|MultiEdit\|NotebookEdit` | `*` |
-| Command | shell form: `python '<guard>' '<rules>'` | the same |
-| Blocks with | exit 2, with the reason on stderr | the same |
-| Per-stage write scope | none: every stage uses the orchestrator's rules | one rules file per write area |
-| Other hooks | `SessionStart` runs `tick setup claude` | none |
+|                       | Claude Code                                     | Kiro                                          |
+| --------------------- | ----------------------------------------------- | --------------------------------------------- |
+| Where                 | `.claude/settings.local.json`                   | `.kiro/agents/alphonse*.json`, inline `hooks` |
+| Event                 | `PreToolUse`                                    | `preToolUse`                                  |
+| Matcher               | `Bash\|Write\|Edit\|MultiEdit\|NotebookEdit`    | `*`                                           |
+| Command               | shell form: `python '<guard>' '<rules>'`        | the same                                      |
+| Blocks with           | exit 2, with the reason on stderr               | the same                                      |
+| Per-stage write scope | none: every stage uses the orchestrator's rules | one rules file per write area                 |
+| Other hooks           | `SessionStart` runs `tick setup claude`         | none                                          |
 
 ## Claude Code facts the guard depends on
 

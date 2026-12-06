@@ -303,7 +303,7 @@
       "terraform fmt*": "allow",
       "shfmt -w *": "allow",
       "make format*": "allow",
-      "make fmt*": "allow"
-    }
-  }
+      "make fmt*": "allow",
+    },
+  },
 }

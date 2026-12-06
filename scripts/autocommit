@@ -4,13 +4,16 @@
 #   scripts/autocommit stop
 #   scripts/autocommit status
 #   scripts/autocommit run [seconds]     # the loop; start launches this detached
+# Logs go to .planning/commit/logs/autocommit.log in the repo (ALPHONSE_AUTOCOMMIT_LOG overrides).
 set -euo pipefail
 
 INTERVAL_DEFAULT=30
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 STATE_DIR="${ALPHONSE_AUTOCOMMIT_DIR:-${TMPDIR:-/tmp}/alphonse-autocommit}"
 PID_FILE="$STATE_DIR/pid"
 STOP_FILE="$STATE_DIR/stop"
-LOG_FILE="$STATE_DIR/log"
+LOG_FILE="${ALPHONSE_AUTOCOMMIT_LOG:-$ROOT/.planning/commit/logs/autocommit.log}"
+mkdir -p "$(dirname "$LOG_FILE")"
 
 log() { printf '%s %s\n' "$(date '+%H:%M:%S')" "$*" >>"$LOG_FILE"; }
 
@@ -73,7 +76,7 @@ cmd_status() {
   else
     echo "autocommit stopped"
   fi
-  [[ -f "$LOG_FILE" ]] && tail -n 10 "$LOG_FILE"
+  if [[ -f "$LOG_FILE" ]]; then tail -n 10 "$LOG_FILE"; fi
 }
 
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"

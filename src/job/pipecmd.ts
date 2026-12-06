@@ -10,6 +10,7 @@ import {
   BASE_ORDER,
   BUILTIN_IDS,
   type State,
+  asState,
   checkState,
   compileState,
   loadCatalog,
@@ -24,7 +25,7 @@ const PROPOSE_USAGE =
 const WFS = Object.keys(BASE_ORDER);
 const order = (state: State, wf: string): string[] => arr(state.order[wf]).map(String);
 
-const copyState = (s: State): State => JSON.parse(JSON.stringify(s)) as State;
+const copyState = (s: State): State => structuredClone(s);
 const stateKey = (s: State): string => pyDumps(s, { sortKeys: true });
 
 function writePrivateText(path: string, text: string): void {
@@ -197,8 +198,8 @@ function changedIds(old: State, now: State): string[] {
 }
 
 const proposalState = (prop: Obj | null): State | null => {
-  const s = prop?.["state"];
-  return isObj(s) && !checkState(s as unknown as State).length ? (s as unknown as State) : null;
+  const s = asState(prop?.["state"]);
+  return s && !checkState(s).length ? s : null;
 };
 
 /** The pending change for the board: what it does, and the pipeline it would give. null when nothing waits. */
@@ -247,10 +248,14 @@ function propose(op: string, a: string[]): void {
   const arity: Record<string, [number, number]> = { add: [3, 3], remove: [2, 2], move: [3, 3] };
   const range = arity[op];
   need(range && range[0] <= a.length && a.length <= range[1], PROPOSE_USAGE);
-  const next = { add: opAdd, remove: opRemove, move: opMove }[op as "add"](
-    state,
-    ...(a as [string, string, string]),
-  );
+  const ops: Record<string, (s: State, wf: string, sid: string, after: string) => State> = {
+    add: opAdd,
+    remove: opRemove,
+    move: opMove,
+  };
+  const run = ops[op];
+  need(run, PROPOSE_USAGE);
+  const next = run(state, a[0] ?? "", a[1] ?? "", a[2] ?? "");
   const errs = checkState(next);
   need(!errs.length, errs.join("; "));
   writePrivateText(

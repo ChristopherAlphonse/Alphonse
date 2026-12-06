@@ -158,6 +158,13 @@ export function loadNodes(): Record<string, Obj> {
 export const loadCatalog = (): Record<string, Obj> => loadDir(catalogDir(), catalogProblems);
 
 export type State = { order: Record<string, Json>; stages: Json[] };
+/** The shape `checkState` needs, or null. The fields are still checked in full by `checkState`. */
+export function asState(v: unknown): State | null {
+  if (!isObj(v) || !isObj(v["order"]) || !Array.isArray(v["stages"])) {
+    return null;
+  }
+  return { order: v["order"], stages: v["stages"] };
+}
 export const defaultState = (): State => ({
   order: Object.fromEntries(Object.entries(BASE_ORDER).map(([wf, s]) => [wf, [...s]])),
   stages: [],

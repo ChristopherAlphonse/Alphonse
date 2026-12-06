@@ -3,8 +3,13 @@ import { pyDumps } from "./json.ts";
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Obj = { [key: string]: Json };
 
-export const isObj = (v: unknown): v is Obj =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+export const isObj = (v: unknown): v is Obj => {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) {
+    return false;
+  }
+  const proto: unknown = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+};
 export const isArr = (v: unknown): v is Json[] => Array.isArray(v);
 export const obj = (v: unknown): Obj => (isObj(v) ? v : {});
 export const arr = (v: unknown): Json[] => (isArr(v) ? v : []);

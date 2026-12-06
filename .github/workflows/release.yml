@@ -2,7 +2,7 @@ name: Release
 
 # Two modes, picked on every push to main:
 #
-# 1. release PR: package.json's version has no tag yet is false, so work out the next version
+# 1. release PR: package.json's version already has a tag, so work out the next version
 #    from the Conventional Commit messages since the last release (feat = minor,
 #    fix/perf/refactor/revert = patch, a "!" or BREAKING CHANGE = major; chore, docs, ci,
 #    test, style, build = no release) and open or update one "chore: release vX.Y.Z" PR on

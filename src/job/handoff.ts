@@ -2,7 +2,6 @@
 // so a fresh session in claude, kiro or any CLI can continue where the last one stopped, with no model involved.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { now } from "../lib/time.ts";
 import { type Job, STATE, TERMINAL, allJobs, standingRules } from "./state.ts";
 
 const RECENT = 3;
@@ -24,7 +23,7 @@ export function buildHandoff(): string {
   }
   const rules = standingRules();
   return [
-    `Alphonse handoff, written ${now()}. Job state is the source of truth under .planning/alphonse/jobs/; read it before acting.`,
+    "Alphonse handoff. Job state is the source of truth under .planning/alphonse/jobs/; read it before acting.",
     "",
     "Open jobs:",
     ...open.flatMap(jobLines),

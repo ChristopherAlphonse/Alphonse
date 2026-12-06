@@ -34,6 +34,8 @@ const CLAUDE_MODELS = [
   "claude-sonnet-5-5",
   "claude-haiku-5-5",
 ];
+const ACT_MODEL = "haiku";
+const ACT_EFFORT = "low";
 const ASK_TIMEOUT = 300_000;
 const CHAT_TURN_LIMIT = 20; // a resumed chat slows as it grows, so start a fresh one after this many turns
 const NEW_CHAT = "Started a new chat to keep it fast. Earlier messages are not carried over.";
@@ -254,8 +256,8 @@ export async function ask(
   question: string,
   session0: string,
   engine0: string,
-  model: string,
-  effort: string,
+  model0: string,
+  effort0: string,
   act: boolean,
   boards: string[],
 ): Promise<Obj> {
@@ -268,6 +270,10 @@ export async function ask(
       error: `${engine} is not enabled. Add it to \`engines\` in .planning/alphonse/config.json.`,
     };
   }
+  // Act mode does small, mechanical board edits, so unless the user picked one, claude runs the cheapest model at low effort.
+  const cheap = act && engine === "claude";
+  const model = model0 || (cheap ? ACT_MODEL : "");
+  const effort = effort0 || (cheap ? ACT_EFFORT : "");
   const exe = Bun.which(ENGINES[engine] ?? "");
   if (!exe) {
     return { error: `${ENGINES[engine]} was not found on PATH` };

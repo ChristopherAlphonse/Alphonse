@@ -876,6 +876,27 @@ def enforce(job):
     """Fail closed: any mismatch parks the job on the user and stops the caller."""
     if job["stage"] in TERMINAL | HUMAN_STAGES:
         return
+    # Legacy/inconsistent state: spec was approved but the stage never moved. Complete the
+    # transition deterministically so an approval can never sit half-applied.
+    if job["stage"] == "spec" and workflow_of(job) == "build":
+        d = jobdir(job["id"])
+        spec = d / SPEC_FILE
+        if spec.exists() and job["approvals"].get("spec") and job["approvals"].get("spec_sha") == file_sha(spec):
+            cur = job["stage"]
+            try:
+                to = spec_forward(job)
+                real = justify(job, cur, to)
+            except SystemExit as e:
+                job["parked_from"] = cur
+                job["stage"], job["note"] = "needs-human", f"spec approved but could not start build: {e}"
+                save(job)
+                audit("violation", job["id"], job["note"])
+                die(f"{job['id']} parked on the user: {job['note']}")
+            job["stage"] = real
+            save(job)
+            audit("advance", job["id"], f"{cur} -> {real}")
+            print(f"{job['id']}: reconciled approved spec -> {real}", file=sys.stderr)
+            return
     probs = integrity_problems(job)
     if not probs:
         return
@@ -1546,17 +1567,36 @@ def human_only():
     need(is_human(), "this is a human action, use the board")
 
 
+def spec_forward(job):
+    """The one stage spec advances to (build in the compiled pipeline)."""
+    tos = sorted(transitions(job).get("spec", set()) - {"needs-human", "rejected"})
+    need(len(tos) == 1, f"spec has no single forward stage: {tos or 'none'}")
+    return tos[0]
+
+
 @serialized
 def cmd_approve(jid, what):
     human_only()
     need(what == "spec", "only the spec is approved here, commits go through `commit`")
     job = load(jid)
-    need(job["stage"] == "spec", f"{jid} is at {job['stage']}")
+    enforce(job)
+    cur = job["stage"]
+    need(cur == "spec", f"{jid} is at {cur}")
     need((jobdir(jid) / SPEC_FILE).exists(), "spec.md missing")
+    to = spec_forward(job)
+    # Record approval, then complete the spec -> build transition atomically so a recorded
+    # approval can never be left sitting at spec with no worktree.
     job["approvals"]["spec"] = now()
     job["approvals"]["spec_sha"] = file_sha(jobdir(jid) / SPEC_FILE)
+    real = justify(job, cur, to) if workflow_of(job) == "build" else justify_review(job, cur, to)
+    job["stage"] = real
+    if cur == "build" and job["worktree"]:
+        job["stack"] = detect_stack(build_files(job))
     save(job)
     audit("approve", jid, "spec")
+    audit("advance", jid, f"{cur} -> {real}")
+    print(f"{jid}: {cur} -> {real}")
+    announce_board()
 
 
 @serialized
@@ -1945,6 +1985,12 @@ def all_jobs():
     return jobs
 
 
+def spec_approved(job):
+    d = jobdir(job["id"])
+    spec = d / SPEC_FILE
+    return spec.exists() and bool(job["approvals"].get("spec")) and job["approvals"].get("spec_sha") == file_sha(spec)
+
+
 def waiting_on_human(job):
     d = jobdir(job["id"])
     s = job["stage"]
@@ -1952,8 +1998,7 @@ def waiting_on_human(job):
         return True
     if s == "spec":
         # An edited spec.md needs a new approval, so it waits on the user again.
-        return (d / SPEC_FILE).exists() and (not job["approvals"].get("spec")
-                or job["approvals"].get("spec_sha") != file_sha(d / SPEC_FILE))
+        return (d / SPEC_FILE).exists() and not spec_approved(job)
     if s == "ship":
         return ((d / "pr-body.md").exists() and (d / "commit.md").exists()
                 and not job["commit"] and not branch_has_commit(job))

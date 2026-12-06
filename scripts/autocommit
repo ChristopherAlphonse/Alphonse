@@ -82,7 +82,6 @@ generate_commit_message() {
     return
   fi
 
-  added=$(printf '%s\n' "$files" | wc -l | tr -d ' ')
   added=$(git diff --cached --diff-filter=A --name-only | wc -l | tr -d ' ')
   modified=$(git diff --cached --diff-filter=M --name-only | wc -l | tr -d ' ')
   deleted=$(git diff --cached --diff-filter=D --name-only | wc -l | tr -d ' ')
@@ -114,12 +113,14 @@ generate_commit_message() {
     file="$(printf '%s\n' "$files" | head -n 1)"
     base="$(basename "$file")"
     base="${base%.*}"
+    base="${base%.test}"
+    base="${base%.spec}"
     dir="$(dirname "$file")"
     if [[ "$dir" == "." ]]; then
       subject="$action $base"
     else
       parent="$(basename "$dir")"
-      if [[ "$base" == "$parent" ]]; then
+      if [[ "$base" == "$parent" || "$base" == "index" ]]; then
         subject="$action $parent"
       else
         subject="$action $parent $base"

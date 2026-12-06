@@ -46,13 +46,20 @@ function passTimeout(): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     die(`${CONFIG}: \`pass_timeout\` must be a positive number of seconds`);
   }
-  return value as number;
+  return value;
 }
 
-const sleep = (ms: number, signal?: AbortSignal) =>
+const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
   new Promise<void>((resolve) => {
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => (clearTimeout(t), resolve()), { once: true });
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
   });
 
 async function stopGroup(pid: number, exited: Promise<unknown>): Promise<void> {

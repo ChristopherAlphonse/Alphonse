@@ -20,7 +20,7 @@ Alphonse also runs three other kinds of job:
 
 ## What agents can and cannot do
 
-Agents can edit code in a job's worktree, commit, and push with plain `git commit` and `git push`. Force pushes are blocked. No agent approves a spec, unblocks a parked job, or opens a PR or MR. Those stay with you.
+Agents can edit code in a job's worktree, commit, and push with plain `git commit` and `git push`. Force pushes are blocked. No agent approves a spec, unblocks a parked job, or merges a PR or MR. Those stay with you. Agents may open one.
 
 `SKILL.md` is the contract an agent follows.
 
@@ -81,7 +81,7 @@ Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/alph
 | Commit                                 | yes, plain `git commit` | yes, one click                  |
 | Unblock a parked job                   | no                      | yes                             |
 | Push                                   | yes, plain `git push`   | your own step                   |
-| Open a PR or MR                        | no                      | your own step, outside Alphonse |
+| Open a PR or MR                        | yes (`gh pr create`, `glab mr create`) | merging stays yours |
 
 ## Where to read more
 

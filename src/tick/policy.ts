@@ -27,8 +27,6 @@ const GIT_GLOBALS = ["-c", "-C", "--git-dir", "--work-tree", "--namespace"];
 export const BLOCKED: string[][] = [
   ...GIT_WRITES.map((g) => ["git", g]),
   ...GIT_GLOBALS.map((g) => ["git", g]),
-  ["gh"],
-  ["glab"],
   ["curl"],
   ["wget"],
   ["sh", "-c"],

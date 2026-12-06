@@ -7,19 +7,27 @@ interface Bounds {
   bottom: number;
 }
 
+function pointAt(points: readonly Point[], index: number): Point {
+  const point = points[index];
+  if (point === undefined) {
+    throw new RangeError(`no point at index ${index}`);
+  }
+  return point;
+}
+
 // A right-angle route with rounded corners, like Floorplan's connectors.
 function routeWithRoundedCorners(points: readonly [Point, ...Point[]], radius = 12): string {
   let pathData = `M${points[0][0]},${points[0][1]}`;
   for (let pointIndex = 1; pointIndex < points.length - 1; pointIndex++) {
-    const [previousX, previousY] = points[pointIndex - 1];
-    const [cornerX, cornerY] = points[pointIndex];
-    const [nextX, nextY] = points[pointIndex + 1];
+    const [previousX, previousY] = pointAt(points, pointIndex - 1);
+    const [cornerX, cornerY] = pointAt(points, pointIndex);
+    const [nextX, nextY] = pointAt(points, pointIndex + 1);
     const incomingLength = Math.hypot(cornerX - previousX, cornerY - previousY) || 1;
     const outgoingLength = Math.hypot(nextX - cornerX, nextY - cornerY) || 1;
     const cornerRadius = Math.min(radius, incomingLength / 2, outgoingLength / 2);
     pathData += ` L${cornerX - ((cornerX - previousX) / incomingLength) * cornerRadius},${cornerY - ((cornerY - previousY) / incomingLength) * cornerRadius} Q${cornerX},${cornerY} ${cornerX + ((nextX - cornerX) / outgoingLength) * cornerRadius},${cornerY + ((nextY - cornerY) / outgoingLength) * cornerRadius}`;
   }
-  const lastPoint = points[points.length - 1];
+  const lastPoint = pointAt(points, points.length - 1);
   return `${pathData} L${lastPoint[0]},${lastPoint[1]}`;
 }
 
@@ -39,16 +47,25 @@ export function drawWires(svg: HTMLElement, lanes: HTMLElement, scale: number): 
     className: string,
   ): SVGElementTagNameMap[K] => {
     const element = document.createElementNS(svgNamespace, tag);
-    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    for (const [name, value] of Object.entries(attributes)) {
+      element.setAttribute(name, value);
+    }
     element.setAttribute("class", className);
     return element;
   };
   for (const stageRow of document.querySelectorAll<HTMLElement>(".nodes")) {
-    const stageNodes = [...stageRow.children] as HTMLElement[];
+    const stageNodes = [...stageRow.children].filter(
+      (child): child is HTMLElement => child instanceof HTMLElement,
+    );
     for (let nodeIndex = 0; nodeIndex + 1 < stageNodes.length; nodeIndex++) {
-      const fromBounds = relativeBounds(stageNodes[nodeIndex].getBoundingClientRect());
-      const toBounds = relativeBounds(stageNodes[nodeIndex + 1].getBoundingClientRect());
-      const isLit = stageNodes[nodeIndex].classList.contains("lit") ? " lit" : "";
+      const fromNode = stageNodes[nodeIndex];
+      const toNode = stageNodes[nodeIndex + 1];
+      if (fromNode === undefined || toNode === undefined) {
+        continue;
+      }
+      const fromBounds = relativeBounds(fromNode.getBoundingClientRect());
+      const toBounds = relativeBounds(toNode.getBoundingClientRect());
+      const isLit = fromNode.classList.contains("lit") ? " lit" : "";
       const fromCenterY = (fromBounds.top + fromBounds.bottom) / 2;
       const toCenterY = (toBounds.top + toBounds.bottom) / 2;
       const wrapsBelow = toBounds.top > fromBounds.bottom;
@@ -70,7 +87,10 @@ export function drawWires(svg: HTMLElement, lanes: HTMLElement, scale: number): 
       wireShapes.push(
         createSvgElement("path", { d: routeWithRoundedCorners(wireRoute) }, `wire${isLit}`),
       );
-      for (const [endpointX, endpointY] of [wireRoute[0], wireRoute[wireRoute.length - 1]]) {
+      for (const [endpointX, endpointY] of [
+        wireRoute[0],
+        pointAt(wireRoute, wireRoute.length - 1),
+      ]) {
         wireShapes.push(
           createSvgElement(
             "circle",

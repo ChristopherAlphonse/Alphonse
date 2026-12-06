@@ -7,7 +7,6 @@ import { locked, LockBusy } from "./lock.ts";
 const state = join(mkdtempSync(join(tmpdir(), "lock-test-")), "state");
 const here = join(import.meta.dir, "lock.ts");
 
-// A second process takes the lock and holds it until its stdin closes.
 function holder() {
   const code = `import { locked } from ${JSON.stringify(here)}; locked(${JSON.stringify(state)}, () => { console.log("held"); require("node:fs").readSync(0, Buffer.alloc(1)); });`;
   return Bun.spawn(["bun", "-e", code], { stdin: "pipe", stdout: "pipe" });

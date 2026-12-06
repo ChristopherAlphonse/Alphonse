@@ -7,7 +7,9 @@ import { Refused } from "./errors.ts";
 
 function state(cfg?: unknown): string {
   const dir = mkdtempSync(join(tmpdir(), "config-test-"));
-  if (cfg !== undefined) writeFileSync(join(dir, "config.json"), JSON.stringify(cfg));
+  if (cfg !== undefined) {
+    writeFileSync(join(dir, "config.json"), JSON.stringify(cfg));
+  }
   return dir;
 }
 
@@ -63,4 +65,12 @@ test("checkCommands refuses reserved, malformed and empty entries", () => {
     expect(() => checkCommands(JSON.parse(JSON.stringify({ checks })))).toThrow(Refused);
   }
   expect(() => checkCommands({ checks: { gate: "x" } })).toThrow(/not coverage, gate, protected/);
+});
+
+test("a config.json that is broken or not an object is refused, not crashed on", () => {
+  const dir = state();
+  writeFileSync(join(dir, "config.json"), "{nope");
+  expect(() => loadConfig(dir)).toThrow(Refused);
+  writeFileSync(join(dir, "config.json"), "[1]");
+  expect(() => loadConfig(dir)).toThrow("must hold a JSON object");
 });

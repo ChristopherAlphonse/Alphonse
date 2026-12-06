@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { need } from "./errors.ts";
+import { die, need } from "./errors.ts";
 
 export const DEFAULTS = {
   concurrency: 1,
@@ -32,16 +32,31 @@ export const RESERVED_CHECKS = new Set([
 
 export type Config = typeof DEFAULTS & { protected_paths: string[] } & Record<string, unknown>;
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function readConfigFile(path: string): Record<string, unknown> {
+  if (!existsSync(path)) {
+    return {};
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return die(`${path} is not valid JSON`);
+  }
+  need(isRecord(raw), `${path} must hold a JSON object`);
+  return raw;
+}
+
 const isStrings = (v: unknown, nonEmpty = false): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === "string" && (!nonEmpty || x));
 
-/** `<state>/config.json` over the defaults. Protected paths always start with the built-in floor. */
 export function loadConfig(stateDir: string): Config {
-  const p = join(stateDir, "config.json");
   const cfg: Record<string, unknown> & Config = {
     ...DEFAULTS,
     protected_paths: [],
-    ...(existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {}),
+    ...readConfigFile(join(stateDir, "config.json")),
   };
   const extra = cfg.protected_paths;
   need(isStrings(extra), "protected_paths must be a list of strings");
@@ -51,10 +66,11 @@ export function loadConfig(stateDir: string): Config {
   return cfg;
 }
 
-/** The gate's named checks. `checks` is one command (named test) or a map such as {"test": ..., "lint": ...}. */
 export function checkCommands(cfg: Pick<Config, "checks">): Record<string, string> {
   const c: unknown = cfg.checks;
-  if (typeof c === "string") return c.trim() ? { test: c.trim() } : {};
+  if (typeof c === "string") {
+    return c.trim() ? { test: c.trim() } : {};
+  }
   const entries =
     c !== null && typeof c === "object" && !Array.isArray(c) ? Object.entries(c) : null;
   const ok =

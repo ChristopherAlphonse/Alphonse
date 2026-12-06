@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pyDumps, readJson, stripJsonc, writePrivate } from "./json.ts";
@@ -69,4 +76,28 @@ test("writePrivate writes mode 600, replaces atomically and leaves no temp file"
   expect(readFileSync(path, "utf8")).toBe("two");
   expect(statSync(path).mode & 0o777).toBe(0o600);
   expect(readdirSync(join(dir, "sub"))).toEqual(["state.json"]);
+});
+
+test("pyDumps escapes DEL and sorts keys by code point, like Python", () => {
+  expect(pyDumps("a\x7fb")).toBe('"a\\u007fb"');
+  expect(pyDumps({ "😀": 2, b: 1, "￿": 3 }, { sortKeys: true })).toBe(
+    '{"b": 1, "\\uffff": 3, "\\ud83d\\ude00": 2}',
+  );
+});
+
+test("pyDumps refuses what Python or JSON would write differently", () => {
+  expect(() => pyDumps(Number.NaN)).toThrow(RangeError);
+  expect(() => pyDumps({ n: Infinity })).toThrow(RangeError);
+  expect(() => pyDumps({ u: undefined })).toThrow(TypeError);
+  expect(() => pyDumps(new Date(0))).toThrow(TypeError);
+  const loop: Record<string, unknown> = {};
+  loop["self"] = loop;
+  expect(() => pyDumps(loop)).toThrow(RangeError);
+});
+
+test("writePrivate leaves no temp file when the rename fails", () => {
+  const target = join(dir, "isdir");
+  mkdirSync(target);
+  expect(() => writePrivate(target, "x")).toThrow();
+  expect(readdirSync(dir).filter((f) => f.endsWith(".tmp"))).toEqual([]);
 });

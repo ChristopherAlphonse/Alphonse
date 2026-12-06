@@ -52,7 +52,9 @@ test("a detached child leads its own group and killGroup stops it and its childr
   expect(members.length).toBeGreaterThanOrEqual(3);
   killGroup(pid);
   await wait(300);
-  for (const p of members) expect(pidAlive(p)).toBe(false);
+  for (const p of members) {
+    expect(pidAlive(p)).toBe(false);
+  }
   expect(() => killGroup(pid, true)).toThrow(ProcessGone);
 });
 
@@ -66,4 +68,15 @@ test("terminate stops one process and throws ProcessGone once it is gone", async
     });
   });
   expect(() => terminate(pid)).toThrow(ProcessGone);
+});
+
+test("terminate and killGroup refuse pids that would signal our own group or every process", () => {
+  for (const pid of [0, 1, -1, 1.5, Number.NaN]) {
+    expect(() => terminate(pid)).toThrow(RangeError);
+    expect(() => killGroup(pid)).toThrow(RangeError);
+  }
+});
+
+test("commandOf has no trailing newline", () => {
+  expect(commandOf(process.pid)).toBe(commandOf(process.pid).trim());
 });

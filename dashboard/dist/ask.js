@@ -8,7 +8,14 @@ const state = {
   modelsByEngine: {},
   selectedEngine: "",
   interactionMode: "chat",
-  actUntil: ""
+  actUntil: "",
+  claudeDefaultModel: (() => {
+    try {
+      return localStorage.getItem("alphonse-claude-default-model") ?? "";
+    } catch {
+      return "";
+    }
+  })()
 };
 const ENGINE_LABELS = {
   claude: "Claude Code",
@@ -134,10 +141,21 @@ const selectMenus = {
 };
 const ACT_MODEL = "haiku";
 const ACT_EFFORT = "low";
+const DEFAULT_MODEL_KEY = "alphonse-claude-default-model";
+function rememberDefaultModel(model) {
+  state.claudeDefaultModel = model;
+  try {
+    localStorage.setItem(DEFAULT_MODEL_KEY, model);
+  } catch {}
+  showActDefaults();
+}
 function showActDefaults() {
-  const cheap = (state.interactionMode === "act" || Boolean(state.actUntil)) && state.selectedEngine === "claude";
-  selectMenus.model.placeholder = cheap ? ACT_MODEL : "model";
-  selectMenus.model.defaultLabel = cheap ? `Default (${ACT_MODEL})` : "Default";
+  const claude = state.selectedEngine === "claude";
+  const cheap = (state.interactionMode === "act" || Boolean(state.actUntil)) && claude;
+  const known = !cheap && claude ? state.claudeDefaultModel : "";
+  const shownModel = cheap ? ACT_MODEL : known;
+  selectMenus.model.placeholder = shownModel || "model";
+  selectMenus.model.defaultLabel = shownModel ? `Default (${shownModel})` : "Default";
   selectMenus.effort.placeholder = cheap ? ACT_EFFORT : "effort";
   selectMenus.effort.defaultLabel = cheap ? `Default (${ACT_EFFORT})` : "Default";
   selectMenus.model.render();
@@ -233,6 +251,9 @@ export async function requestAnswer(question) {
     const payload = await response.json();
     const reply = parseAskResponse(payload);
     boardView.session = reply.session ?? boardView.session;
+    if (reply.model && !requestBody.model && requestBody.mode === "chat" && !state.actUntil) {
+      rememberDefaultModel(reply.model);
+    }
     const answerText = reply.error ?? reply.answer ?? "";
     if (reply.actUntil || state.actUntil) {
       state.actUntil = reply.actUntil ?? "";

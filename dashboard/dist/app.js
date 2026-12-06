@@ -68,7 +68,8 @@ function saveLayout() {
     order: boardOrder,
     openTabs: openBoardIds,
     active: activeBoardId ?? "",
-    sideCollapsed: sidebarCollapsed
+    sideCollapsed: sidebarCollapsed,
+    edside: document.body.classList.contains("edside")
   };
   try {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
@@ -129,7 +130,8 @@ function restoreLayout() {
       order: raw["order"],
       openTabs: raw["openTabs"],
       active: raw["active"],
-      sideCollapsed: raw["sideCollapsed"]
+      sideCollapsed: raw["sideCollapsed"],
+      edside: typeof raw["edside"] === "boolean" ? raw["edside"] : undefined
     };
   } catch {
     return null;
@@ -834,6 +836,7 @@ function setEdside(collapsed) {
   handle.setAttribute("aria-expanded", String(!collapsed));
   handle.title = collapsed ? "Show panel" : "Collapse panel";
   requireElement("panel").inert = collapsed;
+  saveLayout();
 }
 requireElement("edside-toggle").onclick = () => {
   setEdside(!document.body.classList.contains("edside"));
@@ -910,7 +913,8 @@ async function start() {
   }
   activeBoardId = savedLayout && openBoardIds.includes(savedLayout.active) ? savedLayout.active : openBoardIds[0] ?? null;
   document.body.classList.add("with-panel");
-  setSidebarCollapsed(savedLayout?.sideCollapsed ?? false);
+  setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
+  setEdside(savedLayout?.edside ?? true);
   showMode();
   restoreChat();
   try {

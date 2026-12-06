@@ -333,7 +333,9 @@ export async function ask(
     }
     const sid = txt(o["session_id"]);
     countTurn(session, sid, turns);
-    return { answer: note(txt(o["result"])), session: sid };
+    // claude reports which model answered; that is how the board can show what "default" means.
+    const model = Object.keys(obj(o["modelUsage"]))[0] ?? "";
+    return { answer: note(txt(o["result"])), session: sid, ...(model ? { model } : {}) };
   }
   if (engine === "kiro") {
     const [sid, answer, error] = kiroResult(r.out);

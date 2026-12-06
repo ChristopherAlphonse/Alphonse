@@ -257,7 +257,10 @@ const gitOut = (cwd: string, ...args: string[]) => {
 };
 
 function trunks(cwd: string): string[] {
-  const head = gitOut(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
+  const head = gitOut(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(
+    /^origin\//,
+    "",
+  );
   return ["main", "master", head].filter(Boolean);
 }
 
@@ -275,7 +278,9 @@ function checkTrunk(segment: string, w: string[], at: number, verb: string, cwd:
   }
   const args = w.slice(at + 1);
   const refs = args.filter((a) => !a.startsWith("-")).slice(1);
-  const dest = refs.map((r) => (r.includes(":") ? r.split(":").pop() ?? "" : r).replace(/^\+|^refs\/heads\//g, ""));
+  const dest = refs.map((r) =>
+    (r.includes(":") ? (r.split(":").pop() ?? "") : r).replace(/^\+|^refs\/heads\//g, ""),
+  );
   const toTrunk =
     dest.some((d) => trunk.includes(d) || (d === "HEAD" && trunk.includes(here))) ||
     (!refs.length && trunk.includes(here)) ||

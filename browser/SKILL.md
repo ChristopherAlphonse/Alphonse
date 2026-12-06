@@ -1,0 +1,46 @@
+---
+name: browser
+description: Drive the user's own signed-in Chrome from the shell, so Claude Code, Kiro and OpenCode share one browser tool. Open pages, read, click, type, screenshot.
+---
+
+# Browser
+
+`browse` = `bun alphonse/browser/scripts/browse.ts`. It drives the user's own Chrome, never another one: CLI, then a local bridge (starts itself), then the extension, then a granted tab.
+
+## Setup (once, by the user)
+
+`browse launch` opens the extensions page in Chrome and copies the folder path. Turn on Developer mode, Load unpacked, paste it. Reload the extension after its code changes. Skill links for each agent come from `browser/scripts/install`, which the root `scripts/link-agents` runs.
+
+If `browse launch` says the extension is not connected, give the user these steps. Do not use another browser.
+
+## Use
+
+- **Access.** The agent sees only tabs in the blue "Agent" group. The user clicks the extension icon on a tab to grant or take back access. Tabs from `open` join the group themselves. Chrome shows a "debugging this browser" bar on granted tabs.
+- `open URL` prints a tab id. Every other command takes it as `TAB`.
+- **Read.** `text TAB`, `snapshot TAB` (clickable elements as `@1 button "Save"`), `find TAB TEXT`.
+- **Act.** `click TAB @3`, `type TAB @4 "text"`, `key TAB Enter`, `scroll TAB down|up|top|bottom|SEL`, `wait TAB SEL|MS`, `goto TAB URL`, `eval TAB JS`, `resize TAB W H`. `@N` refs hold until the page reloads. CSS selectors work too.
+- **Debug.** `console TAB [REGEX]` and `network TAB [REGEX]` (last 100 lines), `shot TAB FILE [--overlay]`.
+- `tabs` lists granted tabs. `close TAB` closes one.
+
+While a command runs, the page shows a glow, a pill naming the agent, and a labelled cursor. `BROWSE_AGENT` overrides the name.
+
+## Rules
+
+- Ask before submitting forms, deleting, paying, or changing an account.
+- Alerts are accepted, confirms and prompts dismissed, all logged in `console`.
+- Keep the bridge on 127.0.0.1, refusing browser Origins and wrong Hosts, behind the token in `bridge.token`. Loosening it lets a web page drive the user's browser.
+- Env: `BROWSE_AGENT`, `BROWSE_STATE`, `BROWSE_BRIDGE_PORT` (default 9223, change it in the extension too).
+
+## Blocked on purpose
+
+The extension enforces these for every agent, and editing repo files does not lift them. Tell the user instead of looking for a way around.
+
+- No cookies, local or session storage, IndexedDB, or response bodies.
+- No downloads: they are cancelled and logged as `[blocked]`.
+- No `file:`, `chrome:`, `chrome-extension:`, `view-source:` or `javascript:` pages, and no file upload.
+- `eval` refuses scripts that touch cookies, storage, downloads, `eval`, `Function`, or computed `window`/`document` access. This filter is best effort. The other rules are exact.
+
+## Limits
+
+- Clicks and `@N` refs do not reach inside iframes. Use `eval`.
+- Network lines show method, status and URL only.

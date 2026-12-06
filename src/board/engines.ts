@@ -120,6 +120,10 @@ async function runAgent(
       child.stdout?.on("data", (d: Buffer) => (out += d.toString()));
       child.stderr?.on("data", (d: Buffer) => (err += d.toString()));
       if (stdin !== null) {
+        // An agent that exits before reading its prompt closes the pipe; without a handler that EPIPE kills the board.
+        child.stdin?.on("error", (e) =>
+          console.log(`${engine} closed its stdin early: ${e.message}`),
+        );
         child.stdin?.end(stdin);
       }
       const code = await new Promise<number>((resolve, reject) => {
@@ -258,7 +262,7 @@ function compactLimits(): { at: number; window: number } {
   const cfg = config();
   const pick = (v: unknown, dflt: number): number => (typeof v === "number" && v > 0 ? v : dflt);
   const window = pick(cfg["compact_window"], COMPACT_WINDOW);
-  return { at: Math.min(pick(cfg["compact_at"], COMPACT_AT), 95) * window / 100, window };
+  return { at: (Math.min(pick(cfg["compact_at"], COMPACT_AT), 95) * window) / 100, window };
 }
 
 // eslint-disable-next-line no-control-regex
@@ -313,9 +317,11 @@ export async function ask(
   if (engine === "opencode" && !session) {
     session = `alphonse-${crypto.randomUUID()}`; // opencode prints no session id, but `--session` creates the one it is given
   }
-  const system = askSystem(jid, board, act) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
+  const system =
+    askSystem(jid, board, act) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
   const used = (answer: string, reported = 0): number =>
-    reported || (chatTokens.get(session) ?? estimate(system)) + estimate(question) + estimate(answer);
+    reported ||
+    (chatTokens.get(session) ?? estimate(system)) + estimate(question) + estimate(answer);
   const extra = (tokens: number): Obj => ({ context_pct: Math.round((tokens * 100) / window) });
   const note = (answer: string): string => (seed ? `${COMPACTED}\n\n${answer}` : answer);
   const [args, stdin] = askArgs(

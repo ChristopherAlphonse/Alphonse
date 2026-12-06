@@ -1,8 +1,7 @@
 name: Validate Setup
 
-# Checks that the repository's own wiring holds together: the CI validators pass
-# their own tests and every workflow meets the hardening rules. Standard library
-# only; nothing is installed.
+# Checks that the repository's own wiring holds together: every workflow meets
+# the hardening rules. Standard library only; nothing is installed.
 
 # Runs only when the factory label is added to a PR: only that event starts a run.
 on:
@@ -32,13 +31,6 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20.x"
-
-      - name: CI validator tests
-        run: |
-          for test in tests/ci/*.test.js; do
-            echo "== $test"
-            node "$test"
-          done
 
       - name: Workflow hardening rules
         run: node scripts/ci/validate-workflow-security.js

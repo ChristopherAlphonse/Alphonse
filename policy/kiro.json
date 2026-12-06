@@ -225,6 +225,7 @@
           "pnpm run check*",
           "pnpm run format:check*",
           "bun test*",
+          "bun *browser/scripts/browse.ts*",
           "tsc --noEmit*",
           "npx tsc --noEmit*",
           "eslint *",

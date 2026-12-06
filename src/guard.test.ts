@@ -160,12 +160,16 @@ test("a tool it does not know passes through", () => {
 test("commits and pushes to main or master block, with a message that says what to do", () => {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), "guard-repo-")));
   const sh = (c: string) => Bun.spawnSync(["sh", "-c", c], { cwd: repo });
-  sh("git init -q -b master && git config user.email a@b && git config user.name a && git commit -q --allow-empty -m x");
+  sh(
+    "git init -q -b master && git config user.email a@b && git config user.name a && git commit -q --allow-empty -m x",
+  );
   const open = rulesAllowing("git commit*");
   const at = (command: string) =>
     Bun.spawnSync(["bun", guard, open], {
       cwd: repo,
-      stdin: new TextEncoder().encode(JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: repo })),
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: repo }),
+      ),
     });
   const onMaster = at("git commit -m x");
   expect(onMaster.exitCode).toBe(2);

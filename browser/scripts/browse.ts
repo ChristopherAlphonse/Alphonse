@@ -1,0 +1,381 @@
+#!/usr/bin/env bun
+// Zero-dependency browser driver for the user's real, signed-in Chrome: CLI -> local bridge -> extension -> DevTools.
+// Same CLI for any agent that can run bash.
+import { spawn } from "node:child_process";
+import { mkdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { agentName } from "./agent.ts";
+import { runBridge } from "./bridge.ts";
+import {
+  BRIDGE_CALL_TIMEOUT_MS,
+  BRIDGE_HOST,
+  BRIDGE_PIDFILE,
+  BRIDGE_PORT,
+  BRIDGE_START_POLLS,
+  BRIDGE_START_POLL_MS,
+  CURSOR_SETTLE_MS,
+  ELEMENT_WAIT_POLLS,
+  ELEMENT_WAIT_POLL_MS,
+  EXTENSION_CONNECT_POLLS,
+  EXTENSION_CONNECT_POLL_MS,
+  NAVIGATION_SETTLE_MS,
+  PROTOCOL_VERSION,
+  PAGE_LOAD_POLLS,
+  PAGE_LOAD_POLL_MS,
+  STATE_DIR,
+  TOKEN_FILE,
+} from "./config.ts";
+import type { EventKind } from "./events.ts";
+import { field, logFailure, record, sleep } from "./util.ts";
+import * as page from "./page.ts";
+
+type Command = (args: string[]) => Promise<unknown>;
+type Send = <T = unknown>(method: string, params?: object) => Promise<T>;
+type Tab = { id: string; title: string; url: string };
+type EvalOutcome = {
+  result: { value?: unknown };
+  exceptionDetails?: { text?: string; exception?: { description?: string } };
+};
+
+const EXIT_USAGE = 2;
+const EXIT_FAILURE = 1;
+const SCREENSHOT_FORMAT = "png";
+const MOUSE_STEPS = [
+  { type: "mouseMoved", clickCount: 0 },
+  { type: "mousePressed", clickCount: 1 },
+  { type: "mouseReleased", clickCount: 1 },
+] as const;
+// Windows virtual-key codes, which is what DevTools expects.
+const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
+  Enter: { code: "Enter", vk: 13, text: "\r" },
+  Tab: { code: "Tab", vk: 9 },
+  Escape: { code: "Escape", vk: 27 },
+  Backspace: { code: "Backspace", vk: 8 },
+  Delete: { code: "Delete", vk: 46 },
+  " ": { code: "Space", vk: 32, text: " " },
+  ArrowUp: { code: "ArrowUp", vk: 38 },
+  ArrowDown: { code: "ArrowDown", vk: 40 },
+  ArrowLeft: { code: "ArrowLeft", vk: 37 },
+  ArrowRight: { code: "ArrowRight", vk: 39 },
+};
+
+const USAGE = `usage: browse.ts <command>
+  launch                     start the bridge and report whether the extension in your real Chrome is connected
+  tabs | open URL | goto TAB URL | close TAB
+  text TAB | snapshot TAB | find TAB TEXT      read page; snapshot/find print clickable "@N" refs
+  click TAB SEL|@N | type TAB SEL|@N TEXT | key TAB KEY | scroll TAB down|up|top|bottom|SEL
+  wait TAB SEL|MS | eval TAB JS | resize TAB W H
+  console TAB [REGEX] | network TAB [REGEX] | shot TAB FILE [--overlay]`;
+
+let cachedToken: string | undefined;
+const token = () => (cachedToken ??= readFileSync(TOKEN_FILE, "utf8"));
+let cachedAgent: string | undefined;
+const agent = () => (cachedAgent ??= agentName());
+
+function arg(args: string[], index: number, name: string): string {
+  const value = args[index];
+  if (value === undefined) {
+    throw new Error(`missing ${name}\n${USAGE}`);
+  }
+  return value;
+}
+
+function intArg(args: string[], index: number, name: string): number {
+  const value = Number(arg(args, index, name));
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error(`${name} must be a whole number, got "${args[index]}"`);
+  }
+  return value;
+}
+
+// The bridge's JSON is trusted: it is our own process, and each caller names the shape it expects.
+async function bridgeCall<T = unknown>(request: object): Promise<T> {
+  const response = await fetch(`${"http:"}//${BRIDGE_HOST}:${BRIDGE_PORT}/rpc`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token()}` },
+    body: JSON.stringify(request),
+    signal: AbortSignal.timeout(BRIDGE_CALL_TIMEOUT_MS),
+  });
+  const body = record(await response.json());
+  const error = field(body, "error");
+  if (typeof error === "string") {
+    throw new Error(error);
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the bridge is our own process, and each caller names the shape it expects
+  return field(body, "result") as T;
+}
+
+const bridgeReady = () =>
+  bridgeCall<{ ext: boolean; version?: number }>({ op: "status" }).then(
+    (s) => s,
+    () => null,
+  );
+
+// The extension keeps a tab attached, so DOM and Runtime object ids survive between the calls of one command.
+const session = <T>(tab: string, run: (send: Send) => Promise<T>): Promise<T> =>
+  run((method, params = {}) => bridgeCall({ op: "cdp", tab, method, params }));
+const cdp = <T>(tab: string, method: string, params: object = {}) =>
+  session(tab, (send) => send<T>(method, params));
+
+async function evaluateIn(send: Send, expression: string): Promise<unknown> {
+  const outcome = await send<EvalOutcome>("Runtime.evaluate", {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  const failure = outcome.exceptionDetails;
+  if (failure) {
+    throw new Error(failure.exception?.description ?? failure.text ?? "page script failed");
+  }
+  return outcome.result.value;
+}
+const evaluate = (tab: string, expression: string) =>
+  session(tab, (send) => evaluateIn(send, expression));
+
+async function waitLoaded(tab: string): Promise<void> {
+  await sleep(NAVIGATION_SETTLE_MS);
+  for (let poll = 0; poll < PAGE_LOAD_POLLS; poll++) {
+    if ((await evaluate(tab, "document.readyState")) === "complete") {
+      return;
+    }
+    await sleep(PAGE_LOAD_POLL_MS);
+  }
+  throw new Error(
+    `page did not finish loading in ${(PAGE_LOAD_POLLS * PAGE_LOAD_POLL_MS) / 1000}s`,
+  );
+}
+
+/** Shows the working cue on the page. With a target it also waits for the cursor to arrive. */
+async function show(tab: string, label: string, target?: string): Promise<void> {
+  await evaluate(tab, page.overlay(agent(), label, target)).catch(logFailure("overlay not shown"));
+  if (target) {
+    await sleep(CURSOR_SETTLE_MS);
+  }
+}
+
+const eventsFor = (tab: string, kinds: EventKind[], pattern?: string) =>
+  bridgeCall<string>({ op: "events", tab, kinds, pattern });
+
+const isAlive = (pidFile: string): boolean => {
+  try {
+    process.kill(Number(readFileSync(pidFile, "utf8")), 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const startInBackground = (command: string) =>
+  spawn(process.execPath, [process.argv[1] ?? "", command], {
+    detached: true,
+    stdio: "ignore",
+    env: process.env,
+  }).unref();
+
+/** Starts the bridge if it is not running, and replaces one left over from an older version. Waits until the right one answers. */
+async function ensureBridge(): Promise<void> {
+  mkdirSync(STATE_DIR, { recursive: true });
+  const running = isAlive(BRIDGE_PIDFILE);
+  if (running && (await bridgeReady())?.version === PROTOCOL_VERSION) {
+    return;
+  }
+  if (running) {
+    process.kill(Number(readFileSync(BRIDGE_PIDFILE, "utf8")));
+  }
+  startInBackground("bridge");
+  for (let poll = 0; poll < BRIDGE_START_POLLS; poll++) {
+    cachedToken = undefined; // the new bridge writes a fresh token
+    if ((await bridgeReady())?.version === PROTOCOL_VERSION) {
+      return;
+    }
+    await sleep(BRIDGE_START_POLL_MS);
+  }
+  throw new Error("the bridge did not start");
+}
+
+/** Chrome will not let a script load an extension, so setup opens the extensions page and hands over the folder. */
+function offerExtensionSetup(): string {
+  const folder = resolve(import.meta.dir, "../extension");
+  if (process.platform === "darwin") {
+    spawn("open", ["-a", "Google Chrome", `${"chrome:"}//extensions`], { stdio: "ignore" }).unref();
+    spawn("pbcopy").stdin.end(folder);
+  }
+  return `bridge up, but the extension is NOT connected. In your Chrome: turn on Developer mode, Load unpacked, choose ${folder} (copied to the clipboard on macOS; opened the extensions page for you). Do this once.`;
+}
+
+const commands: Record<string, Command> = {
+  async launch() {
+    for (let poll = 0; poll < EXTENSION_CONNECT_POLLS; poll++) {
+      if ((await bridgeReady())?.ext) {
+        return "bridge up, extension connected to your Chrome";
+      }
+      await sleep(EXTENSION_CONNECT_POLL_MS);
+    }
+    return offerExtensionSetup();
+  },
+  bridge() {
+    runBridge();
+    return Promise.resolve();
+  },
+  async tabs() {
+    return (await bridgeCall<Tab[]>({ op: "tabs" }))
+      .map((t) => `${t.id}\t${t.title}\t${t.url}`)
+      .join("\n");
+  },
+  async open([url]) {
+    // A blank tab first, so event logging is attached before the page's own load traffic.
+    const { id } = await bridgeCall<{ id: string }>({ op: "open" });
+    await cdp(id, "Page.navigate", { url: arg([url ?? ""], 0, "URL") });
+    await waitLoaded(id);
+    await show(id, "Opening page");
+    return id;
+  },
+  async goto(args) {
+    const tab = arg(args, 0, "TAB");
+    await cdp(tab, "Page.navigate", { url: arg(args, 1, "URL") });
+    await waitLoaded(tab);
+    await show(tab, "Opening page");
+    return "ok";
+  },
+  async text(args) {
+    const tab = arg(args, 0, "TAB");
+    await show(tab, "Reading page");
+    return evaluate(tab, "document.body.innerText");
+  },
+  async snapshot(args) {
+    const tab = arg(args, 0, "TAB");
+    await show(tab, "Checking page");
+    return evaluate(tab, page.snapshot(""));
+  },
+  async find(args) {
+    const tab = arg(args, 0, "TAB");
+    const text = arg(args, 1, "TEXT");
+    await show(tab, `Looking for "${text}"`);
+    return evaluate(tab, page.snapshot(text));
+  },
+  async eval(args) {
+    const tab = arg(args, 0, "TAB");
+    await show(tab, "Running script");
+    return evaluate(tab, arg(args, 1, "JS"));
+  },
+  async click(args) {
+    const tab = arg(args, 0, "TAB");
+    const target = arg(args, 1, "SEL|@N");
+    await show(tab, "Clicking", target);
+    return session(tab, async (send) => {
+      const center = record(await evaluateIn(send, page.centerOf(target)));
+      const [x, y] = [field(center, "x"), field(center, "y")];
+      if (typeof x !== "number" || typeof y !== "number") {
+        throw new Error(`could not find where to click ${target}`);
+      }
+      for (const { type, clickCount } of MOUSE_STEPS) {
+        await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount });
+      }
+      return "clicked";
+    });
+  },
+  async type(args) {
+    const tab = arg(args, 0, "TAB");
+    const target = arg(args, 1, "SEL|@N");
+    const text = arg(args, 2, "TEXT");
+    await show(tab, "Typing", target);
+    return session(tab, async (send) => {
+      await evaluateIn(send, page.focusAndSelect(target));
+      await send("Input.insertText", { text });
+      return "typed";
+    });
+  },
+  async key(args) {
+    const tab = arg(args, 0, "TAB");
+    const key = arg(args, 1, "KEY");
+    const known = Object.hasOwn(KEYS, key) ? KEYS[key] : undefined;
+    if (!known && key.length !== 1) {
+      throw new Error(
+        `unknown key "${key}"; use one of ${Object.keys(KEYS).join(", ")} or a single character`,
+      );
+    }
+    const { code, vk, text } = known ?? {
+      code: `Key${key.toUpperCase()}`,
+      vk: key.toUpperCase().charCodeAt(0),
+      text: key,
+    };
+    await show(tab, `Pressing ${key}`);
+    return session(tab, async (send) => {
+      const event = { key, code, windowsVirtualKeyCode: vk };
+      await send("Input.dispatchKeyEvent", {
+        ...event,
+        type: text ? "keyDown" : "rawKeyDown",
+        text,
+      });
+      await send("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
+      return "pressed";
+    });
+  },
+  async scroll(args) {
+    const tab = arg(args, 0, "TAB");
+    await show(tab, "Scrolling");
+    return evaluate(tab, page.scrollTo(args[1] ?? "down"));
+  },
+  async wait(args) {
+    const tab = arg(args, 0, "TAB");
+    const target = arg(args, 1, "SEL|MS");
+    if (/^\d+$/.test(target)) {
+      await sleep(Number(target));
+      return "ok";
+    }
+    for (let poll = 0; poll < ELEMENT_WAIT_POLLS; poll++) {
+      if (await evaluate(tab, `!!document.querySelector(${JSON.stringify(page.cssFor(target))})`)) {
+        return "found";
+      }
+      await sleep(ELEMENT_WAIT_POLL_MS);
+    }
+    throw new Error(
+      `${target} did not appear in ${(ELEMENT_WAIT_POLLS * ELEMENT_WAIT_POLL_MS) / 1000}s`,
+    );
+  },
+  console: (args) => eventsFor(arg(args, 0, "TAB"), ["console"], args[1]),
+  network: (args) => eventsFor(arg(args, 0, "TAB"), ["net"], args[1]),
+  async shot(args) {
+    const tab = arg(args, 0, "TAB");
+    const file = arg(args, 1, "FILE");
+    if (args[2] !== "--overlay") {
+      await evaluate(tab, page.removeOverlay());
+    }
+    const { data } = await cdp<{ data: string }>(tab, "Page.captureScreenshot", {
+      format: SCREENSHOT_FORMAT,
+    });
+    await Bun.write(file, Buffer.from(data, "base64"));
+    return file;
+  },
+  async resize(args) {
+    await cdp(arg(args, 0, "TAB"), "Emulation.setDeviceMetricsOverride", {
+      width: intArg(args, 1, "W"),
+      height: intArg(args, 2, "H"),
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    return "ok";
+  },
+  close: (args) => bridgeCall({ op: "close", tab: arg(args, 0, "TAB") }),
+};
+
+const [name = "", ...args] = process.argv.slice(2);
+const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
+if (!command) {
+  console.error(USAGE);
+  process.exit(EXIT_USAGE);
+}
+try {
+  if (name !== "bridge") {
+    await ensureBridge();
+  }
+  const output = await command(args);
+  if (output !== undefined) {
+    console.log(typeof output === "string" ? output : JSON.stringify(output));
+  }
+} catch (error) {
+  console.error(
+    `error: ${(error instanceof Error ? error.message : String(error)).split("\n")[0]}`,
+  );
+  process.exit(EXIT_FAILURE);
+}

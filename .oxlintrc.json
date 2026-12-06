@@ -70,5 +70,8 @@
     "unicorn/no-array-for-each": "warn",
     "unicorn/no-useless-length-check": "error"
   },
-  "overrides": [{ "files": ["**/*.ts"], "rules": { "curly": ["error", "all"] } }]
+  "overrides": [
+    { "files": ["**/*.ts"], "rules": { "curly": ["error", "all"] } },
+    { "files": ["browser/**"], "rules": { "no-console": "off" } }
+  ]
 }

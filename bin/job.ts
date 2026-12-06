@@ -1,4 +1,4 @@
-// The TypeScript `job`. `bin/job` hands every command to it when ALPHONSE_IMPL=ts.
+// The TypeScript `job`.
 import { runMain, die, need } from "../src/lib/errors.ts";
 import { cmdBoard, cmdWatch } from "../src/job/board.ts";
 import {

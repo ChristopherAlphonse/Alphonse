@@ -1,4 +1,4 @@
-// The TypeScript `board`. `bin/board` hands every command to it when ALPHONSE_IMPL=ts.
+// The TypeScript `board`.
 import { EXIT, Refused } from "../src/lib/errors.ts";
 import { cmdEnsure, cmdStop, cmdWatch } from "../src/board/lifecycle.ts";
 

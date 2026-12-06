@@ -187,7 +187,7 @@ function restoreLayout(): StoredLayout | null {
       openTabs: raw["openTabs"],
       active: raw["active"],
       sideCollapsed: raw["sideCollapsed"],
-      edside: typeof raw["edside"] === "boolean" ? raw["edside"] : undefined,
+      ...(typeof raw["edside"] === "boolean" ? { edside: raw["edside"] } : {}),
     };
   } catch {
     return null;
@@ -584,6 +584,9 @@ function renderAll(): void {
   renderCanvas();
   renderPanel();
   showEngine();
+  for (const editor of editorsByKey.values()) {
+    editor.refresh();
+  }
 }
 
 function applyScale(): void {
@@ -989,6 +992,17 @@ async function openFileEditor(fileName: string, target?: StoredEditor): Promise<
       }
     },
     comment: (text) => requestAnswer(text),
+    action: () => {
+      const view = viewsByBoardId.get(boardId);
+      const job = view?.jobs.find((candidate) => candidate.id === jobId);
+      if (!view || !job?.needs) {
+        return null;
+      }
+      return {
+        label: job.needs.action,
+        run: () => postAction(view.definition.humanActionPath(job), { id: job.id }),
+      };
+    },
     back: () => {
       activeEditorKey = null;
       persistEditors();

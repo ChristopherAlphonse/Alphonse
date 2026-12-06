@@ -1,5 +1,5 @@
-!.claude/settings.json
 .claude/*
+!.claude/settings.json
 .codegraph/
 .planning/
 .worktrees/

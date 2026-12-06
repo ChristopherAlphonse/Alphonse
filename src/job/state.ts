@@ -148,6 +148,10 @@ export function allJobs(): Job[] {
     }
     try {
       const v: unknown = JSON.parse(readFileSync(p, "utf8"));
+      if (!isObj(v)) {
+        console.error(`skipped ${p}: not a job object`);
+        continue;
+      }
       jobs.push(v as Job);
     } catch {
       console.error(`skipped ${p}: not valid JSON`);

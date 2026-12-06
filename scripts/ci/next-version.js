@@ -29,6 +29,14 @@ function nextVersion(lastTag, commits) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
+// Release tags that exist but are not reachable from HEAD mean history was rewritten. Starting over at 1.0.0 would
+// collide with the existing release, so stop and say why.
+function assertTagsReachable(lastTag, allTags) {
+  if (!lastTag && allTags.length > 0) {
+    throw new Error(`release tags exist (${allTags.slice(0, 3).join(", ")}...) but none is reachable from HEAD; re-point them onto the rewritten history`);
+  }
+}
+
 function git(...args) {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 }
@@ -40,6 +48,7 @@ function main() {
   } catch {
     lastTag = "";
   }
+  assertTagsReachable(lastTag, git("tag", "--list", "v[0-9]*").split("\n").filter(Boolean));
   const range = lastTag ? [`${lastTag}..HEAD`] : [];
   const log = git("log", "--format=%s%x1f%b%x1e", ...range);
   const commits = log.split("\x1e").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
@@ -52,4 +61,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { bumpFor, nextVersion };
+module.exports = { assertTagsReachable, bumpFor, nextVersion };

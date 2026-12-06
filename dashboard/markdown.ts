@@ -65,8 +65,9 @@ function readCodeBlock(
   const language = lines[lineIndex].slice(fence.length).trim().toLowerCase();
   const buffer: string[] = [];
   lineIndex++;
-  while (lineIndex < lines.length && !lines[lineIndex].startsWith(fence))
+  while (lineIndex < lines.length && !lines[lineIndex].startsWith(fence)) {
     buffer.push(lines[lineIndex++]);
+  }
   const pre = createElement("pre", language === "mermaid" ? "mermaid" : "");
   pre.append(createElement("code", "", buffer.join("\n")));
   return [pre, lineIndex + 1];

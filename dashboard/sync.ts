@@ -98,8 +98,9 @@ function parseStatus(raw: unknown): SyncStatus | null {
 
 function summary(current: SyncStatus): { text: string; level: string } {
   const last = current.log.at(-1);
-  if (current.boardStale || !current.policyCurrent)
+  if (current.boardStale || !current.policyCurrent) {
     return { text: "Update available", level: "warn" };
+  }
   if (last && !last.ok) return { text: "Sync failed", level: "bad" };
   return { text: `Synced ${current.version}`, level: "ok" };
 }

@@ -154,8 +154,9 @@ function restoreLayout(): StoredLayout | null {
       !isStringArray(raw.openTabs) ||
       typeof raw.active !== "string" ||
       typeof raw.sideCollapsed !== "boolean"
-    )
+    ) {
       return null;
+    }
     return {
       order: raw.order,
       openTabs: raw.openTabs,
@@ -175,8 +176,9 @@ async function postAction(action: string, body: Record<string, unknown>): Promis
       method: "POST",
       body: JSON.stringify(body),
     });
-    if (!response.ok)
+    if (!response.ok) {
       requireElement("meta").textContent = `Refused: ${action} (${response.status})`;
+    }
   } catch {
     requireElement("meta").textContent = "offline";
   }
@@ -232,8 +234,9 @@ function renderSidebar(): void {
       );
       rowButton.append(boardIcon(boardId), labelBox);
       const waitingJobCount = needsHumanCount(boardView);
-      if (waitingJobCount)
+      if (waitingJobCount) {
         rowButton.append(createElement("span", "badge", String(waitingJobCount)));
+      }
       rowButton.onclick = () => openBoard(boardId);
       rowButton.ondragstart = (event) => dragStart(event, boardId);
       rowButton.ondragend = dragEnd;
@@ -316,8 +319,9 @@ function closeBoard(boardId: string): void {
   if (openBoardIds.length < 2) return;
   const closedIndex = openBoardIds.indexOf(boardId);
   openBoardIds = openBoardIds.filter((id) => id !== boardId);
-  if (activeBoardId === boardId)
+  if (activeBoardId === boardId) {
     activeBoardId = openBoardIds[Math.min(closedIndex, openBoardIds.length - 1)];
+  }
   activeEditorKey = null;
   saveLayout();
   renderAll();
@@ -421,8 +425,9 @@ function updateFaviconAndTitle(): void {
   );
   const faviconHref = `/favicon-${activeBoardId || "alphonse"}.svg?dot=${waitingJobCount ? 1 : 0}`;
   const faviconLink = document.getElementById("favicon");
-  if (faviconLink && faviconLink.getAttribute("href") !== faviconHref)
+  if (faviconLink && faviconLink.getAttribute("href") !== faviconHref) {
     faviconLink.setAttribute("href", faviconHref);
+  }
   document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}${projectName}${activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
 }
 
@@ -474,8 +479,9 @@ function renderCanvas(): void {
       "div",
       showRepoLabels ? "nodes compact" : `nodes cols${boardView.definition.columns}`,
     );
-    if (showRepoLabels)
+    if (showRepoLabels) {
       stageRow.style.gridTemplateColumns = `repeat(${boardView.definition.stages.length}, 180px)`;
+    }
     stageRow.append(
       ...boardView.definition.stages.map((stage) =>
         renderStageNode(
@@ -1127,9 +1133,9 @@ async function start(): Promise<void> {
       // oxlint-disable-next-line no-await-in-loop -- one at a time keeps the tabs in their saved order
       if (viewsByBoardId.has(saved.boardId)) await openFileEditor(saved.fileName, saved);
     }
-    if (savedEditors.active && editorsByKey.has(savedEditors.active))
+    if (savedEditors.active && editorsByKey.has(savedEditors.active)) {
       focusEditor(savedEditors.active);
-    else renderAll();
+    } else renderAll();
   }
   initSync();
   initWorktrees();

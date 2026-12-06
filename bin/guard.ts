@@ -55,7 +55,10 @@ const cached = (key: string, make: () => RegExp) => {
 /** A whole-text match, as the harnesses read it. A star followed by a slash stands for one word ending in a slash. */
 function shellGlob(pattern: string): RegExp {
   return cached(`s${pattern}`, () => {
-    const star = (s: string) => [...s].map((c) => (c === "*" ? ".*" : escapeRe(c))).join("");
+    const star = (s: string) =>
+      Array.from(s)
+        .map((c) => (c === "*" ? ".*" : escapeRe(c)))
+        .join("");
     return new RegExp(`^${pattern.split("*/").map(star).join("\\S*/")}$`, "s");
   });
 }
@@ -130,6 +133,24 @@ function splitCommands(command: string): string[] {
   return parts.map((s) => s.trim()).filter(Boolean);
 }
 
+/** The text of a double-quoted run that starts after its opening quote, and the index after the closing one. */
+function readDoubleQuoted(s: string, start: number): [string, number] {
+  let text = "";
+  let i = start;
+  for (;;) {
+    if (i >= s.length) throw new Error("No closing quotation");
+    const d = s.charAt(i++);
+    if (d === '"') return [text, i];
+    if (d !== "\\") {
+      text += d;
+      continue;
+    }
+    if (i >= s.length) throw new Error("No closing quotation");
+    const n = s.charAt(i++);
+    text += n === '"' || n === "\\" ? n : `\\${n}`;
+  }
+}
+
 /** POSIX shlex.split: throws on an unclosed quote or a trailing backslash. */
 function shlexSplit(s: string): string[] {
   const words: string[] = [];
@@ -143,17 +164,9 @@ function shlexSplit(s: string): string[] {
       cur = (cur ?? "") + s.slice(i, end);
       i = end + 1;
     } else if (c === '"') {
-      cur ??= "";
-      for (;;) {
-        if (i >= s.length) throw new Error("No closing quotation");
-        const d = s.charAt(i++);
-        if (d === '"') break;
-        if (d === "\\") {
-          if (i >= s.length) throw new Error("No closing quotation");
-          const n = s.charAt(i++);
-          cur += n === '"' || n === "\\" ? n : `\\${n}`;
-        } else cur += d;
-      }
+      const [text, next] = readDoubleQuoted(s, i);
+      cur = (cur ?? "") + text;
+      i = next;
     } else if (c === "\\") {
       if (i >= s.length) throw new Error("No escaped character");
       cur = (cur ?? "") + s.charAt(i++);
@@ -190,7 +203,7 @@ function checkWrite(rules: Rules, cwd: string, raw: string) {
   const expanded = raw === "~" || raw.startsWith("~/") ? `${homedir()}${raw.slice(1)}` : raw;
   const path = realpath(resolve(cwd, expanded)).split(sep).join("/"); // the globs use /
   if (anyMatch(rules.no_write, path, pathGlob)) block(`writing ${path}`);
-  if (rules.write_only?.length && !anyMatch(rules.write_only, path, pathGlob)) {
+  if (rules.write_only.length && !anyMatch(rules.write_only, path, pathGlob)) {
     block(`writing ${path}, which is outside the places this agent may write`);
   }
 }
@@ -265,9 +278,10 @@ const SED_PRINT = /^[\w$]+,[\w$]+p$/; // the only sed script allowed: print a ra
 function checkFlags(segment: string) {
   const w = words(segment);
   if (!w.length) return;
-  w[0] = basename(w[0] ?? "");
-  const git = w[0] === "git";
-  const name = git ? w.slice(0, 2).join(" ") : (w[0] ?? "");
+  const cmd = basename(w[0] ?? "");
+  w[0] = cmd;
+  const git = cmd === "git";
+  const name = git ? w.slice(0, 2).join(" ") : cmd;
   const spec = Object.hasOwn(UNSAFE_FLAGS, name) ? UNSAFE_FLAGS[name] : undefined;
   const args = git ? w.slice(2) : w.slice(1);
   if (spec) {
@@ -289,8 +303,9 @@ function checkFlags(segment: string) {
   if (name === "sed" && !SED_PRINT.test(plain[0] ?? "")) {
     block(`\`${segment}\`: sed may only print a line range, like sed -n '1,20p' FILE`);
   }
-  if (name === "uniq" && plain.length > 1)
+  if (name === "uniq" && plain.length > 1) {
     block(`\`${segment}\`: a second file for uniq is written`);
+  }
 }
 
 function checkShell(rules: Rules, cwd: string, command: string) {
@@ -312,14 +327,37 @@ function checkShell(rules: Rules, cwd: string, command: string) {
   }
 }
 
+const isRecord = (v: unknown): v is Args => typeof v === "object" && v !== null;
+const isStrings = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === "string");
+
+/** A rules file missing any list is a crash, so the guard blocks (the Python guard raised KeyError). */
+function parseRules(raw: unknown): Rules {
+  if (isRecord(raw)) {
+    const { deny, ask, allow, no_write: noWrite, write_only: writeOnly } = raw;
+    if (
+      isStrings(deny) &&
+      isStrings(ask) &&
+      isStrings(allow) &&
+      isStrings(noWrite) &&
+      isStrings(writeOnly)
+    ) {
+      return { deny, ask, allow, no_write: noWrite, write_only: writeOnly };
+    }
+  }
+  throw new TypeError("bad rules");
+}
+
 function main() {
-  const rules = JSON.parse(readFileSync(process.argv[2] ?? "", "utf8")) as Rules;
-  const event = JSON.parse(readFileSync(0, "utf8"));
-  const tool: string = event.tool_name,
-    args: Args = event.tool_input;
-  if (typeof tool !== "string" || typeof args !== "object" || args === null)
-    throw new TypeError("bad event");
-  const cwd = event.cwd || process.cwd();
+  const rules = parseRules(JSON.parse(readFileSync(process.argv[2] ?? "", "utf8")));
+  const event: unknown = JSON.parse(readFileSync(0, "utf8"));
+  if (!isRecord(event)) throw new TypeError("bad event");
+  const tool = event["tool_name"];
+  const args = event["tool_input"];
+  const eventCwd = event["cwd"];
+  if (typeof tool !== "string" || !isRecord(args)) throw new TypeError("bad event");
+  if (eventCwd != null && typeof eventCwd !== "string") throw new TypeError("bad event");
+  const cwd = eventCwd || process.cwd();
   if (WRITE_TOOLS.has(tool)) checkWrites(rules, cwd, args);
   else if (SHELL_TOOLS.has(tool)) {
     const command = args["command"];

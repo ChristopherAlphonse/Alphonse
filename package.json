@@ -19,6 +19,7 @@
     "lint:fix": "oxlint . --fix",
     "format": "oxfmt --ignore-path=.oxfmtignore .",
     "format:check": "oxfmt --ignore-path=.oxfmtignore . --check",
+    "ci:local": "bash scripts/ci/local",
     "check": "bun run dashboard:check && bun run format:check && bun run lint && bun run lint:types && bun run typecheck && bun run test:ts",
     "fix": "oxlint . --fix && oxfmt --ignore-path=.oxfmtignore ."
   },

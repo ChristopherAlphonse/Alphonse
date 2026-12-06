@@ -712,9 +712,7 @@ button.callout:hover {
 #ask-log .me {
   justify-self: end;
   max-width: 80%;
-  background: var(--raise);
-  border-radius: 12px;
-  padding: 8px 12px;
+  line-height: 1.55;
 }
 #ask-log .me .botname {
   color: var(--ok);

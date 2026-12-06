@@ -2,8 +2,8 @@
 // The extension screens every expression (see extension/policy.js), so keep them free of storage, cookie and download APIs.
 import { CURSOR_GLIDE_MS, OVERLAY_FADE_DELAY_MS, SCROLL_PAGE_FRACTION } from "./config.ts";
 
-const ORANGE = "#c15f3c";
-const GLOW = "rgba(217,119,87,.55)";
+const BLUE = "#1a73e8";
+const GLOW = "rgba(66,133,244,.55)";
 const Z_INDEX_MAX = 2_147_483_647;
 const OVERLAY_ID = "__browse_overlay";
 const REF_ATTRIBUTE = "data-browse-ref";
@@ -51,9 +51,9 @@ export const overlay = (agent: string, label: string, target?: string): string =
     o = document.createElement("div");
     o.id = ID;
     o.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:${Z_INDEX_MAX};box-shadow:inset 0 0 60px 8px ${GLOW};transition:opacity ${FADE_TRANSITION_MS}ms";
-    o.innerHTML = '<div id="__b_pill" style="position:absolute;top:0;left:50%;transform:translateX(-50%);background:${ORANGE};color:#fff;font:600 15px system-ui;padding:10px 22px;border-radius:0 0 14px 14px"></div>'
-      + '<div id="__b_cur" style="position:absolute;left:50%;top:60%;transition:left ${CURSOR_GLIDE_MS}ms ease,top ${CURSOR_GLIDE_MS}ms ease"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 2l7 19 3-8 8-3z" fill="#fff" stroke="${ORANGE}" stroke-width="2" stroke-linejoin="round"/></svg>'
-      + '<div id="__b_lbl" style="position:absolute;left:18px;top:26px;background:${ORANGE};color:#fff;font:600 13px system-ui;padding:6px 12px;border-radius:12px;white-space:nowrap"></div></div>';
+    o.innerHTML = '<div id="__b_pill" style="position:absolute;top:0;left:50%;transform:translateX(-50%);background:${BLUE};color:#fff;font:600 15px system-ui;padding:10px 22px;border-radius:0 0 14px 14px"></div>'
+      + '<div id="__b_cur" style="position:absolute;left:50%;top:60%;transition:left ${CURSOR_GLIDE_MS}ms ease,top ${CURSOR_GLIDE_MS}ms ease"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 2l7 19 3-8 8-3z" fill="#fff" stroke="${BLUE}" stroke-width="2" stroke-linejoin="round"/></svg>'
+      + '<div id="__b_lbl" style="position:absolute;left:18px;top:26px;background:${BLUE};color:#fff;font:600 13px system-ui;padding:6px 12px;border-radius:12px;white-space:nowrap"></div></div>';
     document.documentElement.appendChild(o);
   }
   o.style.opacity = 1;

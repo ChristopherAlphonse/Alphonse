@@ -5,7 +5,7 @@ import { guard } from "./policy.js";
 // The CLI side of this number is BRIDGE_PORT in scripts/config.ts. Change both together.
 const BRIDGE_PORT = 9223;
 const GROUP_TITLE = "Agent";
-const GROUP_COLOR = "orange";
+const GROUP_COLOR = "blue";
 const DEBUGGER_PROTOCOL = "1.3";
 // Domains whose events feed `console` and `network`. Enabled once per attach: enabling blocks while a JS dialog is open.
 const EVENT_DOMAINS = ["Runtime", "Network", "Log", "Page"];

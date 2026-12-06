@@ -15,7 +15,7 @@ If `browse launch` says the extension is not connected, give the user these step
 
 ## Use
 
-- **Access.** The agent sees only tabs in the orange "Agent" group. The user clicks the extension icon on a tab to grant or take back access. Tabs from `open` join the group themselves. Chrome shows a "debugging this browser" bar on granted tabs.
+- **Access.** The agent sees only tabs in the blue "Agent" group. The user clicks the extension icon on a tab to grant or take back access. Tabs from `open` join the group themselves. Chrome shows a "debugging this browser" bar on granted tabs.
 - `open URL` prints a tab id. Every other command takes it as `TAB`.
 - **Read.** `text TAB`, `snapshot TAB` (clickable elements as `@1 button "Save"`), `find TAB TEXT`.
 - **Act.** `click TAB @3`, `type TAB @4 "text"`, `key TAB Enter`, `scroll TAB down|up|top|bottom|SEL`, `wait TAB SEL|MS`, `goto TAB URL`, `eval TAB JS`, `resize TAB W H`. `@N` refs hold until the page reloads. CSS selectors work too.

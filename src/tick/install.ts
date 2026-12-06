@@ -17,7 +17,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { findOwner } from "../job/owners.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
-import { type Json, type Obj, arr, isObj, obj, same, strs, uniq } from "../lib/value.ts";
+import { type Json, type Obj, arr, isObj, obj, same, strs, uniq, txt } from "../lib/value.ts";
 import {
   BIN,
   CLAUDE_SETTINGS,
@@ -54,6 +54,7 @@ const isAlphonseCommand = (text: Json | undefined): boolean =>
     `${SKILL}-status.py`,
     `${SKILL}-status.ts`,
     SETUP_HOOK_MARK,
+    SETUP_HOOK_MARK.replace("bun ", "python3 "), // an older install
   ].some((m) => text.includes(m));
 const hookIsOurs = (h: Json): boolean =>
   arr(obj(h)["hooks"]).some((x) => isAlphonseCommand(obj(x)["command"]));
@@ -325,12 +326,12 @@ export function harnessFor(given?: string): Harness {
     die(`set harness in config.json (${CONFIG}): one of ${HARNESSES.join(", ")}`);
   }
   if (!isHarness(chosen)) {
-    die(`harness in config.json is '${String(chosen)}', expected one of ${HARNESSES.join(", ")}`);
+    die(`harness in config.json is '${txt(chosen)}', expected one of ${HARNESSES.join(", ")}`);
   }
   if (given !== undefined && given !== chosen) {
-    die(`config.json says harness '${String(chosen)}', not '${given}'`);
+    die(`config.json says harness '${txt(chosen)}', not '${given}'`);
   }
-  return chosen as Harness;
+  return chosen;
 }
 
 /** Make this project ready, whatever state it is in, and ask nothing. */
@@ -341,7 +342,7 @@ export function cmdSetup(given?: string): void {
     if (!isHarness(chosen)) {
       die(`could not tell which harness this is. Run \`tick setup ${HARNESSES.join("|")}\`.`);
     }
-    const cfg: Obj = { harness: chosen as string };
+    const cfg: Obj = { harness: chosen };
     const checks = detectChecks();
     if (checks) {
       cfg["checks"] = checks;

@@ -137,11 +137,7 @@ export function rebuildDashboard(): void {
       return;
     }
     failedAt = newest;
-    const node = Bun.which("node");
-    if (!node) {
-      return warn("a source is newer than dist/ but node is not on PATH");
-    }
-    const r = spawnSync(node, [join(DASH_DIR, "build.mjs")], {
+    const r = spawnSync(process.execPath, [join(SKILL_DIR, "scripts", "build-dashboard.ts")], {
       cwd: DASH_DIR,
       encoding: "utf8",
       timeout: 5000,

@@ -26,7 +26,7 @@ if (arg === "--all" && !extra.length) {
   const env = { ...process.env, ALPHONSE_ROOT: top || process.cwd() };
   const codes = ["board", "tick"].map(
     (n) =>
-      Bun.spawnSync(["python3", "-I", join(BIN, n), "stop"], {
+      Bun.spawnSync([process.execPath, join(BIN, `${n}.ts`), "stop"], {
         env,
         stdout: "inherit",
         stderr: "inherit",

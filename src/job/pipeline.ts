@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { Refused, need } from "../lib/errors.ts";
-import { type Json, type Obj, arr, isObj, obj } from "../lib/value.ts";
+import { type Json, type Obj, arr, isObj, obj, txt } from "../lib/value.ts";
 
 const SKILL_ROOT = resolve(import.meta.dir, "..", "..");
 export const NODES_DIR = join(SKILL_ROOT, "nodes");
@@ -63,7 +63,7 @@ function nodeProblems(n: Json, stem: string): string[] {
     return errs;
   }
   const [id, wf, skill, model, writes] = ["id", "workflow", "skill", "model", "writes"].map((k) =>
-    String(n[k]),
+    txt(n[k]),
   );
   if (id !== stem) {
     errs.push(`id '${id}' does not match the file name`);
@@ -96,7 +96,7 @@ function catalogProblems(n: Json, stem: string): string[] {
   if (errs.length) {
     return errs;
   }
-  const [id, wf, label, skill, model, writes, hint] = CATALOG_FIELDS.map((k) => String(n[k]));
+  const [id, wf, label, skill, model, writes, hint] = CATALOG_FIELDS.map((k) => txt(n[k]));
   if (id !== stem || !STAGE_ID.test(stem) || BUILTIN_IDS.has(stem)) {
     errs.push(`id '${id}' must match the file name and not be a built-in stage`);
   }
@@ -184,7 +184,7 @@ function checkCustom(stages: Json): string[] {
       errs.push("each stage needs text fields id, workflow, label and brief");
       continue;
     }
-    const [i, wf, label, brief] = ["id", "workflow", "label", "brief"].map((k) => String(c[k]));
+    const [i, wf, label, brief] = ["id", "workflow", "label", "brief"].map((k) => txt(c[k]));
     if (!i || !STAGE_ID.test(i)) {
       errs.push(
         `'${i}' is not a stage id: use 2 to 24 lowercase letters, digits or dashes, starting with a letter`,
@@ -213,7 +213,7 @@ function checkCustom(stages: Json): string[] {
         existsSync(join(SKILL_ROOT, "..", skill, "SKILL.md"))
       )
     ) {
-      errs.push(`${i}: no skill named '${String(skill)}'`);
+      errs.push(`${i}: no skill named '${txt(skill)}'`);
     }
   }
   return errs;
@@ -316,7 +316,7 @@ export function readState(root: string): State {
   need(isObj(data), `${file} must hold an object`);
   const d = obj(data);
   const state = defaultState();
-  state.stages = d["stages"] === undefined ? [] : (d["stages"] as Json[]);
+  state.stages = d["stages"] === undefined ? [] : arr(d["stages"]);
   if (d["order"] !== undefined && d["order"] !== null) {
     need(isObj(d["order"]), `${file}: order must be an object`);
     const given = obj(d["order"]);
@@ -347,7 +347,7 @@ export { BUILTIN_IDS, MAX_BRIEF, MAX_LABEL, WORKFLOWS };
 
 const stageHints = (wf: string): Record<string, string> => {
   const out = Object.fromEntries(
-    (BASE_ORDER[wf] ?? []).map((sid) => [sid, String(NODES[sid]?.["hint"] ?? "")]),
+    (BASE_ORDER[wf] ?? []).map((sid) => [sid, txt(NODES[sid]?.["hint"] ?? "")]),
   );
   return wf === "build" ? { ...out, gate: GATE_HINT } : out;
 };
@@ -361,13 +361,13 @@ export type Comp = {
 };
 
 const customHint = (c: Obj): string => {
-  const skill = c["skill"] ? `${String(c["skill"])} -> ` : "";
-  return `${c["brief"] ? `${String(c["brief"])}: ` : ""}${skill}${String(c["id"])}.md (STATUS: READY, or STATUS: BLOCKED if you cannot go on)`;
+  const skill = c["skill"] ? `${txt(c["skill"])} -> ` : "";
+  return `${c["brief"] ? `${txt(c["brief"])}: ` : ""}${skill}${txt(c["id"])}.md (STATUS: READY, or STATUS: BLOCKED if you cannot go on)`;
 };
 
 /** Each workflow's transitions, hints, display order and next-stage map, from the order list. */
 export function compileState(state: State): Record<string, Comp> {
-  const customs = new Map(state.stages.filter(isObj).map((c) => [String(c["id"]), c]));
+  const customs = new Map(state.stages.filter(isObj).map((c) => [txt(c["id"]), c]));
   const out: Record<string, Comp> = {};
   for (const wf of WORKFLOWS) {
     const hintsBase = stageHints(wf);

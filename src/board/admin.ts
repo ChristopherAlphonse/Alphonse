@@ -17,7 +17,7 @@ import { type Obj, arr, obj, parseObj, strs, txt } from "../lib/value.ts";
 const SYNC_LOG = "sync.log";
 const WORKTREE_LOG = "worktrees.log";
 const STALE_DAYS = 14;
-const TICK = join(SKILL_DIR, "bin", "tick");
+const TICK = join(SKILL_DIR, "bin", "tick.ts");
 let syncing = false;
 let worktreeCache: { at: number; report: Obj } | null = null;
 
@@ -62,7 +62,7 @@ export async function skillVersion(): Promise<string> {
 }
 
 const runTick = (arg: string, timeoutMs = 120_000) =>
-  exec(["python3", "-I", TICK, arg], ROOT, timeoutMs, { ...process.env, ALPHONSE_ROOT: ROOT });
+  exec([process.execPath, TICK, arg], ROOT, timeoutMs, { ...process.env, ALPHONSE_ROOT: ROOT });
 
 function syncLogTail(n = 10): Obj[] {
   try {

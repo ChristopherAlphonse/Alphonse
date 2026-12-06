@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { need } from "../lib/errors.ts";
 import { pyDumps } from "../lib/json.ts";
-import { type Obj, arr, isObj, same } from "../lib/value.ts";
+import { type Obj, arr, isObj, same, txt } from "../lib/value.ts";
 import { locked } from "../lib/lock.ts";
 import { workflowOf } from "./logic.ts";
 import {
@@ -46,7 +46,7 @@ function readProposal(): Obj | null {
 
 const catalogText = (cat: Record<string, Obj>): string =>
   Object.entries(cat)
-    .map(([i, n]) => `${i} (${String(n["workflow"])}: ${String(n["label"])})`)
+    .map(([i, n]) => `${i} (${txt(n["workflow"])}: ${txt(n["label"])})`)
     .join(", ") || "none";
 
 function place(ord: string[], sid: string, after: string): void {
@@ -64,12 +64,12 @@ function place(ord: string[], sid: string, after: string): void {
 function insertStage(state: State, wf: string, stage: Obj, after: string): State {
   need(
     !state.stages.some((c) => isObj(c) && c["id"] === stage["id"]),
-    `${String(stage["id"])} already exists`,
+    `${txt(stage["id"])} already exists`,
   );
   const next = copyState(state);
   next.stages.push(stage);
   const ord = order(next, wf);
-  place(ord, String(stage["id"]), after);
+  place(ord, txt(stage["id"]), after);
   next.order[wf] = ord;
   return next;
 }
@@ -80,7 +80,7 @@ function opAdd(state: State, wf = "", cid = "", after = ""): State {
   const cat = loadCatalog();
   const n = cat[cid];
   need(n, `${cid} is not in the node catalog. Nodes you can add: ${catalogText(cat)}`);
-  need(n?.["workflow"] === wf, `${cid} is a ${String(n?.["workflow"])} node, not a ${wf} one`);
+  need(n["workflow"] === wf, `${cid} is a ${txt(n["workflow"])} node, not a ${wf} one`);
   return insertStage(
     state,
     wf,
@@ -135,7 +135,7 @@ function validPlaces(state: State, wf: string): string[] {
 }
 
 function orderText(state: State): string {
-  const ids = new Set(state.stages.filter(isObj).map((c) => String(c["id"])));
+  const ids = new Set(state.stages.filter(isObj).map((c) => txt(c["id"])));
   const comp = compileState(state);
   return WFS.map(
     (wf) => `${wf}: ${(comp[wf]?.order ?? []).map((x) => (ids.has(x) ? `[${x}]` : x)).join(" > ")}`,
@@ -164,9 +164,7 @@ function stageOps(old: State, now: State): string[] {
   for (const wf of WFS) {
     const a = order(old, wf);
     const b = order(now, wf);
-    const labels = new Map(
-      now.stages.filter(isObj).map((c) => [String(c["id"]), String(c["label"])]),
-    );
+    const labels = new Map(now.stages.filter(isObj).map((c) => [txt(c["id"]), txt(c["label"])]));
     const commonA = a.filter((x) => b.includes(x));
     const commonB = b.filter((x) => a.includes(x));
     const keep = commonA.length ? stayPut(commonA, commonB) : new Set<string>();
@@ -235,7 +233,7 @@ function show(): void {
   console.log(`nodes you can add: ${catalogText(loadCatalog())}`);
   const prop = proposalSummary();
   console.log(
-    `pending: ${prop ? `${arr(prop["ops"]).join("; ")} (waits for the user to click Apply on the board)` : "nothing"}`,
+    `pending: ${prop ? `${arr(prop["ops"]).map(txt).join("; ")} (waits for the user to click Apply on the board)` : "nothing"}`,
   );
 }
 
@@ -280,7 +278,7 @@ function apply(): void {
   const pending = proposalState(prop);
   need(prop && pending, "no pending pipeline change");
   need(
-    prop?.["base"] === stateKey(nowState),
+    prop["base"] === stateKey(nowState),
     "the pipeline changed since this was proposed: discard it and propose again",
   );
   const comp = compileState(pending);

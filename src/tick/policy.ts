@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Refused } from "../lib/errors.ts";
 import { readJson, stripJsonc } from "../lib/json.ts";
-import { type Json, type Obj, isObj, obj, strs, uniq } from "../lib/value.ts";
+import { type Json, type Obj, arr, isObj, obj, strs, uniq, txt } from "../lib/value.ts";
 import { CONFIG, type Harness, POLICY_DIR, SKILL, die } from "./env.ts";
 
 const POLICY_FILES: Record<Harness, string> = {
@@ -74,12 +74,12 @@ function loadPolicy(harness: Harness): Rules {
     const data = obj(stripJsonc(readFileSync(join(POLICY_DIR, "policy", file), "utf8")));
     if (harness === "claude") {
       for (const kind of ["deny", "ask", "allow"] as const) {
-        for (const r of obj(data["permissions"])[kind] as Json[]) {
-          const m = /^Bash\((.+)\)$/.exec(String(r));
+        for (const r of arr(obj(data["permissions"])[kind])) {
+          const m = /^Bash\((.+)\)$/.exec(txt(r));
           if (!m) {
             die(`${file}: only Bash(...) rules belong here, got ${JSON.stringify(r)}`);
           }
-          out[kind].push(m?.[1] ?? "");
+          out[kind].push(m[1] ?? "");
         }
       }
     } else if (harness === "opencode") {
@@ -87,10 +87,10 @@ function loadPolicy(harness: Harness): Rules {
         if (effect !== "deny" && effect !== "ask" && effect !== "allow") {
           die(`${file}: effect must be deny, ask, or allow, got ${JSON.stringify(effect)}`);
         }
-        out[effect as keyof Rules].push(pattern);
+        out[effect].push(pattern);
       }
     } else {
-      for (const rule of obj(data["permissions"])["rules"] as Json[]) {
+      for (const rule of arr(obj(data["permissions"])["rules"])) {
         const r = obj(rule);
         const effect = r["effect"];
         if (
@@ -101,7 +101,7 @@ function loadPolicy(harness: Harness): Rules {
             `${file}: only shell rules with deny, ask, or allow belong here, got ${JSON.stringify(rule)}`,
           );
         }
-        out[effect as keyof Rules].push(...strs(r["match"]));
+        out[effect].push(...strs(r["match"]));
       }
     }
   } catch (e) {
@@ -122,9 +122,13 @@ const escapeRe = (c: string) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function shadowed(allow: string, rules: string[]): boolean {
   const sample = allow.replaceAll("*", "x");
   return rules.some((r) =>
-    new RegExp(`^(?:${[...r].map((c) => (c === "*" ? ".*" : escapeRe(c))).join("")})$`, "s").test(
-      sample,
-    ),
+    new RegExp(
+      `^(?:${r
+        .split("")
+        .map((c) => (c === "*" ? ".*" : escapeRe(c)))
+        .join("")})$`,
+      "s",
+    ).test(sample),
   );
 }
 
@@ -138,7 +142,7 @@ function projectAllow(): string[] {
   const checks = cfg["checks"] ?? "";
   let cmds: string[];
   if (isObj(checks) && Object.values(checks).every((v) => typeof v === "string")) {
-    cmds = Object.values(checks) as string[];
+    cmds = Object.values(checks).map(txt);
   } else if (typeof checks === "string") {
     cmds = [checks];
   } else {
@@ -153,7 +157,7 @@ function projectAllow(): string[] {
     .flatMap((c) => c.split(/&&|;/))
     .map((p) => p.trim())
     .filter(Boolean); // harness checks each part
-  return uniq([...(extra as string[]).map((x) => x.trim()), ...cmds, ...parts]);
+  return uniq([...strs(extra).map((x) => x.trim()), ...cmds, ...parts]);
 }
 
 export function shellPolicy(harness: Harness): Rules {

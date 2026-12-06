@@ -74,6 +74,7 @@ function coverageCheck(
     cov["command"].trim() &&
     (cov["min"] === undefined || typeof cov["min"] === "number");
   need(ok0, 'coverage must be {"command": "<cmd>", "min": <percent>}');
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- shape checked just above
   const c = cov as { command: string; min?: number };
   const [ok, out] = runCheck(c.command, cwd, env, limit);
   const log = `$ ${c.command}\n${out.slice(-4000)}`;

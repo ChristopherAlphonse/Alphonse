@@ -1,9 +1,0 @@
-#!/usr/bin/env python3
-"""All gates that need no git repo: python alphonse/scripts/check."""
-
-import sys
-
-from _tooling import dashboard_checks, anti_slop, oxlint, ruff
-
-if __name__ == "__main__":
-    sys.exit(ruff("check", ".") or oxlint() or anti_slop() or dashboard_checks())

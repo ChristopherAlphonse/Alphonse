@@ -750,6 +750,9 @@ button.callout:hover {
   color: var(--bad);
 }
 #ask-form {
+  /* Its blur makes its own layer; without a z-index the log header (z-index 1) paints over the open menus */
+  position: relative;
+  z-index: 2;
   display: grid;
   gap: 4px;
   padding: 14px 14px 10px 20px;
@@ -1200,7 +1203,7 @@ body.dragging #canvas {
   right: 0;
   bottom: calc(100% + 10px);
   min-width: 190px;
-  max-height: 280px;
+  max-height: min(280px, 45vh);
   overflow: auto;
   padding: 6px;
   border-radius: 16px;

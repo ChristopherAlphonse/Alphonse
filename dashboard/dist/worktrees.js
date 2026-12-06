@@ -99,14 +99,19 @@ function render() {
   button.title = label;
   button.setAttribute("aria-label", label);
   const head = createElement("p", "sync-head", `Every worktree of this repository, compared with ${report.base}. Read-only.`);
-  const refresh = createButton("Refresh", "sync-run", () => void refreshReport());
+  const refresh = createButton("Refresh", "sync-run", () => {
+    notice = "";
+    refreshReport();
+  });
+  const bar = createElement("div", "wt-bar");
+  bar.append(refresh, ...notice ? [createElement("span", "sync-head", notice)] : []);
   const table = createElement("table", "wt-table");
   const header = createElement("tr");
   for (const column of ["Worktree", "Job", "State", "vs base", "Last commit", "Flags", ""]) {
     header.append(createElement("th", "", column));
   }
   table.append(header, ...report.rows.map(renderRow));
-  popover.replaceChildren(head, refresh, ...notice ? [createElement("p", "sync-head", notice)] : [], table);
+  popover.replaceChildren(head, bar, table);
 }
 async function refreshReport() {
   try {

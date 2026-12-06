@@ -4,8 +4,12 @@ export function createElement<K extends keyof HTMLElementTagNameMap>(
   text?: string | null,
 ): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text != null) element.textContent = text;
+  if (className) {
+    element.className = className;
+  }
+  if (text != null) {
+    element.textContent = text;
+  }
   return element;
 }
 
@@ -15,7 +19,17 @@ export function createChip(text: string, className = ""): HTMLSpanElement {
 
 export function requireElement(id: string): HTMLElement {
   const element = document.getElementById(id);
-  if (!element) throw new Error(`missing element #${id}`);
+  if (!element) {
+    throw new Error(`missing element #${id}`);
+  }
+  return element;
+}
+
+export function requireButton(id: string): HTMLButtonElement {
+  const element = requireElement(id);
+  if (!(element instanceof HTMLButtonElement)) {
+    throw new Error(`#${id} is not a button`);
+  }
   return element;
 }
 

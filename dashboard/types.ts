@@ -29,11 +29,11 @@ interface JobFields {
   title: string;
   // Stage ids include custom stages from pipeline.json, so this stays a string.
   stage: string;
-  round?: number;
-  roundLimit?: number;
+  round?: number | undefined;
+  roundLimit?: number | undefined;
   reviewers: string[];
   stack: string[];
-  briefs?: Record<string, string>;
+  briefs?: Record<string, string> | undefined;
   stageSkill: string;
   branch: string | null;
   worktree: string | null;
@@ -41,19 +41,19 @@ interface JobFields {
   commit?: string | null;
   tip?: string | null;
   note: string;
-  review?: ReviewRange;
+  review?: ReviewRange | undefined;
   activity?: Activity[];
-  parkedFrom?: string;
-  progress?: [completedCount: number, totalCount: number];
+  parkedFrom?: string | undefined;
+  progress?: [completedCount: number, totalCount: number] | undefined;
   report: Partial<Record<ReportField, string>>;
-  gate?: GateVerdict;
+  gate?: GateVerdict | undefined;
   reviews: Record<string, ReviewVerdict | null>;
   files: string[];
-  canApprove?: boolean;
-  canCommit?: boolean;
-  canUnblock?: boolean;
-  canReview?: boolean;
-  reviewJob?: string;
+  canApprove?: boolean | undefined;
+  canCommit?: boolean | undefined;
+  canUnblock?: boolean | undefined;
+  canReview?: boolean | undefined;
+  reviewJob?: string | undefined;
 }
 
 export interface WaitingJob extends JobFields {

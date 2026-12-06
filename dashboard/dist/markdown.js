@@ -18,6 +18,12 @@ const BLOCK_START_PATTERN = /^(#{1,6}\s|`{3}|~{3}|\s*>)/;
 const HTTP_URL_PATTERN = /^https?:\/\//i;
 const QUOTE_PREFIX_PATTERN = /^\s*>\s?/;
 const MAX_QUOTE_DEPTH = 32;
+const HEADING_TAGS = ["h1", "h2", "h3", "h4"];
+
+// Callers check `index < lines.length` first; a blank line is the harmless answer if one ever slips past.
+function lineAt(lines, index) {
+  return lines[index] ?? "";
+}
 
 function splitTableCells(line) {
   return line
@@ -42,28 +48,39 @@ function appendInline(text, parent) {
   let lastIndex = 0;
   let match;
   while ((match = pattern.exec(text))) {
-    if (match.index > lastIndex) parent.append(text.slice(lastIndex, match.index));
-    if (match[1] != null) parent.append(createElement("code", "", match[1]));
-    else if (match[2] != null) appendWrapped("strong", match[2], parent);
-    else if (match[3] != null) appendWrapped("em", match[3], parent);
-    else if (match[5] != null && HTTP_URL_PATTERN.test(match[5])) {
-      const anchor = createElement("a", "", match[4]);
-      anchor.href = match[5];
+    const [, code, strong, em, linkText = "", linkUrl] = match;
+    if (match.index > lastIndex) {
+      parent.append(text.slice(lastIndex, match.index));
+    }
+    if (code !== undefined) {
+      parent.append(createElement("code", "", code));
+    } else if (strong !== undefined) {
+      appendWrapped("strong", strong, parent);
+    } else if (em !== undefined) {
+      appendWrapped("em", em, parent);
+    } else if (linkUrl !== undefined && HTTP_URL_PATTERN.test(linkUrl)) {
+      const anchor = createElement("a", "", linkText);
+      anchor.href = linkUrl;
       anchor.target = "_blank";
       anchor.rel = "noopener noreferrer";
       parent.append(anchor);
-    } else parent.append(match[4]);
+    } else {
+      parent.append(linkText);
+    }
     lastIndex = pattern.lastIndex;
   }
-  if (lastIndex < text.length) parent.append(text.slice(lastIndex));
+  if (lastIndex < text.length) {
+    parent.append(text.slice(lastIndex));
+  }
 }
 
 function readCodeBlock(lines, lineIndex, fence) {
-  const language = lines[lineIndex].slice(fence.length).trim().toLowerCase();
+  const language = lineAt(lines, lineIndex).slice(fence.length).trim().toLowerCase();
   const buffer = [];
   lineIndex++;
-  while (lineIndex < lines.length && !lines[lineIndex].startsWith(fence))
-    buffer.push(lines[lineIndex++]);
+  while (lineIndex < lines.length && !lineAt(lines, lineIndex).startsWith(fence)) {
+    buffer.push(lineAt(lines, lineIndex++));
+  }
   const pre = createElement("pre", language === "mermaid" ? "mermaid" : "");
   pre.append(createElement("code", "", buffer.join("\n")));
   return [pre, lineIndex + 1];
@@ -72,8 +89,8 @@ function readCodeBlock(lines, lineIndex, fence) {
 function readQuoteBlock(lines, lineIndex, lineOffset, quoteDepth) {
   const firstLine = lineIndex;
   const buffer = [];
-  while (lineIndex < lines.length && QUOTE_PREFIX_PATTERN.test(lines[lineIndex])) {
-    buffer.push(lines[lineIndex++].replace(QUOTE_PREFIX_PATTERN, ""));
+  while (lineIndex < lines.length && QUOTE_PREFIX_PATTERN.test(lineAt(lines, lineIndex))) {
+    buffer.push(lineAt(lines, lineIndex++).replace(QUOTE_PREFIX_PATTERN, ""));
   }
   const blockquote = createElement("blockquote");
   const innerSource = buffer.join("\n");
@@ -89,24 +106,30 @@ function readQuoteBlock(lines, lineIndex, lineOffset, quoteDepth) {
 
 function isTableStart(lines, lineIndex) {
   return (
-    lines[lineIndex].includes("|") &&
+    lineAt(lines, lineIndex).includes("|") &&
     lineIndex + 1 < lines.length &&
-    lines[lineIndex + 1].includes("-") &&
-    isTableSeparator(lines[lineIndex + 1])
+    lineAt(lines, lineIndex + 1).includes("-") &&
+    isTableSeparator(lineAt(lines, lineIndex + 1))
   );
 }
 
 function readTableBlock(lines, lineIndex) {
   const rowOf = (line, tag) => {
     const tableRow = createElement("tr");
-    splitTableCells(line).forEach((cell) => appendWrapped(tag, cell, tableRow));
+    for (const cell of splitTableCells(line)) {
+      appendWrapped(tag, cell, tableRow);
+    }
     return tableRow;
   };
   const table = createElement("table");
-  table.append(rowOf(lines[lineIndex], "th"));
+  table.append(rowOf(lineAt(lines, lineIndex), "th"));
   lineIndex += 2;
-  while (lineIndex < lines.length && lines[lineIndex].includes("|") && lines[lineIndex].trim()) {
-    table.append(rowOf(lines[lineIndex++], "td"));
+  while (
+    lineIndex < lines.length &&
+    lineAt(lines, lineIndex).includes("|") &&
+    lineAt(lines, lineIndex).trim()
+  ) {
+    table.append(rowOf(lineAt(lines, lineIndex++), "td"));
   }
   const wrapper = createElement("div", "tw");
   wrapper.append(table);
@@ -114,10 +137,10 @@ function readTableBlock(lines, lineIndex) {
 }
 
 function readListBlock(lines, lineIndex, lineOffset) {
-  const list = createElement(/^\s*\d/.test(lines[lineIndex]) ? "ol" : "ul");
-  while (lineIndex < lines.length && LIST_ITEM_PATTERN.test(lines[lineIndex])) {
+  const list = createElement(/^\s*\d/.test(lineAt(lines, lineIndex)) ? "ol" : "ul");
+  while (lineIndex < lines.length && LIST_ITEM_PATTERN.test(lineAt(lines, lineIndex))) {
     const before = list.childElementCount;
-    appendWrapped("li", lines[lineIndex].replace(LIST_ITEM_PATTERN, ""), list);
+    appendWrapped("li", lineAt(lines, lineIndex).replace(LIST_ITEM_PATTERN, ""), list);
     markSourceLines(list.children[before], lineIndex, lineIndex + 1, lineOffset);
     lineIndex++;
   }
@@ -128,22 +151,26 @@ function readParagraphBlock(lines, lineIndex) {
   const buffer = [];
   while (
     lineIndex < lines.length &&
-    lines[lineIndex].trim() &&
-    !BLOCK_START_PATTERN.test(lines[lineIndex]) &&
-    !LIST_ITEM_PATTERN.test(lines[lineIndex])
+    lineAt(lines, lineIndex).trim() &&
+    !BLOCK_START_PATTERN.test(lineAt(lines, lineIndex)) &&
+    !LIST_ITEM_PATTERN.test(lineAt(lines, lineIndex))
   ) {
-    buffer.push(lines[lineIndex++]);
+    buffer.push(lineAt(lines, lineIndex++));
   }
-  if (!buffer.length) buffer.push(lines[lineIndex++]);
+  if (!buffer.length) {
+    buffer.push(lineAt(lines, lineIndex++)); // a line that starts a block but no block reader took
+  }
   const paragraph = createElement("p");
   appendInline(buffer.join(" "), paragraph);
   return [paragraph, lineIndex];
 }
 
 function markSourceLines(node, first, end, lineOffset) {
-  if (!(node instanceof HTMLElement)) return;
-  node.dataset.l1 = String(lineOffset + first + 1);
-  node.dataset.l2 = String(lineOffset + Math.max(first + 1, end));
+  if (!(node instanceof HTMLElement)) {
+    return;
+  }
+  node.dataset["l1"] = String(lineOffset + first + 1);
+  node.dataset["l2"] = String(lineOffset + Math.max(first + 1, end));
 }
 
 export function renderMarkdown(sourceText, lineOffset = 0, quoteDepth = 0) {
@@ -151,19 +178,21 @@ export function renderMarkdown(sourceText, lineOffset = 0, quoteDepth = 0) {
   const lines = sourceText.replace(/\r\n?/g, "\n").split("\n");
   let lineIndex = 0;
   while (lineIndex < lines.length) {
-    const line = lines[lineIndex];
+    const line = lineAt(lines, lineIndex);
     let node;
     const firstLine = lineIndex;
     if (!line.trim()) {
       lineIndex++;
       continue;
     }
-    const fenceMatch = /^(`{3,}|~{3,})/.exec(line);
-    const headingMatch = fenceMatch ? null : /^(#{1,6})\s(.*)$/.exec(line);
-    if (fenceMatch) [node, lineIndex] = readCodeBlock(lines, lineIndex, fenceMatch[1]);
-    else if (headingMatch) {
-      const heading = createElement(`h${Math.min(headingMatch[1].length, 4)}`);
-      appendInline(headingMatch[2].trimStart(), heading);
+    const fence = /^(`{3,}|~{3,})/.exec(line)?.[1];
+    const headingMatch = fence === undefined ? /^(#{1,6})\s(.*)$/.exec(line) : null;
+    if (fence !== undefined) {
+      [node, lineIndex] = readCodeBlock(lines, lineIndex, fence);
+    } else if (headingMatch) {
+      const level = Math.min(headingMatch[1]?.length ?? 1, HEADING_TAGS.length);
+      const heading = createElement(HEADING_TAGS[level - 1] ?? "h4");
+      appendInline((headingMatch[2] ?? "").trimStart(), heading);
       node = heading;
       lineIndex++;
     } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {

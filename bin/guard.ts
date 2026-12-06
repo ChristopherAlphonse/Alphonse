@@ -30,7 +30,7 @@ const WRITE_TOOLS = new Set([
   "patch", // OpenCode
 ]);
 const PATH_KEYS = ["path", "file_path", "filePath", "notebook_path"];
-const PATCH_FILE = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm;
+const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm; // a move writes its destination too
 const FD_DUP = /\d*>&\d+-?/g; // `2>&1` is not a second command
 const OPERATOR = /&&|\|\||[;|&\n(){}]/y;
 const REDIRECT = />>?\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g;
@@ -48,7 +48,9 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
 const compiled = new Map<string, RegExp>();
 const cached = (key: string, make: () => RegExp) => {
   let re = compiled.get(key);
-  if (!re) compiled.set(key, (re = make()));
+  if (!re) {
+    compiled.set(key, (re = make()));
+  }
   return re;
 };
 
@@ -99,7 +101,9 @@ function splitCommands(command: string): string[] {
     const c = command.charAt(i);
     if (quote === "'") {
       cur += c;
-      if (c === "'") quote = null;
+      if (c === "'") {
+        quote = null;
+      }
     } else if (c === "\\") {
       cur += command.slice(i, i + 2);
       i += 2;
@@ -111,7 +115,9 @@ function splitCommands(command: string): string[] {
       continue;
     } else if (quote === '"') {
       cur += c;
-      if (c === '"') quote = null;
+      if (c === '"') {
+        quote = null;
+      }
     } else if (c === "'" || c === '"') {
       cur += c;
       quote = c;
@@ -128,7 +134,9 @@ function splitCommands(command: string): string[] {
     }
     i++;
   }
-  if (quote) block("a quote that never closes");
+  if (quote) {
+    block("a quote that never closes");
+  }
   parts.push(cur);
   return parts.map((s) => s.trim()).filter(Boolean);
 }
@@ -138,14 +146,20 @@ function readDoubleQuoted(s: string, start: number): [string, number] {
   let text = "";
   let i = start;
   for (;;) {
-    if (i >= s.length) throw new Error("No closing quotation");
+    if (i >= s.length) {
+      throw new Error("No closing quotation");
+    }
     const d = s.charAt(i++);
-    if (d === '"') return [text, i];
+    if (d === '"') {
+      return [text, i];
+    }
     if (d !== "\\") {
       text += d;
       continue;
     }
-    if (i >= s.length) throw new Error("No closing quotation");
+    if (i >= s.length) {
+      throw new Error("No closing quotation");
+    }
     const n = s.charAt(i++);
     text += n === '"' || n === "\\" ? n : `\\${n}`;
   }
@@ -160,7 +174,9 @@ function shlexSplit(s: string): string[] {
     const c = s.charAt(i++);
     if (c === "'") {
       const end = s.indexOf("'", i);
-      if (end < 0) throw new Error("No closing quotation");
+      if (end < 0) {
+        throw new Error("No closing quotation");
+      }
       cur = (cur ?? "") + s.slice(i, end);
       i = end + 1;
     } else if (c === '"') {
@@ -168,14 +184,22 @@ function shlexSplit(s: string): string[] {
       cur = (cur ?? "") + text;
       i = next;
     } else if (c === "\\") {
-      if (i >= s.length) throw new Error("No escaped character");
+      if (i >= s.length) {
+        throw new Error("No escaped character");
+      }
       cur = (cur ?? "") + s.charAt(i++);
     } else if (" \t\r\n".includes(c)) {
-      if (cur !== null) words.push(cur);
+      if (cur !== null) {
+        words.push(cur);
+      }
       cur = null;
-    } else cur = (cur ?? "") + c;
+    } else {
+      cur = (cur ?? "") + c;
+    }
   }
-  if (cur !== null) words.push(cur);
+  if (cur !== null) {
+    words.push(cur);
+  }
   return words;
 }
 
@@ -202,7 +226,9 @@ function realpath(p: string): string {
 function checkWrite(rules: Rules, cwd: string, raw: string) {
   const expanded = raw === "~" || raw.startsWith("~/") ? `${homedir()}${raw.slice(1)}` : raw;
   const path = realpath(resolve(cwd, expanded)).split(sep).join("/"); // the globs use /
-  if (anyMatch(rules.no_write, path, pathGlob)) block(`writing ${path}`);
+  if (anyMatch(rules.no_write, path, pathGlob)) {
+    block(`writing ${path}`);
+  }
   if (rules.write_only.length && !anyMatch(rules.write_only, path, pathGlob)) {
     block(`writing ${path}, which is outside the places this agent may write`);
   }
@@ -211,16 +237,26 @@ function checkWrite(rules: Rules, cwd: string, raw: string) {
 function checkWrites(rules: Rules, cwd: string, args: Args) {
   const paths = PATH_KEYS.map((k) => args[k]).filter((v): v is string => typeof v === "string");
   const patch = args["patchText"];
-  if (typeof patch === "string") for (const m of patch.matchAll(PATCH_FILE)) paths.push(m[1] ?? "");
-  if (!paths.length) block("a write whose target file it cannot see");
-  for (const raw of paths) checkWrite(rules, cwd, raw);
+  if (typeof patch === "string") {
+    for (const m of patch.matchAll(PATCH_FILE)) {
+      paths.push(m[1] ?? "");
+    }
+  }
+  if (!paths.length) {
+    block("a write whose target file it cannot see");
+  }
+  for (const raw of paths) {
+    checkWrite(rules, cwd, raw);
+  }
 }
 
 /** Read `git push` as git does: `-uf` and `+ref` force, `:ref` and `--prune` delete. A glob cannot see `-uf`. */
 function checkPush(segment: string) {
   const w = words(segment);
   const at = w.indexOf("push");
-  if (at < 0 || !w.slice(0, at).includes("git")) return;
+  if (at < 0 || !w.slice(0, at).includes("git")) {
+    return;
+  }
   for (const a of w.slice(at + 1)) {
     const shortForce = a.startsWith("-") && !a.startsWith("--") && a.includes("f");
     if (
@@ -277,7 +313,9 @@ const SED_PRINT = /^[\w$]+,[\w$]+p$/; // the only sed script allowed: print a ra
 
 function checkFlags(segment: string) {
   const w = words(segment);
-  if (!w.length) return;
+  if (!w.length) {
+    return;
+  }
   const cmd = basename(w[0] ?? "");
   w[0] = cmd;
   const git = cmd === "git";
@@ -310,20 +348,32 @@ function checkFlags(segment: string) {
 
 function checkShell(rules: Rules, cwd: string, command: string) {
   const segments = splitCommands(command.replace(FD_DUP, ""));
-  if (!segments.length) block("an empty command");
+  if (!segments.length) {
+    block("an empty command");
+  }
   for (const text of [command.trim(), ...segments]) {
-    if (anyMatch(rules.deny, text, shellGlob)) block(`\`${text}\` is denied`);
-    if (anyMatch(rules.ask, text, shellGlob)) block(`\`${text}\` needs a human`);
+    if (anyMatch(rules.deny, text, shellGlob)) {
+      block(`\`${text}\` is denied`);
+    }
+    if (anyMatch(rules.ask, text, shellGlob)) {
+      block(`\`${text}\` needs a human`);
+    }
   }
   for (const s of segments) {
     checkPush(s);
     checkFlags(s);
-    if (!anyMatch(rules.allow, s, shellGlob)) block(`\`${s}\` is not on the allow list`);
+    if (!anyMatch(rules.allow, s, shellGlob)) {
+      block(`\`${s}\` is not on the allow list`);
+    }
   }
   for (const m of command.matchAll(REDIRECT)) {
     const target = (m[1] ?? "").replace(/^["']+|["']+$/g, "");
-    if (target.includes("$")) block(`a redirect to ${target}, which the guard cannot resolve`);
-    if (!["/dev/null", "&1", "&2"].includes(target)) checkWrite(rules, cwd, target);
+    if (target.includes("$")) {
+      block(`a redirect to ${target}, which the guard cannot resolve`);
+    }
+    if (!["/dev/null", "&1", "&2"].includes(target)) {
+      checkWrite(rules, cwd, target);
+    }
   }
 }
 
@@ -351,17 +401,26 @@ function parseRules(raw: unknown): Rules {
 function main() {
   const rules = parseRules(JSON.parse(readFileSync(process.argv[2] ?? "", "utf8")));
   const event: unknown = JSON.parse(readFileSync(0, "utf8"));
-  if (!isRecord(event)) throw new TypeError("bad event");
+  if (!isRecord(event)) {
+    throw new TypeError("bad event");
+  }
   const tool = event["tool_name"];
   const args = event["tool_input"];
   const eventCwd = event["cwd"];
-  if (typeof tool !== "string" || !isRecord(args)) throw new TypeError("bad event");
-  if (eventCwd != null && typeof eventCwd !== "string") throw new TypeError("bad event");
+  if (typeof tool !== "string" || !isRecord(args)) {
+    throw new TypeError("bad event");
+  }
+  if (eventCwd != null && typeof eventCwd !== "string") {
+    throw new TypeError("bad event");
+  }
   const cwd = eventCwd || process.cwd();
-  if (WRITE_TOOLS.has(tool)) checkWrites(rules, cwd, args);
-  else if (SHELL_TOOLS.has(tool)) {
+  if (WRITE_TOOLS.has(tool)) {
+    checkWrites(rules, cwd, args);
+  } else if (SHELL_TOOLS.has(tool)) {
     const command = args["command"];
-    if (typeof command !== "string") throw new TypeError("no command");
+    if (typeof command !== "string") {
+      throw new TypeError("no command");
+    }
     checkShell(rules, cwd, command);
   }
 }

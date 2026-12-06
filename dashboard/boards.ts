@@ -68,8 +68,12 @@ function stackChips(job: Job): { text: string; cls?: string }[][] {
 }
 
 function humanActionPath(job: Job): string {
-  if (job.canApprove) return "approve";
-  if (job.canCommit) return "commit";
+  if (job.canApprove) {
+    return "approve";
+  }
+  if (job.canCommit) {
+    return "commit";
+  }
   return "unblock";
 }
 
@@ -85,7 +89,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     intro: "Plain commits and pushes are allowed. Board buttons stay yours.",
     kind: "Build job",
     stats: (job) => [
-      [!job.round ? "-" : `${job.round}/${job.roundLimit}`, "round"],
+      [job.round ? `${job.round}/${job.roundLimit ?? "?"}` : "-", "round"],
       [job.progress?.[1] ? `${job.progress[0]}/${job.progress[1]}` : "-", "tasks"],
       [job.files.length, "files"],
     ],
@@ -119,7 +123,9 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
       [job.files.length, "files"],
     ],
     place: (job) => {
-      if (!job.review) return job.branch ?? job.worktree;
+      if (!job.review) {
+        return job.branch ?? job.worktree;
+      }
       return job.review.head ? `${job.review.baseRef} .. ${job.review.headRef}` : "investigation";
     },
     humanActionPath: () => "unblock",

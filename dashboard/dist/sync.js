@@ -1,8 +1,15 @@
 // Generated from sync.ts by build.mjs. Do not edit.
-import { createButton, createElement, createIcon, requireElement } from "/static/dom.js";
-import { request } from "/static/payloads.js";
+import {
+  createButton,
+  createElement,
+  createIcon,
+  requireButton,
+  requireElement,
+} from "/static/dom.js";
+import { isRecord, request } from "/static/payloads.js";
 
 const REFRESH_MS = 30_000;
+
 const ICONS = {
   ok: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M8 12l3 3 5-6"],
   warn: [
@@ -29,13 +36,23 @@ const LABELS = {
   updated: "Updated",
 };
 
-const ICON_KEY_BY_MODE = { outdated: "warn", running: "warn", failed: "bad" };
+const ICON_KEY_BY_MODE = {
+  outdated: "warn",
+  running: "warn",
+  failed: "bad",
+};
 
 function modeOf(current) {
-  if (running) return "running";
-  if (justUpdated) return "updated";
+  if (running) {
+    return "running";
+  }
+  if (justUpdated) {
+    return "updated";
+  }
   const last = current.log.at(-1);
-  if (last && !last.ok) return "failed";
+  if (last && !last.ok) {
+    return "failed";
+  }
   return summary(current).level === "warn" ? "outdated" : "current";
 }
 
@@ -50,40 +67,50 @@ function togglePopover() {
   popover.hidden = !popover.hidden;
 }
 
+function stringOr(value, fallback) {
+  return typeof value === "string" ? value : fallback;
+}
+
 function parseEntry(raw) {
-  if (typeof raw !== "object" || raw === null) return null;
-  const entry = raw;
+  if (!isRecord(raw)) {
+    return null;
+  }
   return {
-    ts: typeof entry.ts === "string" ? entry.ts : "",
-    ok: entry.ok === true,
-    output: typeof entry.output === "string" ? entry.output : "",
-    version: typeof entry.version === "string" ? entry.version : "",
-    restartUrl: typeof entry.restart_url === "string" ? entry.restart_url : "",
+    ts: stringOr(raw["ts"], ""),
+    ok: raw["ok"] === true,
+    output: stringOr(raw["output"], ""),
+    version: stringOr(raw["version"], ""),
+    restartUrl: stringOr(raw["restart_url"], ""),
   };
 }
 
 function parseStatus(raw) {
-  if (typeof raw !== "object" || raw === null) return null;
-  const body = raw;
-  const log = Array.isArray(body.log) ? body.log.map(parseEntry).filter((e) => e !== null) : [];
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const rawLog = raw["log"];
+  const log = Array.isArray(rawLog) ? rawLog.map(parseEntry).filter((e) => e !== null) : [];
   return {
-    policyCurrent: body.policy_current === true,
-    boardStale: body.board_stale === true,
-    version: typeof body.version === "string" ? body.version : "unknown",
+    policyCurrent: raw["policy_current"] === true,
+    boardStale: raw["board_stale"] === true,
+    version: stringOr(raw["version"], "unknown"),
     log,
   };
 }
 
 function summary(current) {
   const last = current.log.at(-1);
-  if (current.boardStale || !current.policyCurrent)
+  if (current.boardStale || !current.policyCurrent) {
     return { text: "Update available", level: "warn" };
-  if (last && !last.ok) return { text: "Sync failed", level: "bad" };
+  }
+  if (last && !last.ok) {
+    return { text: "Sync failed", level: "bad" };
+  }
   return { text: `Synced ${current.version}`, level: "ok" };
 }
 
 function render() {
-  const button = requireElement("sync-btn");
+  const button = requireButton("sync-btn");
   const popover = requireElement("sync-pop");
   if (!status) {
     button.hidden = true;
@@ -95,7 +122,7 @@ function render() {
   const iconKey = ICON_KEY_BY_MODE[mode] ?? "ok";
   button.hidden = false;
   button.replaceChildren(
-    createIcon(ICONS[iconKey] ?? ICONS.ok),
+    createIcon(ICONS[iconKey]),
     ...(visible ? [createElement("span", "sync-label", visible)] : []),
   );
   button.className = `sync-${mode}`;
@@ -137,7 +164,9 @@ function render() {
 async function refresh() {
   try {
     const response = await request("/api/sync");
-    if (!response.ok) throw new Error(`status ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`status ${response.status}`);
+    }
     status = parseStatus(await response.json());
   } catch {
     status = null;
@@ -146,7 +175,9 @@ async function refresh() {
 }
 
 async function runSync() {
-  if (running) return;
+  if (running) {
+    return;
+  }
   running = true;
   render();
   try {
@@ -184,15 +215,21 @@ function closePopovers() {
 
 export function initSync() {
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closePopovers();
+    if (event.key === "Escape") {
+      closePopovers();
+    }
   });
   document.addEventListener("click", (event) => {
     const target = event.target;
-    if (!(target instanceof Node)) return;
+    if (!(target instanceof Node)) {
+      return;
+    }
     const inside = ["sync-pop", "wt-pop", "sync-btn", "wt-btn"].some((id) =>
       requireElement(id).contains(target),
     );
-    if (!inside) closePopovers();
+    if (!inside) {
+      closePopovers();
+    }
   });
   void refresh();
   window.setInterval(() => void refresh(), REFRESH_MS);

@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { bumpFor, nextVersion } = require("../../scripts/ci/next-version.js");
+const { assertTagsReachable, bumpFor, nextVersion } = require("../../scripts/ci/next-version.js");
 
 const c = (subject, body = "") => ({ subject, body });
 
@@ -21,3 +21,7 @@ assert.equal(nextVersion("v1.2.3", [c("chore: a")]), null);
 assert.equal(nextVersion("", [c("feat: first")]), "1.0.0");
 assert.equal(nextVersion("", [c("chore: only")]), null);
 process.stdout.write("ok next-version\n");
+
+assert.doesNotThrow(() => assertTagsReachable("v1.2.3", ["v1.2.3"]));
+assert.doesNotThrow(() => assertTagsReachable("", []));
+assert.throws(() => assertTagsReachable("", ["v1.8.0"]), /none is reachable/);

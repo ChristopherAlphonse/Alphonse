@@ -6,7 +6,7 @@
 #   scripts/autocommit run [seconds]     # the loop; start launches this detached
 set -euo pipefail
 
-INTERVAL_DEFAULT=30
+INTERVAL_DEFAULT=45
 STATE_DIR="${ALPHONSE_AUTOCOMMIT_DIR:-${TMPDIR:-/tmp}/alphonse-autocommit}"
 PID_FILE="$STATE_DIR/pid"
 STOP_FILE="$STATE_DIR/stop"

@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
-import { Refused } from "../lib/errors.ts";
+import { HTTP, Refused } from "../lib/errors.ts";
 import { pyDumps, writePrivate } from "../lib/json.ts";
 import { type Obj, isObj, parseObj, txt } from "../lib/value.ts";
 import { ACTIONS } from "../job/board.ts";
@@ -259,25 +259,25 @@ function postSave(board: string, jid: string, body: Obj): Response {
   const p = jobFile(board, jid, str(body, "name"));
   const { text, base } = body;
   if (!p) {
-    return jsonRes(404, "{}");
+    return jsonRes(HTTP.notFound, "{}");
   }
   if (typeof text !== "string" || typeof base !== "string") {
-    return jsonRes(400, "{}");
+    return jsonRes(HTTP.badRequest, "{}");
   }
   try {
     const old = readFileSync(p);
     if (!eq(sha(old), base)) {
-      return jsonRes(409, { error: "changed" });
+      return jsonRes(HTTP.conflict, { error: "changed" });
     }
     if (!editAllowed(old.toString("utf8"), text)) {
-      return jsonRes(422, { error: "guarded" });
+      return jsonRes(HTTP.unprocessable, { error: "guarded" });
     }
     const tmp = join(resolve(p, ".."), `.edit-${token(6)}`);
     writeFileSync(tmp, text);
     renameSync(tmp, p);
-    return jsonRes(200, { base: sha(text) });
+    return jsonRes(HTTP.ok, { base: sha(text) });
   } catch {
-    return jsonRes(500, "{}");
+    return jsonRes(HTTP.serverError, "{}");
   }
 }
 
@@ -305,20 +305,20 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
     if (req.method === "GET") {
       if (path === "/") {
         if (!hostOk) {
-          return jsonRes(403, "{}");
+          return jsonRes(HTTP.forbidden, "{}");
         }
         const given = q.get("c") ?? "";
         if (given && secrets.code && eq(given, secrets.code)) {
-          return send(303, "", "application/json", {
+          return send(HTTP.seeOther, "", "application/json", {
             Location: "/",
             "Set-Cookie": `${COOKIE}-${ctx.port}=${secrets.session}; HttpOnly; SameSite=Strict; Path=/`,
           });
         }
         if (!sessionOk) {
-          return jsonRes(403, "{}");
+          return jsonRes(HTTP.forbidden, "{}");
         }
         if (q.has("c")) {
-          return send(303, "", "application/json", { Location: "/" });
+          return send(HTTP.seeOther, "", "application/json", { Location: "/" });
         }
         let page = readFileSync(join(DASH_DIR, "index.html"), "utf8");
         const name = esc(basename(ROOT));
@@ -328,80 +328,80 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         if (ctx.stale()) {
           page = page.replace('<span id="meta">connecting</span>', () => STALE_META);
         }
-        return send(200, page, "text/html; charset=utf-8");
+        return send(HTTP.ok, page, "text/html; charset=utf-8");
       }
       const icon = /^\/favicon-([a-z]+)\.svg$/.exec(path);
       if (icon) {
         return hostOk
-          ? send(200, favicon(icon[1] ?? "", q.get("dot") === "1"), "image/svg+xml")
-          : jsonRes(403, "{}");
+          ? send(HTTP.ok, favicon(icon[1] ?? "", q.get("dot") === "1"), "image/svg+xml")
+          : jsonRes(HTTP.forbidden, "{}");
       }
       if (path.startsWith("/static/")) {
         const name = path.slice(8);
         if (!(hostOk && sessionOk)) {
-          return jsonRes(403, "{}");
+          return jsonRes(HTTP.forbidden, "{}");
         }
         if (name in STATIC_CSS) {
-          return send(200, readFileSync(join(DASH_DIR, name)), STATIC_CSS[name]);
+          return send(HTTP.ok, readFileSync(join(DASH_DIR, name)), STATIC_CSS[name]);
         }
         const script = join(DIST_DIR, name);
         return SCRIPT_NAME.test(name) && existsSync(script)
-          ? send(200, readFileSync(script), "text/javascript")
-          : jsonRes(403, "{}");
+          ? send(HTTP.ok, readFileSync(script), "text/javascript")
+          : jsonRes(HTTP.forbidden, "{}");
       }
       if (path.startsWith("/frame/")) {
         // No cookie in the sandboxed frame, so only the Host check guards these; none holds anything private.
         const name = path.slice(7);
         if (!hostOk) {
-          return jsonRes(403, "{}");
+          return jsonRes(HTTP.forbidden, "{}");
         }
         if (name === "mermaid.js") {
           const lib = mermaidLibrary();
           return lib
-            ? send(200, readFileSync(lib), "text/javascript", FRAME_HEADERS)
-            : jsonRes(404, "{}");
+            ? send(HTTP.ok, readFileSync(lib), "text/javascript", FRAME_HEADERS)
+            : jsonRes(HTTP.notFound, "{}");
         }
         const f = FRAME_FILES[name];
         return f
-          ? send(200, readFileSync(join(f[0], name)), f[1], FRAME_HEADERS)
-          : jsonRes(404, "{}");
+          ? send(HTTP.ok, readFileSync(join(f[0], name)), f[1], FRAME_HEADERS)
+          : jsonRes(HTTP.notFound, "{}");
       }
       if (!trusted) {
-        return jsonRes(403, "{}");
+        return jsonRes(HTTP.forbidden, "{}");
       }
       if (path === "/api/sync") {
-        return jsonRes(200, await syncStatus(ctx.stale()));
+        return jsonRes(HTTP.ok, await syncStatus(ctx.stale()));
       }
       if (path === "/api/worktrees") {
-        return jsonRes(200, await worktreeReport());
+        return jsonRes(HTTP.ok, await worktreeReport());
       }
       if (path === "/api/boards") {
         return jsonRes(
-          200,
+          HTTP.ok,
           JSON.stringify(Object.entries(BOARD_SPECS).map(([id, s]) => ({ id, label: s[0] }))),
         );
       }
       if (path === "/api/chat") {
-        return jsonRes(200, JSON.stringify(chatTail()));
+        return jsonRes(HTTP.ok, JSON.stringify(chatTail()));
       }
       if (path === "/api/features") {
-        return jsonRes(200, { mermaid: mermaidLibrary() !== null });
+        return jsonRes(HTTP.ok, { mermaid: mermaidLibrary() !== null });
       }
       if (path === "/api/engines") {
-        return jsonRes(200, modelChoices());
+        return jsonRes(HTTP.ok, modelChoices());
       }
       const m = /^\/api\/([a-z]+)\/(jobs|file|stages)$/.exec(path);
       const board = m?.[1] ?? "";
       const spec = BOARD_SPECS[board];
       if (!m || !spec) {
-        return jsonRes(404, "{}");
+        return jsonRes(HTTP.notFound, "{}");
       }
       if (m[2] === "stages") {
         const comp = pipeline(ROOT);
         const custom = Object.keys(BASE_ORDER)
           .flatMap((wf) => Object.values(comp[wf]?.custom ?? {}))
           .filter((c) => c["workflow"] === board);
-        return jsonRes(200, {
+        return jsonRes(HTTP.ok, {
           order: comp[board]?.order ?? [],
           custom: Object.fromEntries(
             custom.map((c) => [
@@ -414,48 +414,48 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
       }
       if (m[2] === "jobs") {
         rebuildDashboard();
-        return jsonRes(200, JSON.stringify(allJobs().filter(spec[1]).map(snapshot)), {
+        return jsonRes(HTTP.ok, JSON.stringify(allJobs().filter(spec[1]).map(snapshot)), {
           "X-Dist": distStamp(),
           ...(ctx.stale() ? { "X-Board-Stale": "1" } : {}),
         });
       }
       const p = jobFile(board, q.get("job") ?? "", q.get("name") ?? "");
       if (!p) {
-        return jsonRes(404, "{}");
+        return jsonRes(HTTP.notFound, "{}");
       }
       const data = readFileSync(p);
-      return send(200, data, "text/plain; charset=utf-8", { "X-Base": sha(data) });
+      return send(HTTP.ok, data, "text/plain; charset=utf-8", { "X-Base": sha(data) });
     }
 
     if (req.method !== "POST" || !trusted) {
-      return jsonRes(403, "{}");
+      return jsonRes(HTTP.forbidden, "{}");
     }
     const n = Number(req.headers.get("content-length") || 0);
     if (!Number.isInteger(n) || n < 0) {
-      return jsonRes(400, "{}");
+      return jsonRes(HTTP.badRequest, "{}");
     }
     if (n > MAX_BODY) {
-      return jsonRes(413, "{}");
+      return jsonRes(HTTP.tooLarge, "{}");
     }
     let body: Obj;
     try {
       const v: unknown = JSON.parse((await req.text()) || "{}");
       if (!isObj(v)) {
-        return jsonRes(400, "{}");
+        return jsonRes(HTTP.badRequest, "{}");
       }
       body = v;
     } catch {
-      return jsonRes(400, "{}");
+      return jsonRes(HTTP.badRequest, "{}");
     }
     const jid = body["id"] ?? "";
     if (typeof jid !== "string") {
-      return jsonRes(400, "{}");
+      return jsonRes(HTTP.badRequest, "{}");
     }
     if (path === "/api/worktrees/remove") {
-      return jsonRes(200, await removeWorktree(str(body, "path")));
+      return jsonRes(HTTP.ok, await removeWorktree(str(body, "path")));
     }
     if (path === "/api/sync/run") {
-      return jsonRes(200, await runSync(ctx.stale, ctx.startBoard, ctx.shutdown));
+      return jsonRes(HTTP.ok, await runSync(ctx.stale, ctx.startBoard, ctx.shutdown));
     }
     if (path === "/api/ask") {
       let act = str(body, "mode") === "act" || Boolean(actUntil());
@@ -484,7 +484,7 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         answer: out["answer"] ?? "",
         error: out["error"] ?? "",
       });
-      return jsonRes(200, out);
+      return jsonRes(HTTP.ok, out);
     }
     const sv = /^\/api\/([a-z]+)\/save$/.exec(path);
     if (sv && sv[1] && sv[1] in BOARD_SPECS) {
@@ -493,17 +493,18 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
     const am = /^\/api\/([a-z]+)\/([a-z]+)$/.exec(path);
     const action = am && am[1] && am[1] in BOARD_SPECS ? ACTIONS[am[2] ?? ""] : undefined;
     if (!action) {
-      return jsonRes(404, "{}");
+      return jsonRes(HTTP.notFound, "{}");
     }
     try {
       asHuman(() => action(jid, body));
     } catch (e) {
       if (e instanceof Refused) {
-        return jsonRes(409, "{}");
+        console.error(`board request ${path} refused: ${e.message}`);
+        return jsonRes(HTTP.conflict, { error: e.message });
       }
       console.error(`board request ${path} failed: ${String(e)}`);
-      return jsonRes(500, "{}");
+      return jsonRes(HTTP.serverError, "{}");
     }
-    return jsonRes(200, "{}");
+    return jsonRes(HTTP.ok, "{}");
   };
 }

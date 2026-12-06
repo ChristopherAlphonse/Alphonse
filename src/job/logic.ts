@@ -1,7 +1,7 @@
 // Stage rules: which moves are legal and what justifies them, plus what the board reads. Ported from bin/job (Phase 6b).
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { Refused, die, need } from "../lib/errors.ts";
+import { EXIT, Refused, die, need } from "../lib/errors.ts";
 import { NODES, type Comp, compileState, pipeline, readState } from "./pipeline.ts";
 import {
   branchHasCommit,
@@ -241,7 +241,7 @@ const fromShip: Justify = (job, d, rd, to) => {
 
 const revParse = (ref: string, cwd: string): string => {
   const r = git(["rev-parse", ref], cwd);
-  need(r.code === 0, `git rev-parse failed: ${r.stderr.trim().slice(-200)}`);
+  need(r.code === EXIT.ok, `git rev-parse failed: ${r.stderr.trim().slice(-200)}`);
   return r.stdout.trim();
 };
 

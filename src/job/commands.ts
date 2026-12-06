@@ -89,7 +89,7 @@ export function ensureWatcher(): string | null {
     return null;
   }
   registerOwner(ROOT);
-  const r = Bun.spawnSync(["python3", "-I", join(SKILL_DIR, "bin", "board"), "ensure"], {
+  const r = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "board.ts"), "ensure"], {
     cwd: ROOT,
     env: { ...process.env, ALPHONSE_ROOT: ROOT },
     timeout: 20_000,

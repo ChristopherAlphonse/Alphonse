@@ -208,7 +208,7 @@ export function guardFiles(harness: Harness): [Files, Json | null] {
 }
 
 export function kiroHooks(): Obj {
-  const setup = `python3 ${shquote(TICK)} setup kiro > /dev/null`;
+  const setup = `bun ${shquote(TICK)} setup kiro > /dev/null`;
   return { ...obj(guardFiles("kiro")[1]), agentSpawn: [{ command: setup }] };
 }
 

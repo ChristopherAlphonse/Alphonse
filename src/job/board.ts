@@ -77,7 +77,7 @@ function runSetup(): void {
   if (process.env["ALPHONSE_NO_SETUP"] === "1") {
     return;
   }
-  const r = Bun.spawnSync(["python3", "-I", join(SKILL_DIR, "bin", "tick"), "setup"], {
+  const r = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "tick.ts"), "setup"], {
     cwd: ROOT,
     env: { ...process.env, ALPHONSE_ROOT: ROOT },
     timeout: 60_000,
@@ -101,7 +101,7 @@ export function cmdBoard(): void {
 
 /** Run the shared board in the foreground. */
 export function cmdWatch(port: string): never {
-  const r = Bun.spawnSync(["python3", "-I", join(SKILL_DIR, "bin", "board"), "watch", port], {
+  const r = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "board.ts"), "watch", port], {
     stdio: ["inherit", "inherit", "inherit"],
   });
   process.exit(r.exitCode);

@@ -30,7 +30,7 @@ const COMMANDS: Record<Harness, (p: string) => string[]> = {
   kiro: (p) => ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "alphonse", p],
 };
 const STALL_LIMIT = 2; // passes in a row with no job-file change
-const JOB = join(POLICY_DIR, "bin", "job");
+const JOB = join(POLICY_DIR, "bin", "job.ts");
 const STATE = join(ROOT, ".planning", SKILL);
 const jobEnv = { ...process.env, ALPHONSE_ROOT: ROOT, ALPHONSE_NO_WATCH: "1" };
 
@@ -168,7 +168,7 @@ export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
 }
 
 function jobCommand(arg: string): { code: number; out: string; err: string } {
-  const r = Bun.spawnSync(["python3", "-I", JOB, arg], { cwd: ROOT, env: jobEnv });
+  const r = Bun.spawnSync([process.execPath, JOB, arg], { cwd: ROOT, env: jobEnv });
   return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
 }
 

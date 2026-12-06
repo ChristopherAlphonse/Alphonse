@@ -122,7 +122,7 @@ export function makeWorktree(job: Job): void {
   job.worktree = wt;
   job.branch = branch;
   const head = git(["rev-parse", "HEAD"], wt).stdout.trim();
-  job.base_commit = head; // assigned in this order: Python wrote the keys in it
+  job.base_commit = head; // key order is part of the job.json format
   job.base_tip = head;
   job.tip = head;
 }

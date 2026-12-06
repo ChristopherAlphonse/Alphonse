@@ -717,7 +717,7 @@ button.callout:hover {
   padding: 8px 12px;
 }
 #ask-log .me .botname {
-  color: var(--text-2);
+  color: var(--ok);
 }
 #ask-log .bot {
   line-height: 1.55;

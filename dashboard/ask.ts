@@ -93,7 +93,7 @@ function appendChatBubble(className: string, text: string, revealSheet = true, a
   if (className === "bot") {
     line.append(renderMarkdown(text));
   } else {
-    line.textContent = text;
+    line.append(text);
   }
   requireElement("ask-log").append(line);
   sheet.scrollTop = sheet.scrollHeight;

@@ -73,12 +73,7 @@ function requireDependencies(): AskDependencies {
   return dependencies;
 }
 
-function appendChatBubble(
-  className: string,
-  text: string,
-  revealSheet = true,
-  author = "",
-): void {
+function appendChatBubble(className: string, text: string, revealSheet = true, author = ""): void {
   const sheet = requireElement("ask-sheet");
   if (revealSheet) sheet.hidden = false;
   const line = createElement("div", className);
@@ -138,12 +133,16 @@ function createMenu(
     label.textContent = currentOption && menu.value ? currentOption.label : placeholder;
     popup.replaceChildren(
       ...[{ value: "", label: "Default" }, ...menu.options].map((option) => {
-        const optionButton = createButton("", `popitem${option.value === menu.value ? " on" : ""}`, () => {
-          menu.value = option.value;
-          render();
-          closeMenu();
-          onSelectionChange?.();
-        });
+        const optionButton = createButton(
+          "",
+          `popitem${option.value === menu.value ? " on" : ""}`,
+          () => {
+            menu.value = option.value;
+            render();
+            closeMenu();
+            onSelectionChange?.();
+          },
+        );
         optionButton.setAttribute("role", "option");
         optionButton.setAttribute("aria-selected", String(option.value === menu.value));
         optionButton.append(
@@ -204,7 +203,8 @@ function registerAskEvents(): void {
   };
 
   const composerElement = requireElement("ask-input");
-  if (!(composerElement instanceof HTMLTextAreaElement)) throw new Error("ask-input is not a textarea");
+  if (!(composerElement instanceof HTMLTextAreaElement))
+    throw new Error("ask-input is not a textarea");
   const formElement = requireElement("ask-form");
   if (!(formElement instanceof HTMLFormElement)) throw new Error("ask-form is not a form");
 
@@ -277,7 +277,12 @@ export async function requestAnswer(question: string): Promise<string> {
       showMode();
     }
     const isActAnswer = state.interactionMode === "act" && !reply.error;
-    appendChatBubble(reply.error ? "err" : "bot", answerText, true, isActAnswer ? BOT_DISPLAY_NAME : "");
+    appendChatBubble(
+      reply.error ? "err" : "bot",
+      answerText,
+      true,
+      isActAnswer ? BOT_DISPLAY_NAME : "",
+    );
     await askDependencies.pollBoard(boardView.definition.id);
     return answerText;
   } catch {
@@ -289,26 +294,34 @@ export async function requestAnswer(question: string): Promise<string> {
 export function showMode(): void {
   requireElement("modes").replaceChildren(
     ...(["chat", "act"] as InteractionMode[]).map((mode) => {
-      const modeButton = createButton(mode === "chat" ? "Chat" : "Act", `mode${mode === state.interactionMode ? " on" : ""}`, () => {
-        if (mode === "chat" && state.actUntil) {
-          // Act mode the chat turned on ends here, on the server too.
-          state.actUntil = "";
-          void requireDependencies().request(`/api/${requireDependencies().getView().definition.id}/actoff`, {
-            method: "POST",
-            body: JSON.stringify({ id: "" }),
-          });
-        }
-        state.interactionMode = mode;
-        try {
-          localStorage.setItem(MODE_STORAGE_KEY, mode);
-        } catch {
-          // the choice just is not remembered
-        }
-        showMode();
-      });
-      modeButton.title = mode === "act" && state.actUntil
-        ? `Act is on until ${new Date(state.actUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} because you asked in chat. Click Chat to end it.`
-        : MODE_DESCRIPTIONS[mode];
+      const modeButton = createButton(
+        mode === "chat" ? "Chat" : "Act",
+        `mode${mode === state.interactionMode ? " on" : ""}`,
+        () => {
+          if (mode === "chat" && state.actUntil) {
+            // Act mode the chat turned on ends here, on the server too.
+            state.actUntil = "";
+            void requireDependencies().request(
+              `/api/${requireDependencies().getView().definition.id}/actoff`,
+              {
+                method: "POST",
+                body: JSON.stringify({ id: "" }),
+              },
+            );
+          }
+          state.interactionMode = mode;
+          try {
+            localStorage.setItem(MODE_STORAGE_KEY, mode);
+          } catch {
+            // the choice just is not remembered
+          }
+          showMode();
+        },
+      );
+      modeButton.title =
+        mode === "act" && state.actUntil
+          ? `Act is on until ${new Date(state.actUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} because you asked in chat. Click Chat to end it.`
+          : MODE_DESCRIPTIONS[mode];
       modeButton.setAttribute("role", "radio");
       modeButton.setAttribute("aria-checked", String(mode === state.interactionMode));
       return modeButton;
@@ -316,9 +329,10 @@ export function showMode(): void {
   );
   const composer = requireElement("ask-input");
   if (composer instanceof HTMLTextAreaElement) {
-    composer.placeholder = state.interactionMode === "act"
-      ? "Tell Alphonse Bot what to change on the board"
-      : "Ask anything. Say: add a code review node, or turn on act mode";
+    composer.placeholder =
+      state.interactionMode === "act"
+        ? "Tell Alphonse Bot what to change on the board"
+        : "Ask anything. Say: add a code review node, or turn on act mode";
   }
 }
 
@@ -326,7 +340,10 @@ export function showEngine(): void {
   const askDependencies = requireDependencies();
   requireElement("engines").replaceChildren(
     ...state.availableEngines.map((engineName) => {
-      const engineButton = createElement("button", `eng${engineName === state.selectedEngine ? " on" : ""}`);
+      const engineButton = createElement(
+        "button",
+        `eng${engineName === state.selectedEngine ? " on" : ""}`,
+      );
       engineButton.type = "button";
       engineButton.title = ENGINE_LABELS[engineName] ?? engineName;
       engineButton.setAttribute("role", "radio");
@@ -347,10 +364,12 @@ export function showEngine(): void {
       return engineButton;
     }),
   );
-  selectMenus.model.options = (state.modelsByEngine[state.selectedEngine] ?? []).map((modelName) => ({
-    value: modelName,
-    label: modelName,
-  }));
+  selectMenus.model.options = (state.modelsByEngine[state.selectedEngine] ?? []).map(
+    (modelName) => ({
+      value: modelName,
+      label: modelName,
+    }),
+  );
   if (!selectMenus.model.options.some((option) => option.value === selectMenus.model.value)) {
     selectMenus.model.value = "";
   }
@@ -358,7 +377,10 @@ export function showEngine(): void {
   requireElement("model-wrap").hidden = !state.modelsByEngine[state.selectedEngine]?.length;
 }
 
-export function setAvailableEngines(engineNames: string[], modelsByEngine: Record<string, string[]>): void {
+export function setAvailableEngines(
+  engineNames: string[],
+  modelsByEngine: Record<string, string[]>,
+): void {
   state.modelsByEngine = modelsByEngine;
   state.availableEngines = engineNames;
   state.selectedEngine = engineNames[0] ?? "";

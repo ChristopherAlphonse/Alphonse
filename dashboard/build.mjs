@@ -7,13 +7,18 @@ import { fileURLToPath } from "node:url";
 const dir = dirname(fileURLToPath(import.meta.url));
 const dist = join(dir, "dist");
 const check = process.argv.includes("--check");
-const sources = readdirSync(dir).filter((f) => f.endsWith(".ts")).sort();
+const sources = readdirSync(dir)
+  .filter((f) => f.endsWith(".ts"))
+  .sort();
 const outputs = new Map();
 let failed = false;
 
 for (const file of sources) {
   try {
-    outputs.set(file.replace(/\.ts$/, ".js"), `// Generated from ${file} by build.mjs. Do not edit.\n${stripTypeScriptTypes(readFileSync(join(dir, file), "utf8"), { mode: "strip" })}`);
+    outputs.set(
+      file.replace(/\.ts$/, ".js"),
+      `// Generated from ${file} by build.mjs. Do not edit.\n${stripTypeScriptTypes(readFileSync(join(dir, file), "utf8"), { mode: "strip" })}`,
+    );
   } catch (err) {
     process.stderr.write(`${file}: cannot strip types: ${err.message}
 `);
@@ -29,7 +34,8 @@ if (!failed) {
     const current = existsSync(target) ? readFileSync(target, "utf8") : null;
     if (current === output) continue;
     if (check) {
-      process.stderr.write(`${target} is ${current === null ? "missing" : "stale"}. Run: node alphonse/dashboard/build.mjs
+      process.stderr
+        .write(`${target} is ${current === null ? "missing" : "stale"}. Run: node alphonse/dashboard/build.mjs
 `);
       failed = true;
     } else {
@@ -39,7 +45,11 @@ if (!failed) {
 }
 
 const built = new Set(sources.map((f) => f.replace(/\.ts$/, ".js")));
-for (const name of existsSync(dist) ? readdirSync(dist).filter((f) => f.endsWith(".js")).sort() : []) {
+for (const name of existsSync(dist)
+  ? readdirSync(dist)
+      .filter((f) => f.endsWith(".js"))
+      .sort()
+  : []) {
   if (!built.has(name)) {
     process.stderr.write(`dist/${name} has no ${name.replace(/\.js$/, ".ts")}
 `);

@@ -82,8 +82,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     columns: 4,
     homeStage: "build",
     doneLabel: "Ready to land",
-    intro:
-      "Plain commits and pushes are allowed. Board buttons stay yours.",
+    intro: "Plain commits and pushes are allowed. Board buttons stay yours.",
     kind: "Build job",
     stats: (job) => [
       [!job.round ? "-" : `${job.round}/${job.roundLimit}`, "round"],
@@ -163,8 +162,6 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     place: (job) => job.title,
     humanActionPath: () => "unblock",
     statusBits: (job) =>
-      job.report.STATUS
-        ? [[{ text: `UAT ${job.report.STATUS}`, cls: job.report.STATUS }]]
-        : [],
+      job.report.STATUS ? [[{ text: `UAT ${job.report.STATUS}`, cls: job.report.STATUS }]] : [],
   },
 };

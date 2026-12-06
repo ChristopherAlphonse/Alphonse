@@ -6,12 +6,12 @@ Every merge to `main` runs the **Release** workflow (`.github/workflows/release.
 
 `scripts/ci/next-version.js` reads every commit since the last `v*` tag and takes the highest bump any of them asks for:
 
-| Commit prefix | Bump |
-| --- | --- |
-| `!` after the type (`feat!:`) or a `BREAKING CHANGE:` footer | major |
-| `feat` | minor |
-| `fix`, `perf`, `refactor`, `revert` | patch |
-| `chore`, `docs`, `ci`, `test`, `style`, `build`, or no prefix | none |
+| Commit prefix                                                 | Bump  |
+| ------------------------------------------------------------- | ----- |
+| `!` after the type (`feat!:`) or a `BREAKING CHANGE:` footer  | major |
+| `feat`                                                        | minor |
+| `fix`, `perf`, `refactor`, `revert`                           | patch |
+| `chore`, `docs`, `ci`, `test`, `style`, `build`, or no prefix | none  |
 
 If no commit since the last tag asks for a bump, the workflow still runs and succeeds, but it creates no tag and no release. That is expected, not a failure.
 

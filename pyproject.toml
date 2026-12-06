@@ -3,11 +3,35 @@
 line-length = 120
 target-version = "py310"
 # bin/ and scripts/ are Python without a .py extension.
-extend-include = ["bin/*", "scripts/check", "scripts/check-commit-message", "scripts/format", "scripts/lint", "scripts/test"]
+extend-include = [
+  "bin/*",
+  "scripts/check",
+  "scripts/check-commit-message",
+  "scripts/format",
+  "scripts/lint",
+  "scripts/test",
+]
 extend-exclude = ["tools/anti_slop", "dashboard/dist", "**/__pycache__"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "B", "UP", "SIM", "PIE", "C4", "RUF005", "RUF100", "S110", "PLR1714", "C901", "BLE001", "TID251"]
+select = [
+  "E4",
+  "E7",
+  "E9",
+  "F",
+  "B",
+  "UP",
+  "SIM",
+  "PIE",
+  "C4",
+  "RUF005",
+  "RUF100",
+  "S110",
+  "PLR1714",
+  "C901",
+  "BLE001",
+  "TID251",
+]
 # The engine and its tests group imports on one line and use short names on purpose.
 ignore = ["E401", "E741", "E731", "B905", "UP031"]
 

@@ -48,6 +48,26 @@
     "unicorn/no-array-reverse": "off",
     "unicorn/consistent-function-scoping": "off",
     "promise/no-return-wrap": "error",
-    "promise/no-nesting": "warn"
+    "promise/no-nesting": "warn",
+    "typescript/no-unsafe-type-assertion": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/no-unnecessary-boolean-literal-compare": "error",
+    "typescript/no-unnecessary-qualifier": "error",
+    "no-duplicate-imports": "error",
+    "no-unreachable": "error",
+    "no-constant-condition": "error",
+    "no-self-assign": "error",
+    "no-duplicate-case": "error",
+    "no-fallthrough": "error",
+    "no-promise-executor-return": "error",
+    "no-async-promise-executor": "error",
+    "no-sequences": "error",
+    "no-unneeded-ternary": "error",
+    "promise/no-return-in-finally": "error",
+    "promise/always-return": "warn",
+    "unicorn/error-message": "error",
+    "unicorn/no-array-for-each": "warn",
+    "unicorn/no-useless-length-check": "error"
   }
 }

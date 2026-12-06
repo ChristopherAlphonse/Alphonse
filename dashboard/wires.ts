@@ -67,7 +67,9 @@ export function drawWires(svg: HTMLElement, lanes: HTMLElement, scale: number): 
             [(fromBounds.right + toBounds.left) / 2, toCenterY],
             [toBounds.left, toCenterY],
           ];
-      wireShapes.push(createSvgElement("path", { d: routeWithRoundedCorners(wireRoute) }, `wire${isLit}`));
+      wireShapes.push(
+        createSvgElement("path", { d: routeWithRoundedCorners(wireRoute) }, `wire${isLit}`),
+      );
       for (const [endpointX, endpointY] of [wireRoute[0], wireRoute[wireRoute.length - 1]]) {
         wireShapes.push(
           createSvgElement(

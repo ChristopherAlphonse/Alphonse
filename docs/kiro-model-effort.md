@@ -1,27 +1,26 @@
-
 # Pick a model and effort level in Kiro CLI
 
 Checked on 2026-11-09 against Kiro CLI 3.1.0 (agent engine v3). Model IDs and effort levels change often. Re-check with `kiro-cli chat --list-models` and `/model` before relying on the lists here.
 
 ## Short answer
 
-| Where | Model | Effort |
-|---|---|---|
-| Main session | `/model`, `--model`, `chat.defaultModel` | `/effort`, `--effort`, `chat.modelDefaults` |
-| Sub-agent | `model` field in the custom agent file | Not supported per sub-agent. Use a workflow step (`modelId`, `effortLevel`). |
+| Where        | Model                                    | Effort                                                                       |
+| ------------ | ---------------------------------------- | ---------------------------------------------------------------------------- |
+| Main session | `/model`, `--model`, `chat.defaultModel` | `/effort`, `--effort`, `chat.modelDefaults`                                  |
+| Sub-agent    | `model` field in the custom agent file   | Not supported per sub-agent. Use a workflow step (`modelId`, `effortLevel`). |
 
 Asking in a prompt ("use Opus for the sub-agent") does not change a normal sub-agent's model. The sub-agent tool (`invoke_sub_agent`) takes an agent name and a prompt, with no model or effort argument. The agent file decides the model.
 
 ## Main session
 
-| What | How |
-|---|---|
-| Model, this session | `/model`, or `/model claude-opus-5.5` |
-| Model, one launch | `kiro-cli chat --model claude-opus-5.5` |
-| Model, saved | `kiro-cli settings chat.defaultModel claude-opus-5.5` (add `--workspace` to save for this repo only) |
-| Effort, this session | `/effort high` (bare `/effort` opens the `/model` picker on Effort) |
-| Effort, one launch | `kiro-cli chat --effort high` |
-| Effort, saved | `/effort set-current-as-default` for the current model, or set Effort inside `/model` (saved per model) |
+| What                 | How                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| Model, this session  | `/model`, or `/model claude-opus-5.5`                                                                   |
+| Model, one launch    | `kiro-cli chat --model claude-opus-5.5`                                                                 |
+| Model, saved         | `kiro-cli settings chat.defaultModel claude-opus-5.5` (add `--workspace` to save for this repo only)    |
+| Effort, this session | `/effort high` (bare `/effort` opens the `/model` picker on Effort)                                     |
+| Effort, one launch   | `kiro-cli chat --effort high`                                                                           |
+| Effort, saved        | `/effort set-current-as-default` for the current model, or set Effort inside `/model` (saved per model) |
 
 In V3, `--model` and `--effort` apply only to the session they start and are not saved.
 

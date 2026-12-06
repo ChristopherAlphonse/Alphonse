@@ -1,36 +1,11 @@
 // Generated from ask.ts by build.mjs. Do not edit.
 import { createButton, createElement, requireElement } from "/static/dom.js";
 import { renderMarkdown } from "/static/markdown.js";
-import { parseAskResponse, parseChatTurns,                } from "/static/payloads.js";
-                                                  
+import { parseAskResponse, parseChatTurns } from "/static/payloads.js";
 
-                           
-                     
-                           
-                                         
-                                                
- 
+let dependencies = null;
 
-                                      
-                                                   
-
-                   
-                
-                        
-                     
- 
-
-                    
-                             
-                                           
-                         
-                                   
-                   
- 
-
-let dependencies                         = null;
-
-const state           = {
+const state = {
   availableEngines: [],
   modelsByEngine: {},
   selectedEngine: "",
@@ -38,14 +13,14 @@ const state           = {
   actUntil: "",
 };
 
-const ENGINE_LABELS                         = {
+const ENGINE_LABELS = {
   claude: "Claude Code",
   opencode: "OpenCode",
   kiro: "Kiro",
 };
 
 // Simple drawn marks, not the official logos: the page may not load outside images.
-const ENGINE_ICONS                         = {
+const ENGINE_ICONS = {
   claude:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#d97757" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></g></svg>',
   kiro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#9046ff" d="M12 2.5c-4.4 0-7.5 3.3-7.5 7.9v8.6c0 1.2 1.3 1.8 2.2 1l1.5-1.3c.5-.4 1.2-.4 1.7 0l1.1 1c.6.5 1.4.5 2 0l1.1-1c.5-.4 1.2-.4 1.7 0l1.5 1.3c.9.8 2.2.2 2.2-1v-8.6c0-4.6-3.1-7.9-7.5-7.9z"/><circle cx="9.2" cy="10.5" r="1.3" fill="#fff"/><circle cx="14.8" cy="10.5" r="1.3" fill="#fff"/></svg>',
@@ -55,11 +30,11 @@ const ENGINE_ICONS                         = {
 
 const BOT_DISPLAY_NAME = "Alphonse Bot";
 const MODE_STORAGE_KEY = "alphonse-ask-mode";
-const MODE_DESCRIPTIONS                                  = {
+const MODE_DESCRIPTIONS = {
   chat: "Chat: answers questions. Changes it prepares wait for your Apply click.",
   act: "Act: Alphonse Bot changes the board for you, such as adding or moving a stage.",
 };
-const EFFORT_BAR_COUNT                         = {
+const EFFORT_BAR_COUNT = {
   "": 0,
   low: 1,
   medium: 2,
@@ -67,19 +42,14 @@ const EFFORT_BAR_COUNT                         = {
   xhigh: 4,
   max: 4,
 };
-const openMenuCloseCallbacks = new Set            ();
+const openMenuCloseCallbacks = new Set();
 
-function requireDependencies()                  {
+function requireDependencies() {
   if (!dependencies) throw new Error("ask is not initialized");
   return dependencies;
 }
 
-function appendChatBubble(
-  className        ,
-  text        ,
-  revealSheet = true,
-  author = "",
-)       {
+function appendChatBubble(className, text, revealSheet = true, author = "") {
   const sheet = requireElement("ask-sheet");
   if (revealSheet) sheet.hidden = false;
   const line = createElement("div", className);
@@ -92,11 +62,11 @@ function appendChatBubble(
 }
 
 // Bring back the saved chat after a reload. The log stays closed until you open it.
-export async function restoreChat()                {
+export async function restoreChat() {
   try {
     const response = await requireDependencies().request("/api/chat");
     if (!response.ok) return;
-    const savedTurns          = await response.json();
+    const savedTurns = await response.json();
     for (const turn of parseChatTurns(savedTurns)) {
       appendChatBubble("me", turn.question, false);
       if (turn.answer || turn.error) {
@@ -114,37 +84,36 @@ export async function restoreChat()                {
 }
 
 /** Each callback removes itself from the set, so close from a copy. */
-function closeOpenMenus()       {
+function closeOpenMenus() {
   // oxlint-disable-next-line unicorn/no-useless-spread
   for (const closeCallback of [...openMenuCloseCallbacks]) closeCallback();
 }
 
-function createMenu(
-  menuId        ,
-  placeholder        ,
-  options              ,
-  onSelectionChange             ,
-)          {
+function createMenu(menuId, placeholder, options, onSelectionChange) {
   const triggerButton = requireElement(`${menuId}-btn`);
   const popup = requireElement(`${menuId}-pop`);
   const label = requireElement(`${menuId}-label`);
-  const menu          = { value: "", options, render };
-  const closeMenu = ()       => {
+  const menu = { value: "", options, render };
+  const closeMenu = () => {
     popup.hidden = true;
     triggerButton.setAttribute("aria-expanded", "false");
     openMenuCloseCallbacks.delete(closeMenu);
   };
-  function render()       {
+  function render() {
     const currentOption = menu.options.find((option) => option.value === menu.value);
     label.textContent = currentOption && menu.value ? currentOption.label : placeholder;
     popup.replaceChildren(
       ...[{ value: "", label: "Default" }, ...menu.options].map((option) => {
-        const optionButton = createButton("", `popitem${option.value === menu.value ? " on" : ""}`, () => {
-          menu.value = option.value;
-          render();
-          closeMenu();
-          onSelectionChange?.();
-        });
+        const optionButton = createButton(
+          "",
+          `popitem${option.value === menu.value ? " on" : ""}`,
+          () => {
+            menu.value = option.value;
+            render();
+            closeMenu();
+            onSelectionChange?.();
+          },
+        );
         optionButton.setAttribute("role", "option");
         optionButton.setAttribute("aria-selected", String(option.value === menu.value));
         optionButton.append(
@@ -185,7 +154,7 @@ const selectMenus = {
   ),
 };
 
-function updateEffortBars()       {
+function updateEffortBars() {
   const barCount = EFFORT_BAR_COUNT[selectMenus.effort.value] ?? 0;
   document
     .querySelectorAll("#effort-icon .b")
@@ -194,7 +163,7 @@ function updateEffortBars()       {
 
 updateEffortBars();
 
-function registerAskEvents()       {
+function registerAskEvents() {
   requireElement("ask-history").onclick = () => {
     const sheet = requireElement("ask-sheet");
     sheet.hidden = !sheet.hidden;
@@ -205,7 +174,8 @@ function registerAskEvents()       {
   };
 
   const composerElement = requireElement("ask-input");
-  if (!(composerElement instanceof HTMLTextAreaElement)) throw new Error("ask-input is not a textarea");
+  if (!(composerElement instanceof HTMLTextAreaElement))
+    throw new Error("ask-input is not a textarea");
   const formElement = requireElement("ask-form");
   if (!(formElement instanceof HTMLFormElement)) throw new Error("ask-form is not a form");
 
@@ -243,12 +213,12 @@ function registerAskEvents()       {
   });
 }
 
-export function initializeAsk(newDependencies                 )       {
+export function initializeAsk(newDependencies) {
   dependencies = newDependencies;
   registerAskEvents();
 }
 
-export async function requestAnswer(question        )                  {
+export async function requestAnswer(question) {
   const askDependencies = requireDependencies();
   const boardView = askDependencies.getView();
   requireElement("ask-q").textContent = `${boardView.definition.label}: ${question.split("\n")[0]}`;
@@ -268,7 +238,7 @@ export async function requestAnswer(question        )                  {
       method: "POST",
       body: JSON.stringify(requestBody),
     });
-    const payload          = await response.json();
+    const payload = await response.json();
     const reply = parseAskResponse(payload);
     boardView.session = reply.session ?? boardView.session;
     const answerText = reply.error ?? reply.answer ?? "";
@@ -278,7 +248,12 @@ export async function requestAnswer(question        )                  {
       showMode();
     }
     const isActAnswer = state.interactionMode === "act" && !reply.error;
-    appendChatBubble(reply.error ? "err" : "bot", answerText, true, isActAnswer ? BOT_DISPLAY_NAME : "");
+    appendChatBubble(
+      reply.error ? "err" : "bot",
+      answerText,
+      true,
+      isActAnswer ? BOT_DISPLAY_NAME : "",
+    );
     await askDependencies.pollBoard(boardView.definition.id);
     return answerText;
   } catch {
@@ -287,29 +262,37 @@ export async function requestAnswer(question        )                  {
   }
 }
 
-export function showMode()       {
+export function showMode() {
   requireElement("modes").replaceChildren(
-    ...(["chat", "act"]                     ).map((mode) => {
-      const modeButton = createButton(mode === "chat" ? "Chat" : "Act", `mode${mode === state.interactionMode ? " on" : ""}`, () => {
-        if (mode === "chat" && state.actUntil) {
-          // Act mode the chat turned on ends here, on the server too.
-          state.actUntil = "";
-          void requireDependencies().request(`/api/${requireDependencies().getView().definition.id}/actoff`, {
-            method: "POST",
-            body: JSON.stringify({ id: "" }),
-          });
-        }
-        state.interactionMode = mode;
-        try {
-          localStorage.setItem(MODE_STORAGE_KEY, mode);
-        } catch {
-          // the choice just is not remembered
-        }
-        showMode();
-      });
-      modeButton.title = mode === "act" && state.actUntil
-        ? `Act is on until ${new Date(state.actUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} because you asked in chat. Click Chat to end it.`
-        : MODE_DESCRIPTIONS[mode];
+    ...["chat", "act"].map((mode) => {
+      const modeButton = createButton(
+        mode === "chat" ? "Chat" : "Act",
+        `mode${mode === state.interactionMode ? " on" : ""}`,
+        () => {
+          if (mode === "chat" && state.actUntil) {
+            // Act mode the chat turned on ends here, on the server too.
+            state.actUntil = "";
+            void requireDependencies().request(
+              `/api/${requireDependencies().getView().definition.id}/actoff`,
+              {
+                method: "POST",
+                body: JSON.stringify({ id: "" }),
+              },
+            );
+          }
+          state.interactionMode = mode;
+          try {
+            localStorage.setItem(MODE_STORAGE_KEY, mode);
+          } catch {
+            // the choice just is not remembered
+          }
+          showMode();
+        },
+      );
+      modeButton.title =
+        mode === "act" && state.actUntil
+          ? `Act is on until ${new Date(state.actUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} because you asked in chat. Click Chat to end it.`
+          : MODE_DESCRIPTIONS[mode];
       modeButton.setAttribute("role", "radio");
       modeButton.setAttribute("aria-checked", String(mode === state.interactionMode));
       return modeButton;
@@ -317,17 +300,21 @@ export function showMode()       {
   );
   const composer = requireElement("ask-input");
   if (composer instanceof HTMLTextAreaElement) {
-    composer.placeholder = state.interactionMode === "act"
-      ? "Tell Alphonse Bot what to change on the board"
-      : "Ask anything. Say: add a code review node, or turn on act mode";
+    composer.placeholder =
+      state.interactionMode === "act"
+        ? "Tell Alphonse Bot what to change on the board"
+        : "Ask anything. Say: add a code review node, or turn on act mode";
   }
 }
 
-export function showEngine()       {
+export function showEngine() {
   const askDependencies = requireDependencies();
   requireElement("engines").replaceChildren(
     ...state.availableEngines.map((engineName) => {
-      const engineButton = createElement("button", `eng${engineName === state.selectedEngine ? " on" : ""}`);
+      const engineButton = createElement(
+        "button",
+        `eng${engineName === state.selectedEngine ? " on" : ""}`,
+      );
       engineButton.type = "button";
       engineButton.title = ENGINE_LABELS[engineName] ?? engineName;
       engineButton.setAttribute("role", "radio");
@@ -348,10 +335,12 @@ export function showEngine()       {
       return engineButton;
     }),
   );
-  selectMenus.model.options = (state.modelsByEngine[state.selectedEngine] ?? []).map((modelName) => ({
-    value: modelName,
-    label: modelName,
-  }));
+  selectMenus.model.options = (state.modelsByEngine[state.selectedEngine] ?? []).map(
+    (modelName) => ({
+      value: modelName,
+      label: modelName,
+    }),
+  );
   if (!selectMenus.model.options.some((option) => option.value === selectMenus.model.value)) {
     selectMenus.model.value = "";
   }
@@ -359,14 +348,14 @@ export function showEngine()       {
   requireElement("model-wrap").hidden = !state.modelsByEngine[state.selectedEngine]?.length;
 }
 
-export function setAvailableEngines(engineNames          , modelsByEngine                          )       {
+export function setAvailableEngines(engineNames, modelsByEngine) {
   state.modelsByEngine = modelsByEngine;
   state.availableEngines = engineNames;
   state.selectedEngine = engineNames[0] ?? "";
 }
 
 // Read the persisted mode once, before any event can change it.
-state.interactionMode = (()                  => {
+state.interactionMode = (() => {
   try {
     return localStorage.getItem(MODE_STORAGE_KEY) === "act" ? "act" : "chat";
   } catch {

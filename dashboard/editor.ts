@@ -113,9 +113,13 @@ function lineAtPosition(text: string, position: number): number {
 }
 
 // The board panel's edge tab: a chevron that points right to collapse and flips when collapsed.
-const CHEVRON_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+const CHEVRON_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
-function buildEditorElements(config: EditorDependencies, onSendComment: () => void): EditorElements {
+function buildEditorElements(
+  config: EditorDependencies,
+  onSendComment: () => void,
+): EditorElements {
   const root = createElement("div", "ed");
   root.hidden = true;
   const statusLabel = createElement("span", "edstate");
@@ -151,15 +155,29 @@ function buildEditorElements(config: EditorDependencies, onSendComment: () => vo
   const edgeTab = createButton("", "edtab", toggleComments);
   edgeTab.insertAdjacentHTML("afterbegin", CHEVRON_ICON);
   edgeTab.title = "Collapse or show the comment pane";
-  composer.append(createElement("div", "edh", "Comment on lines"), selectedRangeLabel, selectedQuote, commentInput, sendRow);
+  composer.append(
+    createElement("div", "edh", "Comment on lines"),
+    selectedRangeLabel,
+    selectedQuote,
+    commentInput,
+    sendRow,
+  );
   const threadList = createElement("div", "edthreads");
   const sidebar = createElement("aside", "edside");
   sidebar.append(composer, threadList);
   main.append(sidebar);
   root.append(banner, main, edgeTab);
   return {
-    root, statusLabel, banner, lineNumbers, textArea, previewPane,
-    selectedRangeLabel, selectedQuote, commentInput, threadList,
+    root,
+    statusLabel,
+    banner,
+    lineNumbers,
+    textArea,
+    previewPane,
+    selectedRangeLabel,
+    selectedQuote,
+    commentInput,
+    threadList,
   };
 }
 
@@ -169,9 +187,13 @@ function createThreadCard(
   onJump: (firstLine: number, lastLine: number) => void,
 ): HTMLDivElement {
   const card = createElement("div", "edthread");
-  const jump = createButton(`${fileName}:${formatLineRange(thread.firstLine, thread.lastLine)}`, "edjump", () => {
-    onJump(thread.firstLine, thread.lastLine);
-  });
+  const jump = createButton(
+    `${fileName}:${formatLineRange(thread.firstLine, thread.lastLine)}`,
+    "edjump",
+    () => {
+      onJump(thread.firstLine, thread.lastLine);
+    },
+  );
   card.append(
     jump,
     createElement("div", "edq", thread.quote),
@@ -254,7 +276,10 @@ class EditorSession {
     this.selectedLines = saved.lines;
     this.selectionAnchorLine = saved.lines[0];
     for (const thread of saved.threads) {
-      this.commentThreads.push({ ...thread, answer: thread.answer || "No answer arrived before the page reloaded." });
+      this.commentThreads.push({
+        ...thread,
+        answer: thread.answer || "No answer arrived before the page reloaded.",
+      });
     }
     this.pendingScroll = [saved.editorScroll, saved.previewScroll];
     this.renderThreads();
@@ -319,14 +344,19 @@ class EditorSession {
   }
 
   private handleLineClick(event: MouseEvent): void {
-    const lineNumber = Number((event.target instanceof HTMLElement ? event.target.dataset.n : undefined) ?? 0);
+    const lineNumber = Number(
+      (event.target instanceof HTMLElement ? event.target.dataset.n : undefined) ?? 0,
+    );
     if (!lineNumber) return;
     this.selectLineRange(event.shiftKey ? this.selectionAnchorLine : lineNumber, lineNumber, true);
     if (!event.shiftKey) this.selectionAnchorLine = lineNumber;
   }
 
   private quoteForLines(firstLine: number, lastLine: number): string {
-    return this.textArea.value.split("\n").slice(firstLine - 1, lastLine).join("\n");
+    return this.textArea.value
+      .split("\n")
+      .slice(firstLine - 1, lastLine)
+      .join("\n");
   }
 
   private hasCommentOnLine(lineNumber: number): boolean {
@@ -341,7 +371,9 @@ class EditorSession {
 
   private createLineButtons(): HTMLButtonElement[] {
     const lockedAtOpen = new Set(
-      this.savedText.split("\n").flatMap((line, index) => (GUARDED_LINE_START_PATTERN.test(line) ? [index + 1] : [])),
+      this.savedText
+        .split("\n")
+        .flatMap((line, index) => (GUARDED_LINE_START_PATTERN.test(line) ? [index + 1] : [])),
     );
     return Array.from({ length: lineCount(this.textArea.value) }, (_, index) => {
       const lineButton = createButton(String(index + 1), "ln");
@@ -361,8 +393,13 @@ class EditorSession {
       this.lineNumbers.replaceChildren(...this.createLineButtons());
     }
     for (const lineButton of this.lineNumbers.children) {
-      const lineNumber = Number(lineButton instanceof HTMLElement ? lineButton.dataset.n : undefined);
-      lineButton.classList.toggle("on", lineNumber >= this.selectedLines[0] && lineNumber <= this.selectedLines[1]);
+      const lineNumber = Number(
+        lineButton instanceof HTMLElement ? lineButton.dataset.n : undefined,
+      );
+      lineButton.classList.toggle(
+        "on",
+        lineNumber >= this.selectedLines[0] && lineNumber <= this.selectedLines[1],
+      );
       lineButton.classList.toggle("cmt", this.hasCommentOnLine(lineNumber));
     }
     const [firstLine, lastLine] = this.selectedLines;
@@ -421,7 +458,10 @@ class EditorSession {
     const start = this.textArea.selectionStart;
     const end = this.textArea.selectionEnd;
     const last = end > start && this.textArea.value[end - 1] === "\n" ? end - 1 : end;
-    this.selectedLines = [lineAtPosition(this.textArea.value, start), lineAtPosition(this.textArea.value, last)];
+    this.selectedLines = [
+      lineAtPosition(this.textArea.value, start),
+      lineAtPosition(this.textArea.value, last),
+    ];
     this.selectionAnchorLine = this.selectedLines[0];
     this.renderLineNumbers();
   }
@@ -445,7 +485,9 @@ class EditorSession {
     const text = this.textArea.value;
     if (!this.isDirty()) return;
     if (guardedLines(text).join("\n") !== guardedLines(this.savedText).join("\n")) {
-      return this.showMessageBanner("Lines like STATUS: and VERDICT: steer the board. Put them back to save.");
+      return this.showMessageBanner(
+        "Lines like STATUS: and VERDICT: steer the board. Put them back to save.",
+      );
     }
     const result = await this.dependencies.save(text, this.base);
     if (!result.ok) return this.showMessageBanner(result.error);
@@ -462,13 +504,29 @@ class EditorSession {
     if (this.isDirty()) await this.saveFile();
     if (this.isDirty()) return;
     const [firstLine, lastLine] = this.selectedLines;
-    const quotedText = this.quoteForLines(firstLine, lastLine).trim().replace(/\s+/g, " ").slice(0, MAX_QUOTE_LENGTH);
-    const thread: CommentThread = { firstLine, lastLine, quote: quotedText, note: text, answer: "" };
+    const quotedText = this.quoteForLines(firstLine, lastLine)
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, MAX_QUOTE_LENGTH);
+    const thread: CommentThread = {
+      firstLine,
+      lastLine,
+      quote: quotedText,
+      note: text,
+      answer: "",
+    };
     this.commentThreads.unshift(thread);
     this.commentInput.value = "";
     this.dependencies.persist();
     this.renderThreads();
-    const commentText = buildCommentText(this.dependencies.jobId, this.dependencies.fileName, firstLine, lastLine, quotedText, text);
+    const commentText = buildCommentText(
+      this.dependencies.jobId,
+      this.dependencies.fileName,
+      firstLine,
+      lastLine,
+      quotedText,
+      text,
+    );
     thread.answer = await this.dependencies.comment(commentText);
     this.renderThreads();
   }

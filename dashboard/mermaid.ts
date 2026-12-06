@@ -33,12 +33,20 @@ window.addEventListener("message", (messageEvent: MessageEvent<DiagramFrameMessa
     if (!frame.isConnected) framesByElement.delete(frame);
     else if (frame.contentWindow === messageEvent.source) {
       const message = messageEvent.data ?? {};
-      if (message.type === "drawn" && typeof message.svg === "string" && typeof message.height === "number") {
+      if (
+        message.type === "drawn" &&
+        typeof message.svg === "string" &&
+        typeof message.height === "number"
+      ) {
         diagramsBySource.set(diagramSource, { svg: message.svg, height: message.height });
         frame.style.height = `${Math.ceil(message.height)}px`;
       } else if (message.type === "error") {
         framesByElement.delete(frame);
-        showDiagramError(frame.parentElement ?? frame, diagramSource, String(message.message ?? "could not draw"));
+        showDiagramError(
+          frame.parentElement ?? frame,
+          diagramSource,
+          String(message.message ?? "could not draw"),
+        );
       }
     }
   }
@@ -52,7 +60,12 @@ function createDiagram(diagramSource: string): HTMLElement {
   frame.src = "/frame/mermaid.html";
   const cachedDiagram = diagramsBySource.get(diagramSource);
   if (cachedDiagram) frame.style.height = `${Math.ceil(cachedDiagram.height)}px`;
-  frame.addEventListener("load", () => frame.contentWindow?.postMessage({ type: "draw", source: diagramSource, svg: cachedDiagram?.svg }, "*"));
+  frame.addEventListener("load", () =>
+    frame.contentWindow?.postMessage(
+      { type: "draw", source: diagramSource, svg: cachedDiagram?.svg },
+      "*",
+    ),
+  );
   framesByElement.set(frame, diagramSource);
   diagramBox.append(frame);
   return diagramBox;

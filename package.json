@@ -1,25 +1,30 @@
 {
+  "name": "alphonse",
+  "version": "1.8.2",
+  "private": true,
   "description": "Developer commands for the alphonse skill. Run from this folder with npm run <script>.",
+  "scripts": {
+    "dashboard:build": "node dashboard/build.mjs",
+    "dashboard:check": "node dashboard/build.mjs --check",
+    "lint:js": "oxlint",
+    "test": "python scripts/test",
+    "test:ts": "bun test src",
+    "test:all": "python scripts/test all",
+    "verify": "npm run check && npm run test:all",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "lint:fix": "oxlint . --fix",
+    "format": "oxfmt .",
+    "format:check": "oxfmt . --check",
+    "check": "bun run format:check && bun run lint && bun run typecheck",
+    "fix": "oxlint . --fix && oxfmt ."
+  },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
+    "@types/bun": "1.4.5",
+    "oxfmt": "^0.81.0",
     "oxlint": "1.95.0",
     "typescript": "^7.0.2"
-  },
-  "name": "alphonse",
-  "private": true,
-  "scripts": {
-    "check": "python scripts/check",
-    "dashboard:build": "node dashboard/build.mjs",
-    "dashboard:check": "node dashboard/build.mjs --check",
-    "format": "python scripts/format",
-    "format:check": "python scripts/format --check",
-    "lint": "python scripts/lint",
-    "lint:js": "oxlint",
-    "test": "python scripts/test",
-    "test:all": "python scripts/test all",
-    "typecheck": "tsc -p dashboard/tsconfig.json",
-    "verify": "npm run check && npm run test:all"
-  },
-  "version": "1.0.0"
+  }
 }

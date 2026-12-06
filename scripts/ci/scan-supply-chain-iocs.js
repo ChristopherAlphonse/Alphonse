@@ -8,17 +8,43 @@ const { execFileSync } = require("node:child_process");
 const PATTERNS = [
   { id: "curl-pipe-shell", severity: "high", re: /\bcurl\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba)?sh\b/i },
   { id: "wget-pipe-shell", severity: "high", re: /\bwget\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba)?sh\b/i },
-  { id: "base64-pipe-shell", severity: "critical", re: /\bbase64\s+(?:-d|--decode)[^\n|]*\|\s*(?:ba)?sh\b/i },
-  { id: "private-key", severity: "critical", re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/ },
-  { id: "remote-archive", severity: "medium", re: /(?:https?:)?\/\/[^\s"'`)>]+\.(?:tgz|tar\.gz|zip|whl)\b/i },
+  {
+    id: "base64-pipe-shell",
+    severity: "critical",
+    re: /\bbase64\s+(?:-d|--decode)[^\n|]*\|\s*(?:ba)?sh\b/i,
+  },
+  {
+    id: "private-key",
+    severity: "critical",
+    re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/,
+  },
+  {
+    id: "remote-archive",
+    severity: "medium",
+    re: /(?:https?:)?\/\/[^\s"'`)>]+\.(?:tgz|tar\.gz|zip|whl)\b/i,
+  },
 ];
 
-const EXTENSIONS = new Set([".js", ".cjs", ".mjs", ".ts", ".sh", ".yml", ".yaml", ".json", ".toml", ".py"]);
+const EXTENSIONS = new Set([
+  ".js",
+  ".cjs",
+  ".mjs",
+  ".ts",
+  ".sh",
+  ".yml",
+  ".yaml",
+  ".json",
+  ".toml",
+  ".py",
+]);
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "artifacts"]);
 const MAX_BYTES = 1024 * 1024;
 
 function isCandidate(name) {
-  return EXTENSIONS.has(path.extname(name).toLowerCase()) || /^(?:Dockerfile|Makefile)$/.test(path.basename(name));
+  return (
+    EXTENSIONS.has(path.extname(name).toLowerCase()) ||
+    /^(?:Dockerfile|Makefile)$/.test(path.basename(name))
+  );
 }
 
 function collectFiles(root, useGit) {
@@ -102,7 +128,9 @@ function main() {
   if (process.argv.includes("--json")) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   } else {
-    process.stdout.write(`${report.filesScanned} files scanned; ${report.findings.length} findings\n`);
+    process.stdout.write(
+      `${report.filesScanned} files scanned; ${report.findings.length} findings\n`,
+    );
   }
 }
 

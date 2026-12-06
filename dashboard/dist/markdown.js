@@ -19,7 +19,7 @@ const HTTP_URL_PATTERN = /^https?:\/\//i;
 const QUOTE_PREFIX_PATTERN = /^\s*>\s?/;
 const MAX_QUOTE_DEPTH = 32;
 
-function splitTableCells(line        )           {
+function splitTableCells(line) {
   return line
     .trim()
     .replace(/^\||\|$/g, "")
@@ -27,24 +27,20 @@ function splitTableCells(line        )           {
     .map((cell) => cell.trim());
 }
 
-function isTableSeparator(line        )          {
+function isTableSeparator(line) {
   return splitTableCells(line).every((cell) => /^:?-+:?$/.test(cell));
 }
 
-function appendWrapped(
-  tag                             ,
-  text        ,
-  parent            ,
-)       {
+function appendWrapped(tag, text, parent) {
   const element = createElement(tag);
   appendInline(text, element);
   parent.append(element);
 }
 
-function appendInline(text        , parent            )       {
+function appendInline(text, parent) {
   const pattern = new RegExp(INLINE_PATTERN);
   let lastIndex = 0;
-  let match                        ;
+  let match;
   while ((match = pattern.exec(text))) {
     if (match.index > lastIndex) parent.append(text.slice(lastIndex, match.index));
     if (match[1] != null) parent.append(createElement("code", "", match[1]));
@@ -62,28 +58,20 @@ function appendInline(text        , parent            )       {
   if (lastIndex < text.length) parent.append(text.slice(lastIndex));
 }
 
-function readCodeBlock(
-  lines          ,
-  lineIndex        ,
-  fence        ,
-)                           {
+function readCodeBlock(lines, lineIndex, fence) {
   const language = lines[lineIndex].slice(fence.length).trim().toLowerCase();
-  const buffer           = [];
+  const buffer = [];
   lineIndex++;
-  while (lineIndex < lines.length && !lines[lineIndex].startsWith(fence)) buffer.push(lines[lineIndex++]);
+  while (lineIndex < lines.length && !lines[lineIndex].startsWith(fence))
+    buffer.push(lines[lineIndex++]);
   const pre = createElement("pre", language === "mermaid" ? "mermaid" : "");
   pre.append(createElement("code", "", buffer.join("\n")));
   return [pre, lineIndex + 1];
 }
 
-function readQuoteBlock(
-  lines          ,
-  lineIndex        ,
-  lineOffset        ,
-  quoteDepth        ,
-)                             {
+function readQuoteBlock(lines, lineIndex, lineOffset, quoteDepth) {
   const firstLine = lineIndex;
-  const buffer           = [];
+  const buffer = [];
   while (lineIndex < lines.length && QUOTE_PREFIX_PATTERN.test(lines[lineIndex])) {
     buffer.push(lines[lineIndex++].replace(QUOTE_PREFIX_PATTERN, ""));
   }
@@ -99,15 +87,17 @@ function readQuoteBlock(
   return [blockquote, lineIndex];
 }
 
-function isTableStart(lines          , lineIndex        )          {
-  return lines[lineIndex].includes("|")
-    && lineIndex + 1 < lines.length
-    && lines[lineIndex + 1].includes("-")
-    && isTableSeparator(lines[lineIndex + 1]);
+function isTableStart(lines, lineIndex) {
+  return (
+    lines[lineIndex].includes("|") &&
+    lineIndex + 1 < lines.length &&
+    lines[lineIndex + 1].includes("-") &&
+    isTableSeparator(lines[lineIndex + 1])
+  );
 }
 
-function readTableBlock(lines          , lineIndex        )                           {
-  const rowOf = (line        , tag             )                      => {
+function readTableBlock(lines, lineIndex) {
+  const rowOf = (line, tag) => {
     const tableRow = createElement("tr");
     splitTableCells(line).forEach((cell) => appendWrapped(tag, cell, tableRow));
     return tableRow;
@@ -123,11 +113,7 @@ function readTableBlock(lines          , lineIndex        )                     
   return [wrapper, lineIndex];
 }
 
-function readListBlock(
-  lines          ,
-  lineIndex        ,
-  lineOffset        ,
-)                                                {
+function readListBlock(lines, lineIndex, lineOffset) {
   const list = createElement(/^\s*\d/.test(lines[lineIndex]) ? "ol" : "ul");
   while (lineIndex < lines.length && LIST_ITEM_PATTERN.test(lines[lineIndex])) {
     const before = list.childElementCount;
@@ -138,16 +124,13 @@ function readListBlock(
   return [list, lineIndex];
 }
 
-function readParagraphBlock(
-  lines          ,
-  lineIndex        ,
-)                                 {
-  const buffer           = [];
+function readParagraphBlock(lines, lineIndex) {
+  const buffer = [];
   while (
-    lineIndex < lines.length
-    && lines[lineIndex].trim()
-    && !BLOCK_START_PATTERN.test(lines[lineIndex])
-    && !LIST_ITEM_PATTERN.test(lines[lineIndex])
+    lineIndex < lines.length &&
+    lines[lineIndex].trim() &&
+    !BLOCK_START_PATTERN.test(lines[lineIndex]) &&
+    !LIST_ITEM_PATTERN.test(lines[lineIndex])
   ) {
     buffer.push(lines[lineIndex++]);
   }
@@ -157,19 +140,19 @@ function readParagraphBlock(
   return [paragraph, lineIndex];
 }
 
-function markSourceLines(node         , first        , end        , lineOffset        )       {
+function markSourceLines(node, first, end, lineOffset) {
   if (!(node instanceof HTMLElement)) return;
   node.dataset.l1 = String(lineOffset + first + 1);
   node.dataset.l2 = String(lineOffset + Math.max(first + 1, end));
 }
 
-export function renderMarkdown(sourceText        , lineOffset = 0, quoteDepth = 0)                   {
+export function renderMarkdown(sourceText, lineOffset = 0, quoteDepth = 0) {
   const root = document.createDocumentFragment();
   const lines = sourceText.replace(/\r\n?/g, "\n").split("\n");
   let lineIndex = 0;
   while (lineIndex < lines.length) {
     const line = lines[lineIndex];
-    let node             ;
+    let node;
     const firstLine = lineIndex;
     if (!line.trim()) {
       lineIndex++;
@@ -179,9 +162,7 @@ export function renderMarkdown(sourceText        , lineOffset = 0, quoteDepth = 
     const headingMatch = fenceMatch ? null : /^(#{1,6})\s(.*)$/.exec(line);
     if (fenceMatch) [node, lineIndex] = readCodeBlock(lines, lineIndex, fenceMatch[1]);
     else if (headingMatch) {
-      const heading = createElement(
-        `h${Math.min(headingMatch[1].length, 4)}`                             ,
-      );
+      const heading = createElement(`h${Math.min(headingMatch[1].length, 4)}`);
       appendInline(headingMatch[2].trimStart(), heading);
       node = heading;
       lineIndex++;

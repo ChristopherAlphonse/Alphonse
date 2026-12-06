@@ -30,11 +30,7 @@ function isTableSeparator(line: string): boolean {
   return splitTableCells(line).every((cell) => /^:?-+:?$/.test(cell));
 }
 
-function appendWrapped(
-  tag: keyof HTMLElementTagNameMap,
-  text: string,
-  parent: ParentNode,
-): void {
+function appendWrapped(tag: keyof HTMLElementTagNameMap, text: string, parent: ParentNode): void {
   const element = createElement(tag);
   appendInline(text, element);
   parent.append(element);
@@ -69,7 +65,8 @@ function readCodeBlock(
   const language = lines[lineIndex].slice(fence.length).trim().toLowerCase();
   const buffer: string[] = [];
   lineIndex++;
-  while (lineIndex < lines.length && !lines[lineIndex].startsWith(fence)) buffer.push(lines[lineIndex++]);
+  while (lineIndex < lines.length && !lines[lineIndex].startsWith(fence))
+    buffer.push(lines[lineIndex++]);
   const pre = createElement("pre", language === "mermaid" ? "mermaid" : "");
   pre.append(createElement("code", "", buffer.join("\n")));
   return [pre, lineIndex + 1];
@@ -99,10 +96,12 @@ function readQuoteBlock(
 }
 
 function isTableStart(lines: string[], lineIndex: number): boolean {
-  return lines[lineIndex].includes("|")
-    && lineIndex + 1 < lines.length
-    && lines[lineIndex + 1].includes("-")
-    && isTableSeparator(lines[lineIndex + 1]);
+  return (
+    lines[lineIndex].includes("|") &&
+    lineIndex + 1 < lines.length &&
+    lines[lineIndex + 1].includes("-") &&
+    isTableSeparator(lines[lineIndex + 1])
+  );
 }
 
 function readTableBlock(lines: string[], lineIndex: number): [HTMLDivElement, number] {
@@ -137,16 +136,13 @@ function readListBlock(
   return [list, lineIndex];
 }
 
-function readParagraphBlock(
-  lines: string[],
-  lineIndex: number,
-): [HTMLParagraphElement, number] {
+function readParagraphBlock(lines: string[], lineIndex: number): [HTMLParagraphElement, number] {
   const buffer: string[] = [];
   while (
-    lineIndex < lines.length
-    && lines[lineIndex].trim()
-    && !BLOCK_START_PATTERN.test(lines[lineIndex])
-    && !LIST_ITEM_PATTERN.test(lines[lineIndex])
+    lineIndex < lines.length &&
+    lines[lineIndex].trim() &&
+    !BLOCK_START_PATTERN.test(lines[lineIndex]) &&
+    !LIST_ITEM_PATTERN.test(lines[lineIndex])
   ) {
     buffer.push(lines[lineIndex++]);
   }
@@ -162,7 +158,11 @@ function markSourceLines(node: Element, first: number, end: number, lineOffset: 
   node.dataset.l2 = String(lineOffset + Math.max(first + 1, end));
 }
 
-export function renderMarkdown(sourceText: string, lineOffset = 0, quoteDepth = 0): DocumentFragment {
+export function renderMarkdown(
+  sourceText: string,
+  lineOffset = 0,
+  quoteDepth = 0,
+): DocumentFragment {
   const root = document.createDocumentFragment();
   const lines = sourceText.replace(/\r\n?/g, "\n").split("\n");
   let lineIndex = 0;

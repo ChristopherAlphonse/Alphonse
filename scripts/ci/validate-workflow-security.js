@@ -26,7 +26,8 @@ function validateText(text, name) {
     issues.push(`${name}: grants broad write permissions`);
   }
   if (!/timeout-minutes:\s*\d+/.test(text)) issues.push(`${name}: no job timeout`);
-  if (/schedule:/.test(text) && !/concurrency:/.test(text)) issues.push(`${name}: scheduled workflow has no concurrency group`);
+  if (/schedule:/.test(text) && !/concurrency:/.test(text))
+    issues.push(`${name}: scheduled workflow has no concurrency group`);
 
   return issues;
 }
@@ -36,7 +37,10 @@ function validate(root = process.cwd()) {
   if (!fs.existsSync(dir)) return { count: 0, issues: [] };
 
   const issues = [];
-  const files = fs.readdirSync(dir).filter((name) => /\.(?:yml|yaml)$/.test(name)).sort();
+  const files = fs
+    .readdirSync(dir)
+    .filter((name) => /\.(?:yml|yaml)$/.test(name))
+    .sort();
   for (const name of files) {
     issues.push(...validateText(fs.readFileSync(path.join(dir, name), "utf8"), name));
   }

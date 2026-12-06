@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ProcessGone, alive, killGroup, procStart, procTable, terminate } from "../lib/compat.ts";
 import { need } from "../lib/errors.ts";
-import { obj } from "../lib/value.ts";
+import { obj, txt } from "../lib/value.ts";
 import { cmdPrune } from "./commands.ts";
 import { auditedState } from "./logic.ts";
 import { exeName } from "./owners.ts";
@@ -28,10 +28,10 @@ function scanAgents(): { managed: Set<number>; table: ReturnType<typeof procTabl
     try {
       const r = obj(JSON.parse(readFileSync(rec, "utf8")));
       const pgid = Number(r["pgid"]);
-      if (alive(pgid, r["start"] as number | string | null)) {
+      if (alive(pgid, startOf(r["start"]))) {
         managed.add(pgid);
         console.log(
-          `managed    pgid ${pgid}  ${String(r["harness"] ?? "?")}  owner ${String(r["tick"])}`,
+          `managed    pgid ${pgid}  ${txt(r["harness"] ?? "?")}  owner ${txt(r["tick"])}`,
         );
       }
     } catch {
@@ -156,10 +156,10 @@ export function cmdCleanup(): void {
       rmSync(rec, { force: true });
       continue;
     }
-    if (alive(Number(r["tick"]), (r["tick_start"] ?? null) as number | string | null)) {
+    if (alive(Number(r["tick"]), startOf(r["tick_start"]))) {
       continue; // its tick is still running the pass
     }
-    if (alive(pgid, start as number | string | null)) {
+    if (alive(pgid, startOf(start))) {
       killGroupHard(pgid);
       audit("cleanup", "", `stopped orphan agent group ${pgid}`);
       console.log(`stopped orphan agent group ${pgid}`);
@@ -193,10 +193,10 @@ function stageSpans(lines: ReturnType<typeof auditLines>): [string, string, numb
     if (e["action"] === "now" || stage) {
       const was = entered.get(jid);
       if (was) {
-        spans.push([jid, was[0], secs(String(e["ts"])) - was[1]]);
+        spans.push([jid, was[0], secs(txt(e["ts"])) - was[1]]);
       }
       if (stage && !TERMINAL.has(stage)) {
-        entered.set(jid, [stage, secs(String(e["ts"]))]);
+        entered.set(jid, [stage, secs(txt(e["ts"]))]);
       } else {
         entered.delete(jid);
       }

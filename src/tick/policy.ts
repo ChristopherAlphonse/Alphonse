@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Refused } from "../lib/errors.ts";
 import { readJson, stripJsonc } from "../lib/json.ts";
-import { type Json, type Obj, isObj, obj, strs, uniq } from "../lib/value.ts";
+import { type Json, type Obj, isObj, obj, strs, uniq, txt } from "../lib/value.ts";
 import { CONFIG, type Harness, POLICY_DIR, SKILL, die } from "./env.ts";
 
 const POLICY_FILES: Record<Harness, string> = {
@@ -75,7 +75,7 @@ function loadPolicy(harness: Harness): Rules {
     if (harness === "claude") {
       for (const kind of ["deny", "ask", "allow"] as const) {
         for (const r of obj(data["permissions"])[kind] as Json[]) {
-          const m = /^Bash\((.+)\)$/.exec(String(r));
+          const m = /^Bash\((.+)\)$/.exec(txt(r));
           if (!m) {
             die(`${file}: only Bash(...) rules belong here, got ${JSON.stringify(r)}`);
           }

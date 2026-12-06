@@ -11,7 +11,7 @@ export const CLAUDE_SETTINGS = ".claude/settings.local.json"; // Claude Code rea
 export const SETUP_HOOK_MARK = `ALPHONSE_ROOT="$CLAUDE_PROJECT_DIR" bun `;
 export const HARNESSES = ["claude", "opencode", "kiro"] as const;
 export type Harness = (typeof HARNESSES)[number];
-export const isHarness = (h: unknown): h is Harness => HARNESSES.includes(h as Harness);
+export const isHarness = (h: unknown): h is Harness => HARNESSES.some((x) => x === h);
 
 import { die as refuse } from "../lib/errors.ts";
 

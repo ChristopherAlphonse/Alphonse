@@ -16,8 +16,8 @@ type Job = { id?: unknown; stage: string; round?: unknown; progress?: unknown };
 
 function findRoot(start: string): string | null {
   for (let d = start; ; d = dirname(d)) {
-    if (isDir(join(d, ".planning", "alphonse"))) return d;
-    if (dirname(d) === d) return null;
+    if (isDir(join(d, ".planning", "alphonse"))) {return d;}
+    if (dirname(d) === d) {return null;}
   }
 }
 
@@ -31,7 +31,7 @@ function isDir(p: string): boolean {
 
 function readJobs(root: string): Job[] {
   const dir = join(root, ".planning", "alphonse", "jobs");
-  if (!existsSync(dir)) return [];
+  if (!existsSync(dir)) {return [];}
   const jobs: Job[] = [];
   for (const name of readdirSync(dir).sort()) {
     try {
@@ -55,9 +55,9 @@ const truthy = (v: unknown): boolean =>
 
 function label(job: Job): string {
   let out = `${truthy(job.id) ? String(job.id) : "?"} ${job.stage}`;
-  if (truthy(job.round)) out += ` r${String(job.round)}`;
+  if (truthy(job.round)) {out += ` r${String(job.round)}`;}
   const [done, total] = Array.isArray(job.progress) ? job.progress : [0, 0];
-  if (truthy(total)) out += ` ${String(done)}/${String(total)}`;
+  if (truthy(total)) {out += ` ${String(done)}/${String(total)}`;}
   return out;
 }
 
@@ -65,8 +65,8 @@ export function summary(jobs: Job[]): string {
   const count = (stage: string) => jobs.filter((j) => j.stage === stage).length;
   const active = jobs.filter((j) => !TERMINAL.has(j.stage) && !HUMAN.has(j.stage));
   const parts = active.slice(0, SHOWN).map(label);
-  if (active.length > SHOWN) parts.push(`+${active.length - SHOWN} more`);
-  if (count("needs-human")) parts.push(`${count("needs-human")} need you`);
+  if (active.length > SHOWN) {parts.push(`+${active.length - SHOWN} more`);}
+  if (count("needs-human")) {parts.push(`${count("needs-human")} need you`);}
   if (count("ready")) {
     parts.push(`${count("ready")} ready`);
   }

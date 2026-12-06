@@ -118,6 +118,7 @@ export function readJob(p: string): Job {
     return die(`${p} is not valid JSON`);
   }
   need(isObj(v), `${p} must hold an object`);
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion
   return v as Job; // job.json is written only by this module; the fields are checked where they are used
 }
 
@@ -152,6 +153,7 @@ export function allJobs(): Job[] {
         console.error(`skipped ${p}: not a job object`);
         continue;
       }
+      // eslint-disable-next-line typescript/no-unsafe-type-assertion
       jobs.push(v as Job);
     } catch {
       console.error(`skipped ${p}: not valid JSON`);

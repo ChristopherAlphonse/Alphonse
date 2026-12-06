@@ -98,7 +98,7 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
   flock(slot, lockPath);
   try {
     // Its own process group, so a timeout also stops every agent the pass started.
-    const child = spawnDetached(argv as [string, ...string[]], { cwd: ROOT, stdio: "inherit" });
+    const child = spawnDetached([argv[0] ?? "", ...argv.slice(1)], { cwd: ROOT, stdio: "inherit" });
     const pid = child.pid ?? die(`${argv[0]} did not start`);
     const exited = new Promise<number>((resolve) => {
       child.on("exit", (code, sig) => {

@@ -518,8 +518,8 @@ export function cmdReviewBranch(jid: string): void {
       `Review: ${job.title}`,
       ...(job.repo ? ["--repo", job.repo] : []),
       "--review",
-      base ?? "",
-      tip ?? "",
+      base,
+      tip,
     );
     const again = loadJob(jid);
     again.review_job = rid;

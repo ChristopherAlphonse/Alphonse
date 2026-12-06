@@ -17,7 +17,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { findOwner } from "../job/owners.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
-import { type Json, type Obj, arr, isObj, obj, same, strs, uniq } from "../lib/value.ts";
+import { type Json, type Obj, arr, isObj, obj, same, strs, uniq, txt } from "../lib/value.ts";
 import {
   BIN,
   CLAUDE_SETTINGS,
@@ -326,10 +326,10 @@ export function harnessFor(given?: string): Harness {
     die(`set harness in config.json (${CONFIG}): one of ${HARNESSES.join(", ")}`);
   }
   if (!isHarness(chosen)) {
-    die(`harness in config.json is '${String(chosen)}', expected one of ${HARNESSES.join(", ")}`);
+    die(`harness in config.json is '${txt(chosen)}', expected one of ${HARNESSES.join(", ")}`);
   }
   if (given !== undefined && given !== chosen) {
-    die(`config.json says harness '${String(chosen)}', not '${given}'`);
+    die(`config.json says harness '${txt(chosen)}', not '${given}'`);
   }
   return chosen as Harness;
 }

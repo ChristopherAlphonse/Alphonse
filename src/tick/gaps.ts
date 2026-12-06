@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson } from "../lib/json.ts";
-import { type Json, type Obj, arr, isObj, obj, same, strs } from "../lib/value.ts";
+import { type Json, type Obj, arr, isObj, obj, same, strs, txt } from "../lib/value.ts";
 import { CLAUDE_SETTINGS, type Harness, ROOT, SKILL, die } from "./env.ts";
 import {
   guardFiles,
@@ -83,8 +83,7 @@ function opencodeGaps(pol: Rules): string[] {
   }
   const rules = new Set(
     arr(cfg["permissions"]).map(
-      (r) =>
-        `${String(obj(r)["action"])}\0${String(obj(r)["resource"])}\0${String(obj(r)["effect"])}`,
+      (r) => `${txt(obj(r)["action"])}\0${txt(obj(r)["resource"])}\0${txt(obj(r)["effect"])}`,
     ),
   );
   const legacyCfg = obj(cfg["permission"]);

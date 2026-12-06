@@ -96,7 +96,7 @@ export function pipelineStages(): [string, string, string][] {
   const custom = new Map(st.stages.filter(isObj).map((c) => [text(c["id"]), c]));
   const out = new Map<string, [string, string]>();
   for (const wf of Object.keys(BASE_ORDER)) {
-    for (const sid of st.order[wf] as string[]) {
+    for (const sid of strs(st.order[wf])) {
       if (sid === "gate" || out.has(sid)) {
         continue;
       }

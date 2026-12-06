@@ -122,7 +122,9 @@ export function makeWorktree(job: Job): void {
   job.worktree = wt;
   job.branch = branch;
   const head = git(["rev-parse", "HEAD"], wt).stdout.trim();
-  job.base_commit = job.base_tip = job.tip = head;
+  job.base_commit = head; // assigned in this order: Python wrote the keys in it
+  job.base_tip = head;
+  job.tip = head;
 }
 
 /** Remove the guard hooks an earlier version installed, so only the repo's own hooks run. */

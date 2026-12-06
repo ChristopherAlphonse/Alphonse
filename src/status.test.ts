@@ -15,12 +15,18 @@ test("the claude status line reads the last request's size from the transcript t
   const root = mkdtempSync(join(tmpdir(), "alphonse-status-"));
   mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
   const transcript = join(root, "t.jsonl");
-  const usage = (n: number) => JSON.stringify({ message: { usage: { input_tokens: n, cache_read_input_tokens: n } } });
+  const usage = (n: number) =>
+    JSON.stringify({ message: { usage: { input_tokens: n, cache_read_input_tokens: n } } });
   writeFileSync(transcript, `${usage(1)}\n${usage(50_000)}\n{"no":"usage"}\n{half`);
-  const r = Bun.spawnSync([process.execPath, join(import.meta.dir, "..", "bin", "status.ts"), "--claude"], {
-    stdin: new TextEncoder().encode(JSON.stringify({ cwd: root, transcript_path: transcript })),
-  });
-  expect(r.stdout.toString().trim()).toBe("alphonse: idle | ctx 50% - /clear to restart; open jobs reload from the handoff");
+  const r = Bun.spawnSync(
+    [process.execPath, join(import.meta.dir, "..", "bin", "status.ts"), "--claude"],
+    {
+      stdin: new TextEncoder().encode(JSON.stringify({ cwd: root, transcript_path: transcript })),
+    },
+  );
+  expect(r.stdout.toString().trim()).toBe(
+    "alphonse: idle | ctx 50% - /clear to restart; open jobs reload from the handoff",
+  );
 });
 
 test("summary matches the Python status line", () => {

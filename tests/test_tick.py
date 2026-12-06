@@ -128,15 +128,15 @@ class TickTests(unittest.TestCase):
     def test_claude_install_wires_the_status_line_to_the_installed_copy(self):
         run(self.root, "install", "claude")
         line = json.loads((self.root / ".claude" / "settings.local.json").read_text())["statusLine"]
-        copy = self.root / ".claude" / "hooks" / "alphonse-status.py"
+        copy = self.root / ".claude" / "hooks" / "alphonse-status.ts"
         self.assertEqual(line["type"], "command")
         self.assertIn(str(copy), line["command"])
-        self.assertEqual(copy.read_text(), (TICK.parent / "status").read_text())
+        self.assertEqual(copy.read_text(), (TICK.parent / "status.ts").read_text())
         self.assertEqual(run(self.root, "check", "claude").returncode, 0)
 
     def test_check_does_not_gate_a_pass_on_the_status_line(self):
         run(self.root, "install", "claude")
-        (self.root / ".claude" / "hooks" / "alphonse-status.py").unlink()
+        (self.root / ".claude" / "hooks" / "alphonse-status.ts").unlink()
         settings = self.root / ".claude" / "settings.local.json"
         cfg = json.loads(settings.read_text())
         del cfg["statusLine"]
@@ -144,10 +144,10 @@ class TickTests(unittest.TestCase):
         self.assertEqual(run(self.root, "check", "claude").returncode, 0)
 
     def test_status_summarises_jobs_and_never_fails(self):
-        status = TICK.parent / "status"
+        status = TICK.parent / "status.ts"
 
         def line(*args, stdin=""):
-            r = subprocess.run([sys.executable, "-I", str(status), *args], input=stdin, capture_output=True,
+            r = subprocess.run(["bun", str(status), *args], input=stdin, capture_output=True,
                                text=True, env={**os.environ, "ALPHONSE_ROOT": ""})
             self.assertEqual(r.returncode, 0, r.stderr)
             return r.stdout.strip()
@@ -174,7 +174,7 @@ class TickTests(unittest.TestCase):
         job = self.root / ".planning" / "alphonse" / "jobs" / "x"
         job.mkdir(parents=True)
         (job / "job.json").write_text(json.dumps({"id": "x", "stage": "rejected", "round": 0}))
-        r = subprocess.run([sys.executable, "-I", str(TICK.parent / "status"), "--root", str(self.root)],
+        r = subprocess.run(["bun", str(TICK.parent / "status.ts"), "--root", str(self.root)],
                            capture_output=True, text=True)
         self.assertEqual(r.stdout.strip(), "alphonse: idle")
 

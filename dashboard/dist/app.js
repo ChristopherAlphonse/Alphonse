@@ -131,7 +131,7 @@ function restoreLayout() {
       openTabs: raw["openTabs"],
       active: raw["active"],
       sideCollapsed: raw["sideCollapsed"],
-      edside: typeof raw["edside"] === "boolean" ? raw["edside"] : undefined
+      ...typeof raw["edside"] === "boolean" ? { edside: raw["edside"] } : {}
     };
   } catch {
     return null;

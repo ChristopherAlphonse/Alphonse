@@ -130,10 +130,6 @@ function lineAtPosition(text: string, position: number): number {
   return text.slice(0, position).split("\n").length;
 }
 
-// The board panel's edge tab: a chevron that points right to collapse and flips when collapsed.
-const CHEVRON_ICON =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-
 function buildEditorElements(
   config: EditorDependencies,
   onSendComment: () => void,

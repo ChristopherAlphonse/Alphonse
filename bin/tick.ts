@@ -1,5 +1,4 @@
-// The TypeScript `tick`: every command. `bin/tick` hands these to it when
-// ALPHONSE_IMPL=ts.
+// The TypeScript `tick`: every command.
 import { EXIT, Refused } from "../src/lib/errors.ts";
 import { BLOCKED } from "../src/tick/policy.ts";
 import { die, isHarness } from "../src/tick/env.ts";

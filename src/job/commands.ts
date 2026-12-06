@@ -334,7 +334,7 @@ export function pyRepr(s: string): string {
       out += "\\r";
     } else if (ch === "\t") {
       out += "\\t";
-    } else if (code < 0x20 || code === EXIT.okx7f) {
+    } else if (code < 0x20 || code === 0x7f) {
       out += `\\x${code.toString(16).padStart(2, "0")}`;
     } else {
       out += ch;

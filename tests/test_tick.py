@@ -108,7 +108,7 @@ class TickTests(unittest.TestCase):
 
     def test_install_never_overwrites_a_file_it_did_not_write(self):
         (self.root / ".claude" / "hooks").mkdir(parents=True)
-        mine = self.root / ".claude" / "hooks" / "alphonse-guard.py"
+        mine = self.root / ".claude" / "hooks" / "alphonse-guard.ts"
         mine.write_text("# mine")
         r = run(self.root, "install", "claude")
         self.assertEqual(r.returncode, 2)

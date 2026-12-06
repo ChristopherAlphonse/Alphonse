@@ -1,9 +1,0 @@
-#!/usr/bin/env python3
-"""Lint the alphonse's Python sources: python alphonse/scripts/lint."""
-
-import sys
-
-from _tooling import anti_slop, oxlint, ruff
-
-if __name__ == "__main__":
-    sys.exit(ruff("check", ".") or oxlint() or anti_slop())

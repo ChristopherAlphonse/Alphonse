@@ -54,6 +54,7 @@ const isAlphonseCommand = (text: Json | undefined): boolean =>
     `${SKILL}-status.py`,
     `${SKILL}-status.ts`,
     SETUP_HOOK_MARK,
+    SETUP_HOOK_MARK.replace("bun ", "python3 "), // an older install
   ].some((m) => text.includes(m));
 const hookIsOurs = (h: Json): boolean =>
   arr(obj(h)["hooks"]).some((x) => isAlphonseCommand(obj(x)["command"]));

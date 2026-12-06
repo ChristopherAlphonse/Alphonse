@@ -1,11 +1,11 @@
-// Generated from app.ts by build.mjs. Do not edit.
+// Generated from app.ts by scripts/build-dashboard.ts. Do not edit.
 import {
   initializeAsk,
   requestAnswer,
   restoreChat,
   setAvailableEngines,
   showEngine,
-  showMode,
+  showMode
 } from "/static/ask.js";
 import { BOARD_DEFINITIONS } from "/static/boards.js";
 import {
@@ -13,9 +13,12 @@ import {
   createChip,
   createChipRow,
   createElement,
-  requireElement,
+  requireElement
 } from "/static/dom.js";
-import { openEditor, parseEditorState } from "/static/editor.js";
+import {
+  openEditor,
+  parseEditorState
+} from "/static/editor.js";
 import {
   isRecord,
   isStringArray,
@@ -24,33 +27,28 @@ import {
   parseJobs,
   parseJson,
   parseStages,
-  request,
+  request
 } from "/static/payloads.js";
 import { drawWires } from "/static/wires.js";
 import { initSync } from "/static/sync.js";
 import { initWorktrees } from "/static/worktrees.js";
-
 const POLL_INTERVAL_MS = 2000;
 const LAYOUT_STORAGE_KEY = "alphonse.board";
 const CANVAS_HORIZONTAL_PADDING = 56;
 const CANVAS_VERTICAL_PADDING = 200;
 const STALE_BOARD_TEXT = "restart the board: its code changed since it started";
 const PAGE_CHANGED_TEXT = "page code changed: save your edits, then reload";
-
-// ---- state: one View per board, plus which boards are open as tabs
-const viewsByBoardId = new Map();
+const viewsByBoardId = new Map;
 let boardOrder = [];
 let openBoardIds = [];
 let activeBoardId = null;
-
-const editorsByKey = new Map();
+const editorsByKey = new Map;
 let activeEditorKey = null;
 let currentScale = 1;
 let sidebarCollapsed = false;
 let boardIsStale = false;
 let pageStamp = null;
 let pageChanged = false;
-
 function currentView() {
   if (!activeBoardId) {
     throw new Error("no active board");
@@ -61,72 +59,52 @@ function currentView() {
   }
   return boardView;
 }
-
 function currentJob() {
   const boardView = currentView();
   return boardView.jobs.find((job) => job.id === boardView.openId);
 }
-
-// The persisted keys stay terse so a layout saved by an older page still loads.
-
 function saveLayout() {
   const layout = {
     order: boardOrder,
     openTabs: openBoardIds,
     active: activeBoardId ?? "",
-    sideCollapsed: sidebarCollapsed,
+    sideCollapsed: sidebarCollapsed
   };
   try {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
-  } catch {
-    // private window or blocked storage: the layout just is not remembered
-  }
+  } catch {}
 }
-
-// Open editors survive a reload: which files, which one is showing, and each one's draft comment, threads and scroll.
 const EDITORS_STORAGE_KEY = "alphonse.editors";
-
 let persistTimer = 0;
-
 function persistEditors() {
   window.clearTimeout(persistTimer);
   persistTimer = window.setTimeout(writeEditors, 250);
 }
-
 function writeEditors() {
   const stored = {
     open: [...editorsByKey.values()].map((editor) => ({
       boardId: editor.boardId,
       jobId: editor.jobId,
       fileName: editor.fileName,
-      state: editor.state(),
+      state: editor.state()
     })),
-    active: activeEditorKey,
+    active: activeEditorKey
   };
   try {
     localStorage.setItem(EDITORS_STORAGE_KEY, JSON.stringify(stored));
-  } catch {
-    // blocked storage: the editors just are not remembered
-  }
+  } catch {}
 }
-
 function parseStoredEditor(item) {
   if (!isRecord(item)) {
     return null;
   }
   const { boardId, jobId, fileName } = item;
   const state = parseEditorState(item["state"]);
-  if (
-    typeof boardId !== "string" ||
-    typeof jobId !== "string" ||
-    typeof fileName !== "string" ||
-    state === null
-  ) {
+  if (typeof boardId !== "string" || typeof jobId !== "string" || typeof fileName !== "string" || state === null) {
     return null;
   }
   return { boardId, jobId, fileName, state };
 }
-
 function readEditors() {
   try {
     const raw = JSON.parse(localStorage.getItem(EDITORS_STORAGE_KEY) ?? "null");
@@ -134,40 +112,29 @@ function readEditors() {
       const active = raw["active"];
       return {
         open: raw["open"].map(parseStoredEditor).filter((editor) => editor !== null),
-        active: typeof active === "string" ? active : null,
+        active: typeof active === "string" ? active : null
       };
     }
-  } catch {
-    // unreadable: start with no editors
-  }
+  } catch {}
   return { open: [], active: null };
 }
-
 window.addEventListener("pagehide", writeEditors);
-
 function restoreLayout() {
   try {
     const raw = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY) ?? "null");
-    if (
-      !isRecord(raw) ||
-      !isStringArray(raw["order"]) ||
-      !isStringArray(raw["openTabs"]) ||
-      typeof raw["active"] !== "string" ||
-      typeof raw["sideCollapsed"] !== "boolean"
-    ) {
+    if (!isRecord(raw) || !isStringArray(raw["order"]) || !isStringArray(raw["openTabs"]) || typeof raw["active"] !== "string" || typeof raw["sideCollapsed"] !== "boolean") {
       return null;
     }
     return {
       order: raw["order"],
       openTabs: raw["openTabs"],
       active: raw["active"],
-      sideCollapsed: raw["sideCollapsed"],
+      sideCollapsed: raw["sideCollapsed"]
     };
   } catch {
     return null;
   }
 }
-
 async function postAction(action, body) {
   const boardId = activeBoardId;
   if (!boardId) {
@@ -176,7 +143,7 @@ async function postAction(action, body) {
   try {
     const response = await request(`/api/${boardId}/${action}`, {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify(body)
     });
     if (!response.ok) {
       requireElement("meta").textContent = `Refused: ${action} (${response.status})`;
@@ -186,7 +153,6 @@ async function postAction(action, body) {
   }
   await pollBoard(boardId);
 }
-
 function stageIdFor(boardView, job) {
   if (job.stage === "needs-human") {
     return job.parkedFrom ?? boardView.definition.homeStage;
@@ -199,11 +165,9 @@ function stageIdFor(boardView, job) {
   }
   return job.stage;
 }
-
 function isFinished(job) {
   return job.stage === "ready" || job.stage === "rejected";
 }
-
 function isVisible(boardView, job) {
   if (boardView.filter === "needs") {
     return job.needs !== null;
@@ -213,63 +177,50 @@ function isVisible(boardView, job) {
   }
   return true;
 }
-
 function needsHumanCount(boardView) {
   return boardView.jobs.filter((job) => job.needs !== null).length;
 }
-
-// ---- left sidebar: every board, draggable into the tab strip
 function boardIcon(boardId) {
   const icon = createElement("span", "bico");
   icon.innerHTML = BOARD_DEFINITIONS[boardId]?.icon ?? "";
   return icon;
 }
-
 function renderSidebar() {
   const list = requireElement("boardlist");
-  list.replaceChildren(
-    ...boardOrder.map((boardId) => {
-      const boardView = viewsByBoardId.get(boardId);
-      if (!boardView) {
-        return createElement("span");
+  list.replaceChildren(...boardOrder.map((boardId) => {
+    const boardView = viewsByBoardId.get(boardId);
+    if (!boardView) {
+      return createElement("span");
+    }
+    const rowButton = createElement("button", `boardrow${boardId === activeBoardId ? " on" : ""}${openBoardIds.includes(boardId) ? " open" : ""}`);
+    rowButton.type = "button";
+    rowButton.draggable = true;
+    rowButton.dataset["board"] = boardId;
+    rowButton.title = `${boardView.definition.label}: ${boardView.definition.blurb}`;
+    const labelBox = createElement("span", "btext");
+    labelBox.append(createElement("b", "", boardView.definition.label), createElement("small", "", boardView.definition.blurb));
+    rowButton.append(boardIcon(boardId), labelBox);
+    const waitingJobCount = needsHumanCount(boardView);
+    if (waitingJobCount) {
+      rowButton.append(createElement("span", "badge", String(waitingJobCount)));
+    }
+    rowButton.onclick = () => openBoard(boardId);
+    rowButton.ondragstart = (event) => dragStart(event, boardId);
+    rowButton.ondragend = dragEnd;
+    rowButton.ondragover = (event) => event.preventDefault();
+    rowButton.ondrop = (event) => {
+      event.preventDefault();
+      const fromBoardId = event.dataTransfer?.getData("text/plain") ?? "";
+      if (fromBoardId && fromBoardId !== boardId && viewsByBoardId.has(fromBoardId)) {
+        boardOrder = boardOrder.filter((id) => id !== fromBoardId);
+        boardOrder.splice(boardOrder.indexOf(boardId), 0, fromBoardId);
+        saveLayout();
+        renderSidebar();
       }
-      const rowButton = createElement(
-        "button",
-        `boardrow${boardId === activeBoardId ? " on" : ""}${openBoardIds.includes(boardId) ? " open" : ""}`,
-      );
-      rowButton.type = "button";
-      rowButton.draggable = true;
-      rowButton.dataset["board"] = boardId;
-      rowButton.title = `${boardView.definition.label}: ${boardView.definition.blurb}`;
-      const labelBox = createElement("span", "btext");
-      labelBox.append(
-        createElement("b", "", boardView.definition.label),
-        createElement("small", "", boardView.definition.blurb),
-      );
-      rowButton.append(boardIcon(boardId), labelBox);
-      const waitingJobCount = needsHumanCount(boardView);
-      if (waitingJobCount) {
-        rowButton.append(createElement("span", "badge", String(waitingJobCount)));
-      }
-      rowButton.onclick = () => openBoard(boardId);
-      rowButton.ondragstart = (event) => dragStart(event, boardId);
-      rowButton.ondragend = dragEnd;
-      rowButton.ondragover = (event) => event.preventDefault();
-      rowButton.ondrop = (event) => {
-        event.preventDefault();
-        const fromBoardId = event.dataTransfer?.getData("text/plain") ?? "";
-        if (fromBoardId && fromBoardId !== boardId && viewsByBoardId.has(fromBoardId)) {
-          boardOrder = boardOrder.filter((id) => id !== fromBoardId);
-          boardOrder.splice(boardOrder.indexOf(boardId), 0, fromBoardId);
-          saveLayout();
-          renderSidebar();
-        }
-      };
-      return rowButton;
-    }),
-  );
+    };
+    return rowButton;
+  }));
 }
-
 function setSidebarCollapsed(collapsed) {
   sidebarCollapsed = collapsed;
   document.body.classList.toggle("side-collapsed", collapsed);
@@ -277,8 +228,6 @@ function setSidebarCollapsed(collapsed) {
   saveLayout();
   applyScale();
 }
-
-// ---- drag and drop
 function dragStart(event, boardId) {
   event.dataTransfer?.setData("text/plain", boardId);
   if (event.dataTransfer) {
@@ -289,7 +238,6 @@ function dragStart(event, boardId) {
     event.target.classList.add("drag");
   }
 }
-
 function dragEnd(event) {
   document.body.classList.remove("dragging");
   if (event.target instanceof HTMLElement) {
@@ -297,15 +245,11 @@ function dragEnd(event) {
   }
   requireElement("boardtabs").classList.remove("over");
 }
-
 function dropTabIndex(clientX) {
   const tabs = [...requireElement("boardtabs").querySelectorAll(".btab")];
-  const index = tabs.findIndex(
-    (tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2,
-  );
+  const index = tabs.findIndex((tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2);
   return index < 0 ? tabs.length : index;
 }
-
 function dropOnTabs(event) {
   event.preventDefault();
   document.body.classList.remove("dragging");
@@ -316,18 +260,12 @@ function dropOnTabs(event) {
   const targetIndex = dropTabIndex(event.clientX);
   const previousIndex = openBoardIds.indexOf(boardId);
   openBoardIds = openBoardIds.filter((id) => id !== boardId);
-  openBoardIds.splice(
-    previousIndex >= 0 && previousIndex < targetIndex ? targetIndex - 1 : targetIndex,
-    0,
-    boardId,
-  );
+  openBoardIds.splice(previousIndex >= 0 && previousIndex < targetIndex ? targetIndex - 1 : targetIndex, 0, boardId);
   activeBoardId = boardId;
   activeEditorKey = null;
   saveLayout();
   renderAll();
 }
-
-// ---- tabs and filters
 function openBoard(boardId) {
   if (!viewsByBoardId.has(boardId)) {
     return;
@@ -340,7 +278,6 @@ function openBoard(boardId) {
   saveLayout();
   renderAll();
 }
-
 function closeBoard(boardId) {
   if (openBoardIds.length < 2) {
     return;
@@ -348,14 +285,12 @@ function closeBoard(boardId) {
   const closedIndex = openBoardIds.indexOf(boardId);
   openBoardIds = openBoardIds.filter((id) => id !== boardId);
   if (activeBoardId === boardId) {
-    activeBoardId =
-      openBoardIds[Math.min(closedIndex, openBoardIds.length - 1)] ?? openBoardIds[0] ?? null;
+    activeBoardId = openBoardIds[Math.min(closedIndex, openBoardIds.length - 1)] ?? openBoardIds[0] ?? null;
   }
   activeEditorKey = null;
   saveLayout();
   renderAll();
 }
-
 function renderEditorTab(key, handle) {
   const tab = createElement("div", `btab etab${key === activeEditorKey ? " on" : ""}`);
   tab.title = `Editing ${handle.fileName}`;
@@ -374,42 +309,35 @@ function renderEditorTab(key, handle) {
   tab.onclick = () => focusEditor(key);
   return tab;
 }
-
 function renderTabs() {
   const strip = requireElement("boardtabs");
-  strip.replaceChildren(
-    ...openBoardIds.map((boardId) => {
-      const boardView = viewsByBoardId.get(boardId);
-      if (!boardView) {
-        return createElement("span");
-      }
-      const tab = createElement(
-        "div",
-        `btab${boardId === activeBoardId && !activeEditorKey ? " on" : ""}`,
-      );
-      tab.draggable = true;
-      tab.dataset["board"] = boardId;
-      tab.append(boardIcon(boardId), createElement("span", "", boardView.definition.label));
-      const waitingJobCount = needsHumanCount(boardView);
-      if (waitingJobCount) {
-        tab.append(createElement("span", "badge", String(waitingJobCount)));
-      }
-      if (openBoardIds.length > 1) {
-        const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
-        closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
-        closeButton.onclick = (event) => {
-          event.stopPropagation();
-          closeBoard(boardId);
-        };
-        tab.append(closeButton);
-      }
-      tab.onclick = () => openBoard(boardId);
-      tab.ondragstart = (event) => dragStart(event, boardId);
-      tab.ondragend = dragEnd;
-      return tab;
-    }),
-    ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)),
-  );
+  strip.replaceChildren(...openBoardIds.map((boardId) => {
+    const boardView = viewsByBoardId.get(boardId);
+    if (!boardView) {
+      return createElement("span");
+    }
+    const tab = createElement("div", `btab${boardId === activeBoardId && !activeEditorKey ? " on" : ""}`);
+    tab.draggable = true;
+    tab.dataset["board"] = boardId;
+    tab.append(boardIcon(boardId), createElement("span", "", boardView.definition.label));
+    const waitingJobCount = needsHumanCount(boardView);
+    if (waitingJobCount) {
+      tab.append(createElement("span", "badge", String(waitingJobCount)));
+    }
+    if (openBoardIds.length > 1) {
+      const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
+      closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
+      closeButton.onclick = (event) => {
+        event.stopPropagation();
+        closeBoard(boardId);
+      };
+      tab.append(closeButton);
+    }
+    tab.onclick = () => openBoard(boardId);
+    tab.ondragstart = (event) => dragStart(event, boardId);
+    tab.ondragend = dragEnd;
+    return tab;
+  }), ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)));
   for (const [key, handle] of editorsByKey) {
     if (key === activeEditorKey) {
       continue;
@@ -421,23 +349,20 @@ function renderTabs() {
   const filterDefinitions = [
     ["all", "Pipeline", 0, ""],
     ["needs", "Needs you", needsHumanCount(boardView), ""],
-    ["done", boardView.definition.doneLabel, finishedJobCount, "ok"],
+    ["done", boardView.definition.doneLabel, finishedJobCount, "ok"]
   ];
-  // Pipeline is always there; the other two exist only while they have something to show.
   const shownFilters = filterDefinitions.filter(([id, , count]) => id === "all" || count > 0);
-  requireElement("filters").replaceChildren(
-    ...shownFilters.map(([id, label, count, className]) => {
-      const filterButton = createButton(label, `tab${boardView.filter === id ? " on" : ""}`, () => {
-        activeEditorKey = null;
-        boardView.filter = id;
-        renderAll();
-      });
-      if (count) {
-        filterButton.append(createElement("span", `badge ${className}`, String(count)));
-      }
-      return filterButton;
-    }),
-  );
+  requireElement("filters").replaceChildren(...shownFilters.map(([id, label, count, className]) => {
+    const filterButton = createButton(label, `tab${boardView.filter === id ? " on" : ""}`, () => {
+      activeEditorKey = null;
+      boardView.filter = id;
+      renderAll();
+    });
+    if (count) {
+      filterButton.append(createElement("span", `badge ${className}`, String(count)));
+    }
+    return filterButton;
+  }));
   let metaText = "";
   if (pageChanged) {
     metaText = PAGE_CHANGED_TEXT;
@@ -447,7 +372,6 @@ function renderTabs() {
   requireElement("meta").textContent = metaText;
   updateFaviconAndTitle();
 }
-
 function focusEditor(key) {
   const handle = editorsByKey.get(key);
   if (!handle) {
@@ -458,15 +382,9 @@ function focusEditor(key) {
   handle.show();
   persistEditors();
 }
-
-// The server puts the repo name in the brand, so the tab title can reuse it.
 const projectName = document.querySelector(".brand b")?.textContent || "Alphonse";
-
 function updateFaviconAndTitle() {
-  const waitingJobCount = [...viewsByBoardId.values()].reduce(
-    (total, boardView) => total + needsHumanCount(boardView),
-    0,
-  );
+  const waitingJobCount = [...viewsByBoardId.values()].reduce((total, boardView) => total + needsHumanCount(boardView), 0);
   const faviconHref = `/favicon-${activeBoardId || "alphonse"}.svg?dot=${waitingJobCount ? 1 : 0}`;
   const faviconLink = document.getElementById("favicon");
   if (faviconLink && faviconLink.getAttribute("href") !== faviconHref) {
@@ -474,24 +392,16 @@ function updateFaviconAndTitle() {
   }
   document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}${projectName}${activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
 }
-
-// ---- canvas
 function renderStageNode(boardView, stage, jobs) {
   const hasWaitingJob = jobs.some((job) => job.needs !== null);
-  const node = createElement(
-    "section",
-    `node${jobs.length ? " lit" : ""}${hasWaitingJob ? " hold" : ""}`,
-  );
+  const node = createElement("section", `node${jobs.length ? " lit" : ""}${hasWaitingJob ? " hold" : ""}`);
   node.dataset["stage"] = stage.id;
   const heading = createElement("h3", "", stage.label);
   heading.append(createElement("span", "", jobs.length ? String(jobs.length) : ""));
   const jobList = createElement("div", "jobs");
   for (const job of jobs) {
     const hasFailure = Number(job.report.BLOCKERS) > 0 || job.gate === "FAIL";
-    const jobButton = createElement(
-      "button",
-      `jobchip${job.needs !== null ? " hold" : ""}${hasFailure ? " FAIL" : ""}${job.id === boardView.openId ? " on" : ""}`,
-    );
+    const jobButton = createElement("button", `jobchip${job.needs !== null ? " hold" : ""}${hasFailure ? " FAIL" : ""}${job.id === boardView.openId ? " on" : ""}`);
     jobButton.type = "button";
     const jobText = createElement("div");
     jobText.append(createElement("span", "", job.title));
@@ -506,52 +416,27 @@ function renderStageNode(boardView, stage, jobs) {
   node.append(heading, createElement("p", "", stage.blurb), jobList);
   return node;
 }
-
 function repoLabel(job) {
   return job.repo?.split("/").pop() ?? "";
 }
-
 function renderCanvas() {
   const boardView = currentView();
-  const repoNames = boardView.jobs.length
-    ? [...new Set(boardView.jobs.map(repoLabel))].sort()
-    : [""];
+  const repoNames = boardView.jobs.length ? [...new Set(boardView.jobs.map(repoLabel))].sort() : [""];
   const showRepoLabels = repoNames.some(Boolean);
   const lanes = repoNames.map((repoName) => {
-    const repoJobs = boardView.jobs.filter(
-      (job) => repoLabel(job) === repoName && isVisible(boardView, job),
-    );
-    const stageRow = createElement(
-      "div",
-      showRepoLabels ? "nodes compact" : `nodes cols${boardView.definition.columns}`,
-    );
+    const repoJobs = boardView.jobs.filter((job) => repoLabel(job) === repoName && isVisible(boardView, job));
+    const stageRow = createElement("div", showRepoLabels ? "nodes compact" : `nodes cols${boardView.definition.columns}`);
     if (showRepoLabels) {
       stageRow.style.gridTemplateColumns = `repeat(${boardView.definition.stages.length}, 180px)`;
     }
-    stageRow.append(
-      ...boardView.definition.stages.map((stage) =>
-        renderStageNode(
-          boardView,
-          stage,
-          repoJobs.filter((job) => stageIdFor(boardView, job) === stage.id),
-        ),
-      ),
-    );
+    stageRow.append(...boardView.definition.stages.map((stage) => renderStageNode(boardView, stage, repoJobs.filter((job) => stageIdFor(boardView, job) === stage.id))));
     const lane = createElement("div", "lane");
-    lane.append(
-      createElement(
-        "div",
-        showRepoLabels ? "rowlabel repo" : "rowlabel",
-        repoName || boardView.definition.lane,
-      ),
-      stageRow,
-    );
+    lane.append(createElement("div", showRepoLabels ? "rowlabel repo" : "rowlabel", repoName || boardView.definition.lane), stageRow);
     return lane;
   });
   requireElement("lanes").replaceChildren(...lanes);
   applyScale();
 }
-
 function renderAll() {
   renderSidebar();
   renderTabs();
@@ -559,7 +444,6 @@ function renderAll() {
   renderPanel();
   showEngine();
 }
-
 function applyScale() {
   if (!activeBoardId) {
     return;
@@ -571,25 +455,18 @@ function applyScale() {
   rows.style.transform = "none";
   const contentWidth = lanes.offsetWidth;
   const contentHeight = lanes.offsetHeight;
-  const fitScale = Math.min(
-    1,
-    (canvas.clientWidth - CANVAS_HORIZONTAL_PADDING) / contentWidth,
-    (canvas.clientHeight - CANVAS_VERTICAL_PADDING) / contentHeight,
-  );
+  const fitScale = Math.min(1, (canvas.clientWidth - CANVAS_HORIZONTAL_PADDING) / contentWidth, (canvas.clientHeight - CANVAS_VERTICAL_PADDING) / contentHeight);
   currentScale = boardView.zoomOverride ?? Math.max(0.3, fitScale);
   rows.style.transform = `scale(${currentScale})`;
   requireElement("stage").style.width = `${contentWidth * currentScale}px`;
   requireElement("stage").style.height = `${contentHeight * currentScale}px`;
   drawWires(requireElement("wires"), lanes, currentScale);
 }
-
-// ---- side panel
 function createSection(...children) {
   const section = createElement("div", "sec");
   section.append(...children.filter((child) => child !== null));
   return section;
 }
-
 function createHeading(text, count) {
   const heading = createElement("h3", "", text);
   if (count !== undefined) {
@@ -597,7 +474,6 @@ function createHeading(text, count) {
   }
   return heading;
 }
-
 function createStats(...pairs) {
   const box = createElement("div", "stats");
   for (const [value, label] of pairs) {
@@ -607,7 +483,6 @@ function createStats(...pairs) {
   }
   return box;
 }
-
 function stateClass(job) {
   if (job.needs !== null) {
     return "warn";
@@ -620,57 +495,30 @@ function stateClass(job) {
   }
   return "ok";
 }
-
 function createListRow(job) {
   const rowButton = createElement("button", "lrow");
   rowButton.type = "button";
   const text = createElement("div", "rt");
-  text.append(
-    createElement("div", "rn", job.title),
-    createElement(
-      "div",
-      "rd",
-      `${job.id} at ${job.stage}${job.needs !== null ? ", waiting on you" : ""}`,
-    ),
-  );
-  rowButton.append(
-    createElement("span", `dot ${stateClass(job)}`),
-    text,
-    createElement("span", "rc", `${job.files.length} files`),
-  );
+  text.append(createElement("div", "rn", job.title), createElement("div", "rd", `${job.id} at ${job.stage}${job.needs !== null ? ", waiting on you" : ""}`));
+  rowButton.append(createElement("span", `dot ${stateClass(job)}`), text, createElement("span", "rc", `${job.files.length} files`));
   rowButton.onclick = () => selectJob(job.id);
   return rowButton;
 }
-
 function createProposalBox(boardView, proposal) {
   const box = createElement("div", "callout");
   const orderStrip = createElement("div", "porder");
   for (const stageId of proposal.stageOrderByBoard[boardView.definition.id] ?? []) {
     const label = boardView.builtInStages.find((stage) => stage.id === stageId)?.label ?? stageId;
-    orderStrip.append(
-      createElement(
-        "span",
-        `pchip${proposal.changedStageIds.includes(stageId) ? " new" : ""}`,
-        label,
-      ),
-    );
+    orderStrip.append(createElement("span", `pchip${proposal.changedStageIds.includes(stageId) ? " new" : ""}`, label));
   }
-  const message = createElement(
-    "p",
-    "pmsg",
-    proposal.isStale
-      ? "The pipeline changed after this was prepared. Discard it and ask again."
-      : "Nothing changes until you click Apply.",
-  );
+  const message = createElement("p", "pmsg", proposal.isStale ? "The pipeline changed after this was prepared. Discard it and ask again." : "Nothing changes until you click Apply.");
   const runAction = async (action) => {
     try {
       const response = await request(`/api/${boardView.definition.id}/${action}`, {
         method: "POST",
-        body: JSON.stringify({ id: "" }),
+        body: JSON.stringify({ id: "" })
       });
-      message.textContent = response.ok
-        ? ""
-        : "Refused: the pipeline changed, or a job sits in a stage this removes.";
+      message.textContent = response.ok ? "" : "Refused: the pipeline changed, or a job sits in a stage this removes.";
     } catch {
       message.textContent = "offline";
     }
@@ -678,19 +526,9 @@ function createProposalBox(boardView, proposal) {
   };
   const applyButton = createButton("Apply", "btn go", () => void runAction("applypipe"));
   applyButton.disabled = proposal.isStale;
-  box.append(
-    createElement("b", "", "Waiting for you"),
-    ...proposal.operations.map((operation) => createElement("p", "", operation)),
-    orderStrip,
-    message,
-    createChipRow(
-      applyButton,
-      createButton("Discard", "btn", () => void runAction("discardpipe")),
-    ),
-  );
+  box.append(createElement("b", "", "Waiting for you"), ...proposal.operations.map((operation) => createElement("p", "", operation)), orderStrip, message, createChipRow(applyButton, createButton("Discard", "btn", () => void runAction("discardpipe"))));
   return box;
 }
-
 function renderOverview() {
   const boardView = currentView();
   const waitingJobs = boardView.jobs.filter((job) => job.needs !== null);
@@ -700,96 +538,37 @@ function renderOverview() {
   const visibleJobs = boardView.jobs.filter((job) => isVisible(boardView, job));
   jobList.append(...visibleJobs.map(createListRow));
   return [
-    createSection(
-      header,
-      createElement("h2", "pt", boardView.definition.label),
-      createElement("p", "pd", boardView.definition.intro),
-      createElement("div", "gap"),
-      createStats(
-        [waitingJobs.length, "need you"],
-        [boardView.jobs.filter(isFinished).length, "done"],
-      ),
-    ),
-    ...(boardView.proposal
-      ? [
-          createSection(
-            createHeading("Pipeline change"),
-            createProposalBox(boardView, boardView.proposal),
-          ),
-        ]
-      : []),
-    ...(waitingJobs.length
-      ? [
-          createSection(
-            createHeading("Needs you", waitingJobs.length),
-            ...waitingJobs.map((job) => {
-              const callout = createElement("button", "callout");
-              callout.type = "button";
-              callout.append(
-                createElement("b", "", job.title),
-                createElement("span", "", job.needs.action),
-              );
-              callout.onclick = () => selectJob(job.id);
-              return callout;
-            }),
-          ),
-        ]
-      : []),
-    createSection(
-      createHeading("Jobs"),
-      visibleJobs.length
-        ? jobList
-        : createElement("p", "pd empty", "No jobs yet. Ask an agent to run it, or type below."),
-    ),
+    createSection(header, createElement("h2", "pt", boardView.definition.label), createElement("p", "pd", boardView.definition.intro), createElement("div", "gap"), createStats([waitingJobs.length, "need you"], [boardView.jobs.filter(isFinished).length, "done"])),
+    ...boardView.proposal ? [
+      createSection(createHeading("Pipeline change"), createProposalBox(boardView, boardView.proposal))
+    ] : [],
+    ...waitingJobs.length ? [
+      createSection(createHeading("Needs you", waitingJobs.length), ...waitingJobs.map((job) => {
+        const callout = createElement("button", "callout");
+        callout.type = "button";
+        callout.append(createElement("b", "", job.title), createElement("span", "", job.needs.action));
+        callout.onclick = () => selectJob(job.id);
+        return callout;
+      }))
+    ] : [],
+    createSection(createHeading("Jobs"), visibleJobs.length ? jobList : createElement("p", "pd empty", "No jobs yet. Ask an agent to run it, or type below."))
   ];
 }
-
 function createNeedsCallout(needs, job) {
   const box = createElement("div", "callout amber");
-  box.append(
-    createElement("b", "", `Needs you: ${needs.action}`),
-    createElement("p", "", needs.why),
-    createElement("p", "", needs.todo),
-  );
-  box.append(
-    createButton(
-      needs.action,
-      "btn",
-      () => void postAction(currentView().definition.humanActionPath(job), { id: job.id }),
-    ),
-  );
+  box.append(createElement("b", "", `Needs you: ${needs.action}`), createElement("p", "", needs.why), createElement("p", "", needs.todo));
+  box.append(createButton(needs.action, "btn", () => void postAction(currentView().definition.humanActionPath(job), { id: job.id })));
   return box;
 }
-
 function renderReviewHandoff(job) {
-  // A finished build can start a full review of its branch; it waits in the queue like any other job.
   if (job.reviewJob) {
-    return createSection(
-      createHeading("Review"),
-      createElement("p", "pd", `Review job: ${job.reviewJob}`),
-    );
+    return createSection(createHeading("Review"), createElement("p", "pd", `Review job: ${job.reviewJob}`));
   }
   const actionRow = createElement("div", "actions");
-  actionRow.append(
-    createButton(
-      "Review this branch",
-      "btn ghost",
-      () => void postAction("reviewbranch", { id: job.id }),
-    ),
-  );
-  return createSection(
-    createHeading("Review"),
-    createElement(
-      "p",
-      "pd",
-      "Start a full review of this branch: several reviewers, then reconcile and verify.",
-    ),
-    actionRow,
-  );
+  actionRow.append(createButton("Review this branch", "btn ghost", () => void postAction("reviewbranch", { id: job.id })));
+  return createSection(createHeading("Review"), createElement("p", "pd", "Start a full review of this branch: several reviewers, then reconcile and verify."), actionRow);
 }
-
 function renderSkillsSection(job) {
-  // Each stage's skill is fixed by its node file, so this only shows it.
   const tags = createElement("div", "tags");
   const names = [job.stageSkill, ...job.stack].filter((name) => name);
   tags.append(...names.map((name) => createElement("span", "tag", name)));
@@ -798,26 +577,16 @@ function renderSkillsSection(job) {
   }
   return createSection(createHeading("Skills"), tags);
 }
-
 function renderStageNote(job) {
   const noteInput = createElement("textarea");
   noteInput.rows = 2;
   noteInput.placeholder = `Note for the ${job.stage} stage. The next agent follows it.`;
   noteInput.value = job.briefs?.[job.stage] ?? "";
   const actionRow = createElement("div", "actions");
-  actionRow.append(
-    createButton(
-      "Save note",
-      "btn ghost",
-      () => void postAction("brief", { id: job.id, stage: job.stage, text: noteInput.value }),
-    ),
-  );
+  actionRow.append(createButton("Save note", "btn ghost", () => void postAction("brief", { id: job.id, stage: job.stage, text: noteInput.value })));
   return createSection(createHeading("Stage note"), noteInput, actionRow);
 }
-
-const GIT_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-12 3-12 8"/></svg>';
-
+const GIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-12 3-12 8"/></svg>';
 function createPlaceBox(where) {
   const box = createElement("div", "pp");
   const icon = createElement("span");
@@ -825,22 +594,15 @@ function createPlaceBox(where) {
   box.append(icon, createElement("span", "", where));
   return box;
 }
-
 function renderJobView(job) {
   const boardView = currentView();
   const header = createElement("div", "ph");
-  header.append(
-    createButton("←", "iconbtn", closeJob),
-    createElement("span", "kindlabel", boardView.definition.kind),
-  );
+  header.append(createButton("←", "iconbtn", closeJob), createElement("span", "kindlabel", boardView.definition.kind));
   const latestActivity = job.activity?.at(-1);
   const placeText = boardView.definition.place(job);
   const statusRows = boardView.definition.statusBits(job).filter((bits) => bits.length);
   const fileButtons = job.files.map((fileName) => {
-    const fileButton = createElement(
-      "button",
-      `lrow${editorsByKey.has(editorKeyFor(boardView.definition.id, job.id, fileName)) ? " on" : ""}`,
-    );
+    const fileButton = createElement("button", `lrow${editorsByKey.has(editorKeyFor(boardView.definition.id, job.id, fileName)) ? " on" : ""}`);
     fileButton.type = "button";
     fileButton.title = "Open in the editor";
     const fileText = createElement("div", "rt");
@@ -852,65 +614,38 @@ function renderJobView(job) {
   const fileList = createElement("div", "list");
   fileList.append(...fileButtons);
   return [
-    createSection(
-      header,
-      createElement("h2", "pt", job.title),
-      createElement(
-        "p",
-        `pd${latestActivity ? "" : " empty"}`,
-        latestActivity ? `now: ${latestActivity.text}` : job.id,
-      ),
-      placeText ? createPlaceBox(placeText) : null,
-      createElement("div", "gap"),
-      createStats(...boardView.definition.stats(job)),
-    ),
-    ...(job.needs ? [createSection(createNeedsCallout(job.needs, job))] : []),
-    ...(job.canReview || job.reviewJob ? [renderReviewHandoff(job)] : []),
-    ...(statusRows.length
-      ? [
-          createSection(
-            createHeading("Status"),
-            ...statusRows.map((bits) =>
-              createChipRow(...bits.map((bit) => createChip(bit.text, bit.cls ?? ""))),
-            ),
-          ),
-        ]
-      : []),
+    createSection(header, createElement("h2", "pt", job.title), createElement("p", `pd${latestActivity ? "" : " empty"}`, latestActivity ? `now: ${latestActivity.text}` : job.id), placeText ? createPlaceBox(placeText) : null, createElement("div", "gap"), createStats(...boardView.definition.stats(job))),
+    ...job.needs ? [createSection(createNeedsCallout(job.needs, job))] : [],
+    ...job.canReview || job.reviewJob ? [renderReviewHandoff(job)] : [],
+    ...statusRows.length ? [
+      createSection(createHeading("Status"), ...statusRows.map((bits) => createChipRow(...bits.map((bit) => createChip(bit.text, bit.cls ?? "")))))
+    ] : [],
     renderSkillsSection(job),
     renderStageNote(job),
-    createSection(createHeading("Files", job.files.length), fileList),
+    createSection(createHeading("Files", job.files.length), fileList)
   ];
 }
-
 function renderPanel() {
   if (document.activeElement?.tagName === "TEXTAREA") {
     return;
   }
   const job = currentJob();
-  requireElement("panel").replaceChildren(...(job ? renderJobView(job) : renderOverview()));
+  requireElement("panel").replaceChildren(...job ? renderJobView(job) : renderOverview());
 }
-
 async function readFileSnapshot(boardId, jobId, fileName) {
   try {
-    const response = await request(
-      `/api/${boardId}/file?job=${encodeURIComponent(jobId)}&name=${encodeURIComponent(fileName)}`,
-    );
-    return response.ok
-      ? { text: await response.text(), base: response.headers.get("X-Base") ?? "" }
-      : null;
+    const response = await request(`/api/${boardId}/file?job=${encodeURIComponent(jobId)}&name=${encodeURIComponent(fileName)}`);
+    return response.ok ? { text: await response.text(), base: response.headers.get("X-Base") ?? "" } : null;
   } catch {
     return null;
   }
 }
-
 const SAVE_ERROR_MESSAGES = {
   409: "The file changed on disk after you opened it. Reload, then edit again.",
   422: "Lines like STATUS: and VERDICT: steer the board. They cannot be edited here.",
-  400: "That edit was refused.",
+  400: "That edit was refused."
 };
-
 const editorKeyFor = (boardId, jobId, fileName) => `${boardId}/${jobId}/${fileName}`;
-
 async function openFileEditor(fileName, target) {
   const boardView = currentView();
   if (!target && !boardView.openId) {
@@ -925,7 +660,7 @@ async function openFileEditor(fileName, target) {
   }
   const snapshot = await readFileSnapshot(boardId, jobId, fileName);
   if (!snapshot || editorsByKey.has(key)) {
-    return; // a second click on the same file opened it while this one was reading
+    return;
   }
   const editorHandle = openEditor({
     jobId,
@@ -938,12 +673,12 @@ async function openFileEditor(fileName, target) {
       try {
         const response = await request(`/api/${boardId}/save`, {
           method: "POST",
-          body: JSON.stringify({ id: jobId, name: fileName, base, text }),
+          body: JSON.stringify({ id: jobId, name: fileName, base, text })
         });
         if (!response.ok) {
           return {
             ok: false,
-            error: SAVE_ERROR_MESSAGES[response.status] ?? `Refused (${response.status}).`,
+            error: SAVE_ERROR_MESSAGES[response.status] ?? `Refused (${response.status}).`
           };
         }
         const reloaded = await readFileSnapshot(boardId, jobId, fileName);
@@ -966,7 +701,7 @@ async function openFileEditor(fileName, target) {
       }
       persistEditors();
       renderAll();
-    },
+    }
   });
   editorsByKey.set(key, { ...editorHandle, fileName, boardId, jobId });
   if (!target) {
@@ -974,7 +709,6 @@ async function openFileEditor(fileName, target) {
   }
   persistEditors();
 }
-
 function selectJob(jobId) {
   const boardView = currentView();
   boardView.openId = jobId;
@@ -982,15 +716,11 @@ function selectJob(jobId) {
   setEdside(false);
   renderAll();
 }
-
 function closeJob() {
   currentView().openId = null;
   renderAll();
 }
-
-// ---- polling: every board, so the sidebar and tab badges stay live
-const inflightByBoardId = new Map();
-
+const inflightByBoardId = new Map;
 function pollBoard(boardId) {
   if (!boardId) {
     return Promise.resolve();
@@ -1007,24 +737,20 @@ function pollBoard(boardId) {
   inflightByBoardId.set(boardId, pending);
   return pending;
 }
-
 function applyStages(boardView, payload) {
   const builtInById = new Map(boardView.builtInStages.map((stage) => [stage.id, stage]));
   boardView.definition.stages = payload.stageOrder.flatMap((stageId) => {
     const custom = payload.customStages[stageId];
-    const stage =
-      builtInById.get(stageId) ??
-      (custom ? { id: stageId, label: custom.label, blurb: custom.blurb } : null);
+    const stage = builtInById.get(stageId) ?? (custom ? { id: stageId, label: custom.label, blurb: custom.blurb } : null);
     return stage ? [stage] : [];
   });
   boardView.proposal = payload.proposal;
 }
-
 async function fetchJobs(boardView) {
   try {
     const [jobsResponse, stagesResponse] = await Promise.all([
       request(`/api/${boardView.definition.id}/jobs`),
-      request(`/api/${boardView.definition.id}/stages`),
+      request(`/api/${boardView.definition.id}/stages`)
     ]);
     if (!jobsResponse.ok || !stagesResponse.ok) {
       throw new Error(`status ${jobsResponse.status}/${stagesResponse.status}`);
@@ -1040,7 +766,8 @@ async function fetchJobs(boardView) {
       return;
     }
     const [jobsText, stagesText] = await Promise.all([jobsResponse.text(), stagesResponse.text()]);
-    const payloadSignature = `${jobsText}\n${stagesText}`;
+    const payloadSignature = `${jobsText}
+${stagesText}`;
     if (payloadSignature === boardView.payloadSignature) {
       if (boardView.definition.id === activeBoardId) {
         renderTabs();
@@ -1051,11 +778,7 @@ async function fetchJobs(boardView) {
     }
     boardView.payloadSignature = payloadSignature;
     boardView.jobs = parseJobs(parseJson(jobsText, "jobs"));
-    // A filter whose tab just disappeared would leave an empty board with nothing selected.
-    if (
-      (boardView.filter === "needs" && needsHumanCount(boardView) === 0) ||
-      (boardView.filter === "done" && !boardView.jobs.some(isFinished))
-    ) {
+    if (boardView.filter === "needs" && needsHumanCount(boardView) === 0 || boardView.filter === "done" && !boardView.jobs.some(isFinished)) {
       boardView.filter = "all";
     }
     applyStages(boardView, parseStages(parseJson(stagesText, "stages")));
@@ -1069,28 +792,22 @@ async function fetchJobs(boardView) {
     requireElement("meta").textContent = "offline, retrying";
   }
 }
-
 let pollTimeoutId = 0;
 let pollingStopped = false;
-
 function pollLoop() {
   if (pollingStopped) {
     return;
   }
   if (!document.hidden) {
-    void Promise.all([...viewsByBoardId.keys()].map(pollBoard));
+    Promise.all([...viewsByBoardId.keys()].map(pollBoard));
   }
   pollTimeoutId = window.setTimeout(pollLoop, POLL_INTERVAL_MS);
 }
-
 function stopPolling() {
   pollingStopped = true;
   window.clearTimeout(pollTimeoutId);
 }
-
 window.addEventListener("pagehide", stopPolling, { once: true });
-
-// ---- chrome: zoom, panel, sidebar, drop zones
 requireElement("zoom-in").onclick = () => {
   currentView().zoomOverride = Math.min(2, currentScale * 1.2);
   applyScale();
@@ -1103,8 +820,6 @@ requireElement("zoom-fit").onclick = () => {
   currentView().zoomOverride = null;
   applyScale();
 };
-
-// The editor covers the board, so a board control first takes you back to the board.
 function leaveEditorIfOpen() {
   if (!activeEditorKey) {
     return false;
@@ -1113,8 +828,6 @@ function leaveEditorIfOpen() {
   renderAll();
   return true;
 }
-
-// `edside`: the panel slides to the right edge and leaves a handle, like the left sidebar's narrow rail.
 function setEdside(collapsed) {
   document.body.classList.toggle("edside", collapsed);
   const handle = requireElement("edside-toggle");
@@ -1122,7 +835,6 @@ function setEdside(collapsed) {
   handle.title = collapsed ? "Show panel" : "Collapse panel";
   requireElement("panel").inert = collapsed;
 }
-
 requireElement("edside-toggle").onclick = () => {
   setEdside(!document.body.classList.contains("edside"));
   applyScale();
@@ -1132,7 +844,6 @@ requireElement("side-toggle").onclick = () => {
     setSidebarCollapsed(!sidebarCollapsed);
   }
 };
-
 for (const zone of [requireElement("boardtabs"), requireElement("canvas")]) {
   zone.ondragover = (event) => {
     event.preventDefault();
@@ -1153,15 +864,12 @@ for (const zone of [requireElement("boardtabs"), requireElement("canvas")]) {
     }
   };
 }
-
 window.addEventListener("resize", applyScale);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {
-    void Promise.all([...viewsByBoardId.keys()].map(pollBoard));
+    Promise.all([...viewsByBoardId.keys()].map(pollBoard));
   }
 });
-
-// ---- start
 async function start() {
   initializeAsk({ request, getView: currentView, viewsByBoardId, pollBoard });
   try {
@@ -1184,7 +892,7 @@ async function start() {
         payloadSignature: "",
         session: "",
         builtInStages: definition.stages,
-        proposal: null,
+        proposal: null
       });
     }
   } catch {
@@ -1193,21 +901,18 @@ async function start() {
   const savedLayout = restoreLayout();
   boardOrder = [
     ...(savedLayout?.order ?? []).filter((id) => viewsByBoardId.has(id)),
-    ...[...viewsByBoardId.keys()].filter((id) => !savedLayout?.order.includes(id)),
+    ...[...viewsByBoardId.keys()].filter((id) => !savedLayout?.order.includes(id))
   ];
   openBoardIds = (savedLayout?.openTabs ?? []).filter((id) => viewsByBoardId.has(id));
   const firstBoardId = boardOrder[0];
   if (!openBoardIds.length && firstBoardId !== undefined) {
     openBoardIds = [firstBoardId];
   }
-  activeBoardId =
-    savedLayout && openBoardIds.includes(savedLayout.active)
-      ? savedLayout.active
-      : (openBoardIds[0] ?? null);
+  activeBoardId = savedLayout && openBoardIds.includes(savedLayout.active) ? savedLayout.active : openBoardIds[0] ?? null;
   document.body.classList.add("with-panel");
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? false);
   showMode();
-  void restoreChat();
+  restoreChat();
   try {
     const response = await request("/api/engines");
     if (!response.ok) {
@@ -1215,16 +920,13 @@ async function start() {
     }
     const modelsByEngine = parseEngines(await response.json());
     setAvailableEngines(Object.keys(modelsByEngine), modelsByEngine);
-  } catch {
-    // no engine buttons until the server lists one
-  }
+  } catch {}
   if (activeBoardId) {
     await Promise.all([...viewsByBoardId.keys()].map(pollBoard));
     renderAll();
     const savedEditors = readEditors();
     for (const saved of savedEditors.open) {
       if (viewsByBoardId.has(saved.boardId)) {
-        // oxlint-disable-next-line no-await-in-loop -- one at a time keeps the tabs in their saved order
         await openFileEditor(saved.fileName, saved);
       }
     }
@@ -1238,5 +940,4 @@ async function start() {
   initWorktrees();
   pollLoop();
 }
-
-void start();
+start();

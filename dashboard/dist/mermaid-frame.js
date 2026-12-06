@@ -1,8 +1,5 @@
-// Generated from mermaid-frame.ts by build.mjs. Do not edit.
-// This stays a classic script: mermaid.html loads it without type="module".
-
-const MAX_DIAGRAM_SOURCE_LENGTH = 50_000;
-
+// Generated from mermaid-frame.ts by scripts/build-dashboard.ts. Do not edit.
+const MAX_DIAGRAM_SOURCE_LENGTH = 50000;
 function isMermaidLibrary(value) {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -12,12 +9,10 @@ function isMermaidLibrary(value) {
   }
   return typeof value.initialize === "function" && typeof value.render === "function";
 }
-
 function currentLibrary() {
   const candidate = Reflect.get(window, "mermaid");
   return isMermaidLibrary(candidate) ? candidate : undefined;
 }
-
 function loadMermaidLibrary() {
   const loaded = currentLibrary();
   if (loaded) {
@@ -35,21 +30,17 @@ function loadMermaidLibrary() {
       library.initialize({ startOnLoad: false, securityLevel: "strict", theme: "dark" });
       resolve(library);
     };
-    scriptElement.onerror = () =>
-      reject(new Error("ALPHONSE_MERMAID is not set, so diagrams stay as code"));
+    scriptElement.onerror = () => reject(new Error("ALPHONSE_MERMAID is not set, so diagrams stay as code"));
     document.head.append(scriptElement);
   });
 }
-
 function reportToParent(message) {
   parent.postMessage(message, "*");
 }
-
 function showDiagram(svgMarkup) {
   document.body.innerHTML = svgMarkup;
   reportToParent({ type: "drawn", svg: svgMarkup, height: document.documentElement.scrollHeight });
 }
-
 async function draw(cachedSvg, source) {
   try {
     if (typeof cachedSvg === "string") {
@@ -68,11 +59,10 @@ async function draw(cachedSvg, source) {
   } catch (error) {
     reportToParent({
       type: "error",
-      message: error instanceof Error ? error.message : String(error),
+      message: error instanceof Error ? error.message : String(error)
     });
   }
 }
-
 addEventListener("message", (messageEvent) => {
   const data = messageEvent.data;
   if (messageEvent.source !== parent || typeof data !== "object" || data === null) {
@@ -81,5 +71,5 @@ addEventListener("message", (messageEvent) => {
   if (!("type" in data) || data.type !== "draw") {
     return;
   }
-  void draw("svg" in data ? data.svg : undefined, "source" in data ? data.source : undefined);
+  draw("svg" in data ? data.svg : undefined, "source" in data ? data.source : undefined);
 });

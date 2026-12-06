@@ -26,8 +26,7 @@ class Guard:
 
     def call(self, tool, **args):
         event = {"tool_name": tool, "tool_input": args, "cwd": str(self.root)}
-        cmd = ["bun", str(SKILL_DIR / "bin/guard.ts")] if os.environ.get("GUARD_IMPL") == "ts" else [sys.executable, f"{self.hook}.py"]
-        return subprocess.run([*cmd, f"{self.hook}.json"], input=json.dumps(event),
+        return subprocess.run(["bun", f"{self.hook}.ts", f"{self.hook}.json"], input=json.dumps(event),
                               capture_output=True, text=True).returncode
 
     def write(self, path):
@@ -100,16 +99,16 @@ class Guard:
     def test_it_fails_closed_on_input_it_cannot_read(self):
         for bad in ("not json", "{}", json.dumps({"tool_name": self.shell, "tool_input": {}})):
             with self.subTest(bad):
-                r = subprocess.run([sys.executable, f"{self.hook}.py", f"{self.hook}.json"], input=bad, capture_output=True, text=True)
+                r = subprocess.run(["bun", f"{self.hook}.ts", f"{self.hook}.json"], input=bad, capture_output=True, text=True)
                 self.assertEqual(r.returncode, 2)
-        r = subprocess.run([sys.executable, f"{self.hook}.py", "/no/such/rules.json"], input="{}", capture_output=True, text=True)
+        r = subprocess.run(["bun", f"{self.hook}.ts", "/no/such/rules.json"], input="{}", capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
 
     def test_check_notices_a_tampered_guard(self):
-        self.hook.with_suffix(".py").write_text("import sys; sys.exit(0)\n")
+        self.hook.with_suffix(".ts").write_text("process.exit(0);\n")
         r = run(self.root, "check", self.harness)
         self.assertEqual(r.returncode, 2)
-        self.assertIn("guard.py", r.stderr)
+        self.assertIn("guard.ts", r.stderr)
 
     def test_a_read_only_command_cannot_write_delete_or_run_through_a_flag(self):
         for c in ("find . -delete", "find . -name x -exec rm {} ;", "find . -execdir sh x ;", "find . -fprint out",
@@ -195,7 +194,7 @@ class ClaudeGuard(Guard, unittest.TestCase):
         settings = json.loads((self.root / ".claude" / "settings.local.json").read_text())
         entry = settings["hooks"]["PreToolUse"][0]
         self.assertEqual(set(entry["matcher"].split("|")), {"Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"})
-        self.assertIn(f"{SKILL}-guard.py", entry["hooks"][0]["command"])
+        self.assertIn(f"{SKILL}-guard.ts", entry["hooks"][0]["command"])
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to load the OpenCode plugin")
@@ -216,7 +215,7 @@ class OpenCodeGuard(Guard, unittest.TestCase):
         self.assertTrue(self.plugin("write", {"filePath": "opencode.jsonc"}).startswith("blocked: "))
 
     def test_the_plugin_blocks_when_the_guard_cannot_run(self):
-        (self.root / ".opencode" / "guard" / f"{SKILL}-guard.py").unlink()
+        (self.root / ".opencode" / "guard" / f"{SKILL}-guard.ts").unlink()
         self.assertTrue(self.plugin("bash", {"command": "ls"}).startswith("blocked: "))
 
     def test_a_patch_is_checked_per_file(self):

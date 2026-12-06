@@ -1,6 +1,6 @@
 # Porting the harness from Python to TypeScript
 
-Status: **in progress.** Phase 0 is partly done. Everything else is planned.
+Status: **in progress.** Phases 0 and 1 are done. Everything else is planned.
 
 This page is the plan for moving `bin/*` from Python to TypeScript on [Bun](https://bun.sh), one phase at a time, until the Python implementation can be deleted. Each phase is one or more small pull requests. The repo works, and both implementations pass the tests, at every merge.
 
@@ -84,11 +84,11 @@ Rollback of any phase is the one-line revert of its default.
 
 ### Phase 1: Guard cutover
 
-- [ ] `tick install` writes `alphonse-guard.ts` (or a compiled single file) and a hook command that runs it with Bun.
-- [ ] The hook command is wrapped so a missing or broken `bun` exits 2, not 1. Add a test that removes `bun` from PATH and expects a block.
-- [ ] Remove the `.py` hook from the generated files for all three harnesses (Kiro, Claude, OpenCode). The OpenCode plugin text in `tick` calls the guard as a subprocess and needs the same change.
-- [ ] Run `test_guard.py` and `test_tick.py` (hook install and `check` gaps) under both values.
-- [ ] Add differential tests: replay a few hundred real commands through both guards and compare exit codes.
+- [x] `tick install` writes `alphonse-guard.ts` (a copy of `bin/guard.ts`) and a hook command that runs it with Bun.
+- [x] The hook command is wrapped so a missing or broken `bun` exits 2, not 1. `src/hook.test.ts` removes `bun` from PATH and expects a block.
+- [x] Remove the `.py` hook from the generated files for all three harnesses (Kiro, Claude, OpenCode). The OpenCode plugin runs `bun` directly. `tick install` deletes an older install's `alphonse-guard.py`.
+- [x] `test_guard.py` and `test_tick.py` now run the installed `.ts` hook. The `GUARD_IMPL` switch is gone because the Python guard is no longer installed.
+- [x] Differential test in `src/hook.test.ts`: about 3,000 commands built from the installed rules, run through both guards, exit codes compared. It goes when `bin/guard` goes in Phase 7.
 
 **Exit:** all 76 guard tests and the differential test pass. `bin/guard` (Python) is no longer installed anywhere.
 
@@ -174,7 +174,7 @@ The largest file, so it goes last and in four steps. Each step is its own PR wit
 | Phase                    | Status                                                                                                                    |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | 0. Foundations           | Done: guard proof of concept, strict tsconfig base, `bun test`, type-aware lint, layout and launcher decisions, Bun in CI |
-| 1. Guard cutover         | Not started                                                                                                               |
+| 1. Guard cutover         | Done: `tick install` writes the Bun guard, fail-closed wrapper, differential test                                         |
 | 2. Shared core           | Not started                                                                                                               |
 | 3. Small commands        | Not started                                                                                                               |
 | 4. `tick`                | Not started                                                                                                               |

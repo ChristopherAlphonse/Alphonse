@@ -1618,26 +1618,8 @@ body.dragging #canvas {
   font-size: 12px;
 }
 
-/* Chat or Act */
-#modes {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 999px;
-  background: var(--raise);
-  margin-right: 6px;
-}
-#modes .mode {
-  border: 0;
-  border-radius: 999px;
-  padding: 4px 10px;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 12px;
-}
-#modes .mode.on {
-  background: var(--on);
-  color: var(--on-text);
+#compact-btn[aria-checked="false"] {
+  opacity: 0.55;
 }
 #ask-log .botname {
   font-size: 11px;

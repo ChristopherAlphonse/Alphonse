@@ -1,0 +1,319 @@
+// Sync (the Update button) and the worktree report. Ported from bin/board (Phase 5).
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+} from "node:fs";
+import { join } from "node:path";
+import { allJobs, audit, now, ROOT, SKILL_DIR, STATE } from "../job/state.ts";
+import { pyDumps } from "../lib/json.ts";
+import { flock } from "../lib/lock.ts";
+import { type Obj, arr, obj, parseObj, strs, txt } from "../lib/value.ts";
+
+const SYNC_LOG = "sync.log";
+const WORKTREE_LOG = "worktrees.log";
+const STALE_DAYS = 14;
+const TICK = join(SKILL_DIR, "bin", "tick");
+let syncing = false;
+let worktreeCache: { at: number; report: Obj } | null = null;
+
+type Run = { code: number; out: string; err: string };
+
+async function exec(
+  argv: string[],
+  cwd: string,
+  timeoutMs: number,
+  env?: Record<string, string | undefined>,
+): Promise<Run | null> {
+  try {
+    const p = Bun.spawn(argv, {
+      cwd,
+      env: env ?? process.env,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: timeoutMs,
+    });
+    const [out, err, code] = await Promise.all([
+      new Response(p.stdout).text(),
+      new Response(p.stderr).text(),
+      p.exited,
+    ]);
+    return { code, out, err };
+  } catch {
+    return null;
+  }
+}
+
+/** stdout of a git call that must succeed, or null. */
+async function gitText(args: string[], cwd: string, timeoutMs = 10_000): Promise<string | null> {
+  const r = await exec(["git", ...args], cwd, timeoutMs);
+  return r && r.code === 0 ? r.out.trim() : null;
+}
+
+export async function skillVersion(): Promise<string> {
+  return (
+    (await gitText(["-C", join(SKILL_DIR), "rev-parse", "--short", "HEAD"], ROOT, 5000)) ||
+    "unknown"
+  );
+}
+
+const runTick = (arg: string, timeoutMs = 120_000) =>
+  exec(["python3", "-I", TICK, arg], ROOT, timeoutMs, { ...process.env, ALPHONSE_ROOT: ROOT });
+
+function syncLogTail(n = 10): Obj[] {
+  try {
+    const lines = readFileSync(join(STATE, SYNC_LOG), "utf8").split("\n").filter(Boolean).slice(-n);
+    return lines.flatMap((l) => {
+      try {
+        const o = parseObj(l);
+        return o ? [o] : [];
+      } catch {
+        return [];
+      }
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** What is out of date: the project's policy files, the board's own code. */
+export async function syncStatus(boardStale: boolean): Promise<Obj> {
+  const r = await runTick("check", 30_000);
+  const log = syncLogTail();
+  return {
+    policy_current: r?.code === 0,
+    board_stale: boardStale,
+    version: await skillVersion(),
+    last: log.at(-1) ?? null,
+    log,
+  };
+}
+
+/** The Update button. Runs `tick setup`, logs the outcome, and, when the board's own code changed, starts a fresh board. */
+export async function runSync(
+  boardStale: () => boolean,
+  startBoard: () => Promise<[number, number, string] | null>,
+  retire: () => void,
+): Promise<Obj> {
+  if (syncing) {
+    return { ok: false, output: "a sync is already running" };
+  }
+  syncing = true;
+  try {
+    const r = await runTick("setup");
+    const ok = r?.code === 0;
+    const code = r ? r.code : -1;
+    const output = r ? (r.out + r.err).trim() : "setup did not finish";
+    const entry: Obj = {
+      ts: now(),
+      ok,
+      code,
+      output: output.slice(-2000),
+      version: await skillVersion(),
+    };
+    mkdirSync(STATE, { recursive: true });
+    appendFileSync(join(STATE, SYNC_LOG), `${pyDumps(entry)}\n`);
+    audit("sync", "", `${ok ? "ok" : "failed"} exit ${code} at ${txt(entry["version"])}`);
+    if (ok && boardStale()) {
+      const boardState = join(ROOT, ".planning", "alphonse-board");
+      mkdirSync(boardState, { recursive: true });
+      const lockPath = join(boardState, "watch.lock");
+      const fd = openSync(lockPath, "w");
+      let started: [number, number, string] | null;
+      try {
+        flock(fd, lockPath);
+        started = await startBoard();
+      } finally {
+        closeSync(fd);
+      }
+      if (started) {
+        entry["restart_url"] = `http://${started[2]}`;
+        setTimeout(retire, 3000);
+      } else {
+        entry["ok"] = false;
+        entry["output"] = `${txt(entry["output"])}\nthe new board did not start`;
+      }
+    }
+    return entry;
+  } finally {
+    syncing = false;
+  }
+}
+
+type Entry = {
+  path: string;
+  head: string;
+  branch: string | null;
+  locked: boolean;
+  prunable: boolean;
+};
+
+/** `git worktree list --porcelain` as objects. */
+async function worktreeEntries(): Promise<Entry[]> {
+  const out = (await gitText(["worktree", "list", "--porcelain"], ROOT)) ?? "";
+  const entries: Entry[] = [];
+  for (const block of out.split("\n\n")) {
+    const e: Record<string, string | true> = {};
+    for (const line of block.split("\n")) {
+      const i = line.indexOf(" ");
+      const key = i < 0 ? line : line.slice(0, i);
+      e[key] = (i < 0 ? "" : line.slice(i + 1)) || true;
+    }
+    if (typeof e["worktree"] === "string") {
+      const branch =
+        typeof e["branch"] === "string" ? e["branch"].replace(/^refs\/heads\//, "") : "";
+      entries.push({
+        path: e["worktree"],
+        head: typeof e["HEAD"] === "string" ? e["HEAD"] : "",
+        branch: branch || null,
+        locked: "locked" in e,
+        prunable: "prunable" in e,
+      });
+    }
+  }
+  return entries;
+}
+
+/** The branch other work lands on: origin's default when known, else main or master. */
+async function defaultBase(): Promise<string | null> {
+  const ref = await gitText(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], ROOT);
+  for (const cand of [...(ref ? [ref] : []), "main", "master"]) {
+    if (await gitText(["rev-parse", "--verify", "-q", cand], ROOT)) {
+      return cand;
+    }
+  }
+  return null;
+}
+
+const real = (p: string): string => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
+async function inspect(
+  entry: Entry,
+  base: string | null,
+  jobs: Map<string, Obj>,
+  mainPath: string,
+): Promise<Obj> {
+  const rp = real(entry.path);
+  const row: Obj & { flags: string[] } = {
+    ...entry,
+    main: rp === mainPath,
+    job: jobs.get(rp) ?? null,
+    dirty: 0,
+    ahead: 0,
+    behind: 0,
+    subject: "",
+    age_days: null,
+    merged: false,
+    removable: false,
+    flags: [],
+  };
+  const isMain = row["main"] === true;
+  if (entry.prunable || !existsSync(entry.path)) {
+    row.flags.push("missing");
+    row["removable"] = !isMain && !row["job"] && !entry.locked;
+    return row;
+  }
+  const log = await gitText(["log", "-1", "--format=%ct%x00%s"], entry.path);
+  if (log) {
+    const [stamp = "0", subject = ""] = log.split("\0");
+    row["subject"] = subject;
+    row["age_days"] = Math.max(0, Math.floor((Date.now() / 1000 - Number(stamp)) / 86400));
+  }
+  const status = await gitText(["status", "--porcelain"], entry.path);
+  row["dirty"] = status ? status.split("\n").length : 0;
+  if (base && !isMain) {
+    const counts = await gitText(
+      ["rev-list", "--left-right", "--count", `${base}...HEAD`],
+      entry.path,
+    );
+    if (counts) {
+      const [behind = 0, ahead = 0] = counts.split(/\s+/).map(Number);
+      row["behind"] = behind;
+      row["ahead"] = ahead;
+    }
+    row["merged"] =
+      row["ahead"] === 0 &&
+      row["dirty"] === 0 &&
+      (await gitText(["rev-parse", "HEAD"], entry.path)) !==
+        (await gitText(["rev-parse", base], entry.path));
+  }
+  row["removable"] = row["merged"] === true && !row["job"] && !entry.locked;
+  if (row["dirty"]) {
+    row.flags.push("dirty");
+  }
+  if (row["merged"]) {
+    row.flags.push("merged");
+  }
+  if (!isMain && !row["job"] && !rp.startsWith(`${join(ROOT, ".worktrees")}/`)) {
+    row.flags.push("not a alphonse job");
+  }
+  const age = row["age_days"];
+  if (!isMain && !row["job"] && typeof age === "number" && age >= STALE_DAYS) {
+    row.flags.push(`idle ${age}d`);
+  }
+  return row;
+}
+
+/** Every worktree of this repository, alphonse jobs and others. Read-only; cached for a few seconds because the page polls. */
+export async function worktreeReport(): Promise<Obj> {
+  if (worktreeCache && Date.now() - worktreeCache.at < 5000) {
+    return worktreeCache.report;
+  }
+  const entries = await worktreeEntries();
+  const jobs = new Map(
+    allJobs()
+      .filter((j) => j.worktree)
+      .map((j) => [real(j.worktree ?? ""), { id: j.id, stage: j.stage }]),
+  );
+  const base = await defaultBase();
+  const mainPath = entries[0] ? real(entries[0].path) : "";
+  const rows = await Promise.all(entries.map((e) => inspect(e, base, jobs, mainPath)));
+  const report: Obj = {
+    base,
+    worktrees: rows,
+    attention: rows.filter((r) => strs(r["flags"]).length && !r["main"]).length,
+  };
+  worktreeCache = { at: Date.now(), report };
+  return report;
+}
+
+/** The Remove button. The server decides again, from a fresh look, whether this worktree may go. Nothing is forced and the branch stays. */
+export async function removeWorktree(path: string): Promise<Obj> {
+  worktreeCache = null;
+  const rows = arr((await worktreeReport())["worktrees"]).map(obj);
+  const row = rows.find((r) => real(txt(r["path"])) === real(path)) ?? null;
+  let entry: Obj;
+  if (!row || !row["removable"]) {
+    entry = {
+      ok: false,
+      output:
+        "refused: that worktree is not one the board may remove (unknown, main, owned by a job, changed, not merged, or locked)",
+    };
+  } else {
+    const missing = strs(row["flags"]).includes("missing");
+    const r = await exec(
+      ["git", ...(missing ? ["worktree", "prune"] : ["worktree", "remove", txt(row["path"])])],
+      ROOT,
+      60_000,
+    );
+    entry = r
+      ? { ok: r.code === 0, output: (r.out + r.err).trim() || "removed" }
+      : { ok: false, output: "git did not finish" };
+  }
+  Object.assign(entry, { ts: now(), path, branch: row ? row["branch"] : null });
+  mkdirSync(STATE, { recursive: true });
+  appendFileSync(join(STATE, WORKTREE_LOG), `${pyDumps(entry)}\n`);
+  audit("worktree-remove", "", `${entry["ok"] ? "ok" : "refused"}: ${path}`);
+  worktreeCache = null;
+  return entry;
+}

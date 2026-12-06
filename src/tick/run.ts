@@ -43,16 +43,23 @@ const log = (harness: string, detail: string) =>
 function passTimeout(): number {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
   const value = cfg["pass_timeout"] ?? 7200;
-  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
-    die(`${CONFIG}: \`pass_timeout\` must be a positive number of seconds`);
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) {
+    return value;
   }
-  return value as number;
+  return die(`${CONFIG}: \`pass_timeout\` must be a positive number of seconds`);
 }
 
-const sleep = (ms: number, signal?: AbortSignal) =>
+const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
   new Promise<void>((resolve) => {
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => (clearTimeout(t), resolve()), { once: true });
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
   });
 
 async function stopGroup(pid: number, exited: Promise<unknown>): Promise<void> {
@@ -92,12 +99,12 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
   try {
     // Its own process group, so a timeout also stops every agent the pass started.
     const child = spawnDetached(argv as [string, ...string[]], { cwd: ROOT, stdio: "inherit" });
-    const pid = child.pid ?? 0;
-    const exited = new Promise<number>((resolve) =>
-      child.on("exit", (code, sig) =>
-        resolve(code ?? -(sig ? (osConstants.signals[sig] ?? 1) : 1)),
-      ),
-    );
+    const pid = child.pid ?? die(`${argv[0]} did not start`);
+    const exited = new Promise<number>((resolve) => {
+      child.on("exit", (code, sig) => {
+        resolve(code ?? -(sig ? (osConstants.signals[sig] ?? 1) : 1));
+      });
+    });
     // `job cleanup` reads this to stop an agent group whose tick died. Removed on any exit from this pass.
     writeFileSync(
       rec,
@@ -113,8 +120,14 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
       let timedOut = false;
       let interrupted = false;
       const stop = () => stopGroup(pid, exited);
-      const timer = setTimeout(() => ((timedOut = true), void stop()), limit);
-      const onAbort = () => ((interrupted = true), void stop());
+      const timer = setTimeout(() => {
+        timedOut = true;
+        void stop();
+      }, limit);
+      const onAbort = () => {
+        interrupted = true;
+        void stop();
+      };
       signal?.addEventListener("abort", onAbort, { once: true });
       if (signal?.aborted) {
         onAbort();
@@ -237,9 +250,10 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
   try {
     flock(lock, lockPath, true);
   } catch (e) {
-    return e instanceof LockBusy
-      ? die("another tick loop is already running for this project")
-      : Promise.reject(e);
+    if (e instanceof LockBusy) {
+      die("another tick loop is already running for this project");
+    }
+    throw e;
   }
   writeFileSync(
     join(state, "tick-loop.pid"),

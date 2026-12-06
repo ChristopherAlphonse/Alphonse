@@ -4,13 +4,16 @@
 #   scripts/autocommit stop
 #   scripts/autocommit status
 #   scripts/autocommit run [seconds]     # the loop; start launches this detached
+# Logs go to .planning/commit/logs/autocommit.log in the repo (ALPHONSE_AUTOCOMMIT_LOG overrides).
 set -euo pipefail
 
 INTERVAL_DEFAULT=30
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 STATE_DIR="${ALPHONSE_AUTOCOMMIT_DIR:-${TMPDIR:-/tmp}/alphonse-autocommit}"
 PID_FILE="$STATE_DIR/pid"
 STOP_FILE="$STATE_DIR/stop"
-LOG_FILE="$STATE_DIR/log"
+LOG_FILE="${ALPHONSE_AUTOCOMMIT_LOG:-$ROOT/.planning/commit/logs/autocommit.log}"
+mkdir -p "$(dirname "$LOG_FILE")"
 
 log() { printf '%s %s\n' "$(date '+%H:%M:%S')" "$*" >>"$LOG_FILE"; }
 
@@ -21,18 +24,23 @@ cmd_run() {
   log "autocommit+push loop started (pid $$), branch $(git branch --show-current)"
   while [[ ! -f "$STOP_FILE" ]]; do
     sleep "$interval"
-    [[ -n "$(git status --porcelain)" ]] || continue
-    if ! git add . || ! git commit -q -m "chore: autosave $(date '+%Y-%m-%d %H:%M:%S')"; then
-      log "commit failed"
-      continue
-    fi
     local branch
     branch="$(git branch --show-current)"
-    log "committed [$branch]: $(git log --oneline -1)"
-    if [[ -n "$branch" ]] && git push -u origin "$branch" >>"$LOG_FILE" 2>&1; then
-      log "pushed $branch"
-    else
-      log "PUSH FAILED ${branch:-detached HEAD}"
+    if [[ -n "$(git status --porcelain)" ]]; then
+      if ! git add . || ! git commit -q -m "chore: autosave $(date '+%Y-%m-%d %H:%M:%S')"; then
+        log "commit failed"
+        continue
+      fi
+      log "committed [$branch]: $(git log --oneline -1)"
+    fi
+    # push whenever the branch is ahead of its remote, so a failed push is retried on the next tick
+    [[ -n "$branch" ]] || continue
+    if [[ "$(git rev-list --count "origin/$branch..HEAD" 2>/dev/null || echo 1)" != 0 ]]; then
+      if git push -u origin "$branch" >>"$LOG_FILE" 2>&1; then
+        log "pushed $branch"
+      else
+        log "PUSH FAILED $branch"
+      fi
     fi
   done
   log "autocommit loop stopped"
@@ -73,7 +81,7 @@ cmd_status() {
   else
     echo "autocommit stopped"
   fi
-  [[ -f "$LOG_FILE" ]] && tail -n 10 "$LOG_FILE"
+  if [[ -f "$LOG_FILE" ]]; then tail -n 10 "$LOG_FILE"; fi
 }
 
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -83,5 +91,13 @@ case "${1:-}" in
   stop)   cmd_stop ;;
   status) cmd_status ;;
   run)    shift; cmd_run "${1:-$INTERVAL_DEFAULT}" ;;
-  *)      echo "usage: $(basename "$0") {start [seconds]|stop|status|run [seconds]}" >&2; exit 2 ;;
+  *)      echo "usage: $(basename "$0") {start [seconds]|stop|status|run [seconds]}" >&2;
+          echo "       start launches run in the background" >&2;
+          echo "       stop signals run to exit" >&2;
+          echo "       status shows whether run is running and the last 10 log lines" >&2;
+          echo "       run is the loop that commits and pushes every N seconds" >&2;
+          echo "       default interval is $INTERVAL_DEFAULT seconds" >&2;
+          echo "" >&2;
+          echo "EXAMPLE: scripts/autocommit start 35" >&2; exit 1 ;;
+
 esac

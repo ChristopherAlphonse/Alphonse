@@ -52,7 +52,25 @@ export function findOwner(): Owner | null {
 }
 
 export function readOwners(root: string): Owner[] {
-  return arr(readJson(join(stateDir(root), "owners.json"))).filter(isObj) as unknown as Owner[];
+  const owners: Owner[] = [];
+  for (const item of arr(readJson(join(stateDir(root), "owners.json")))) {
+    if (!isObj(item)) {
+      continue;
+    }
+    const pid = Number(item["pid"]);
+    const start = item["start"];
+    const validStart = typeof start === "number" || typeof start === "string" || start === null;
+    if (!Number.isInteger(pid) || pid <= 0 || !validStart) {
+      continue;
+    }
+    const harness = item["harness"];
+    owners.push(
+      typeof harness === "string"
+        ? { pid, start, harness }
+        : { pid, start },
+    );
+  }
+  return owners;
 }
 
 /** Add this session to the owners of the board and the loop. They end when every owner is gone. */
@@ -79,14 +97,22 @@ export function registerOwner(root: string): void {
   }
 }
 
+function envDelayMs(name: string, fallbackSeconds: number): number {
+  const raw = process.env[name];
+  const seconds = raw === undefined ? fallbackSeconds : Number(raw);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : fallbackSeconds * 1000;
+}
+
 /** Call onExit once every recorded owner has been gone for the grace period. With no owner recorded it does nothing. */
 export async function exitWhenOrphaned(root: string, onExit: () => void): Promise<void> {
-  const grace = Number(process.env["ALPHONSE_OWNER_GRACE"] ?? 5) * 1000;
-  const poll = Number(process.env["ALPHONSE_OWNER_POLL"] ?? 2) * 1000;
+  const grace = envDelayMs("ALPHONSE_OWNER_GRACE", 5);
+  const poll = envDelayMs("ALPHONSE_OWNER_POLL", 2);
   let gone: number | null = null;
   for (;;) {
     // unref'd, so a finished loop is not kept alive by this watcher
-    await new Promise<void>((resolve) => setTimeout(resolve, poll).unref());
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, poll).unref();
+    });
     const owners = readOwners(root);
     if (!owners.length) {
       return;

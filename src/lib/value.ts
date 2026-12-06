@@ -25,3 +25,16 @@ export function shquote(s: string): string {
       ? s
       : `'${s.replaceAll("'", `'"'"'`)}'`;
 }
+
+/** A JSON value as text: strings as they are, nothing as "", anything else as JSON. */
+export const txt = (v: unknown): string =>
+  typeof v === "string" ? v : v == null ? "" : JSON.stringify(v);
+/** The JSON text of a line, or null when it is not an object. */
+export const parseObj = (line: string): Obj | null => {
+  try {
+    const v: unknown = JSON.parse(line);
+    return isObj(v) ? v : null;
+  } catch {
+    return null;
+  }
+};

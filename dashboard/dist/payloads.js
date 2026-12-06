@@ -1,10 +1,27 @@
 // Generated from payloads.ts by build.mjs. Do not edit.
 // The only place server data becomes a domain type. Everything downstream can trust these types.
+             
+           
+              
+      
+        
+           
+              
+              
+                
+                
+             
+                          
+
+                                                                
+                                                                                      
 
 const REQUEST_TIMEOUT_MS = 10_000;
-const REPORT_FIELDS = ["FINDINGS", "BLOCKERS", "STATUS"];
+const REPORT_FIELDS                = ["FINDINGS", "BLOCKERS", "STATUS"];
 
-export function request(path, options = {}) {
+                                             
+
+export function request(path        , options                 = {})                    {
   return fetch(path, {
     ...options,
     credentials: "same-origin",
@@ -13,43 +30,43 @@ export function request(path, options = {}) {
   });
 }
 
-export function isRecord(value) {
+export function isRecord(value         )                         {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function isStringArray(value) {
+export function isStringArray(value         )                    {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-function expectRecord(value, label) {
+function expectRecord(value         , label        )                {
   if (!isRecord(value)) {
     throw new Error(`${label}: expected an object`);
   }
   return value;
 }
 
-function expectString(value, label) {
+function expectString(value         , label        )         {
   if (typeof value !== "string") {
     throw new Error(`${label}: expected a string`);
   }
   return value;
 }
 
-function optionalString(value, label) {
+function optionalString(value         , label        )                     {
   if (value === undefined || value === null) {
     return undefined;
   }
   return expectString(value, label);
 }
 
-function nullableString(value, label) {
+function nullableString(value         , label        )                {
   if (value === undefined || value === null) {
     return null;
   }
   return expectString(value, label);
 }
 
-function optionalNumber(value, label) {
+function optionalNumber(value         , label        )                     {
   if (value === undefined || value === null) {
     return undefined;
   }
@@ -59,7 +76,7 @@ function optionalNumber(value, label) {
   return value;
 }
 
-function optionalBoolean(value, label) {
+function optionalBoolean(value         , label        )                      {
   if (value === undefined || value === null) {
     return undefined;
   }
@@ -69,7 +86,7 @@ function optionalBoolean(value, label) {
   return value;
 }
 
-function stringArray(value, label) {
+function stringArray(value         , label        )           {
   if (value === undefined || value === null) {
     return [];
   }
@@ -79,16 +96,16 @@ function stringArray(value, label) {
   return value;
 }
 
-function stringRecord(value, label) {
+function stringRecord(value         , label        )                         {
   const record = expectRecord(value, label);
-  const result = {};
+  const result                         = {};
   for (const [key, entry] of Object.entries(record)) {
     result[key] = expectString(entry, `${label}.${key}`);
   }
   return result;
 }
 
-function parseNeeds(value) {
+function parseNeeds(value         )        {
   const record = expectRecord(value, "job.needs");
   return {
     action: expectString(record["action"], "job.needs.action"),
@@ -98,7 +115,7 @@ function parseNeeds(value) {
   };
 }
 
-function parseReviewRange(value) {
+function parseReviewRange(value         )              {
   const record = expectRecord(value, "job.review");
   return {
     baseRef: expectString(record["base_ref"], "job.review.base_ref"),
@@ -108,7 +125,7 @@ function parseReviewRange(value) {
   };
 }
 
-function parseActivity(value) {
+function parseActivity(value         )             {
   if (value === undefined || value === null) {
     return [];
   }
@@ -124,20 +141,20 @@ function parseActivity(value) {
   });
 }
 
-function parseGate(value) {
+function parseGate(value         )                          {
   return value === "PASS" || value === "FAIL" ? value : undefined;
 }
 
-function parseReviewVerdict(value) {
+function parseReviewVerdict(value         )                       {
   return value === "PASS" || value === "CHANGES" ? value : null;
 }
 
-function parseReport(value) {
+function parseReport(value         )                                       {
   if (value === undefined || value === null) {
     return {};
   }
   const raw = stringRecord(value, "job.report");
-  const report = {};
+  const report                                       = {};
   for (const field of REPORT_FIELDS) {
     if (raw[field] !== undefined) {
       report[field] = raw[field];
@@ -146,19 +163,19 @@ function parseReport(value) {
   return report;
 }
 
-function parseReviews(value) {
+function parseReviews(value         )                                       {
   if (value === undefined || value === null) {
     return {};
   }
   const raw = expectRecord(value, "job.reviews");
-  const reviews = {};
+  const reviews                                       = {};
   for (const [reviewerName, verdict] of Object.entries(raw)) {
     reviews[reviewerName] = parseReviewVerdict(verdict);
   }
   return reviews;
 }
 
-function parseProgress(value) {
+function parseProgress(value         )                               {
   if (value === undefined || value === null) {
     return undefined;
   }
@@ -177,7 +194,7 @@ function parseProgress(value) {
   return [completedCount, totalCount];
 }
 
-function parseJob(value) {
+function parseJob(value         )      {
   const raw = expectRecord(value, "job");
   const fields = {
     id: expectString(raw["id"], "job.id"),
@@ -217,24 +234,24 @@ function parseJob(value) {
   if (raw["needs"] === undefined || raw["needs"] === null) {
     return { ...fields, needs: null, needsHuman: false };
   }
-  const waiting = { ...fields, needs: parseNeeds(raw["needs"]), needsHuman: true };
+  const waiting             = { ...fields, needs: parseNeeds(raw["needs"]), needsHuman: true };
   return waiting;
 }
 
-export function parseJobs(value) {
+export function parseJobs(value         )        {
   if (!Array.isArray(value)) {
     throw new Error("jobs: expected a list");
   }
   return value.map(parseJob);
 }
 
-function parseProposal(value) {
+function parseProposal(value         )                  {
   if (value === undefined || value === null) {
     return null;
   }
   const raw = expectRecord(value, "proposal");
   const order = expectRecord(raw["order"], "proposal.order");
-  const stageOrderByBoard = {};
+  const stageOrderByBoard                           = {};
   for (const [boardId, stages] of Object.entries(order)) {
     stageOrderByBoard[boardId] = stringArray(stages, `proposal.order.${boardId}`);
   }
@@ -247,10 +264,10 @@ function parseProposal(value) {
   };
 }
 
-export function parseStages(value) {
+export function parseStages(value         )                {
   const raw = expectRecord(value, "stages");
   const custom = expectRecord(raw["custom"], "stages.custom");
-  const customStages = {};
+  const customStages                                                   = {};
   for (const [stageId, entry] of Object.entries(custom)) {
     const record = expectRecord(entry, `stages.custom.${stageId}`);
     customStages[stageId] = {
@@ -265,7 +282,7 @@ export function parseStages(value) {
   };
 }
 
-export function parseBoards(value) {
+export function parseBoards(value         )                                  {
   if (!Array.isArray(value)) {
     throw new Error("boards: expected a list");
   }
@@ -278,16 +295,25 @@ export function parseBoards(value) {
   });
 }
 
-export function parseEngines(value) {
+export function parseEngines(value         )                           {
   const raw = expectRecord(value, "engines");
-  const choices = {};
+  const choices                           = {};
   for (const [engineName, models] of Object.entries(raw)) {
     choices[engineName] = stringArray(models, `engines.${engineName}`);
   }
   return choices;
 }
 
-export function parseChatTurns(value) {
+                           
+                
+              
+                   
+                 
+                
+                        
+ 
+
+export function parseChatTurns(value         )             {
   if (!Array.isArray(value)) {
     throw new Error("chat: expected a list");
   }
@@ -305,12 +331,17 @@ export function parseChatTurns(value) {
   });
 }
 
-export function parseFeatureFlags(value) {
+export function parseFeatureFlags(value         )                       {
   const raw = expectRecord(value, "features");
   return { mermaid: optionalBoolean(raw["mermaid"], "features.mermaid") ?? false };
 }
 
-export function parseAskResponse(value) {
+export function parseAskResponse(value         )   
+                              
+                               
+                             
+                                
+  {
   const raw = expectRecord(value, "ask response");
   return {
     actUntil: optionalString(raw["act_until"], "ask response.act_until"),
@@ -320,9 +351,9 @@ export function parseAskResponse(value) {
   };
 }
 
-export function parseJson(text, label) {
+export function parseJson(text        , label        )          {
   try {
-    return JSON.parse(text);
+    return JSON.parse(text)           ;
   } catch {
     throw new Error(`${label}: invalid JSON`);
   }

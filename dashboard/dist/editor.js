@@ -4,7 +4,70 @@ import { renderMarkdown } from "/static/markdown.js";
 import { enhanceMermaid } from "/static/mermaid.js";
 import { isRecord } from "/static/payloads.js";
 
+                                                      
+                                                                                   
 /** What a page reload must bring back: the draft comment, comment threads, selection, scroll and unsaved edits. */
+                           
+                
+                  
+                          
+                           
+                         
+               
+                       
+                        
+  
+                                  
+                
+                   
+               
+               
+                                       
+                                                            
+                                                                   
+                                             
+                                                                 
+                   
+                                                                
+                      
+                                        
+                     
+                                                             
+                      
+                                                        
+                               
+  
+
+                            
+                    
+                       
+                           
+                   
+                   
+                                                             
+                           
+  
+
+                             
+                    
+                   
+                
+               
+                 
+  
+
+                          
+                       
+                               
+                         
+                              
+                                
+                              
+                                     
+                                
+                                    
+                             
+ 
 
 const GUARDED_LINE_PATTERN = /^[A-Z]{3,}:.*$/gm;
 const GUARDED_LINE_START_PATTERN = /^[A-Z]{3,}:/;
@@ -13,7 +76,14 @@ const PREVIEW_DEBOUNCE_MS = 150;
 const MAX_QUOTE_LENGTH = 600;
 
 /** The text sent to the agent. The quote is the anchor; the line range is a hint that can drift after an edit. */
-function buildCommentText(jobId, fileName, firstLine, lastLine, quotedText, noteText) {
+function buildCommentText(
+  jobId        ,
+  fileName        ,
+  firstLine        ,
+  lastLine        ,
+  quotedText        ,
+  noteText        ,
+)         {
   return [
     `Comment on .planning/alphonse/jobs/${jobId}/${fileName}, lines ${formatLineRange(firstLine, lastLine)} (job ${jobId}):`,
     `> ${quotedText}`,
@@ -22,20 +92,20 @@ function buildCommentText(jobId, fileName, firstLine, lastLine, quotedText, note
   ].join("\n");
 }
 
-function guardedLines(text) {
+function guardedLines(text        )           {
   return text.match(GUARDED_LINE_PATTERN) ?? [];
 }
 
-function lineCount(text) {
+function lineCount(text        )         {
   return text.split("\n").length;
 }
 
-function formatLineRange(firstLine, lastLine) {
+function formatLineRange(firstLine        , lastLine        )         {
   return firstLine === lastLine ? `${firstLine}` : `${firstLine}-${lastLine}`;
 }
 
 /** Offset of the first character of a 1-based line; the end of the text when the line is past the last one. */
-function lineStartOffset(text, lineNumber) {
+function lineStartOffset(text        , lineNumber        )         {
   let offset = 0;
   for (let line = 1; line < lineNumber; line++) {
     const newline = text.indexOf("\n", offset);
@@ -48,12 +118,12 @@ function lineStartOffset(text, lineNumber) {
 }
 
 /** Offset just past the last character of a line, before its newline. */
-function lineEndOffset(text, lineNumber) {
+function lineEndOffset(text        , lineNumber        )         {
   const newline = text.indexOf("\n", lineStartOffset(text, lineNumber));
   return newline < 0 ? text.length : newline;
 }
 
-function lineAtPosition(text, position) {
+function lineAtPosition(text        , position        )         {
   return text.slice(0, position).split("\n").length;
 }
 
@@ -61,7 +131,10 @@ function lineAtPosition(text, position) {
 const CHEVRON_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
-function buildEditorElements(config, onSendComment) {
+function buildEditorElements(
+  config                    ,
+  onSendComment            ,
+)                 {
   const root = createElement("div", "ed");
   root.hidden = true;
   const statusLabel = createElement("span", "edstate");
@@ -90,7 +163,7 @@ function buildEditorElements(config, onSendComment) {
     createButton("Send to agent", "go", onSendComment),
   );
   const composer = createElement("div", "edcompose");
-  const toggleComments = () => {
+  const toggleComments = ()       => {
     root.classList.toggle("edside-off");
     config.persist();
   };
@@ -123,7 +196,11 @@ function buildEditorElements(config, onSendComment) {
   };
 }
 
-function createThreadCard(thread, fileName, onJump) {
+function createThreadCard(
+  thread               ,
+  fileName        ,
+  onJump                                               ,
+)                 {
   const card = createElement("div", "edthread");
   const jump = createButton(
     `${fileName}:${formatLineRange(thread.firstLine, thread.lastLine)}`,
@@ -143,32 +220,32 @@ function createThreadCard(thread, fileName, onJump) {
 
 /** One editor's state and behavior. Each method stays small; `openEditor` only starts the session. */
 class EditorSession {
-  dependencies;
-  elements;
-  root;
-  statusLabel;
-  banner;
-  lineNumbers;
-  textArea;
-  previewPane;
-  selectedRangeLabel;
-  selectedQuote;
-  commentInput;
-  threadList;
-  commentThreads = [];
-  base;
-  savedText;
-  selectedLines = [1, 1];
-  selectionAnchorLine = 1;
-  visibleLineCount = 0;
-  wasDirty = false;
-  isClosed = false;
-  isSaving = false;
-  previewTimeoutId = 0;
-  filePollIntervalId = 0;
-  pendingScroll = [0, 0];
+                   dependencies                    ;
+                   elements                ;
+                   root                ;
+                   statusLabel                 ;
+                   banner                ;
+                   lineNumbers                ;
+                   textArea                     ;
+                   previewPane                ;
+                   selectedRangeLabel                ;
+                   selectedQuote                ;
+                   commentInput                     ;
+                   threadList                ;
+                   commentThreads                  = [];
+          base        ;
+          savedText        ;
+          selectedLines                   = [1, 1];
+          selectionAnchorLine = 1;
+          visibleLineCount = 0;
+          wasDirty = false;
+          isClosed = false;
+          isSaving = false;
+          previewTimeoutId = 0;
+          filePollIntervalId = 0;
+          pendingScroll                   = [0, 0];
 
-  constructor(dependencies) {
+  constructor(dependencies                    ) {
     this.dependencies = dependencies;
     this.base = dependencies.base;
     this.savedText = dependencies.text;
@@ -193,7 +270,7 @@ class EditorSession {
     this.selectLineRange(this.selectedLines[0], this.selectedLines[1], false);
   }
 
-  state() {
+  state()              {
     return {
       draft: this.commentInput.value,
       hidden: this.root.classList.contains("edside-off"),
@@ -206,7 +283,7 @@ class EditorSession {
     };
   }
 
-  restoreState(saved) {
+          restoreState(saved                                )       {
     if (!saved) {
       return;
     }
@@ -228,7 +305,7 @@ class EditorSession {
     this.renderThreads();
   }
 
-  handle() {
+  handle()               {
     return {
       root: this.root,
       dirty: () => this.isDirty(),
@@ -246,7 +323,7 @@ class EditorSession {
     };
   }
 
-  wireHeader() {
+          wireHeader()       {
     const header = createElement("div", "edhead");
     header.append(
       createButton("← Board", "", () => this.dependencies.back()),
@@ -259,7 +336,7 @@ class EditorSession {
     this.root.prepend(header);
   }
 
-  wireEvents() {
+          wireEvents()       {
     this.textArea.addEventListener("input", () => {
       this.syncSelectionFromCaret();
       this.renderStatus();
@@ -288,7 +365,7 @@ class EditorSession {
     });
   }
 
-  handleLineClick(event) {
+          handleLineClick(event            )       {
     const lineNumber = Number(
       (event.target instanceof HTMLElement ? event.target.dataset["n"] : undefined) ?? 0,
     );
@@ -301,24 +378,24 @@ class EditorSession {
     }
   }
 
-  quoteForLines(firstLine, lastLine) {
+          quoteForLines(firstLine        , lastLine        )         {
     return this.textArea.value
       .split("\n")
       .slice(firstLine - 1, lastLine)
       .join("\n");
   }
 
-  hasCommentOnLine(lineNumber) {
+          hasCommentOnLine(lineNumber        )          {
     return this.commentThreads.some(
       (thread) => lineNumber >= thread.firstLine && lineNumber <= thread.lastLine,
     );
   }
 
-  isDirty() {
+          isDirty()          {
     return this.textArea.value !== this.savedText;
   }
 
-  createLineButtons() {
+          createLineButtons()                      {
     const lockedAtOpen = new Set(
       this.savedText
         .split("\n")
@@ -335,7 +412,7 @@ class EditorSession {
     });
   }
 
-  renderLineNumbers() {
+          renderLineNumbers()       {
     const currentLineCount = lineCount(this.textArea.value);
     if (currentLineCount !== this.visibleLineCount) {
       this.visibleLineCount = currentLineCount;
@@ -357,7 +434,7 @@ class EditorSession {
     this.dependencies.persist();
   }
 
-  renderThreads() {
+          renderThreads()       {
     this.threadList.replaceChildren(
       ...this.commentThreads.map((thread) =>
         createThreadCard(thread, this.dependencies.fileName, (firstLine, lastLine) => {
@@ -368,7 +445,7 @@ class EditorSession {
     this.renderLineNumbers();
   }
 
-  renderStatus(text = "") {
+          renderStatus(text = "")       {
     this.statusLabel.textContent = text || (this.isDirty() ? "Unsaved changes" : "Saved");
     this.statusLabel.classList.toggle("dirty", this.isDirty());
     this.renderLineNumbers();
@@ -378,18 +455,18 @@ class EditorSession {
     }
   }
 
-  renderPreview() {
+          renderPreview()       {
     const page = renderMarkdown(this.textArea.value);
     void enhanceMermaid(page);
     this.previewPane.replaceChildren(page);
   }
 
-  schedulePreview() {
+          schedulePreview()       {
     window.clearTimeout(this.previewTimeoutId);
     this.previewTimeoutId = window.setTimeout(() => this.renderPreview(), PREVIEW_DEBOUNCE_MS);
   }
 
-  selectLineRange(firstLine, lastLine, focus) {
+          selectLineRange(firstLine        , lastLine        , focus         )       {
     this.selectedLines = [Math.min(firstLine, lastLine), Math.max(firstLine, lastLine)];
     if (focus) {
       const [selectedStart, selectedEnd] = this.selectedLines;
@@ -402,7 +479,7 @@ class EditorSession {
     this.renderLineNumbers();
   }
 
-  syncSelectionFromCaret() {
+          syncSelectionFromCaret()       {
     const start = this.textArea.selectionStart;
     const end = this.textArea.selectionEnd;
     const last = end > start && this.textArea.value[end - 1] === "\n" ? end - 1 : end;
@@ -414,12 +491,12 @@ class EditorSession {
     this.renderLineNumbers();
   }
 
-  showMessageBanner(text, ...actions) {
+          showMessageBanner(text        , ...actions                     )       {
     this.banner.replaceChildren(createElement("span", "", text), ...actions);
     this.banner.hidden = false;
   }
 
-  replaceFileContents(snapshot) {
+          replaceFileContents(snapshot          )       {
     this.textArea.value = snapshot.text;
     this.savedText = snapshot.text;
     this.base = snapshot.base;
@@ -429,7 +506,7 @@ class EditorSession {
     this.renderStatus();
   }
 
-  async saveFile() {
+          async saveFile()                {
     const text = this.textArea.value;
     if (!this.isDirty() || this.isSaving) {
       return; // a second save against the same base would be refused as a conflict
@@ -457,7 +534,7 @@ class EditorSession {
     }
   }
 
-  async sendCommentToAgent() {
+          async sendCommentToAgent()                {
     const text = this.commentInput.value.trim();
     if (!text) {
       return;
@@ -473,7 +550,7 @@ class EditorSession {
       .trim()
       .replace(/\s+/g, " ")
       .slice(0, MAX_QUOTE_LENGTH);
-    const thread = {
+    const thread                = {
       firstLine,
       lastLine,
       quote: quotedText,
@@ -500,15 +577,15 @@ class EditorSession {
     this.renderThreads();
   }
 
-  startFilePoll() {
+          startFilePoll()       {
     this.filePollIntervalId = window.setInterval(() => void this.pollFile(), FILE_POLL_INTERVAL_MS);
   }
 
-  hasClosed() {
+          hasClosed()          {
     return this.isClosed; // read through a method: the flag can flip while pollFile awaits
   }
 
-  async pollFile() {
+          async pollFile()                {
     if (this.hasClosed()) {
       return;
     }
@@ -527,7 +604,7 @@ class EditorSession {
     this.renderStatus("Updated by the agent");
   }
 
-  closeEditor() {
+          closeEditor()       {
     this.isClosed = true;
     window.clearTimeout(this.previewTimeoutId);
     window.clearInterval(this.filePollIntervalId);
@@ -535,7 +612,7 @@ class EditorSession {
     this.dependencies.closed();
   }
 
-  requestEditorClose() {
+          requestEditorClose()       {
     if (!this.isDirty()) {
       this.closeEditor();
       return;
@@ -550,10 +627,12 @@ class EditorSession {
   }
 }
 
-const isLineNumber = (value) => Number.isInteger(value) && Number(value) >= 1;
-const isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
+const isLineNumber = (value         )                  =>
+  Number.isInteger(value) && Number(value) >= 1;
+const isFiniteNumber = (value         )                  =>
+  typeof value === "number" && Number.isFinite(value);
 
-function parseThread(raw) {
+function parseThread(raw         )                       {
   if (!isRecord(raw)) {
     return null;
   }
@@ -571,7 +650,7 @@ function parseThread(raw) {
 }
 
 /** The saved editor state from localStorage, or null when it is not the shape this page writes. */
-export function parseEditorState(raw) {
+export function parseEditorState(raw         )                     {
   if (!isRecord(raw)) {
     return null;
   }
@@ -594,7 +673,7 @@ export function parseEditorState(raw) {
     draft,
     hidden,
     lines: [lines[0], lines[1]],
-    threads: threads.map(parseThread).filter((thread) => thread !== null),
+    threads: threads.map(parseThread).filter((thread)                          => thread !== null),
     unsaved,
     base,
     editorScroll,
@@ -603,6 +682,6 @@ export function parseEditorState(raw) {
 }
 
 /** A line-numbered text editor for one job file, with the rendered file beside it and comments tied to line ranges. It lives in a tab. */
-export function openEditor(dependencies) {
+export function openEditor(dependencies                    )               {
   return new EditorSession(dependencies).handle();
 }

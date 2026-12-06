@@ -122,7 +122,11 @@ Split by concern, in this order, one PR each:
 3. Installers: `merge_claude_settings`, `unmerge_shared_settings`, `install_claude_settings`, stage file generation, `cmd_setup`, `cmd_install`, `cmd_print`, `cmd_alias`.
 4. The loop: `run_pass`, `loop_step`, `cmd_loop`, `cmd_run`, `cmd_stop`, timeouts and process-group stop.
 
-**Order problem found when starting Phase 4:** steps 3 and 4 cannot be ported before part of Phase 6a. `tick` loads `bin/job` as a Python module (`job_module()`) and reads `read_state`, `BASE_ORDER`, `NODES`, `load_catalog` and `PIPELINE_FILE` to build the stage agent files and the `stamp()` hash. The stamp is a sha256 over Python's `json.dumps(..., sort_keys=True)`, so the TypeScript copy must reproduce that text exactly. Steps 1 and 2 (policy builders, gap checks without stage files) stand alone. Port the pipeline and node reading from 6a first, then steps 3 and 4.
+**Order problem found when starting Phase 4 (handled below):** steps 3 and 4 cannot be ported before part of Phase 6a. `tick` loads `bin/job` as a Python module (`job_module()`) and reads `read_state`, `BASE_ORDER`, `NODES`, `load_catalog` and `PIPELINE_FILE` to build the stage agent files and the `stamp()` hash. The stamp is a sha256 over Python's `json.dumps(..., sort_keys=True)`, so the TypeScript copy must reproduce that text exactly. Steps 1 and 2 (policy builders, gap checks without stage files) stand alone. Port the pipeline and node reading from 6a first, then steps 3 and 4.
+
+**Done so far:** `bin/tick.ts` handles `install`, `check`, `print`, `list`, `setup` and `alias`; `bin/tick` hands those to it when `ALPHONSE_IMPL=ts`. Everything else, including the loop, goes back to the Python `bin/tick`. A golden check on scratch projects (`print`, then `install` and `check`, then a tree diff) matched Python byte for byte for claude and kiro. Left: the loop, `run` and `stop` (they need the Phase 2 `lock` and `compat` helpers and the owner registry from `job`), the `opencode` golden check (see below), and flipping the default after the UAT.
+
+**Found on the way:** `policy/opencode.policy.jsonc` ends with trailing commas (line 306), which strict JSON rejects. Both the Python and the TypeScript `tick` refuse it, so `tick print opencode` fails today. Fix the file or teach `strip_jsonc` to drop trailing commas.
 
 **Exit:** all of `test_tick.py` (1,250 lines) runs under both values, with the in-process parts ported to `bun test`. `probe_harness.py` still passes.
 
@@ -174,13 +178,13 @@ The largest file, so it goes last and in four steps. Each step is its own PR wit
 
 ## Progress
 
-| Phase                    | Status                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| 0. Foundations           | Done: guard proof of concept, strict tsconfig base, `bun test`, type-aware lint, layout and launcher decisions, Bun in CI |
-| 1. Guard cutover         | Done: `tick install` writes the Bun guard, fail-closed wrapper, differential test                                         |
-| 2. Shared core           | Done: `src/lib/*` with 29 `bun test` tests, flock interop with Python checked by hand                                     |
-| 3. Small commands        | Done on macOS and Linux: `status.ts` and the `alphonse-stop` launcher. Windows `alphonse-stop` waits on Phase 2           |
-| 4. `tick`                | Not started                                                                                                               |
-| 5. `board` and dashboard | Not started                                                                                                               |
-| 6. `job` (6a to 6d)      | Not started                                                                                                               |
-| 7. Retire Python         | Not started                                                                                                               |
+| Phase                    | Status                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundations           | Done: guard proof of concept, strict tsconfig base, `bun test`, type-aware lint, layout and launcher decisions, Bun in CI                                     |
+| 1. Guard cutover         | Done: `tick install` writes the Bun guard, fail-closed wrapper, differential test                                                                             |
+| 2. Shared core           | Done: `src/lib/*` with 29 `bun test` tests, flock interop with Python checked by hand                                                                         |
+| 3. Small commands        | Done on macOS and Linux: `status.ts` and the `alphonse-stop` launcher. Windows `alphonse-stop` waits on Phase 2                                               |
+| 4. `tick`                | Steps 1 to 3 written behind `ALPHONSE_IMPL=ts` (`bin/tick.ts`, `src/tick/*`, `src/job/pipeline.ts`). Loop, run and stop are still Python. Default not flipped |
+| 5. `board` and dashboard | Not started                                                                                                                                                   |
+| 6. `job` (6a to 6d)      | Not started                                                                                                                                                   |
+| 7. Retire Python         | Not started                                                                                                                                                   |

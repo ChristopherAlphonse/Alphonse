@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { BASE_ORDER, NODES, loadCatalog, pipelineBytes, readState } from "../job/pipeline.ts";
 import { pyDumps } from "../lib/json.ts";
-import { type Json, type Obj, isObj, obj, same, shquote } from "../lib/value.ts";
+import { type Json, type Obj, isObj, obj, same, shquote, strs } from "../lib/value.ts";
 import {
   BIN,
   CLAUDE_SETTINGS,
@@ -96,7 +96,7 @@ export function pipelineStages(): [string, string, string][] {
   const custom = new Map(st.stages.filter(isObj).map((c) => [text(c["id"]), c]));
   const out = new Map<string, [string, string]>();
   for (const wf of Object.keys(BASE_ORDER)) {
-    for (const sid of st.order[wf] as string[]) {
+    for (const sid of strs(st.order[wf])) {
       if (sid === "gate" || out.has(sid)) {
         continue;
       }
@@ -208,7 +208,7 @@ export function guardFiles(harness: Harness): [Files, Json | null] {
 }
 
 export function kiroHooks(): Obj {
-  const setup = `python3 ${shquote(TICK)} setup kiro > /dev/null`;
+  const setup = `bun ${shquote(TICK)} setup kiro > /dev/null`;
   return { ...obj(guardFiles("kiro")[1]), agentSpawn: [{ command: setup }] };
 }
 

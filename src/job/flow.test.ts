@@ -1,0 +1,177 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const BIN = join(import.meta.dir, "..", "..", "bin");
+let root = "";
+let fakeBin = "";
+let host = "";
+let cookie = "";
+
+const run = (tool: string, ...args: string[]) => {
+  const r = Bun.spawnSync([process.execPath, join(BIN, `${tool}.ts`), ...args], {
+    cwd: root,
+    env: {
+      ...process.env,
+      ALPHONSE_ROOT: root,
+      ALPHONSE_NO_WATCH: "1",
+      ALPHONSE_NO_SETUP: "1",
+      PATH: `${fakeBin}:${process.env["PATH"] ?? ""}`,
+    },
+  });
+  return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+};
+const job = (...a: string[]) => run("job", ...a);
+const git = (cwd: string, ...a: string[]) => Bun.spawnSync(["git", ...a], { cwd });
+const dir = (id: string) => join(root, ".planning", "alphonse", "jobs", id);
+const stage = (id: string): string =>
+  JSON.parse(readFileSync(join(dir(id), "job.json"), "utf8")).stage;
+const round = (id: string): number =>
+  JSON.parse(readFileSync(join(dir(id), "job.json"), "utf8")).round;
+const setChecks = (checks: string) =>
+  writeFileSync(
+    join(root, ".planning", "alphonse", "config.json"),
+    JSON.stringify({ harness: "claude", checks }),
+  );
+type Reply = { answer?: string; session?: string; error?: string };
+const json = async (r: Response): Promise<Reply> => {
+  const v: unknown = await r.json();
+  return v as Reply; // eslint-disable-line typescript/no-unsafe-type-assertion -- test helper
+};
+const post = (path: string, body: object) =>
+  fetch(`http://${host}${path}`, {
+    method: "POST",
+    headers: { cookie, "x-alphonse": "1" },
+    body: JSON.stringify(body),
+  });
+
+const fakeClaude = (script: string) => {
+  writeFileSync(join(fakeBin, "claude"), `#!/bin/sh\n${script}\n`);
+  chmodSync(join(fakeBin, "claude"), 0o755);
+};
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), "alphonse-flow-"));
+  fakeBin = mkdtempSync(join(tmpdir(), "alphonse-fakebin-"));
+  fakeClaude(`echo '{"result":"hello from claude","session_id":"s1"}'`);
+  git(root, "init", "-q", "-b", "main");
+  git(root, "config", "user.email", "t@e.invalid");
+  git(root, "config", "user.name", "T");
+  writeFileSync(join(root, "a.ts"), "export {};\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "init");
+  git(root, "branch", "feature/FL-1");
+  git(root, "branch", "feature/FL-2");
+  mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
+  setChecks("true");
+  const ensure = run("board", "ensure");
+  const url = ensure.out.trim();
+  host = url.split("/")[0] ?? "";
+  const login = await fetch(`http://${host}/?c=${url.split("c=")[1] ?? ""}`, {
+    redirect: "manual",
+  });
+  cookie = (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+});
+afterAll(() => {
+  run("board", "stop");
+  rmSync(root, { recursive: true, force: true });
+  rmSync(fakeBin, { recursive: true, force: true });
+});
+
+test("a quick job goes spec, build, gate, ship, ready, with approval and commit made on the board", async () => {
+  expect(job("create", "fl-1", "Flow", "--quick").code).toBe(0);
+  writeFileSync(join(dir("fl-1"), "spec.md"), "STATUS: READY\n\nspec\n");
+  expect((await post("/api/build/approve", { id: "fl-1" })).status).toBe(200);
+  expect(stage("fl-1")).toBe("build"); // approving the spec moves the job on
+  const wt = join(root, ".worktrees", "fl-1");
+  expect(existsSync(wt)).toBe(true);
+  writeFileSync(join(dir("fl-1"), "build.md"), "STATUS: READY\nNO-TESTS: docs only\n\nbuilt\n");
+  writeFileSync(join(wt, "new.ts"), "export const x = 1;\n");
+  expect(job("advance", "fl-1", "gate").code).toBe(0);
+  const gate = job("gate", "fl-1");
+  expect(gate.out).toContain("GATE: PASS");
+  expect(job("advance", "fl-1", "ship").code).toBe(0);
+  expect(stage("fl-1")).toBe("ship");
+  writeFileSync(join(dir("fl-1"), "pr-body.md"), "body\n");
+  writeFileSync(join(dir("fl-1"), "commit.md"), "feat: x\n");
+  expect((await post("/api/build/commit", { id: "fl-1" })).status).toBe(200);
+  expect(git(wt, "log", "--oneline", "-1").stdout.toString()).toContain("feat: x");
+  expect(job("advance", "fl-1", "ready").code).toBe(0);
+  expect(stage("fl-1")).toBe("ready");
+});
+
+test("a failing gate blocks ship and sends the job back to build", async () => {
+  expect(job("create", "fl-2", "Fails", "--quick").code).toBe(0);
+  writeFileSync(join(dir("fl-2"), "spec.md"), "STATUS: READY\n\nspec\n");
+  await post("/api/build/approve", { id: "fl-2" });
+  writeFileSync(join(dir("fl-2"), "build.md"), "STATUS: READY\nNO-TESTS: docs only\n\nbuilt\n");
+  writeFileSync(join(root, ".worktrees", "fl-2", "b.ts"), "export const y = 2;\n");
+  setChecks("echo boom; exit 1");
+  expect(job("advance", "fl-2", "gate").code).toBe(0);
+  const gate = job("gate", "fl-2");
+  setChecks("true");
+  expect(gate.out).toContain("GATE: FAIL");
+  expect(
+    readFileSync(join(dir("fl-2"), `round-${round("fl-2")}`, "checks.md"), "utf8").includes(
+      "GATE: FAIL",
+    ),
+  ).toBe(true);
+  expect(job("advance", "fl-2", "ship").code).not.toBe(0); // a failed gate does not pass the job on
+  expect(job("advance", "fl-2", "build").code).toBe(0);
+  expect(stage("fl-2")).toBe("build");
+});
+
+test("a chat turn goes through the agent CLI and the answer is logged", async () => {
+  const res = await post("/api/ask", {
+    board: "build",
+    id: "fl-1",
+    question: "hi",
+    engine: "claude",
+  });
+  const out = await json(res);
+  expect(out.answer).toBe("hello from claude");
+  expect(out.session).toBe("s1");
+  const chat = await (
+    await fetch(`http://${host}/api/chat`, { headers: { cookie, "x-alphonse": "1" } })
+  ).text();
+  expect(chat).toContain('"question":"hi"');
+});
+
+test("a chat turn that fails to sign in blocks that engine until the user clears it", async () => {
+  fakeClaude(`echo 'Not logged in' >&2; exit 1`);
+  const first = await json(
+    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "claude" }),
+  );
+  expect(first.error).toContain("Not logged in");
+  const second = await json(
+    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "claude" }),
+  );
+  expect(second.error).toContain("needs you to sign in again");
+  rmSync(join(root, ".planning", "alphonse", "run", "auth-claude.block"), { force: true });
+});
+
+test("a chat turn for an unknown board or a bad model name is refused", async () => {
+  const board = await json(
+    await post("/api/ask", { board: "nope", id: "", question: "x", engine: "claude" }),
+  );
+  expect(board.error).toContain("no board");
+  const model = await json(
+    await post("/api/ask", {
+      board: "build",
+      id: "",
+      question: "x",
+      engine: "claude",
+      model: "bad name;rm",
+    }),
+  );
+  expect(model.error).toContain("bad model name");
+});

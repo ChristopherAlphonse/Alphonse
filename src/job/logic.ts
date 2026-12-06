@@ -41,7 +41,7 @@ import {
   stackMap,
   suffix,
 } from "./state.ts";
-import { type Obj, arr } from "../lib/value.ts";
+import { type Obj, arr, txt } from "../lib/value.ts";
 
 export const QUICK = ["spec", "build", "ship"]; // a quick build keeps the spec approval and the gate, and skips the rest
 
@@ -52,13 +52,17 @@ export const workflowOf = (job: Job): string =>
 export function compOf(job: Job): Comp {
   const route = job.route;
   if (route !== "quick" && route !== "lean") {
-    return pipeline(ROOT)[workflowOf(job)] as Comp;
+    const comp = pipeline(ROOT)[workflowOf(job)];
+    need(comp, "no such workflow");
+    return comp;
   }
   const state = readState(ROOT);
   state.order["build"] = arr(state.order["build"]).filter((x) =>
-    route === "quick" ? QUICK.includes(String(x)) : x !== "shape",
+    route === "quick" ? QUICK.includes(txt(x)) : x !== "shape",
   );
-  return compileState(state)["build"] as Comp;
+  const build = compileState(state)["build"];
+  need(build, "no build workflow");
+  return build;
 }
 
 export function transitions(job: Job): Record<string, Set<string>> {
@@ -402,9 +406,9 @@ export function auditedState(
     if (e["job"] !== jid) {
       continue;
     }
-    const a = String(e["action"]);
+    const a = txt(e["action"]);
     const human = e["actor"] === "human";
-    const detail = String(e["detail"]);
+    const detail = txt(e["detail"]);
     if (a === "start") {
       st.stage = detail;
     } else if (a in AUDIT_STAGE) {
@@ -573,9 +577,9 @@ export function needsYou(job: Job): Obj | null {
 export function stageSkill(job: Job): string {
   const node = NODES[job.stage];
   if (node) {
-    return String(node["skill"]);
+    return txt(node["skill"]);
   }
-  return String(compOf(job).custom[job.stage]?.["skill"] ?? "");
+  return txt(compOf(job).custom[job.stage]?.["skill"] ?? "");
 }
 
 export function snapshot(job: Job): Obj {
@@ -589,7 +593,7 @@ export function snapshot(job: Job): Obj {
   const files = existsSync(d) ? walkMd(d) : [];
   const waiting = waitingOnHuman(job);
   return {
-    ...(job as Obj),
+    ...Object.fromEntries(Object.entries(job)),
     kind: workflowOf(job),
     report: kv(join(d, job.prove ? "uat.md" : "report.md")),
     gate: kv(join(rd, CHECKS_FILE))["GATE"] ?? null,

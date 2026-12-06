@@ -64,11 +64,7 @@ export function readOwners(root: string): Owner[] {
       continue;
     }
     const harness = item["harness"];
-    owners.push(
-      typeof harness === "string"
-        ? { pid, start, harness }
-        : { pid, start },
-    );
+    owners.push(typeof harness === "string" ? { pid, start, harness } : { pid, start });
   }
   return owners;
 }

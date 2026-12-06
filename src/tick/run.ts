@@ -30,7 +30,7 @@ const COMMANDS: Record<Harness, (p: string) => string[]> = {
   kiro: (p) => ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "alphonse", p],
 };
 const STALL_LIMIT = 2; // passes in a row with no job-file change
-const JOB = join(POLICY_DIR, "bin", "job");
+const JOB = join(POLICY_DIR, "bin", "job.ts");
 const STATE = join(ROOT, ".planning", SKILL);
 const jobEnv = { ...process.env, ALPHONSE_ROOT: ROOT, ALPHONSE_NO_WATCH: "1" };
 
@@ -98,10 +98,11 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
   flock(slot, lockPath);
   try {
     // Its own process group, so a timeout also stops every agent the pass started.
-    const child = spawnDetached(argv as [string, ...string[]], { cwd: ROOT, stdio: "inherit" });
+    const child = spawnDetached([argv[0] ?? "", ...argv.slice(1)], { cwd: ROOT, stdio: "inherit" });
     const pid = child.pid ?? die(`${argv[0]} did not start`);
     const exited = new Promise<number>((resolve) => {
       child.on("exit", (code, sig) => {
+        // eslint-disable-next-line typescript/no-unnecessary-condition -- a signalled child reports null at runtime
         resolve(code ?? -(sig ? (osConstants.signals[sig] ?? 1) : 1));
       });
     });
@@ -117,15 +118,14 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
       }),
     );
     try {
-      let timedOut = false;
-      let interrupted = false;
+      const flags = { timedOut: false, interrupted: false };
       const stop = () => stopGroup(pid, exited);
       const timer = setTimeout(() => {
-        timedOut = true;
+        flags.timedOut = true;
         void stop();
       }, limit);
       const onAbort = () => {
-        interrupted = true;
+        flags.interrupted = true;
         void stop();
       };
       signal?.addEventListener("abort", onAbort, { once: true });
@@ -135,10 +135,10 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
       const code = await exited;
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
-      if (interrupted) {
+      if (flags.interrupted) {
         throw new Interrupted();
       }
-      const result = timedOut ? 124 : code;
+      const result = flags.timedOut ? 124 : code;
       log(harness, `exit ${result}`);
       return result;
     } finally {
@@ -168,7 +168,7 @@ export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
 }
 
 function jobCommand(arg: string): { code: number; out: string; err: string } {
-  const r = Bun.spawnSync(["python3", "-I", JOB, arg], { cwd: ROOT, env: jobEnv });
+  const r = Bun.spawnSync([process.execPath, JOB, arg], { cwd: ROOT, env: jobEnv });
   return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
 }
 

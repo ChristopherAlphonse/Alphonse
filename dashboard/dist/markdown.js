@@ -1,53 +1,36 @@
-// Generated from markdown.ts by build.mjs. Do not edit.
+// Generated from markdown.ts by scripts/build-dashboard.ts. Do not edit.
 import { createElement } from "/static/dom.js";
-
-// Groups: 1 code, 2 strong, 3 em, 4 link text, 5 link URL.
-const INLINE_PATTERN = new RegExp(
-  [
-    /`([^`]{1,2000})`/,
-    /\*\*([^*]{1,2000})\*\*/,
-    /\*([^*\s][^*]{0,1999})\*/,
-    /\[([^\]]{1,2000})\]\((\S{1,2000}?)\)/,
-  ]
-    .map((part) => part.source)
-    .join("|"),
-  "g",
-);
+const INLINE_PATTERN = new RegExp([
+  /`([^`]{1,2000})`/,
+  /\*\*([^*]{1,2000})\*\*/,
+  /\*([^*\s][^*]{0,1999})\*/,
+  /\[([^\]]{1,2000})\]\((\S{1,2000}?)\)/
+].map((part) => part.source).join("|"), "g");
 const LIST_ITEM_PATTERN = /^\s*([-*+]|\d+[.)])\s+/;
 const BLOCK_START_PATTERN = /^(#{1,6}\s|`{3}|~{3}|\s*>)/;
 const HTTP_URL_PATTERN = /^https?:\/\//i;
 const QUOTE_PREFIX_PATTERN = /^\s*>\s?/;
 const MAX_QUOTE_DEPTH = 32;
-const HEADING_TAGS = ["h1", "h2", "h3", "h4"]         ;
-
-// Callers check `index < lines.length` first; a blank line is the harmless answer if one ever slips past.
-function lineAt(lines                   , index        )         {
+const HEADING_TAGS = ["h1", "h2", "h3", "h4"];
+function lineAt(lines, index) {
   return lines[index] ?? "";
 }
-
-function splitTableCells(line        )           {
-  return line
-    .trim()
-    .replace(/^\||\|$/g, "")
-    .split("|")
-    .map((cell) => cell.trim());
+function splitTableCells(line) {
+  return line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 }
-
-function isTableSeparator(line        )          {
+function isTableSeparator(line) {
   return splitTableCells(line).every((cell) => /^:?-+:?$/.test(cell));
 }
-
-function appendWrapped(tag                             , text        , parent            )       {
+function appendWrapped(tag, text, parent) {
   const element = createElement(tag);
   appendInline(text, element);
   parent.append(element);
 }
-
-function appendInline(text        , parent            )       {
+function appendInline(text, parent) {
   const pattern = new RegExp(INLINE_PATTERN);
   let lastIndex = 0;
-  let match                        ;
-  while ((match = pattern.exec(text))) {
+  let match;
+  while (match = pattern.exec(text)) {
     const [, code, strong, em, linkText = "", linkUrl] = match;
     if (match.index > lastIndex) {
       parent.append(text.slice(lastIndex, match.index));
@@ -73,36 +56,27 @@ function appendInline(text        , parent            )       {
     parent.append(text.slice(lastIndex));
   }
 }
-
-function readCodeBlock(
-  lines          ,
-  lineIndex        ,
-  fence        ,
-)                           {
+function readCodeBlock(lines, lineIndex, fence) {
   const language = lineAt(lines, lineIndex).slice(fence.length).trim().toLowerCase();
-  const buffer           = [];
+  const buffer = [];
   lineIndex++;
   while (lineIndex < lines.length && !lineAt(lines, lineIndex).startsWith(fence)) {
     buffer.push(lineAt(lines, lineIndex++));
   }
   const pre = createElement("pre", language === "mermaid" ? "mermaid" : "");
-  pre.append(createElement("code", "", buffer.join("\n")));
+  pre.append(createElement("code", "", buffer.join(`
+`)));
   return [pre, lineIndex + 1];
 }
-
-function readQuoteBlock(
-  lines          ,
-  lineIndex        ,
-  lineOffset        ,
-  quoteDepth        ,
-)                             {
+function readQuoteBlock(lines, lineIndex, lineOffset, quoteDepth) {
   const firstLine = lineIndex;
-  const buffer           = [];
+  const buffer = [];
   while (lineIndex < lines.length && QUOTE_PREFIX_PATTERN.test(lineAt(lines, lineIndex))) {
     buffer.push(lineAt(lines, lineIndex++).replace(QUOTE_PREFIX_PATTERN, ""));
   }
   const blockquote = createElement("blockquote");
-  const innerSource = buffer.join("\n");
+  const innerSource = buffer.join(`
+`);
   if (quoteDepth >= MAX_QUOTE_DEPTH) {
     const paragraph = createElement("p");
     appendInline(innerSource, paragraph);
@@ -112,18 +86,11 @@ function readQuoteBlock(
   }
   return [blockquote, lineIndex];
 }
-
-function isTableStart(lines          , lineIndex        )          {
-  return (
-    lineAt(lines, lineIndex).includes("|") &&
-    lineIndex + 1 < lines.length &&
-    lineAt(lines, lineIndex + 1).includes("-") &&
-    isTableSeparator(lineAt(lines, lineIndex + 1))
-  );
+function isTableStart(lines, lineIndex) {
+  return lineAt(lines, lineIndex).includes("|") && lineIndex + 1 < lines.length && lineAt(lines, lineIndex + 1).includes("-") && isTableSeparator(lineAt(lines, lineIndex + 1));
 }
-
-function readTableBlock(lines          , lineIndex        )                           {
-  const rowOf = (line        , tag             )                      => {
+function readTableBlock(lines, lineIndex) {
+  const rowOf = (line, tag) => {
     const tableRow = createElement("tr");
     for (const cell of splitTableCells(line)) {
       appendWrapped(tag, cell, tableRow);
@@ -133,23 +100,14 @@ function readTableBlock(lines          , lineIndex        )                     
   const table = createElement("table");
   table.append(rowOf(lineAt(lines, lineIndex), "th"));
   lineIndex += 2;
-  while (
-    lineIndex < lines.length &&
-    lineAt(lines, lineIndex).includes("|") &&
-    lineAt(lines, lineIndex).trim()
-  ) {
+  while (lineIndex < lines.length && lineAt(lines, lineIndex).includes("|") && lineAt(lines, lineIndex).trim()) {
     table.append(rowOf(lineAt(lines, lineIndex++), "td"));
   }
   const wrapper = createElement("div", "tw");
   wrapper.append(table);
   return [wrapper, lineIndex];
 }
-
-function readListBlock(
-  lines          ,
-  lineIndex        ,
-  lineOffset        ,
-)                                                {
+function readListBlock(lines, lineIndex, lineOffset) {
   const list = createElement(/^\s*\d/.test(lineAt(lines, lineIndex)) ? "ol" : "ul");
   while (lineIndex < lines.length && LIST_ITEM_PATTERN.test(lineAt(lines, lineIndex))) {
     const before = list.childElementCount;
@@ -159,49 +117,34 @@ function readListBlock(
   }
   return [list, lineIndex];
 }
-
-function readParagraphBlock(lines          , lineIndex        )                                 {
-  const buffer           = [];
-  while (
-    lineIndex < lines.length &&
-    lineAt(lines, lineIndex).trim() &&
-    !BLOCK_START_PATTERN.test(lineAt(lines, lineIndex)) &&
-    !LIST_ITEM_PATTERN.test(lineAt(lines, lineIndex))
-  ) {
+function readParagraphBlock(lines, lineIndex) {
+  const buffer = [];
+  while (lineIndex < lines.length && lineAt(lines, lineIndex).trim() && !BLOCK_START_PATTERN.test(lineAt(lines, lineIndex)) && !LIST_ITEM_PATTERN.test(lineAt(lines, lineIndex))) {
     buffer.push(lineAt(lines, lineIndex++));
   }
   if (!buffer.length) {
-    buffer.push(lineAt(lines, lineIndex++)); // a line that starts a block but no block reader took
+    buffer.push(lineAt(lines, lineIndex++));
   }
   const paragraph = createElement("p");
   appendInline(buffer.join(" "), paragraph);
   return [paragraph, lineIndex];
 }
-
-function markSourceLines(
-  node                     ,
-  first        ,
-  end        ,
-  lineOffset        ,
-)       {
+function markSourceLines(node, first, end, lineOffset) {
   if (!(node instanceof HTMLElement)) {
     return;
   }
   node.dataset["l1"] = String(lineOffset + first + 1);
   node.dataset["l2"] = String(lineOffset + Math.max(first + 1, end));
 }
-
-export function renderMarkdown(
-  sourceText        ,
-  lineOffset = 0,
-  quoteDepth = 0,
-)                   {
+export function renderMarkdown(sourceText, lineOffset = 0, quoteDepth = 0) {
   const root = document.createDocumentFragment();
-  const lines = sourceText.replace(/\r\n?/g, "\n").split("\n");
+  const lines = sourceText.replace(/\r\n?/g, `
+`).split(`
+`);
   let lineIndex = 0;
   while (lineIndex < lines.length) {
     const line = lineAt(lines, lineIndex);
-    let node             ;
+    let node;
     const firstLine = lineIndex;
     if (!line.trim()) {
       lineIndex++;

@@ -1,74 +1,67 @@
-// Generated from boards.ts by build.mjs. Do not edit.
-                                                                    
-
-const BUILD_STAGES          = [
+// Generated from boards.ts by scripts/build-dashboard.ts. Do not edit.
+const BUILD_STAGES = [
   { id: "shape", label: "Shape", blurb: "Decide what to build, or reject it." },
   { id: "spec", label: "Spec", blurb: "Write the plan. You approve it here." },
   {
     id: "build",
     label: "Feature",
-    blurb: "Write the code, then the checks run.",
+    blurb: "Write the code, then the checks run."
   },
   {
     id: "build-review",
     label: "Review",
-    blurb: "One reviewer reads the gated diff.",
+    blurb: "One reviewer reads the gated diff."
   },
   { id: "polish", label: "Polish", blurb: "Strip comments and workarounds." },
   {
     id: "ship",
     label: "Ship",
-    blurb: "PR body and commit message, then a commit on the branch.",
+    blurb: "PR body and commit message, then a commit on the branch."
   },
-  { id: "ready", label: "Ready", blurb: "Commit on the branch." },
+  { id: "ready", label: "Ready", blurb: "Commit on the branch." }
 ];
-
-const PROVE_STAGES          = [
+const PROVE_STAGES = [
   { id: "prove", label: "Prove", blurb: "Run it for real and write the UAT." },
-  { id: "ready", label: "Ready", blurb: "UAT written. Nothing was edited." },
+  { id: "ready", label: "Ready", blurb: "UAT written. Nothing was edited." }
 ];
-
-const REVIEW_STAGES          = [
+const REVIEW_STAGES = [
   {
     id: "scope",
     label: "Scope",
-    blurb: "Find the diff and the repo's own checks.",
+    blurb: "Find the diff and the repo's own checks."
   },
   {
     id: "review",
     label: "Review",
-    blurb: "Reviewers read the diff in parallel.",
+    blurb: "Reviewers read the diff in parallel."
   },
   {
     id: "reconcile",
     label: "Reconcile",
-    blurb: "Merge the reviews into one ranked list.",
+    blurb: "Merge the reviews into one ranked list."
   },
   {
     id: "verify",
     label: "Verify",
-    blurb: "Rerun the evidence, drop what fails.",
+    blurb: "Rerun the evidence, drop what fails."
   },
   {
     id: "report",
     label: "Report",
-    blurb: "Write the report and paste-ready comments.",
+    blurb: "Write the report and paste-ready comments."
   },
-  { id: "ready", label: "Ready", blurb: "Report written. Nothing was posted." },
+  { id: "ready", label: "Ready", blurb: "Report written. Nothing was posted." }
 ];
-
-function reviewVerdictChips(job     )                                   {
+function reviewVerdictChips(job) {
   return Object.entries(job.reviews).map(([reviewerName, verdict]) => ({
     text: verdict ? `${reviewerName} ${verdict}` : `${reviewerName} ...`,
-    cls: verdict ?? "",
+    cls: verdict ?? ""
   }));
 }
-
-function stackChips(job     )                                     {
+function stackChips(job) {
   return job.stack.length ? [job.stack.map((stackName) => ({ text: stackName }))] : [];
 }
-
-function humanActionPath(job     )         {
+function humanActionPath(job) {
   if (job.canApprove) {
     return "approve";
   }
@@ -77,8 +70,7 @@ function humanActionPath(job     )         {
   }
   return "unblock";
 }
-
-export const BOARD_DEFINITIONS                                                        = {
+export const BOARD_DEFINITIONS = {
   build: {
     blurb: "Take a feature from idea to a local commit.",
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/></svg>',
@@ -92,21 +84,17 @@ export const BOARD_DEFINITIONS                                                  
     stats: (job) => [
       [job.round ? `${job.round}/${job.roundLimit ?? "?"}` : "-", "round"],
       [job.progress?.[1] ? `${job.progress[0]}/${job.progress[1]}` : "-", "tasks"],
-      [job.files.length, "files"],
+      [job.files.length, "files"]
     ],
     place: (job) => job.branch ?? job.worktree,
     humanActionPath,
     statusBits: (job) => [
       [
-        ...(job.stage === "gate" || job.gate
-          ? [{ text: `gate ${job.gate || "pending"}`, cls: job.gate || "" }]
-          : []),
-        ...(job.commit || job.tip
-          ? [{ text: `commit ${(job.commit || job.tip || "").slice(0, 7)}`, cls: "PASS" }]
-          : []),
+        ...job.stage === "gate" || job.gate ? [{ text: `gate ${job.gate || "pending"}`, cls: job.gate || "" }] : [],
+        ...job.commit || job.tip ? [{ text: `commit ${(job.commit || job.tip || "").slice(0, 7)}`, cls: "PASS" }] : []
       ],
-      ...stackChips(job),
-    ],
+      ...stackChips(job)
+    ]
   },
   review: {
     blurb: "Review a branch. Read-only, never edits code.",
@@ -121,7 +109,7 @@ export const BOARD_DEFINITIONS                                                  
     stats: (job) => [
       [job.report.FINDINGS ?? "-", "findings"],
       [job.report.BLOCKERS ?? "-", "blockers"],
-      [job.files.length, "files"],
+      [job.files.length, "files"]
     ],
     place: (job) => {
       if (!job.review) {
@@ -132,25 +120,19 @@ export const BOARD_DEFINITIONS                                                  
     humanActionPath: () => "unblock",
     statusBits: (job) => [
       ...stackChips(job),
-      ...(job.report.FINDINGS !== undefined
-        ? [
-            [
-              { text: `${job.report.FINDINGS} findings` },
-              ...(job.report.BLOCKERS !== undefined
-                ? [
-                    {
-                      text: `${job.report.BLOCKERS} blockers`,
-                      cls: Number(job.report.BLOCKERS) ? "FAIL" : "PASS",
-                    },
-                  ]
-                : []),
-            ],
-          ]
-        : []),
-      ...(Object.values(job.reviews).some(Boolean) || job.stage === "review"
-        ? [reviewVerdictChips(job)]
-        : []),
-    ],
+      ...job.report.FINDINGS !== undefined ? [
+        [
+          { text: `${job.report.FINDINGS} findings` },
+          ...job.report.BLOCKERS !== undefined ? [
+            {
+              text: `${job.report.BLOCKERS} blockers`,
+              cls: Number(job.report.BLOCKERS) ? "FAIL" : "PASS"
+            }
+          ] : []
+        ]
+      ] : [],
+      ...Object.values(job.reviews).some(Boolean) || job.stage === "review" ? [reviewVerdictChips(job)] : []
+    ]
   },
   prove: {
     blurb: "Check a finished task works for real. Never edits code.",
@@ -164,11 +146,10 @@ export const BOARD_DEFINITIONS                                                  
     kind: "Acceptance",
     stats: (job) => [
       [job.report.STATUS ?? "-", "result"],
-      [job.files.length, "files"],
+      [job.files.length, "files"]
     ],
     place: (job) => job.title,
     humanActionPath: () => "unblock",
-    statusBits: (job) =>
-      job.report.STATUS ? [[{ text: `UAT ${job.report.STATUS}`, cls: job.report.STATUS }]] : [],
-  },
+    statusBits: (job) => job.report.STATUS ? [[{ text: `UAT ${job.report.STATUS}`, cls: job.report.STATUS }]] : []
+  }
 };

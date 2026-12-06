@@ -1,9 +1,5 @@
-// Generated from dom.ts by build.mjs. Do not edit.
-export function createElement                                       (
-  tag   ,
-  className         ,
-  text                ,
-)                           {
+// Generated from dom.ts by scripts/build-dashboard.ts. Do not edit.
+export function createElement(tag, className, text) {
   const element = document.createElement(tag);
   if (className) {
     element.className = className;
@@ -13,47 +9,36 @@ export function createElement                                       (
   }
   return element;
 }
-
-export function createChip(text        , className = "")                  {
+export function createChip(text, className = "") {
   return createElement("span", `chip ${className}`, text);
 }
-
-export function requireElement(id        )              {
+export function requireElement(id) {
   const element = document.getElementById(id);
   if (!element) {
     throw new Error(`missing element #${id}`);
   }
   return element;
 }
-
-export function requireButton(id        )                    {
+export function requireButton(id) {
   const element = requireElement(id);
   if (!(element instanceof HTMLButtonElement)) {
     throw new Error(`#${id} is not a button`);
   }
   return element;
 }
-
-export function createButton(
-  label        ,
-  className        ,
-  onClick             ,
-)                    {
+export function createButton(label, className, onClick) {
   const button = createElement("button", className, label);
   button.type = "button";
   button.onclick = onClick ?? null;
   return button;
 }
-
-export function createChipRow(...chips               )                 {
+export function createChipRow(...chips) {
   const row = createElement("div", "row");
   row.append(...chips);
   return row;
 }
-
 const SVG_NS = "http://www.w3.org/2000/svg";
-
-export function createIcon(paths                   )                {
+export function createIcon(paths) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", "none");

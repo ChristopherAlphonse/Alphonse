@@ -225,7 +225,6 @@
           "python3 -m pytest*",
           "python -m unittest*",
           "python3 -m unittest*",
-          "python3 alphonse/tests/run.py*",
           "coverage run*",
           "coverage report*",
           "ruff check*",

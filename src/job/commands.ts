@@ -89,7 +89,7 @@ export function ensureWatcher(): string | null {
     return null;
   }
   registerOwner(ROOT);
-  const r = Bun.spawnSync(["python3", "-I", join(SKILL_DIR, "bin", "board"), "ensure"], {
+  const r = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "board.ts"), "ensure"], {
     cwd: ROOT,
     env: { ...process.env, ALPHONSE_ROOT: ROOT },
     timeout: 20_000,
@@ -356,7 +356,10 @@ export function cmdEdit(jid: string, name: string, oldText: string, newText: str
     const job = loadJob(jid);
     const dir = resolve(jobdir(jid));
     const p = resolve(dir, name);
-    need(p.startsWith(`${dir}/`) && p.endsWith(".md") && existsSync(p), `no job file ${pyRepr(name)}`);
+    need(
+      p.startsWith(`${dir}/`) && p.endsWith(".md") && existsSync(p),
+      `no job file ${pyRepr(name)}`,
+    );
     const text = readFileSync(p, "utf8");
     const count = text.split(oldText).length - 1;
     need(count === 1, `old text must appear exactly once in ${name}, found ${count}`);
@@ -515,8 +518,8 @@ export function cmdReviewBranch(jid: string): void {
       `Review: ${job.title}`,
       ...(job.repo ? ["--repo", job.repo] : []),
       "--review",
-      base ?? "",
-      tip ?? "",
+      base,
+      tip,
     );
     const again = loadJob(jid);
     again.review_job = rid;

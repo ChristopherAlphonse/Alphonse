@@ -1,6 +1,14 @@
 // The board's HTTP server: pages, static files, sessions, the JSON API. Ported from bin/board (Phase 5).
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 import { Refused } from "../lib/errors.ts";
 import { pyDumps, writePrivate } from "../lib/json.ts";
@@ -29,7 +37,8 @@ const STATIC_CSS: Record<string, string> = { "dashboard.css": "text/css" };
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 // Mermaid's SVG needs inline styles.
-const FRAME_CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; sandbox allow-scripts";
+const FRAME_CSP =
+  "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; sandbox allow-scripts";
 const FRAME_HEADERS = { "Content-Security-Policy": FRAME_CSP, "X-Frame-Options": "SAMEORIGIN" };
 const FRAME_FILES: Record<string, [string, string]> = {
   "mermaid.html": [DASH_DIR, "text/html; charset=utf-8"],
@@ -52,14 +61,23 @@ export const secrets = { session: "", code: "" };
 export const lastRequest = { at: Date.now() };
 
 const sha = (b: string | Uint8Array): string => createHash("sha256").update(b).digest("hex");
-const eq = (a: string, b: string): boolean => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+const eq = (a: string, b: string): boolean =>
+  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const esc = (s: string): string =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
 export const token = (n: number): string => randomBytes(n).toString("base64url");
 
 function favicon(board: string, dot: boolean): string {
   const [color, glyph] = GLYPH[board] ?? GLYPH["alphonse"] ?? ["", ""];
   const stroke = `fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"`;
-  const badge = dot ? '<circle cx="19" cy="5" r="4" fill="#f0c36b" stroke="#161616" stroke-width="1.2"/>' : "";
+  const badge = dot
+    ? '<circle cx="19" cy="5" r="4" fill="#f0c36b" stroke="#161616" stroke-width="1.2"/>'
+    : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#161616"/><g ${stroke}>${glyph}</g>${badge}</svg>`;
 }
 
@@ -68,7 +86,12 @@ function mermaidLibrary(): string | null {
   const p = process.env["ALPHONSE_MERMAID"] ?? "";
   try {
     const full = resolve(p.replace(/^~(?=$|\/)/, process.env["HOME"] ?? "~"));
-    return p && full.endsWith(".js") && statSync(full).isFile() && statSync(full).size <= MAX_LIBRARY ? full : null;
+    return p &&
+      full.endsWith(".js") &&
+      statSync(full).isFile() &&
+      statSync(full).size <= MAX_LIBRARY
+      ? full
+      : null;
   } catch {
     return null;
   }
@@ -77,8 +100,12 @@ function mermaidLibrary(): string | null {
 /** Changes whenever a file the page loads changes, so an open tab knows to reload. */
 function distStamp(): string {
   try {
-    const files = [...new Bun.Glob("*.js").scanSync(DIST_DIR)].map((f) => join(DIST_DIR, f)).concat(join(DASH_DIR, "dashboard.css"), join(DASH_DIR, "index.html"));
-    return String(Math.max(...files.map((f) => statSync(f, { bigint: true }).mtimeNs)));
+    const files = [...new Bun.Glob("*.js").scanSync(DIST_DIR)]
+      .map((f) => join(DIST_DIR, f))
+      .concat(join(DASH_DIR, "dashboard.css"), join(DASH_DIR, "index.html"));
+    return String(
+      files.map((f) => statSync(f, { bigint: true }).mtimeNs).reduce((a, b) => (b > a ? b : a)),
+    );
   } catch {
     return "";
   }
@@ -95,7 +122,13 @@ export function rebuildDashboard(): void {
   const warn = (m: string): void => console.error(`dashboard: ${m}; serving the committed dist`);
   try {
     const srcs = [...new Bun.Glob("*.ts").scanSync(DASH_DIR)];
-    const newest = srcs.reduce((m, f) => (statSync(join(DASH_DIR, f), { bigint: true }).mtimeNs > m ? statSync(join(DASH_DIR, f), { bigint: true }).mtimeNs : m), 0n);
+    const newest = srcs.reduce(
+      (m, f) =>
+        statSync(join(DASH_DIR, f), { bigint: true }).mtimeNs > m
+          ? statSync(join(DASH_DIR, f), { bigint: true }).mtimeNs
+          : m,
+      0n,
+    );
     const stale_ = srcs.some((f) => {
       const out = join(DIST_DIR, f.replace(/\.ts$/, ".js"));
       return !existsSync(out) || statSync(join(DASH_DIR, f)).mtimeMs > statSync(out).mtimeMs;
@@ -108,7 +141,11 @@ export function rebuildDashboard(): void {
     if (!node) {
       return warn("a source is newer than dist/ but node is not on PATH");
     }
-    const r = spawnSync(node, [join(DASH_DIR, "build.mjs")], { cwd: DASH_DIR, encoding: "utf8", timeout: 5000 });
+    const r = spawnSync(node, [join(DASH_DIR, "build.mjs")], {
+      cwd: DASH_DIR,
+      encoding: "utf8",
+      timeout: 5000,
+    });
     if (r.error || r.status) {
       return warn(`rebuild failed (${(r.stderr.trim().split("\n").at(-1) ?? "") || "no output"})`);
     }
@@ -125,7 +162,10 @@ function chatAppend(entry: Obj): void {
     mkdirSync(BOARD_STATE, { recursive: true });
     appendFileSync(CHAT_LOG, `${pyDumps(entry)}\n`, { mode: 0o600 });
     if (statSync(CHAT_LOG).size > CHAT_MAX_BYTES) {
-      writePrivate(CHAT_LOG, `${readFileSync(CHAT_LOG, "utf8").split("\n").filter(Boolean).slice(-CHAT_SHOWN).join("\n")}\n`);
+      writePrivate(
+        CHAT_LOG,
+        `${readFileSync(CHAT_LOG, "utf8").split("\n").filter(Boolean).slice(-CHAT_SHOWN).join("\n")}\n`,
+      );
     }
   } catch (e) {
     console.error(`chat log not saved: ${String(e)}`);
@@ -134,13 +174,17 @@ function chatAppend(entry: Obj): void {
 
 function chatTail(): Obj[] {
   try {
-    return readFileSync(CHAT_LOG, "utf8").split("\n").filter(Boolean).slice(-CHAT_SHOWN).flatMap((l) => {
-      try {
-        return [JSON.parse(l) as Obj];
-      } catch {
-        return [];
-      }
-    });
+    return readFileSync(CHAT_LOG, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .slice(-CHAT_SHOWN)
+      .flatMap((l) => {
+        try {
+          return [JSON.parse(l) as Obj];
+        } catch {
+          return [];
+        }
+      });
   } catch {
     return [];
   }
@@ -164,14 +208,30 @@ function applyForAct(): string {
   } finally {
     console.log = log;
   }
-  return `Applied. The pipeline is now:\n${lines.join("\n").trim().split("\n").map((l) => `- ${l}`).join("\n")}`;
+  return `Applied. The pipeline is now:\n${lines
+    .join("\n")
+    .trim()
+    .split("\n")
+    .map((l) => `- ${l}`)
+    .join("\n")}`;
 }
 
-const jsonRes = (code: number, body: unknown, extra: Record<string, string> = {}): Response => send(code, typeof body === "string" ? body : pyDumps(body as Obj), "application/json", extra);
+const jsonRes = (code: number, body: unknown, extra: Record<string, string> = {}): Response =>
+  send(code, typeof body === "string" ? body : pyDumps(body as Obj), "application/json", extra);
 
-function send(code: number, body: string | Uint8Array, ctype = "application/json", extra: Record<string, string> = {}): Response {
+function send(
+  code: number,
+  body: string | Uint8Array,
+  ctype = "application/json",
+  extra: Record<string, string> = {},
+): Response {
   const headers: Record<string, string> = {
-    "Content-Type": ctype, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", ...extra,
+    "Content-Type": ctype,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    ...extra,
   };
   if (ctype.startsWith("text/html")) {
     headers["Content-Security-Policy"] = CSP;
@@ -230,8 +290,11 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
   return async (req) => {
     lastRequest.at = Date.now();
     const u = new URL(req.url);
-    const hostOk = [`127.0.0.1:${ctx.port}`, `localhost:${ctx.port}`].includes(req.headers.get("host") ?? "");
-    const cookie = new Bun.CookieMap(req.headers.get("cookie") ?? "").get(`${COOKIE}-${ctx.port}`) ?? "";
+    const hostOk = [`127.0.0.1:${ctx.port}`, `localhost:${ctx.port}`].includes(
+      req.headers.get("host") ?? "",
+    );
+    const cookie =
+      new Bun.CookieMap(req.headers.get("cookie") ?? "").get(`${COOKIE}-${ctx.port}`) ?? "";
     const sessionOk = Boolean(cookie && secrets.session) && eq(cookie, secrets.session);
     const trusted = hostOk && sessionOk && req.headers.get("x-alphonse") === "1";
     const path = u.pathname;
@@ -244,7 +307,10 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         }
         const given = q.get("c") ?? "";
         if (given && secrets.code && eq(given, secrets.code)) {
-          return send(303, "", "application/json", { Location: "/", "Set-Cookie": `${COOKIE}-${ctx.port}=${secrets.session}; HttpOnly; SameSite=Strict; Path=/` });
+          return send(303, "", "application/json", {
+            Location: "/",
+            "Set-Cookie": `${COOKIE}-${ctx.port}=${secrets.session}; HttpOnly; SameSite=Strict; Path=/`,
+          });
         }
         if (!sessionOk) {
           return jsonRes(403, "{}");
@@ -254,7 +320,9 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         }
         let page = readFileSync(join(DASH_DIR, "index.html"), "utf8");
         const name = esc(basename(ROOT));
-        page = page.replace("<title>Alphonse</title>", () => `<title>${name}</title>`).replace("<b>Alphonse</b>", () => `<b>${name}</b>`);
+        page = page
+          .replace("<title>Alphonse</title>", () => `<title>${name}</title>`)
+          .replace("<b>Alphonse</b>", () => `<b>${name}</b>`);
         if (stale()) {
           page = page.replace('<span id="meta">connecting</span>', () => STALE_META);
         }
@@ -262,7 +330,9 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
       }
       const icon = /^\/favicon-([a-z]+)\.svg$/.exec(path);
       if (icon) {
-        return hostOk ? send(200, favicon(icon[1] ?? "", q.get("dot") === "1"), "image/svg+xml") : jsonRes(403, "{}");
+        return hostOk
+          ? send(200, favicon(icon[1] ?? "", q.get("dot") === "1"), "image/svg+xml")
+          : jsonRes(403, "{}");
       }
       if (path.startsWith("/static/")) {
         const name = path.slice(8);
@@ -273,7 +343,9 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
           return send(200, readFileSync(join(DASH_DIR, name)), STATIC_CSS[name]);
         }
         const script = join(DIST_DIR, name);
-        return SCRIPT_NAME.test(name) && existsSync(script) ? send(200, readFileSync(script), "text/javascript") : jsonRes(403, "{}");
+        return SCRIPT_NAME.test(name) && existsSync(script)
+          ? send(200, readFileSync(script), "text/javascript")
+          : jsonRes(403, "{}");
       }
       if (path.startsWith("/frame/")) {
         // No cookie in the sandboxed frame, so only the Host check guards these; none holds anything private.
@@ -283,10 +355,14 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         }
         if (name === "mermaid.js") {
           const lib = mermaidLibrary();
-          return lib ? send(200, readFileSync(lib), "text/javascript", FRAME_HEADERS) : jsonRes(404, "{}");
+          return lib
+            ? send(200, readFileSync(lib), "text/javascript", FRAME_HEADERS)
+            : jsonRes(404, "{}");
         }
         const f = FRAME_FILES[name];
-        return f ? send(200, readFileSync(join(f[0], name)), f[1], FRAME_HEADERS) : jsonRes(404, "{}");
+        return f
+          ? send(200, readFileSync(join(f[0], name)), f[1], FRAME_HEADERS)
+          : jsonRes(404, "{}");
       }
       if (!trusted) {
         return jsonRes(403, "{}");
@@ -298,7 +374,10 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         return jsonRes(200, await worktreeReport());
       }
       if (path === "/api/boards") {
-        return jsonRes(200, JSON.stringify(Object.entries(BOARD_SPECS).map(([id, s]) => ({ id, label: s[0] }))));
+        return jsonRes(
+          200,
+          JSON.stringify(Object.entries(BOARD_SPECS).map(([id, s]) => ({ id, label: s[0] }))),
+        );
       }
       if (path === "/api/chat") {
         return jsonRes(200, JSON.stringify(chatTail()));
@@ -317,16 +396,26 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
       }
       if (m[2] === "stages") {
         const comp = pipeline(ROOT);
-        const custom = Object.keys(BASE_ORDER).flatMap((wf) => Object.values(comp[wf]?.custom ?? {})).filter((c) => c["workflow"] === board);
+        const custom = Object.keys(BASE_ORDER)
+          .flatMap((wf) => Object.values(comp[wf]?.custom ?? {}))
+          .filter((c) => c["workflow"] === board);
         return jsonRes(200, {
           order: comp[board]?.order ?? [],
-          custom: Object.fromEntries(custom.map((c) => [String(c["id"]), { label: c["label"], blurb: c["brief"] || c["label"] }])),
+          custom: Object.fromEntries(
+            custom.map((c) => [
+              String(c["id"]),
+              { label: c["label"], blurb: c["brief"] || c["label"] },
+            ]),
+          ),
           proposal: proposalSummary(),
         });
       }
       if (m[2] === "jobs") {
         rebuildDashboard();
-        return jsonRes(200, JSON.stringify(allJobs().filter(spec[1]).map(snapshot)), { "X-Dist": distStamp(), ...(stale() ? { "X-Board-Stale": "1" } : {}) });
+        return jsonRes(200, JSON.stringify(allJobs().filter(spec[1]).map(snapshot)), {
+          "X-Dist": distStamp(),
+          ...(stale() ? { "X-Board-Stale": "1" } : {}),
+        });
       }
       const p = jobFile(board, q.get("job") ?? "", q.get("name") ?? "");
       if (!p) {
@@ -368,13 +457,31 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
     }
     if (path === "/api/ask") {
       let act = str(body, "mode") === "act" || Boolean(actUntil());
-      const out = await ask(str(body, "board"), jid, str(body, "question"), str(body, "session"), str(body, "engine"), str(body, "model"), str(body, "effort"), act, Object.keys(BOARD_SPECS));
+      const out = await ask(
+        str(body, "board"),
+        jid,
+        str(body, "question"),
+        str(body, "session"),
+        str(body, "engine"),
+        str(body, "model"),
+        str(body, "effort"),
+        act,
+        Object.keys(BOARD_SPECS),
+      );
       act = act || Boolean(actUntil()); // the user may have asked for Act mode in this very turn
       out["act_until"] = actUntil();
       if (act && !out["error"]) {
         out["answer"] = `${String(out["answer"] ?? "")}\n\n${applyForAct()}`.trim();
       }
-      chatAppend({ ts: new Date().toISOString().slice(0, 19), board: str(body, "board"), job: jid, question: str(body, "question"), mode: act ? "act" : "chat", answer: out["answer"] ?? "", error: out["error"] ?? "" });
+      chatAppend({
+        ts: new Date().toISOString().slice(0, 19),
+        board: str(body, "board"),
+        job: jid,
+        question: str(body, "question"),
+        mode: act ? "act" : "chat",
+        answer: out["answer"] ?? "",
+        error: out["error"] ?? "",
+      });
       return jsonRes(200, out);
     }
     const sv = /^\/api\/([a-z]+)\/save$/.exec(path);
@@ -398,4 +505,3 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
     return jsonRes(200, "{}");
   };
 }
-

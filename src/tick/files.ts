@@ -10,6 +10,7 @@ import {
   BIN,
   CLAUDE_SETTINGS,
   type Harness,
+  JOB,
   ROOT,
   SETUP_HOOK_MARK,
   SKILL,
@@ -210,7 +211,8 @@ export function guardFiles(harness: Harness): [Files, Json | null] {
 
 export function kiroHooks(): Obj {
   const setup = `bun ${shquote(TICK)} setup kiro > /dev/null`;
-  return { ...obj(guardFiles("kiro")[1]), agentSpawn: [{ command: setup }] };
+  const handoff = `bun ${shquote(JOB)} handoff`; // its output is the new session's first context
+  return { ...obj(guardFiles("kiro")[1]), agentSpawn: [{ command: setup }, { command: handoff }] };
 }
 
 function kiroStageFiles(): Files {
@@ -311,7 +313,8 @@ export function policyFiles(harness: Harness): Files {
       type: "command",
       command: `${SETUP_HOOK_MARK}${shquote(TICK)} setup claude > /dev/null`,
     };
-    const hooks = { ...obj(hooks0), SessionStart: [{ hooks: [setup] }] };
+    const handoff = { type: "command", command: `${SETUP_HOOK_MARK}${shquote(JOB)} handoff` };
+    const hooks = { ...obj(hooks0), SessionStart: [{ hooks: [setup, handoff] }] };
     files[GENERATED_STATUS] = read(join(BIN, "status.ts"));
     return {
       [CLAUDE_SETTINGS]: `${pyDumps({ permissions: perms, hooks, statusLine: status }, { indent: 2 })}\n`,

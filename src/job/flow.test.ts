@@ -42,7 +42,13 @@ const setChecks = (checks: string) =>
     join(root, ".planning", "alphonse", "config.json"),
     JSON.stringify({ harness: "claude", checks }),
   );
-type Reply = { answer?: string; session?: string; error?: string; model?: string };
+type Reply = {
+  answer?: string;
+  session?: string;
+  error?: string;
+  model?: string;
+  context_pct?: number;
+};
 const json = async (r: Response): Promise<Reply> => {
   const v: unknown = await r.json();
   return v as Reply; // eslint-disable-line typescript/no-unsafe-type-assertion -- test helper
@@ -179,21 +185,49 @@ test("a chat turn for an unknown board or a bad model name is refused", async ()
   expect(model.error).toContain("bad model name");
 });
 
-test("Act mode runs claude on haiku at low effort unless the user chose; Chat mode adds neither", async () => {
+test("the chat bar runs claude on haiku at low effort unless the user chose", async () => {
   const seen = join(fakeBin, "args");
   fakeClaude(`echo "$@" > "${seen}"\necho '{"result":"ok","session_id":"s2"}'`);
   const ask = async (body: object): Promise<string> => {
     await post("/api/ask", { board: "build", id: "", question: "x", engine: "claude", ...body });
     return readFileSync(seen, "utf8");
   };
-  const chat = await ask({ mode: "chat" });
-  expect(chat).not.toContain("--model");
-  expect(chat).not.toContain("--effort");
-  const act = await ask({ mode: "act" });
+  const act = await ask({});
   expect(act).toContain("--model haiku");
   expect(act).toContain("--effort low");
-  const chosen = await ask({ mode: "act", model: "opus", effort: "high" });
+  const chosen = await ask({ model: "opus", effort: "high" });
   expect(chosen).toContain("--model opus");
   expect(chosen).toContain("--effort high");
   expect(chosen).not.toContain("haiku");
+});
+
+test("a chat past the compaction limit is summarised and continued in a new session; off keeps the old one", async () => {
+  const seen = join(fakeBin, "calls");
+  rmSync(seen, { force: true });
+  fakeClaude(
+    `echo "CALL $@" >> "${seen}"\ncat >> "${seen}"\necho '{"result":"the summary","session_id":"s3","usage":{"input_tokens":150000}}'`,
+  );
+  const ask = (body: object) =>
+    post("/api/ask", { board: "build", id: "", question: "next", engine: "claude", ...body }).then(json);
+  const first = await ask({});
+  expect(first.context_pct).toBe(75); // 150k of the default 200k window
+  const second = await ask({ session: "s3" });
+  expect(String(second.answer)).toContain("Compacted");
+  const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
+  expect(calls).toHaveLength(3); // first turn, summary, the new turn
+  expect(calls[1]).toContain("--resume s3");
+  expect(calls[1]).toContain("Summarise this conversation");
+  expect(calls[2]).not.toContain("--resume");
+  expect(calls[2]).toContain("Summary of the earlier chat:\nthe summary");
+  const off = await ask({ session: "s3", compact: false });
+  expect(String(off.answer)).not.toContain("Compacted");
+  expect(readFileSync(seen, "utf8").split("CALL ").slice(1)).toHaveLength(4); // one more call, no summary
+});
+
+test("handoff prints the open jobs and saves them for the next session", () => {
+  expect(job("create", "ho-1", "Handoff me", "--quick").code).toBe(0);
+  const r = job("handoff");
+  expect(r.code).toBe(0);
+  expect(r.out).toContain("ho-1: Handoff me");
+  expect(readFileSync(join(root, ".planning", "alphonse", "handoff.md"), "utf8")).toBe(r.out);
 });

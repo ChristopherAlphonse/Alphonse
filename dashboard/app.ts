@@ -4,7 +4,7 @@ import {
   restoreChat,
   setAvailableEngines,
   showEngine,
-  showMode,
+  showComposer,
 } from "/static/ask.js";
 import { BOARD_DEFINITIONS } from "/static/boards.js";
 import {
@@ -1245,7 +1245,7 @@ async function start(): Promise<void> {
   // first visit: both side panels start closed
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
   setEdside(savedLayout?.edside ?? true);
-  showMode();
+  showComposer();
   void restoreChat();
   try {
     const response = await request("/api/engines");

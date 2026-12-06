@@ -14,7 +14,7 @@ import { HTTP, Refused } from "../lib/errors.ts";
 import { pyDumps, writePrivate } from "../lib/json.ts";
 import { type Obj, isObj, parseObj, txt } from "../lib/value.ts";
 import { ACTIONS } from "../job/board.ts";
-import { actUntil, editAllowed } from "../job/commands.ts";
+import { editAllowed } from "../job/commands.ts";
 import { BASE_ORDER, pipeline } from "../job/pipeline.ts";
 import { proposalSummary, cmdPipeline } from "../job/pipecmd.ts";
 import { snapshot } from "../job/logic.ts";
@@ -458,7 +458,6 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
       return jsonRes(HTTP.ok, await runSync(ctx.stale, ctx.startBoard, ctx.shutdown));
     }
     if (path === "/api/ask") {
-      let act = str(body, "mode") === "act" || Boolean(actUntil());
       const out = await ask(
         str(body, "board"),
         jid,
@@ -467,12 +466,11 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         str(body, "engine"),
         str(body, "model"),
         str(body, "effort"),
-        act,
+        true, // the board's chat bar only acts; there is no read-only chat mode
         Object.keys(BOARD_SPECS),
+        body["compact"] !== false,
       );
-      act = act || Boolean(actUntil()); // the user may have asked for Act mode in this very turn
-      out["act_until"] = actUntil();
-      if (act && !out["error"]) {
+      if (!out["error"]) {
         out["answer"] = `${txt(out["answer"])}\n\n${applyForAct()}`.trim();
       }
       chatAppend({
@@ -480,7 +478,7 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         board: str(body, "board"),
         job: jid,
         question: str(body, "question"),
-        mode: act ? "act" : "chat",
+        mode: "act",
         answer: out["answer"] ?? "",
         error: out["error"] ?? "",
       });

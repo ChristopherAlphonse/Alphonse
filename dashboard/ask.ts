@@ -10,7 +10,6 @@ interface AskDependencies {
   pollBoard: (boardId: string) => Promise<void>;
 }
 
-type InteractionMode = "chat" | "act";
 type MenuOption = { value: string; label: string };
 
 interface AskMenu {
@@ -27,27 +26,27 @@ interface AskState {
   availableEngines: string[];
   modelsByEngine: Record<string, string[]>;
   selectedEngine: string;
-  interactionMode: InteractionMode;
-  actUntil: string;
-  /** The model claude answered with the last time the user left it on Default in Chat. */
-  claudeDefaultModel: string;
+  autoCompact: boolean;
+  /** How full the chat's context was after the last answer, in percent of the window. */
+  contextPct: number | null;
 }
 
 let dependencies: AskDependencies | null = null;
+
+const COMPACT_KEY = "alphonse-auto-compact";
 
 const state: AskState = {
   availableEngines: [],
   modelsByEngine: {},
   selectedEngine: "",
-  interactionMode: "chat",
-  actUntil: "",
-  claudeDefaultModel: ((): string => {
+  autoCompact: ((): boolean => {
     try {
-      return localStorage.getItem("alphonse-claude-default-model") ?? "";
+      return localStorage.getItem(COMPACT_KEY) !== "off";
     } catch {
-      return "";
+      return true;
     }
   })(),
+  contextPct: null,
 };
 
 const ENGINE_LABELS: Record<string, string> = {
@@ -66,12 +65,6 @@ const ENGINE_ICONS: Record<string, string> = {
 };
 
 const BOT_DISPLAY_NAME = "Alphonse Bot";
-const MODE_STORAGE_KEY = "alphonse-ask-mode";
-const MODES: readonly InteractionMode[] = ["chat", "act"];
-const MODE_DESCRIPTIONS: Record<InteractionMode, string> = {
-  chat: "Chat: answers questions. Changes it prepares wait for your Apply click.",
-  act: "Act: Alphonse Bot changes the board for you, such as adding or moving a stage. On claude it uses haiku at low effort unless you pick a model or effort.",
-};
 const EFFORT_BAR_COUNT: Record<string, number> = {
   "": 0,
   low: 1,
@@ -216,28 +209,13 @@ const selectMenus = {
   ),
 };
 
-/** Act mode on claude runs cheap unless the user picks (the server does the same). Say so on the buttons. */
+/** The chat bar on claude runs cheap unless the user picks (the server does the same). Say so on the buttons. */
 const ACT_MODEL = "haiku";
 const ACT_EFFORT = "low";
 
-const DEFAULT_MODEL_KEY = "alphonse-claude-default-model";
-
-function rememberDefaultModel(model: string): void {
-  state.claudeDefaultModel = model;
-  try {
-    localStorage.setItem(DEFAULT_MODEL_KEY, model);
-  } catch {
-    // shown for this visit only
-  }
-  showActDefaults();
-}
-
 function showActDefaults(): void {
-  const claude = state.selectedEngine === "claude";
-  const cheap = (state.interactionMode === "act" || Boolean(state.actUntil)) && claude;
-  // In Chat, claude picks the model; the last answer told us which one.
-  const known = !cheap && claude ? state.claudeDefaultModel : "";
-  const shownModel = cheap ? ACT_MODEL : known;
+  const cheap = state.selectedEngine === "claude";
+  const shownModel = cheap ? ACT_MODEL : "";
   selectMenus.model.placeholder = shownModel || "model";
   selectMenus.model.defaultLabel = shownModel ? `Default (${shownModel})` : "Default";
   selectMenus.effort.placeholder = cheap ? ACT_EFFORT : "effort";
@@ -258,7 +236,27 @@ function updateEffortBars(): void {
 
 updateEffortBars();
 
+function showCompact(): void {
+  const button = requireElement("compact-btn");
+  const used = state.contextPct === null ? "" : ` ${state.contextPct}%`;
+  button.textContent = `Auto-compact ${state.autoCompact ? "on" : "off"}${state.autoCompact ? used : ""}`;
+  button.setAttribute("aria-checked", String(state.autoCompact));
+  button.title = state.autoCompact
+    ? "On: when the chat fills past the limit, it is summarised and continued in a new session. The percentage is how full the chat is."
+    : "Off: the chat is never summarised by Alphonse. The CLI manages its own context.";
+}
+
 function registerAskEvents(): void {
+  requireElement("compact-btn").onclick = () => {
+    state.autoCompact = !state.autoCompact;
+    try {
+      localStorage.setItem(COMPACT_KEY, state.autoCompact ? "on" : "off");
+    } catch {
+      // the choice just is not remembered
+    }
+    showCompact();
+  };
+  showCompact();
   requireElement("ask-history").onclick = () => {
     const sheet = requireElement("ask-sheet");
     sheet.hidden = !sheet.hidden;
@@ -335,7 +333,7 @@ export async function requestAnswer(question: string): Promise<string> {
       engine: state.selectedEngine,
       model: selectMenus.model.value,
       effort: selectMenus.effort.value,
-      mode: state.interactionMode,
+      compact: state.autoCompact,
     };
     const response = await askDependencies.request("/api/ask", {
       method: "POST",
@@ -344,22 +342,16 @@ export async function requestAnswer(question: string): Promise<string> {
     const payload: unknown = await response.json();
     const reply = parseAskResponse(payload);
     boardView.session = reply.session ?? boardView.session;
-    // Only a turn that left the model to claude says what claude's own default is.
-    if (reply.model && !requestBody.model && requestBody.mode === "chat" && !state.actUntil) {
-      rememberDefaultModel(reply.model);
+    if (reply.contextPct !== undefined) {
+      state.contextPct = reply.contextPct;
+      showCompact();
     }
     const answerText = reply.error ?? reply.answer ?? "";
-    if (reply.actUntil || state.actUntil) {
-      state.actUntil = reply.actUntil ?? "";
-      state.interactionMode = state.actUntil ? "act" : "chat";
-      showMode();
-    }
-    const isActAnswer = state.interactionMode === "act" && !reply.error;
     appendChatBubble(
       reply.error ? "err" : "bot",
       answerText,
       true,
-      isActAnswer ? BOT_DISPLAY_NAME : "",
+      reply.error ? "" : BOT_DISPLAY_NAME,
     );
     await askDependencies.pollBoard(boardView.definition.id);
     return answerText;
@@ -369,60 +361,10 @@ export async function requestAnswer(question: string): Promise<string> {
   }
 }
 
-/** Act mode the chat turned on ends on the server too. If that fails, stay in Act: the server still lets the agent change the board. */
-async function endActOnServer(): Promise<boolean> {
-  try {
-    const askDependencies = requireDependencies();
-    const response = await askDependencies.request(
-      `/api/${askDependencies.getView().definition.id}/actoff`,
-      { method: "POST", body: JSON.stringify({ id: "" }) },
-    );
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function chooseMode(mode: InteractionMode): Promise<void> {
-  if (mode === "chat" && state.actUntil) {
-    if (!(await endActOnServer())) {
-      requireElement("meta").textContent = "could not end Act mode: it is still on";
-      return;
-    }
-    state.actUntil = "";
-  }
-  state.interactionMode = mode;
-  try {
-    localStorage.setItem(MODE_STORAGE_KEY, mode);
-  } catch {
-    // the choice just is not remembered
-  }
-  showMode();
-}
-
-export function showMode(): void {
-  requireElement("modes").replaceChildren(
-    ...MODES.map((mode) => {
-      const modeButton = createButton(
-        mode === "chat" ? "Chat" : "Act",
-        `mode${mode === state.interactionMode ? " on" : ""}`,
-        () => void chooseMode(mode),
-      );
-      modeButton.title =
-        mode === "act" && state.actUntil
-          ? `Act is on until ${new Date(state.actUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} because you asked in chat. Click Chat to end it.`
-          : MODE_DESCRIPTIONS[mode];
-      modeButton.setAttribute("role", "radio");
-      modeButton.setAttribute("aria-checked", String(mode === state.interactionMode));
-      return modeButton;
-    }),
-  );
+export function showComposer(): void {
   const composer = requireElement("ask-input");
   if (composer instanceof HTMLTextAreaElement) {
-    composer.placeholder =
-      state.interactionMode === "act"
-        ? "Tell Alphonse Bot what to change on the board"
-        : "Ask anything. Say: add a code review node, or turn on act mode";
+    composer.placeholder = "Tell Alphonse Bot what to change on the board";
   }
   showActDefaults();
 }
@@ -478,12 +420,3 @@ export function setAvailableEngines(
   state.availableEngines = engineNames;
   state.selectedEngine = engineNames[0] ?? "";
 }
-
-// Read the persisted mode once, before any event can change it.
-state.interactionMode = ((): InteractionMode => {
-  try {
-    return localStorage.getItem(MODE_STORAGE_KEY) === "act" ? "act" : "chat";
-  } catch {
-    return "chat";
-  }
-})();

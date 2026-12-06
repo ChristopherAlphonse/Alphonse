@@ -3,19 +3,19 @@ import { createButton, createElement, requireElement } from "/static/dom.js";
 import { renderMarkdown } from "/static/markdown.js";
 import { parseAskResponse, parseChatTurns } from "/static/payloads.js";
 let dependencies = null;
+const COMPACT_KEY = "alphonse-auto-compact";
 const state = {
   availableEngines: [],
   modelsByEngine: {},
   selectedEngine: "",
-  interactionMode: "chat",
-  actUntil: "",
-  claudeDefaultModel: (() => {
+  autoCompact: (() => {
     try {
-      return localStorage.getItem("alphonse-claude-default-model") ?? "";
+      return localStorage.getItem(COMPACT_KEY) !== "off";
     } catch {
-      return "";
+      return true;
     }
-  })()
+  })(),
+  contextPct: null
 };
 const ENGINE_LABELS = {
   claude: "Claude Code",
@@ -28,12 +28,6 @@ const ENGINE_ICONS = {
   opencode: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3h14v18H5V3zm4 4v10h6V7H9z"/></svg>'
 };
 const BOT_DISPLAY_NAME = "Alphonse Bot";
-const MODE_STORAGE_KEY = "alphonse-ask-mode";
-const MODES = ["chat", "act"];
-const MODE_DESCRIPTIONS = {
-  chat: "Chat: answers questions. Changes it prepares wait for your Apply click.",
-  act: "Act: Alphonse Bot changes the board for you, such as adding or moving a stage. On claude it uses haiku at low effort unless you pick a model or effort."
-};
 const EFFORT_BAR_COUNT = {
   "": 0,
   low: 1,
@@ -141,19 +135,9 @@ const selectMenus = {
 };
 const ACT_MODEL = "haiku";
 const ACT_EFFORT = "low";
-const DEFAULT_MODEL_KEY = "alphonse-claude-default-model";
-function rememberDefaultModel(model) {
-  state.claudeDefaultModel = model;
-  try {
-    localStorage.setItem(DEFAULT_MODEL_KEY, model);
-  } catch {}
-  showActDefaults();
-}
 function showActDefaults() {
-  const claude = state.selectedEngine === "claude";
-  const cheap = (state.interactionMode === "act" || Boolean(state.actUntil)) && claude;
-  const known = !cheap && claude ? state.claudeDefaultModel : "";
-  const shownModel = cheap ? ACT_MODEL : known;
+  const cheap = state.selectedEngine === "claude";
+  const shownModel = cheap ? ACT_MODEL : "";
   selectMenus.model.placeholder = shownModel || "model";
   selectMenus.model.defaultLabel = shownModel ? `Default (${shownModel})` : "Default";
   selectMenus.effort.placeholder = cheap ? ACT_EFFORT : "effort";
@@ -170,7 +154,22 @@ function updateEffortBars() {
   }
 }
 updateEffortBars();
+function showCompact() {
+  const button = requireElement("compact-btn");
+  const used = state.contextPct === null ? "" : ` ${state.contextPct}%`;
+  button.textContent = `Auto-compact ${state.autoCompact ? "on" : "off"}${state.autoCompact ? used : ""}`;
+  button.setAttribute("aria-checked", String(state.autoCompact));
+  button.title = state.autoCompact ? "On: when the chat fills past the limit, it is summarised and continued in a new session. The percentage is how full the chat is." : "Off: the chat is never summarised by Alphonse. The CLI manages its own context.";
+}
 function registerAskEvents() {
+  requireElement("compact-btn").onclick = () => {
+    state.autoCompact = !state.autoCompact;
+    try {
+      localStorage.setItem(COMPACT_KEY, state.autoCompact ? "on" : "off");
+    } catch {}
+    showCompact();
+  };
+  showCompact();
   requireElement("ask-history").onclick = () => {
     const sheet = requireElement("ask-sheet");
     sheet.hidden = !sheet.hidden;
@@ -242,7 +241,7 @@ export async function requestAnswer(question) {
       engine: state.selectedEngine,
       model: selectMenus.model.value,
       effort: selectMenus.effort.value,
-      mode: state.interactionMode
+      compact: state.autoCompact
     };
     const response = await askDependencies.request("/api/ask", {
       method: "POST",
@@ -251,17 +250,12 @@ export async function requestAnswer(question) {
     const payload = await response.json();
     const reply = parseAskResponse(payload);
     boardView.session = reply.session ?? boardView.session;
-    if (reply.model && !requestBody.model && requestBody.mode === "chat" && !state.actUntil) {
-      rememberDefaultModel(reply.model);
+    if (reply.contextPct !== undefined) {
+      state.contextPct = reply.contextPct;
+      showCompact();
     }
     const answerText = reply.error ?? reply.answer ?? "";
-    if (reply.actUntil || state.actUntil) {
-      state.actUntil = reply.actUntil ?? "";
-      state.interactionMode = state.actUntil ? "act" : "chat";
-      showMode();
-    }
-    const isActAnswer = state.interactionMode === "act" && !reply.error;
-    appendChatBubble(reply.error ? "err" : "bot", answerText, true, isActAnswer ? BOT_DISPLAY_NAME : "");
+    appendChatBubble(reply.error ? "err" : "bot", answerText, true, reply.error ? "" : BOT_DISPLAY_NAME);
     await askDependencies.pollBoard(boardView.definition.id);
     return answerText;
   } catch {
@@ -269,40 +263,10 @@ export async function requestAnswer(question) {
     return "offline";
   }
 }
-async function endActOnServer() {
-  try {
-    const askDependencies = requireDependencies();
-    const response = await askDependencies.request(`/api/${askDependencies.getView().definition.id}/actoff`, { method: "POST", body: JSON.stringify({ id: "" }) });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-async function chooseMode(mode) {
-  if (mode === "chat" && state.actUntil) {
-    if (!await endActOnServer()) {
-      requireElement("meta").textContent = "could not end Act mode: it is still on";
-      return;
-    }
-    state.actUntil = "";
-  }
-  state.interactionMode = mode;
-  try {
-    localStorage.setItem(MODE_STORAGE_KEY, mode);
-  } catch {}
-  showMode();
-}
-export function showMode() {
-  requireElement("modes").replaceChildren(...MODES.map((mode) => {
-    const modeButton = createButton(mode === "chat" ? "Chat" : "Act", `mode${mode === state.interactionMode ? " on" : ""}`, () => void chooseMode(mode));
-    modeButton.title = mode === "act" && state.actUntil ? `Act is on until ${new Date(state.actUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} because you asked in chat. Click Chat to end it.` : MODE_DESCRIPTIONS[mode];
-    modeButton.setAttribute("role", "radio");
-    modeButton.setAttribute("aria-checked", String(mode === state.interactionMode));
-    return modeButton;
-  }));
+export function showComposer() {
   const composer = requireElement("ask-input");
   if (composer instanceof HTMLTextAreaElement) {
-    composer.placeholder = state.interactionMode === "act" ? "Tell Alphonse Bot what to change on the board" : "Ask anything. Say: add a code review node, or turn on act mode";
+    composer.placeholder = "Tell Alphonse Bot what to change on the board";
   }
   showActDefaults();
 }
@@ -341,10 +305,3 @@ export function setAvailableEngines(engineNames, modelsByEngine) {
   state.availableEngines = engineNames;
   state.selectedEngine = engineNames[0] ?? "";
 }
-state.interactionMode = (() => {
-  try {
-    return localStorage.getItem(MODE_STORAGE_KEY) === "act" ? "act" : "chat";
-  } catch {
-    return "chat";
-  }
-})();

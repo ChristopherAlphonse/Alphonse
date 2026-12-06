@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Commit and push the working tree on a timer.
+#   scripts/autocommit start [seconds]   # default 30
+#   scripts/autocommit stop
+#   scripts/autocommit status
+#   scripts/autocommit run [seconds]     # the loop; start launches this detached
+set -euo pipefail
+
+INTERVAL_DEFAULT=30
+STATE_DIR="${ALPHONSE_AUTOCOMMIT_DIR:-${TMPDIR:-/tmp}/alphonse-autocommit}"
+PID_FILE="$STATE_DIR/pid"
+STOP_FILE="$STATE_DIR/stop"
+LOG_FILE="$STATE_DIR/log"
+
+log() { printf '%s %s\n' "$(date '+%H:%M:%S')" "$*" >>"$LOG_FILE"; }
+
+running() { [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; }
+
+cmd_run() {
+  local interval="${1:-$INTERVAL_DEFAULT}"
+  log "autocommit+push loop started (pid $$), branch $(git branch --show-current)"
+  while [[ ! -f "$STOP_FILE" ]]; do
+    sleep "$interval"
+    [[ -n "$(git status --porcelain)" ]] || continue
+    if ! git add . || ! git commit -q -m "chore: autosave $(date '+%Y-%m-%d %H:%M:%S')"; then
+      log "commit failed"
+      continue
+    fi
+    local branch
+    branch="$(git branch --show-current)"
+    log "committed [$branch]: $(git log --oneline -1)"
+    if [[ -n "$branch" ]] && git push -u origin "$branch" >>"$LOG_FILE" 2>&1; then
+      log "pushed $branch"
+    else
+      log "PUSH FAILED ${branch:-detached HEAD}"
+    fi
+  done
+  log "autocommit loop stopped"
+}
+
+cmd_start() {
+  local interval="${1:-$INTERVAL_DEFAULT}"
+  if running; then
+    echo "autocommit already running (pid $(cat "$PID_FILE"))"
+    return 0
+  fi
+  mkdir -p "$STATE_DIR"
+  rm -f "$STOP_FILE"
+  : >"$LOG_FILE"
+  nohup bash "$SELF" run "$interval" >/dev/null 2>&1 &
+  echo $! >"$PID_FILE"
+  echo "autocommit started (pid $!, every ${interval}s) -> $LOG_FILE"
+}
+
+cmd_stop() {
+  if ! running; then
+    echo "autocommit not running"
+    return 0
+  fi
+  touch "$STOP_FILE"
+  local pid
+  pid="$(cat "$PID_FILE")"
+  # give the loop a moment to exit between sleeps, then force
+  for _ in {1..35}; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+  kill -0 "$pid" 2>/dev/null && kill "$pid" 2>/dev/null || true
+  rm -f "$PID_FILE"
+  echo "autocommit stopped"
+}
+
+cmd_status() {
+  if running; then
+    echo "autocommit running (pid $(cat "$PID_FILE")), branch $(git branch --show-current)"
+  else
+    echo "autocommit stopped"
+  fi
+  [[ -f "$LOG_FILE" ]] && tail -n 10 "$LOG_FILE"
+}
+
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+
+case "${1:-}" in
+  start)  shift; cmd_start "${1:-$INTERVAL_DEFAULT}" ;;
+  stop)   cmd_stop ;;
+  status) cmd_status ;;
+  run)    shift; cmd_run "${1:-$INTERVAL_DEFAULT}" ;;
+  *)      echo "usage: $(basename "$0") {start [seconds]|stop|status|run [seconds]}" >&2; exit 2 ;;
+esac

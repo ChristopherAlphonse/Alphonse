@@ -1,0 +1,111 @@
+// The owner registry: which sessions the board and the tick loop belong to. Ported from bin/job (Phase 6d), early, because the loop needs it.
+import { closeSync, mkdirSync, openSync, renameSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { alive, procStart } from "../lib/compat.ts";
+import { flock } from "../lib/lock.ts";
+import { pyDumps, readJson } from "../lib/json.ts";
+import { audit } from "../lib/time.ts";
+import { arr, isObj } from "../lib/value.ts";
+
+export const HARNESS_NAMES = ["claude", "opencode", "kiro"];
+export type Owner = { pid: number; start: number | string | null; harness?: string };
+
+const stateDir = (root: string) => join(root, ".planning", "alphonse");
+
+/** Program name of a command line: no folder, quotes or .exe, so a quoted claude.exe path reads as `claude`. */
+export function exeName(command: string): string {
+  const c = command.trim();
+  const first = c.startsWith('"')
+    ? (c.replace(/^"+/, "").split('"')[0] ?? "")
+    : (c.split(" ")[0] ?? "");
+  return basename(first.replaceAll("\\", "/")).replace(/\.(exe|cmd|bat)$/i, "");
+}
+
+/** The session this command runs under: the harness process up the tree, else the top process that still has a terminal. */
+export function findOwner(): Owner | null {
+  const named = process.env["ALPHONSE_OWNER_PID"] ?? "";
+  if (/^\d+$/.test(named)) {
+    return { pid: Number(named), start: procStart(Number(named)) };
+  }
+  let pid = process.ppid;
+  let top: number | null = null;
+  for (let i = 0; i < 40 && pid > 1; i++) {
+    const row = Bun.spawnSync(["ps", "-o", "ppid=,tty=,command=", "-p", String(pid)])
+      .stdout.toString()
+      .trim()
+      .split(/\s+/);
+    if (row.length < 3) {
+      break;
+    }
+    const [ppid = "", tty = "", ...rest] = row;
+    const exe = exeName(rest.join(" "));
+    const harness = HARNESS_NAMES.find((h) => exe.startsWith(h));
+    if (harness) {
+      return { pid, start: procStart(pid), harness };
+    }
+    if (tty !== "??") {
+      top = pid;
+    }
+    pid = Number(ppid);
+  }
+  return top ? { pid: top, start: procStart(top) } : null;
+}
+
+export function readOwners(root: string): Owner[] {
+  return arr(readJson(join(stateDir(root), "owners.json"))).filter(isObj) as unknown as Owner[];
+}
+
+/** Add this session to the owners of the board and the loop. They end when every owner is gone. */
+export function registerOwner(root: string): void {
+  const owner = findOwner();
+  if (!owner || owner.start === null) {
+    return;
+  }
+  const dir = stateDir(root);
+  mkdirSync(dir, { recursive: true });
+  const lockPath = join(dir, "owners.lock");
+  const fd = openSync(lockPath, "w");
+  try {
+    flock(fd, lockPath);
+    const owners = [
+      ...readOwners(root).filter((o) => alive(o.pid, o.start) && o.pid !== owner.pid),
+      owner,
+    ];
+    const tmp = join(dir, "owners.tmp");
+    writeFileSync(tmp, pyDumps(owners));
+    renameSync(tmp, join(dir, "owners.json"));
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Call onExit once every recorded owner has been gone for the grace period. With no owner recorded it does nothing. */
+export async function exitWhenOrphaned(root: string, onExit: () => void): Promise<void> {
+  const grace = Number(process.env["ALPHONSE_OWNER_GRACE"] ?? 5) * 1000;
+  const poll = Number(process.env["ALPHONSE_OWNER_POLL"] ?? 2) * 1000;
+  let gone: number | null = null;
+  for (;;) {
+    // unref'd, so a finished loop is not kept alive by this watcher
+    await new Promise<void>((resolve) => setTimeout(resolve, poll).unref());
+    const owners = readOwners(root);
+    if (!owners.length) {
+      return;
+    }
+    if (owners.some((o) => alive(o.pid, o.start))) {
+      gone = null;
+      continue;
+    }
+    gone ??= Date.now();
+    if (Date.now() - gone >= grace) {
+      audit(
+        stateDir(root),
+        "agent",
+        "owner-gone",
+        "",
+        `owners [${owners.map((o) => o.pid).join(", ")}] ended, shutting down`,
+      );
+      onExit();
+      return;
+    }
+  }
+}

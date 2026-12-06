@@ -14,7 +14,7 @@ if (process.platform === "win32") {
 }
 
 if (arg === "--all" && !extra.length) {
-  for (const name of ["board watch", "tick loop"]) {
+  for (const name of ["board watch", "tick(\\.ts)? loop"]) {
     Bun.spawnSync(["pkill", "-if", `alphonse/bin/${name}`]);
   }
   console.log("alphonse: stopped every board and loop");

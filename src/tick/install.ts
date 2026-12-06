@@ -15,6 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { findOwner } from "../job/owners.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, same, strs, uniq } from "../lib/value.ts";
 import {
@@ -44,7 +45,6 @@ const readText = (p: string): string | null => {
 const LEGACY_MARKS = [`the ${SKILL} policy`, '"no_write"', `project's ${SKILL} jobs`]; // text only a file we wrote holds
 const STOP_SCRIPT = join(BIN, "alphonse-stop");
 const ZSHENV_MARK = "# added by alphonse tick setup";
-const HARNESS_NAMES = ["claude", "opencode", "kiro"];
 
 const isAlphonseCommand = (text: Json | undefined): boolean =>
   typeof text === "string" &&
@@ -315,36 +315,6 @@ export function cmdAlias(): void {
   out(`alias: linked ${link}. Open a new terminal tab to use alphonse-stop.`);
 }
 
-function exeName(command: string): string {
-  const c = command.trim();
-  const first = c.startsWith('"')
-    ? (c.replace(/^"+/, "").split('"')[0] ?? "")
-    : (c.split(" ")[0] ?? "");
-  return (first.replaceAll("\\", "/").split("/").pop() ?? "").replace(/\.(exe|cmd|bat)$/i, "");
-}
-
-/** The harness this command runs under, found by walking up the process tree. */
-function findOwnerHarness(): string | undefined {
-  let pid = process.ppid;
-  for (let i = 0; i < 40 && pid > 1; i++) {
-    const row = Bun.spawnSync(["ps", "-o", "ppid=,tty=,command=", "-p", String(pid)])
-      .stdout.toString()
-      .trim()
-      .split(/\s+/);
-    const [ppid, , ...rest] = row;
-    if (row.length < 3 || !ppid) {
-      break;
-    }
-    const exe = exeName(rest.join(" "));
-    const hit = HARNESS_NAMES.find((h) => exe.startsWith(h));
-    if (hit) {
-      return hit;
-    }
-    pid = Number(ppid);
-  }
-  return undefined;
-}
-
 export function harnessFor(given?: string): Harness {
   if (given !== undefined && !isHarness(given)) {
     die(`unknown harness '${given}', expected one of ${HARNESSES.join(", ")}`);
@@ -367,7 +337,7 @@ export function harnessFor(given?: string): Harness {
 export function cmdSetup(given?: string): void {
   makeScriptsExecutable();
   if (!exists(CONFIG)) {
-    const chosen = given ?? findOwnerHarness();
+    const chosen = given ?? findOwner()?.harness;
     if (!isHarness(chosen)) {
       die(`could not tell which harness this is. Run \`tick setup ${HARNESSES.join("|")}\`.`);
     }

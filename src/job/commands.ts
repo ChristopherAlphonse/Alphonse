@@ -5,7 +5,6 @@ import { join, resolve } from "node:path";
 import { Refused, die, need } from "../lib/errors.ts";
 import { locked } from "../lib/lock.ts";
 import { registerOwner } from "./owners.ts";
-import { cmdPipeline } from "./pipecmd.ts";
 import { pipeline } from "./pipeline.ts";
 import {
   QUICK,

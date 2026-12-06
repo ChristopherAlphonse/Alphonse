@@ -258,7 +258,7 @@ function compactLimits(): { at: number; window: number } {
   const cfg = config();
   const pick = (v: unknown, dflt: number): number => (typeof v === "number" && v > 0 ? v : dflt);
   const window = pick(cfg["compact_window"], COMPACT_WINDOW);
-  return { at: Math.min(pick(cfg["compact_at"], COMPACT_AT), 95) * window / 100, window };
+  return { at: (Math.min(pick(cfg["compact_at"], COMPACT_AT), 95) * window) / 100, window };
 }
 
 // eslint-disable-next-line no-control-regex
@@ -313,9 +313,11 @@ export async function ask(
   if (engine === "opencode" && !session) {
     session = `alphonse-${crypto.randomUUID()}`; // opencode prints no session id, but `--session` creates the one it is given
   }
-  const system = askSystem(jid, board, act) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
+  const system =
+    askSystem(jid, board, act) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
   const used = (answer: string, reported = 0): number =>
-    reported || (chatTokens.get(session) ?? estimate(system)) + estimate(question) + estimate(answer);
+    reported ||
+    (chatTokens.get(session) ?? estimate(system)) + estimate(question) + estimate(answer);
   const extra = (tokens: number): Obj => ({ context_pct: Math.round((tokens * 100) / window) });
   const note = (answer: string): string => (seed ? `${COMPACTED}\n\n${answer}` : answer);
   const [args, stdin] = askArgs(

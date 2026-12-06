@@ -1,23 +1,9 @@
 // Turns raw DevTools events into the console and network lines agents read back. Pure, so it is tested without a browser.
+import { field, record, text, type Params } from "./util.ts";
 import { EVENTS_KEPT, EVENT_LINES_PER_QUERY, REQUESTS_TRACKED_MAX } from "./config.ts";
 
 export type EventKind = "console" | "net";
 export type Line = { kind: EventKind; text: string };
-type Params = Record<string, unknown>;
-
-// Shapes are fixed by the DevTools protocol and by extension/background.js, which forwards only these methods.
-type ConsoleCall = {
-  type: string;
-  args: { value?: unknown; description?: string; type: string }[];
-};
-type Thrown = { exceptionDetails: { text: string; exception?: { description?: string } } };
-type LogEntry = { entry: { level: string; text: string; url?: string } };
-type RequestSent = { requestId: string; request: { method: string; url: string } };
-type ResponseGot = { requestId: string; response: { status: number } };
-type LoadFailed = { requestId: string; errorText: string };
-type Dialog = { type: string; message: string };
-type Blocked = { text: string };
-
 /** alert and beforeunload are accepted. confirm and prompt are dismissed: the safe answer to a question nobody asked. */
 export const dialogAccepted = (type: string): boolean =>
   type === "alert" || type === "beforeunload";
@@ -31,62 +17,59 @@ export class Tracker {
   react(method: string, params: Params): Reaction {
     switch (method) {
       case "Runtime.consoleAPICalled": {
-        const p = params as ConsoleCall;
-        return {
-          line: {
-            kind: "console",
-            text: `[${p.type}] ${p.args.map((a) => a.value ?? a.description ?? a.type).join(" ")}`,
-          },
-        };
+        const rawArgs = field(params, "args");
+        const args = Array.isArray(rawArgs) ? rawArgs.map(record) : [];
+        const shown = args
+          .map((a) => text(field(a, "value") ?? field(a, "description") ?? field(a, "type")))
+          .join(" ");
+        return { line: { kind: "console", text: `[${text(field(params, "type"))}] ${shown}` } };
       }
       case "Runtime.exceptionThrown": {
-        const { exceptionDetails: d } = params as Thrown;
-        return {
-          line: { kind: "console", text: `[exception] ${d.exception?.description ?? d.text}` },
-        };
+        const details = record(field(params, "exceptionDetails"));
+        const description =
+          field(record(field(details, "exception")), "description") ?? field(details, "text");
+        return { line: { kind: "console", text: `[exception] ${text(description)}` } };
       }
       case "Log.entryAdded": {
-        const { entry } = params as LogEntry;
+        const entry = record(field(params, "entry"));
         return {
           line: {
             kind: "console",
-            text: `[${entry.level}] ${entry.text} ${entry.url ?? ""}`.trimEnd(),
+            text: `[${text(field(entry, "level"))}] ${text(field(entry, "text"))} ${text(field(entry, "url"))}`.trimEnd(),
           },
         };
       }
       case "Browse.blocked":
-        return { line: { kind: "console", text: `[blocked] ${(params as Blocked).text}` } };
+        return { line: { kind: "console", text: `[blocked] ${text(field(params, "text"))}` } };
       case "Network.requestWillBeSent": {
-        const p = params as RequestSent;
-        this.remember(p.requestId, p.request);
+        const request = record(field(params, "request"));
+        this.remember(text(field(params, "requestId")), {
+          method: text(field(request, "method")),
+          url: text(field(request, "url")),
+        });
         return {};
       }
       case "Network.responseReceived": {
-        const p = params as ResponseGot;
-        const request = this.take(p.requestId);
+        const request = this.take(text(field(params, "requestId")));
+        const status = text(field(record(field(params, "response")), "status"));
         return request
-          ? { line: { kind: "net", text: `${request.method} ${p.response.status} ${request.url}` } }
+          ? { line: { kind: "net", text: `${request.method} ${status} ${request.url}` } }
           : {};
       }
       case "Network.loadingFailed": {
-        const p = params as LoadFailed;
-        const request = this.take(p.requestId);
+        const request = this.take(text(field(params, "requestId")));
+        const failure = text(field(params, "errorText"));
         return request
-          ? {
-              line: {
-                kind: "net",
-                text: `${request.method} FAILED(${p.errorText}) ${request.url}`,
-              },
-            }
+          ? { line: { kind: "net", text: `${request.method} FAILED(${failure}) ${request.url}` } }
           : {};
       }
       case "Page.javascriptDialogOpening": {
-        const p = params as Dialog;
-        const accept = dialogAccepted(p.type);
+        const type = text(field(params, "type"));
+        const accept = dialogAccepted(type);
         return {
           line: {
             kind: "console",
-            text: `[dialog:${p.type}] ${p.message} -> ${accept ? "accepted" : "dismissed"}`,
+            text: `[dialog:${type}] ${text(field(params, "message"))} -> ${accept ? "accepted" : "dismissed"}`,
           },
           dialogAnswer: accept,
         };

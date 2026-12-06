@@ -150,7 +150,10 @@ function contextTokens(transcript: string): number | null {
 }
 
 /** "ctx 62%", plus a nudge past the board's compaction limit. The window and limit are the same config keys the chat bar uses. */
-export function gauge(tokens: number, config: { compact_window?: unknown; compact_at?: unknown }): string {
+export function gauge(
+  tokens: number,
+  config: { compact_window?: unknown; compact_at?: unknown },
+): string {
   const pick = (v: unknown, dflt: number): number => (typeof v === "number" && v > 0 ? v : dflt);
   const pct = Math.round((tokens * 100) / pick(config.compact_window, 200_000));
   return pct >= pick(config.compact_at, 50)
@@ -160,7 +163,9 @@ export function gauge(tokens: number, config: { compact_window?: unknown; compac
 
 function readConfig(root: string): { compact_window?: unknown; compact_at?: unknown } {
   try {
-    const v: unknown = JSON.parse(readFileSync(join(root, ".planning", "alphonse", "config.json"), "utf8"));
+    const v: unknown = JSON.parse(
+      readFileSync(join(root, ".planning", "alphonse", "config.json"), "utf8"),
+    );
     return typeof v === "object" && v !== null ? v : {};
   } catch {
     return {};

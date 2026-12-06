@@ -15,17 +15,67 @@ import {
   TOKEN_FILE_MODE,
 } from "./config.ts";
 import { EventStore, Tracker, type EventKind } from "./events.ts";
-import { ignoreFailure } from "./util.ts";
+import { field, logFailure, record, type Params } from "./util.ts";
 
 type Reply = { resolve: (value: unknown) => void; reject: (error: Error) => void };
-type Request = { op: string; tab?: string; kinds?: EventKind[]; pattern?: string };
+type Request = {
+  op: string;
+  tab?: string | undefined;
+  kinds?: EventKind[] | undefined;
+  pattern?: string | undefined;
+};
 type Socket = { send(message: string): void };
 type ExtensionMessage = {
-  id?: number;
+  id?: number | undefined;
   result?: unknown;
-  error?: string;
-  event?: { tab: string; method: string; params: Record<string, unknown> };
+  error?: string | undefined;
+  event?: { tab: string; method: string; params: Record<string, unknown> } | undefined;
 };
+
+const KINDS: readonly string[] = ["console", "net"];
+
+function parseRequest(body: unknown): (Request & Params) | null {
+  const fields = record(body);
+  const op = field(fields, "op");
+  if (typeof op !== "string") {
+    return null;
+  }
+  const kinds = field(fields, "kinds");
+  const pattern = field(fields, "pattern");
+  return {
+    ...fields,
+    op,
+    kinds: Array.isArray(kinds)
+      ? kinds.filter((k): k is EventKind => KINDS.includes(k))
+      : undefined,
+    pattern: typeof pattern === "string" ? pattern : undefined,
+  };
+}
+
+/** Malformed text from the extension reads as an empty message and is ignored. */
+function parseMessage(raw: string): ExtensionMessage {
+  let body: unknown = null;
+  try {
+    body = JSON.parse(raw);
+  } catch (error) {
+    console.log(`ignored a message from the extension that is not JSON: ${String(error)}`);
+  }
+  const fields = record(body);
+  const id = field(fields, "id");
+  const error = field(fields, "error");
+  const event = record(field(fields, "event"));
+  const tab = field(event, "tab");
+  const method = field(event, "method");
+  return {
+    id: typeof id === "number" ? id : undefined,
+    result: field(fields, "result"),
+    error: typeof error === "string" ? error : undefined,
+    event:
+      typeof tab === "string" && typeof method === "string"
+        ? { tab, method, params: record(field(event, "params")) }
+        : undefined,
+  };
+}
 
 const EXTENSION_ORIGIN_PREFIX = "chrome-extension://";
 const forbid = (why: string) => new Response(why, { status: HTTP_FORBIDDEN });
@@ -120,7 +170,7 @@ export function runBridge(): void {
           method: "Page.handleJavaScriptDialog",
           params: { accept: dialogAnswer },
         })
-        .catch(ignoreFailure);
+        .catch(logFailure("could not answer the page dialog"));
     }
   };
 
@@ -163,11 +213,9 @@ export function runBridge(): void {
       if (req.headers.get("authorization") !== `Bearer ${token}`) {
         return new Response("unauthorized", { status: HTTP_UNAUTHORIZED });
       }
-      let request: Request;
-      try {
-        request = (await req.json()) as Request;
-      } catch {
-        return new Response("body must be JSON", { status: HTTP_BAD_REQUEST });
+      const request = parseRequest(await req.json().catch(logFailure("request body is not JSON")));
+      if (!request) {
+        return new Response("body must be JSON with an op", { status: HTTP_BAD_REQUEST });
       }
       return answer(request).then(
         (result) => Response.json({ result }),
@@ -178,7 +226,7 @@ export function runBridge(): void {
       open: (ws) => relay.attach(ws),
       close: () => relay.detach(),
       message(_ws, data) {
-        const message = JSON.parse(String(data)) as ExtensionMessage;
+        const message = parseMessage(String(data));
         if (message.event) {
           onEvent(message.event);
         } else {

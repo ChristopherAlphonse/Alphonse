@@ -208,7 +208,9 @@ test("a chat past the compaction limit is summarised and continued in a new sess
     `echo "CALL $@" >> "${seen}"\ncat >> "${seen}"\necho '{"result":"the summary","session_id":"s3","usage":{"input_tokens":150000}}'`,
   );
   const ask = (body: object) =>
-    post("/api/ask", { board: "build", id: "", question: "next", engine: "claude", ...body }).then(json);
+    post("/api/ask", { board: "build", id: "", question: "next", engine: "claude", ...body }).then(
+      json,
+    );
   const first = await ask({});
   expect(first.context_pct).toBe(75); // 150k of the default 200k window
   const second = await ask({ session: "s3" });
@@ -230,7 +232,9 @@ test("opencode chats keep one session: the board makes the id and passes it back
   writeFileSync(join(fakeBin, "opencode"), `#!/bin/sh\necho "CALL $@" >> "${seen}"\necho "hi"\n`);
   chmodSync(join(fakeBin, "opencode"), 0o755);
   const ask = (body: object) =>
-    post("/api/ask", { board: "build", id: "", question: "x", engine: "opencode", ...body }).then(json);
+    post("/api/ask", { board: "build", id: "", question: "x", engine: "opencode", ...body }).then(
+      json,
+    );
   const first = await ask({});
   expect(first.session).toMatch(/^alphonse-/);
   const second = await ask({ session: first.session });

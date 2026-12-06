@@ -33,7 +33,7 @@ const rgb = [0, 2, 4].map((at) => Number.parseInt(fill.slice(at, at + 2), 16));
 const numbers = (fromSvg(/<path id="g" d="M([^"]+)"/, "the gap curve").match(/[\d.]+/g) ?? []).map(
   Number,
 );
-const [p0, p1, p2, p3] = [0, 2, 4, 6].map((at): [number, number] => [
+const curve = [0, 2, 4, 6].map((at): [number, number] => [
   numbers[at] ?? Number.NaN,
   numbers[at + 1] ?? Number.NaN,
 ]);
@@ -46,9 +46,8 @@ type Point = [number, number];
 const cubic = (t: number): Point => {
   const u = 1 - t;
   const weights = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3];
-  return [0, 1].map((axis) =>
-    [p0, p1, p2, p3].reduce((sum, p, i) => sum + (weights[i] ?? 0) * (p[axis] ?? 0), 0),
-  ) as Point;
+  const blend = (axis: 0 | 1) => curve.reduce((sum, p, i) => sum + (weights[i] ?? 0) * p[axis], 0);
+  return [blend(0), blend(1)];
 };
 const turn = ([x, y]: Point, degrees: number): Point => {
   const angle = (degrees * Math.PI) / DEGREES_PER_HALF_TURN;

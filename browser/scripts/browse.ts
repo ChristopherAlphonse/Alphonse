@@ -26,7 +26,7 @@ import {
   TOKEN_FILE,
 } from "./config.ts";
 import type { EventKind } from "./events.ts";
-import { ignoreFailure, sleep } from "./util.ts";
+import { field, logFailure, record, sleep } from "./util.ts";
 import * as page from "./page.ts";
 
 type Command = (args: string[]) => Promise<unknown>;
@@ -96,11 +96,13 @@ async function bridgeCall<T = unknown>(request: object): Promise<T> {
     body: JSON.stringify(request),
     signal: AbortSignal.timeout(BRIDGE_CALL_TIMEOUT_MS),
   });
-  const body = (await response.json()) as { result?: T; error?: string };
-  if (body.error) {
-    throw new Error(body.error);
+  const body = record(await response.json());
+  const error = field(body, "error");
+  if (typeof error === "string") {
+    throw new Error(error);
   }
-  return body.result as T;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the bridge is our own process, and each caller names the shape it expects
+  return field(body, "result") as T;
 }
 
 const bridgeReady = () =>
@@ -145,7 +147,7 @@ async function waitLoaded(tab: string): Promise<void> {
 
 /** Shows the working cue on the page. With a target it also waits for the cursor to arrive. */
 async function show(tab: string, label: string, target?: string): Promise<void> {
-  await evaluate(tab, page.overlay(agent(), label, target)).catch(ignoreFailure);
+  await evaluate(tab, page.overlay(agent(), label, target)).catch(logFailure("overlay not shown"));
   if (target) {
     await sleep(CURSOR_SETTLE_MS);
   }
@@ -261,7 +263,11 @@ const commands: Record<string, Command> = {
     const target = arg(args, 1, "SEL|@N");
     await show(tab, "Clicking", target);
     return session(tab, async (send) => {
-      const { x, y } = (await evaluateIn(send, page.centerOf(target))) as { x: number; y: number };
+      const center = record(await evaluateIn(send, page.centerOf(target)));
+      const [x, y] = [field(center, "x"), field(center, "y")];
+      if (typeof x !== "number" || typeof y !== "number") {
+        throw new Error(`could not find where to click ${target}`);
+      }
       for (const { type, clickCount } of MOUSE_STEPS) {
         await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount });
       }
@@ -368,6 +374,8 @@ try {
     console.log(typeof output === "string" ? output : JSON.stringify(output));
   }
 } catch (error) {
-  console.error(`error: ${String((error as Error).message).split("\n")[0]}`);
+  console.error(
+    `error: ${(error instanceof Error ? error.message : String(error)).split("\n")[0]}`,
+  );
   process.exit(EXIT_FAILURE);
 }

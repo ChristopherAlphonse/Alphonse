@@ -22,8 +22,11 @@ let socket = null;
 let connecting = false;
 let lastAction = { at: 0, tab: "" };
 
-/** Fire-and-forget cleanup. A tab or download may already be gone, which is the outcome we wanted anyway. */
-const ignoreFailure = () => null;
+/** Fire-and-forget cleanup. A tab or download may already be gone, which is the outcome we wanted anyway, so log it and go on. */
+const logFailure = (what) => (error) => {
+  console.log(`${what}: ${error?.message ?? error}`);
+  return null;
+};
 
 const send = (message) => {
   if (socket?.readyState === WebSocket.OPEN) {
@@ -62,7 +65,7 @@ async function connect() {
 }
 
 // These timers run as long as Chrome keeps this worker alive. The alarm wakes it again after Chrome stops it for being idle.
-connect();
+void connect();
 setInterval(connect, RECONNECT_CHECK_MS);
 setInterval(() => send({ ping: 1 }), KEEPALIVE_MS);
 chrome.alarms.create(WAKE_ALARM, { periodInMinutes: WAKE_ALARM_PERIOD_MINUTES });
@@ -74,8 +77,8 @@ async function granted(tabId) {
     return (
       tab.groupId !== NO_GROUP && (await chrome.tabGroups.get(tab.groupId)).title === GROUP_TITLE
     );
-  } catch {
-    // The tab or its group no longer exists, so it is not granted.
+  } catch (error) {
+    console.log(`tab ${tabId} is not granted: ${error?.message ?? error}`);
     return false;
   }
 }
@@ -188,7 +191,7 @@ async function handle(message) {
 
 chrome.action.onClicked.addListener(async (tab) => {
   if (await granted(tab.id)) {
-    await chrome.debugger.detach({ tabId: tab.id }).catch(ignoreFailure);
+    await chrome.debugger.detach({ tabId: tab.id }).catch(logFailure("detach"));
     await chrome.tabs.ungroup(tab.id);
   } else {
     await grant(tab);
@@ -199,8 +202,8 @@ chrome.downloads.onCreated.addListener(async (item) => {
   if (Date.now() - lastAction.at > DOWNLOAD_BLOCK_WINDOW_MS) {
     return;
   }
-  await chrome.downloads.cancel(item.id).catch(ignoreFailure);
-  await chrome.downloads.erase({ id: item.id }).catch(ignoreFailure);
+  await chrome.downloads.cancel(item.id).catch(logFailure("cancel download"));
+  await chrome.downloads.erase({ id: item.id }).catch(logFailure("erase download"));
   send({
     event: {
       tab: lastAction.tab,

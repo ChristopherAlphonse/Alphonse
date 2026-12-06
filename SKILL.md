@@ -1,7 +1,7 @@
 ---
 name: alphonse
 description: >
- Take a feature for an enterprise SaaS product from idea to a reviewed local commit by chaining this repo's skills as stages (shape, spec, build, build-review, polish, ship) on a board.
+  Take a feature for an enterprise SaaS product from idea to a reviewed local commit by chaining this repo's skills as stages (shape, spec, build, build-review, polish, ship) on a board.
 ---
 
 # Alphonse

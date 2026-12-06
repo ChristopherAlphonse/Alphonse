@@ -74,11 +74,11 @@ function ancestors(): string[] {
 }
 
 export function agentName(): string {
-  const chosen = clean(process.env.BROWSE_AGENT ?? "");
+  const chosen = clean(process.env["BROWSE_AGENT"] ?? "");
   if (chosen) {
     return chosen;
   }
-  if (process.env.CLAUDECODE) {
+  if (process.env["CLAUDECODE"]) {
     return "Claude Code";
   }
   return nameFrom(ancestors()) ?? UNKNOWN_AGENT;

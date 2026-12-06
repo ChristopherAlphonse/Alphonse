@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Runs what CI runs, on Linux in a container, against your working tree (uncommitted changes included).
+# macOS hides bugs Linux shows (timing, pipes, paths), so a green run here is the closest thing to a green CI.
+# Needs Docker. Usage: scripts/ci/local [command...]   default: the verify and Validate setup jobs.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+image="${CI_IMAGE:-node:22}" # the node version ci.yml sets up
+platform="${CI_PLATFORM:-}"  # set linux/amd64 to match the GitHub runner exactly (slower on Apple silicon)
+npm_cache_volume="alphonse-ci-npm-cache"
+
+command -v docker >/dev/null || { echo "ci:local needs Docker" >&2; exit 2; }
+docker info >/dev/null 2>&1 || { echo "ci:local: Docker is not running" >&2; exit 2; }
+
+# CI checks out the repo as <work>/alphonse and stub-skills.sh writes sibling skills next to it.
+work="$(mktemp -d "${TMPDIR:-/tmp}/alphonse-ci.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/alphonse"
+
+cd "$repo"
+git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' file; do
+  [ -e "$file" ] && printf '%s\0' "$file"
+done | tar --null -T - -cf - | tar -xf - -C "$work/alphonse"
+
+if [ "$#" -gt 0 ]; then
+  steps="$*"
+else
+  steps='npm run check && node scripts/ci/validate-workflow-security.js'
+fi
+
+# The same steps as .github/workflows/ci.yml, in the same order.
+docker run --rm ${platform:+--platform "$platform"} \
+  -v "$work:/w" -v "$npm_cache_volume:/root/.npm" -w /w/alphonse "$image" bash -ec "
+    git config --global user.email ci@example.invalid
+    git config --global user.name ci
+    npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+    node node_modules/bun/install.js >/dev/null
+    bash scripts/ci/stub-skills.sh
+    $steps
+  "
+echo "ci:local: passed"

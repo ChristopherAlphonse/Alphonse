@@ -256,7 +256,6 @@ const gitOut = (cwd: string, ...args: string[]) => {
   return r.status === 0 ? r.stdout.trim() : "";
 };
 
-/** main, master, and whatever origin calls its default branch. A repo with no policy of its own is still covered. */
 function trunks(cwd: string): string[] {
   const head = gitOut(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
   return ["main", "master", head].filter(Boolean);
@@ -265,7 +264,6 @@ function trunks(cwd: string): string[] {
 const TRUNK_HELP =
   "Work on a feature branch in your own worktree, commit there, push that branch and open a PR or MR. If you cannot get onto a branch, stop and tell the user. Do not retry here, rename around it, or look for a bypass.";
 
-/** No agent commits to, or pushes to, the default branch, whatever the repo's own branch protection says. */
 function checkTrunk(segment: string, w: string[], at: number, verb: string, cwd: string) {
   const trunk = trunks(cwd);
   const here = gitOut(cwd, "rev-parse", "--abbrev-ref", "HEAD");
@@ -276,7 +274,7 @@ function checkTrunk(segment: string, w: string[], at: number, verb: string, cwd:
     return;
   }
   const args = w.slice(at + 1);
-  const refs = args.filter((a) => !a.startsWith("-")).slice(1); // the first word is the remote
+  const refs = args.filter((a) => !a.startsWith("-")).slice(1);
   const dest = refs.map((r) => (r.includes(":") ? r.split(":").pop() ?? "" : r).replace(/^\+|^refs\/heads\//g, ""));
   const toTrunk =
     dest.some((d) => trunk.includes(d) || (d === "HEAD" && trunk.includes(here))) ||

@@ -44,6 +44,16 @@ export function createButton(
   return button;
 }
 
+/** Tell Safari and password managers this field is free text, never a login. */
+export function noAutofill(field: HTMLTextAreaElement): void {
+  field.autocomplete = "off";
+  field.setAttribute("autocorrect", "off");
+  field.setAttribute("autocapitalize", "off");
+  field.setAttribute("data-1p-ignore", "");
+  field.setAttribute("data-lpignore", "true");
+  field.setAttribute("data-form-type", "other");
+}
+
 export function createChipRow(...chips: HTMLElement[]): HTMLDivElement {
   const row = createElement("div", "row");
   row.append(...chips);

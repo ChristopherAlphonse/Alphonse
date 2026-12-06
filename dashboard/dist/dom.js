@@ -32,6 +32,14 @@ export function createButton(label, className, onClick) {
   button.onclick = onClick ?? null;
   return button;
 }
+export function noAutofill(field) {
+  field.autocomplete = "off";
+  field.setAttribute("autocorrect", "off");
+  field.setAttribute("autocapitalize", "off");
+  field.setAttribute("data-1p-ignore", "");
+  field.setAttribute("data-lpignore", "true");
+  field.setAttribute("data-form-type", "other");
+}
 export function createChipRow(...chips) {
   const row = createElement("div", "row");
   row.append(...chips);

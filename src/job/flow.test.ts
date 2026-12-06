@@ -35,11 +35,18 @@ const git = (cwd: string, ...a: string[]) => Bun.spawnSync(["git", ...a], { cwd 
 const dir = (id: string) => join(root, ".planning", "alphonse", "jobs", id);
 const stage = (id: string): string =>
   JSON.parse(readFileSync(join(dir(id), "job.json"), "utf8")).stage;
+const round = (id: string): number =>
+  JSON.parse(readFileSync(join(dir(id), "job.json"), "utf8")).round;
 const setChecks = (checks: string) =>
   writeFileSync(
     join(root, ".planning", "alphonse", "config.json"),
     JSON.stringify({ harness: "claude", checks }),
   );
+type Reply = { answer?: string; session?: string; error?: string };
+const json = async (r: Response): Promise<Reply> => {
+  const v: unknown = await r.json();
+  return v as Reply; // eslint-disable-line typescript/no-unsafe-type-assertion -- test helper
+};
 const post = (path: string, body: object) =>
   fetch(`http://${host}${path}`, {
     method: "POST",
@@ -97,8 +104,9 @@ test("a quick job goes spec, build, gate, ship, ready, with approval and commit 
   writeFileSync(join(dir("fl-1"), "pr-body.md"), "body\n");
   writeFileSync(join(dir("fl-1"), "commit.md"), "feat: x\n");
   expect((await post("/api/build/commit", { id: "fl-1" })).status).toBe(200);
-  expect(stage("fl-1")).toBe("ready");
   expect(git(wt, "log", "--oneline", "-1").stdout.toString()).toContain("feat: x");
+  expect(job("advance", "fl-1", "ready").code).toBe(0);
+  expect(stage("fl-1")).toBe("ready");
 });
 
 test("a failing gate blocks ship and sends the job back to build", async () => {
@@ -112,7 +120,11 @@ test("a failing gate blocks ship and sends the job back to build", async () => {
   const gate = job("gate", "fl-2");
   setChecks("true");
   expect(gate.out).toContain("GATE: FAIL");
-  expect(existsSync(join(dir("fl-2"), "checks.md"))).toBe(true);
+  expect(
+    readFileSync(join(dir("fl-2"), `round-${round("fl-2")}`, "checks.md"), "utf8").includes(
+      "GATE: FAIL",
+    ),
+  ).toBe(true);
   expect(job("advance", "fl-2", "ship").code).not.toBe(0); // a failed gate does not pass the job on
   expect(job("advance", "fl-2", "build").code).toBe(0);
   expect(stage("fl-2")).toBe("build");
@@ -125,41 +137,41 @@ test("a chat turn goes through the agent CLI and the answer is logged", async ()
     question: "hi",
     engine: "claude",
   });
-  const out = await res.json();
+  const out = await json(res);
   expect(out.answer).toBe("hello from claude");
   expect(out.session).toBe("s1");
   const chat = await (
     await fetch(`http://${host}/api/chat`, { headers: { cookie, "x-alphonse": "1" } })
-  ).json();
-  expect(chat.at(-1).question).toBe("hi");
+  ).text();
+  expect(chat).toContain('"question":"hi"');
 });
 
 test("a chat turn that fails to sign in blocks that engine until the user clears it", async () => {
   fakeClaude(`echo 'Not logged in' >&2; exit 1`);
-  const first = await (
-    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "claude" })
-  ).json();
+  const first = await json(
+    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "claude" }),
+  );
   expect(first.error).toContain("Not logged in");
-  const second = await (
-    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "claude" })
-  ).json();
+  const second = await json(
+    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "claude" }),
+  );
   expect(second.error).toContain("needs you to sign in again");
   rmSync(join(root, ".planning", "alphonse", "run", "auth-claude.block"), { force: true });
 });
 
 test("a chat turn for an unknown board or a bad model name is refused", async () => {
-  const board = await (
-    await post("/api/ask", { board: "nope", id: "", question: "x", engine: "claude" })
-  ).json();
+  const board = await json(
+    await post("/api/ask", { board: "nope", id: "", question: "x", engine: "claude" }),
+  );
   expect(board.error).toContain("no board");
-  const model = await (
+  const model = await json(
     await post("/api/ask", {
       board: "build",
       id: "",
       question: "x",
       engine: "claude",
       model: "bad name;rm",
-    })
-  ).json();
+    }),
+  );
   expect(model.error).toContain("bad model name");
 });

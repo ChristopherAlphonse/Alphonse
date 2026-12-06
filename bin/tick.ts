@@ -20,7 +20,11 @@ const USAGE =
   "usage: tick <harness> [--dry-run] | setup [harness] | alias | stop | check|install|print [harness] | loop [harness] [seconds] [--once] | list";
 
 async function main(): Promise<void> {
-  if (a.length >= 1 && a.length <= 2 && (cmd === "install" || cmd === "check" || cmd === "print")) {
+  if (
+    a.length >= 1 &&
+    a.length <= 2 &&
+    (cmd === "install" || cmd === "check" || cmd === "print")
+  ) {
     const h = harnessFor(arg);
     (cmd === "install" ? cmdInstall : cmd === "check" ? cmdCheck : cmdPrint)(h);
   } else if (cmd === "alias" && a.length === 1) {
@@ -43,8 +47,13 @@ async function main(): Promise<void> {
     ) {
       die("usage: tick loop [harness] [seconds] [--once]");
     }
-    await cmdLoop(harnessFor(given), nums[0] ? Number(nums[0]) : 15, rest.includes("--once"));
+    await cmdLoop(
+      harnessFor(given),
+      nums[0] ? Number(nums[0]) : 15,
+      rest.includes("--once"),
+    );
   } else if (cmd === "list" && a.length === 1) {
+    // oxlint-disable-next-line no-console
     console.log(BLOCKED.map((b) => b.join(" ")).join("\n"));
   } else if (isHarness(cmd) && (a.length === 1 || arg === "--dry-run")) {
     await cmdRun(harnessFor(cmd), a.length === 2);
@@ -57,6 +66,7 @@ try {
   await main();
 } catch (e) {
   if (e instanceof Refused) {
+    // oxlint-disable-next-line no-console
     console.error(`refused: ${e.message}`);
     process.exit(EXIT.blocked); // tick refuses with 2, also for a pipeline that bin/job would refuse with 1
   }

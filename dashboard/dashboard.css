@@ -1309,10 +1309,15 @@ body.dragging #canvas {
 .ed .edmain.split {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
+.ed .edmain:not(.split) .edprev {
+  display: none;
+}
 .ed .edwrap {
   display: flex;
   min-height: 0;
   min-width: 0;
+}
+.ed .edmain.split .edwrap {
   border-right: 1px solid var(--hair);
 }
 .ed .gutter {

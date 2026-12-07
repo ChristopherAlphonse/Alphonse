@@ -1,13 +1,10 @@
-// Samples here are synthetic, shaped like what src/board/engines.ts already reads. Spike A replaces them with real output.
+// claude-haiku.stdout and kiro-haiku.stdout are real CLI output saved by the spike.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ADAPTERS } from "./adapters.ts";
 
-// claude prints the result on one line; the fixture is pretty-printed by the formatter.
-const claudeSample = JSON.stringify(
-  JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "claude-result.json"), "utf8")),
-);
+const fixture = (name: string) => readFileSync(join(import.meta.dir, "fixtures", name), "utf8");
 
 test("each adapter pins the model and passes the task text as the last word", () => {
   expect(ADAPTERS.claude.command("haiku", "do it")).toEqual([
@@ -27,18 +24,29 @@ test("each adapter pins the model and passes the task text as the last word", ()
     "p/free",
     "do it",
   ]);
-  const kiro = ADAPTERS["kiro-cli"].command("claude-haiku-5.5", "do it");
+  const kiro = ADAPTERS["kiro-cli"].command("claude-haiku-4.5", "do it");
   expect(kiro.slice(0, 2)).toEqual(["kiro-cli", "chat"]);
   expect(kiro).toContain("--no-interactive");
-  expect(kiro.slice(-3)).toEqual(["--model", "claude-haiku-5.5", "do it"]);
+  expect(kiro.slice(-3)).toEqual(["--model", "claude-haiku-4.5", "do it"]);
 });
 
-test("claude's result object gives the model id, tokens with cache, and cost", () => {
-  expect(ADAPTERS.claude.parse(`some log line\n${claudeSample}`, "", 0)).toEqual({
-    reportedModel: "claude-haiku-sample",
-    inputTokens: 24012,
-    outputTokens: 900,
-    costUsd: 0.0312,
+test("real claude output gives the model id, tokens with cache, and cost", () => {
+  // input = 18 fresh + 273315 cache reads + 29604 cache writes
+  expect(ADAPTERS.claude.parse(fixture("claude-haiku.stdout"), "", 0)).toEqual({
+    reportedModel: "claude-haiku-5-5",
+    inputTokens: 302937,
+    outputTokens: 7580,
+    costUsd: 0.012445750000000004,
+    providerError: null,
+  });
+});
+
+test("real kiro output ends in a successful runFinished and reports no tokens", () => {
+  expect(ADAPTERS["kiro-cli"].parse(fixture("kiro-haiku.stdout"), "", 0)).toEqual({
+    reportedModel: null,
+    inputTokens: null,
+    outputTokens: null,
+    costUsd: null,
     providerError: null,
   });
 });

@@ -47,7 +47,7 @@ const CLAUDE_TIER: Record<string, string> = { large: "opus", mid: "sonnet", smal
 const KIRO_TIER: Record<string, string> = {
   large: "claude-opus-5.5",
   mid: "claude-sonnet-5.5",
-  small: "claude-haiku-5.5",
+  small: "claude-haiku-4.5",
 };
 const GEN_VERSION = "alphonse-gen v1";
 export const STAMP = /alphonse-gen v\d+ sha256:[0-9a-f]{64}/;

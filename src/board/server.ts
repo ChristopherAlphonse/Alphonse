@@ -20,7 +20,7 @@ import { proposalSummary, cmdPipeline } from "../job/pipecmd.ts";
 import { snapshot } from "../job/logic.ts";
 import { ROOT, SKILL_DIR, allJobs, asHuman, jobdir, type Job } from "../job/state.ts";
 import { removeWorktree, runSync, syncStatus, worktreeReport } from "./admin.ts";
-import { ask, modelChoices } from "./engines.ts";
+import { ask, compactSetting, modelChoices, setAutoCompact } from "./engines.ts";
 import { spawnSync } from "node:child_process";
 
 const DASH_DIR = join(SKILL_DIR, "dashboard");
@@ -390,6 +390,9 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
       if (path === "/api/engines") {
         return jsonRes(HTTP.ok, modelChoices());
       }
+      if (path === "/api/compact") {
+        return jsonRes(HTTP.ok, compactSetting());
+      }
       const m = /^\/api\/([a-z]+)\/(jobs|file|stages)$/.exec(path);
       const board = m?.[1] ?? "";
       const spec = BOARD_SPECS[board];
@@ -457,6 +460,13 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
     if (path === "/api/sync/run") {
       return jsonRes(HTTP.ok, await runSync(ctx.stale, ctx.startBoard, ctx.shutdown));
     }
+    if (path === "/api/compact") {
+      if (typeof body["on"] !== "boolean") {
+        return jsonRes(HTTP.badRequest, "{}");
+      }
+      setAutoCompact(body["on"]);
+      return jsonRes(HTTP.ok, compactSetting());
+    }
     if (path === "/api/ask") {
       const out = await ask(
         str(body, "board"),
@@ -468,7 +478,6 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
         str(body, "effort"),
         true, // the board's chat bar only acts; there is no read-only chat mode
         Object.keys(BOARD_SPECS),
-        body["compact"] !== false,
       );
       if (!out["error"]) {
         out["answer"] = `${txt(out["answer"])}\n\n${applyForAct()}`.trim();

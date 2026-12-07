@@ -261,7 +261,26 @@ function compactLimits(): { at: number; window: number } {
   const cfg = config();
   const pick = (v: unknown, dflt: number): number => (typeof v === "number" && v > 0 ? v : dflt);
   const window = pick(cfg["compact_window"], COMPACT_WINDOW);
-  return { at: (Math.min(pick(cfg["compact_at"], COMPACT_AT), 95) * window) / 100, window };
+  return { at: (compactPct(cfg["compact_at"]) * window) / 100, window };
+}
+
+const compactPct = (v: unknown): number =>
+  Math.min(typeof v === "number" && v > 0 ? v : COMPACT_AT, 95);
+
+/** The board-wide Auto-compact switch, `auto_compact` in config.json. On unless set to false. */
+export function compactSetting(): { auto_compact: boolean; compact_at: number } {
+  const cfg = config();
+  return { auto_compact: cfg["auto_compact"] !== false, compact_at: compactPct(cfg["compact_at"]) };
+}
+
+/** Set only `auto_compact`, keeping every other key in config.json as written. */
+export function setAutoCompact(on: boolean): void {
+  config(); // refuses a config.json that is not a JSON object
+  const path = join(STATE, "config.json");
+  const raw: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  mkdirSync(STATE, { recursive: true });
+  writeFileSync(path, `${JSON.stringify({ ...obj(raw), auto_compact: on }, null, 2)}\n`);
+  audit("auto-compact", "", on ? "on" : "off");
 }
 
 // eslint-disable-next-line no-control-regex
@@ -278,7 +297,6 @@ export async function ask(
   effort0: string,
   act: boolean,
   boards: string[],
-  compact = true,
   summarizing = false,
 ): Promise<Obj> {
   if (!boards.includes(board)) {
@@ -304,10 +322,10 @@ export async function ask(
   let session = engine === "kiro" ? loadKiroSession() : session0;
   const { at, window } = compactLimits();
   let seed = "";
-  if (compact && !summarizing && session && (chatTokens.get(session) ?? 0) >= at) {
+  if (!summarizing && session && compactSetting().auto_compact && (chatTokens.get(session) ?? 0) >= at) {
     // Summarise inside the old session, on the cheap model for claude. If that fails, keep going in the old session.
     const cheapClaude = engine === "claude";
-    const sum = await ask(board, jid, SUMMARIZE, session, engine, cheapClaude ? ACT_MODEL : "", cheapClaude ? ACT_EFFORT : "", false, boards, false, true);
+    const sum = await ask(board, jid, SUMMARIZE, session, engine, cheapClaude ? ACT_MODEL : "", cheapClaude ? ACT_EFFORT : "", false, boards, true);
     seed = txt(sum["answer"]).trim().slice(0, SUMMARY_MAX);
     if (seed) {
       session = "";

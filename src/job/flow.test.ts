@@ -251,3 +251,22 @@ test("handoff prints the open jobs and saves them for the next session", () => {
   expect(r.out).toContain("ho-1: Handoff me");
   expect(readFileSync(join(root, ".planning", "alphonse", "handoff.md"), "utf8")).toBe(r.out);
 });
+
+test("create tells you to make the ticket branch when it is missing, and stays quiet when it exists", () => {
+  const missing = job("create", "nb-1", "No branch", "--quick");
+  expect(missing.code).toBe(0);
+  expect(missing.err).toContain("git branch feature/NB-1");
+  git(root, "branch", "feature/NB-2");
+  const present = job("create", "nb-2", "Has branch", "--quick");
+  expect(present.code).toBe(0);
+  expect(present.err).not.toContain("git branch");
+});
+
+test("approving a spec without its ticket branch is refused with the reason in the body", async () => {
+  expect(job("create", "nb-3", "Approve me", "--quick").code).toBe(0);
+  writeFileSync(join(dir("nb-3"), "spec.md"), "STATUS: READY\n\n# Spec\n");
+  const r = await post("/api/build/approve", { id: "nb-3" });
+  expect(r.status).toBe(409);
+  expect((await json(r)).error).toContain("feature/NB-3 does not exist");
+  expect(stage("nb-3")).toBe("spec");
+});

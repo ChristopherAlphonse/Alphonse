@@ -29,6 +29,17 @@ export function request(path: string, options: RequestOptions = {}): Promise<Res
   });
 }
 
+/** The reason the server gave for refusing a request, or "" when the body carries none. */
+export async function refusalReason(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    const reason = isRecord(body) ? body["error"] : undefined;
+    return typeof reason === "string" ? reason : "";
+  } catch {
+    return "";
+  }
+}
+
 export function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

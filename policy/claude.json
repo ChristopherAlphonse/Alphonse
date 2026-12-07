@@ -199,6 +199,8 @@
       "Bash(npm run format:check*)",
       "Bash(npm run format-check*)",
       "Bash(npm run coverage*)",
+      "Bash(npm run dashboard:check)",
+      "Bash(npm run dashboard:build)",
       "Bash(yarn test*)",
       "Bash(yarn lint*)",
       "Bash(yarn typecheck*)",

@@ -1,4 +1,4 @@
-// The read side of bin/job's pipeline: built-in nodes, the catalog, and pipeline.json. Ported from bin/job (Phase 6a).
+
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { Refused, need } from "../lib/errors.ts";
@@ -6,7 +6,7 @@ import { type Json, type Obj, arr, isArr, isObj, obj, txt } from "../lib/value.t
 
 const SKILL_ROOT = resolve(import.meta.dir, "..", "..");
 export const NODES_DIR = join(SKILL_ROOT, "nodes");
-/** Where skill folders live: ALPHONSE_SKILLS, else `skills_dir` in the project's config.json, else the folder this repo sits in. */
+
 export let SKILLS_DIR =
   process.env["ALPHONSE_SKILLS"] || configuredSkillsDir() || join(SKILL_ROOT, "..");
 
@@ -24,6 +24,7 @@ function configuredSkillsDir(): string {
     return "";
   }
 }
+
 export const BASE_ORDER: Record<string, string[]> = {
   build: ["shape", "spec", "build", "build-review", "polish", "ship"],
   review: ["scope", "review", "reconcile", "verify", "report"],
@@ -222,9 +223,7 @@ function checkCustom(stages: Json): string[] {
     }
     const skill = c["skill"] ?? "";
     if (skill && !(isText(skill) && missingSkills([skill]).length === 0)) {
-      errs.push(
-        `${i}: no skill named '${txt(skill)}' (looked in ${SKILLS_DIR}/${txt(skill)}/SKILL.md; set skills_dir in .planning/alphonse/config.json)`,
-      );
+      errs.push(`${i}: no skill named '${txt(skill)}'`);
     }
   }
   return errs;

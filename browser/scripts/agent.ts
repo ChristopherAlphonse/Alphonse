@@ -1,4 +1,3 @@
-// Which agent is running this CLI, so the page can say who is working in it.
 import { spawnSync } from "node:child_process";
 import { basename } from "node:path";
 

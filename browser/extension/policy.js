@@ -1,5 +1,3 @@
-// What an agent may ask this extension to do. Enforced here, in the extension, because the agent can edit every other file.
-// Strong guarantees are the method allowlist and the navigation check. The script check is a best-effort filter.
 export const ALLOWED_METHODS = new Set([
   "Page.navigate",
   "Page.captureScreenshot",

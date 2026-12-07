@@ -323,10 +323,10 @@ function dragEnd(event: DragEvent): void {
 
 function dropTabIndex(clientX: number): number {
   const tabs = [...requireElement("boardtabs").querySelectorAll<HTMLElement>(".btab")];
-  const before = tabs.find((tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2);
-  // The active board has no tab, so a tab's place among the tabs is not its place in openBoardIds.
-  const index = before ? openBoardIds.indexOf(before.dataset["board"] ?? "") : -1;
-  return index < 0 ? openBoardIds.length : index;
+  const index = tabs.findIndex(
+    (tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2,
+  );
+  return index < 0 ? tabs.length : index;
 }
 
 function dropOnTabs(event: DragEvent): void {
@@ -363,21 +363,6 @@ function openBoard(boardId: string): void {
   renderAll();
 }
 
-function closeBoard(boardId: string): void {
-  if (openBoardIds.length < 2) {
-    return;
-  }
-  const closedIndex = openBoardIds.indexOf(boardId);
-  openBoardIds = openBoardIds.filter((id) => id !== boardId);
-  if (activeBoardId === boardId) {
-    activeBoardId =
-      openBoardIds[Math.min(closedIndex, openBoardIds.length - 1)] ?? openBoardIds[0] ?? null;
-  }
-  activeEditorKey = null;
-  saveLayout();
-  renderAll();
-}
-
 function renderEditorTab(key: string, handle: TabbedEditor): HTMLElement {
   const tab = createElement("div", `btab etab${key === activeEditorKey ? " on" : ""}`);
   tab.title = `Editing ${handle.fileName}`;
@@ -397,44 +382,9 @@ function renderEditorTab(key: string, handle: TabbedEditor): HTMLElement {
   return tab;
 }
 
-// The board you are on has no tab; while a doc editor is in front, no board is "on", so all of them show.
-function tabBoardIds(): string[] {
-  return openBoardIds.filter((boardId) => boardId !== activeBoardId || activeEditorKey);
-}
-
 function renderTabs(): void {
   const strip = requireElement("boardtabs");
   strip.replaceChildren(
-    ...(openBoardIds.length > 1
-      ? tabBoardIds().map((boardId) => {
-          const boardView = viewsByBoardId.get(boardId);
-          if (!boardView) {
-            return createElement("span");
-          }
-          const tab = createElement(
-            "div",
-            `btab${boardId === activeBoardId && !activeEditorKey ? " on" : ""}`,
-          );
-          tab.draggable = true;
-          tab.dataset["board"] = boardId;
-          tab.append(boardIcon(boardId), createElement("span", "", boardView.definition.label));
-          const waitingJobCount = needsHumanCount(boardView);
-          if (waitingJobCount) {
-            tab.append(createElement("span", "badge", String(waitingJobCount)));
-          }
-          const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
-          closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
-          closeButton.onclick = (event) => {
-            event.stopPropagation();
-            closeBoard(boardId);
-          };
-          tab.append(closeButton);
-          tab.onclick = () => openBoard(boardId);
-          tab.ondragstart = (event) => dragStart(event, boardId);
-          tab.ondragend = dragEnd;
-          return tab;
-        })
-      : []),
     ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)),
   );
   for (const [key, handle] of editorsByKey) {

@@ -1588,6 +1588,7 @@ body.dragging #canvas {
 }
 .ed .edsend button {
   white-space: nowrap;
+  margin-block: 1rem;
 }
 
 /* Mermaid diagrams, drawn in a sandboxed frame */

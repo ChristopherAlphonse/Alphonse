@@ -323,6 +323,25 @@ test("handoff prints the open jobs and saves them for the next session", () => {
   expect(readFileSync(join(root, ".planning", "alphonse", "handoff.md"), "utf8")).toBe(r.out);
 });
 
+test("handoff stays under 4000 characters with many open jobs and long briefs", () => {
+  for (let i = 0; i < 25; i++) {
+    expect(job("create", `hc-${i}`, `Capped job ${i}`, "--quick").code).toBe(0);
+    const p = join(dir(`hc-${i}`), "job.json");
+    const j = JSON.parse(readFileSync(p, "utf8"));
+    j.briefs = { build: "y".repeat(900) };
+    writeFileSync(p, JSON.stringify(j, null, 2));
+  }
+  const r = job("handoff");
+  expect(r.code).toBe(0);
+  expect(r.out.length).toBeLessThanOrEqual(4000);
+  expect(r.out).toContain("also open (see job.json):");
+  for (const line of r.out.split("\n").filter((l) => l.includes("brief for"))) {
+    expect(line.length).toBeLessThanOrEqual(220);
+  }
+  // the full brief stays on disk
+  expect(JSON.parse(readFileSync(join(dir("hc-0"), "job.json"), "utf8")).briefs.build).toHaveLength(900);
+});
+
 test("create tells you to make the ticket branch when it is missing, and stays quiet when it exists", () => {
   const missing = job("create", "nb-1", "No branch", "--quick");
   expect(missing.code).toBe(0);

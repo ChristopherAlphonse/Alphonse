@@ -3,7 +3,7 @@
   "workflow": "build",
   "label": "Test review",
   "skill": "test-review",
-  "model": "mid",
+  "model": ["small"],
   "writes": "notes",
   "hint": "Judge whether the job's diff is tested well enough, with proof. Never edit code."
 }

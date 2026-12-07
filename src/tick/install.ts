@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { findOwner } from "../job/owners.ts";
+import { SKILLS_DIR, missingSkills, pipelineSkills } from "../job/pipeline.ts";
 import { EXIT } from "../lib/errors.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, same, strs, uniq, txt } from "../lib/value.ts";
@@ -353,8 +354,11 @@ export function cmdSetup(given?: string): void {
     out(`wrote config.json: ${pyDumps(cfg)}`);
   }
   const harness = harnessFor(given);
-  if (policyGaps(harness).length) {
-    cmdInstall(harness);
+  // Always install: it writes only the files that differ, so stage agents follow nodes/ and the generator.
+  cmdInstall(harness);
+  const missing = missingSkills(pipelineSkills(ROOT));
+  if (missing.length) {
+    out(`warning: skills not found in ${SKILLS_DIR}: ${missing.join(", ")}`);
   }
   out(`setup: ${harness} policy ok`);
   cmdAlias();
@@ -434,6 +438,12 @@ export function cmdCheck(harness: Harness, quiet = false): void {
   if (gaps.length) {
     die(
       `${harness} policy does not cover: ${gaps.join(", ")}. Run \`tick install ${harness}\` or merge the rules.`,
+    );
+  }
+  const missing = missingSkills(pipelineSkills(ROOT));
+  if (missing.length) {
+    die(
+      `skills not found in ${SKILLS_DIR}: ${missing.join(", ")}. Copy their folders there or set ALPHONSE_SKILLS.`,
     );
   }
   if (!quiet) {

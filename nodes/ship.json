@@ -2,7 +2,7 @@
   "id": "ship",
   "workflow": "build",
   "skill": "pr-body-style",
-  "model": "small",
+  "model": ["small"],
   "writes": "notes",
   "hint": "pr-body-style (+ demo-script) -> pr-body.md (with a `Review notes` section listing the non-blocking findings from build-review.md, if any) and commit.md, then a commit on the branch (yours or the user's click); commit only the tree the gate passed",
   "on_demand": "Load demo-script only if the brief asks for a demo."

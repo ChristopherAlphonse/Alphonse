@@ -43,7 +43,6 @@ const CANVAS_VERTICAL_PADDING = 200;
 const STALE_BOARD_TEXT = "restart the board: its code changed since it started";
 const PAGE_CHANGED_TEXT = "page code changed: save your edits, then reload";
 
-// ---- state: one View per board, plus which boards are open as tabs
 const viewsByBoardId = new Map<string, BoardView>();
 let boardOrder: string[] = [];
 let openBoardIds: string[] = [];
@@ -94,7 +93,6 @@ function saveLayout(): void {
   try {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
   } catch {
-    // private window or blocked storage: the layout just is not remembered
   }
 }
 
@@ -130,7 +128,6 @@ function writeEditors(): void {
   try {
     localStorage.setItem(EDITORS_STORAGE_KEY, JSON.stringify(stored));
   } catch {
-    // blocked storage: the editors just are not remembered
   }
 }
 
@@ -164,7 +161,6 @@ function readEditors(): StoredEditors {
       };
     }
   } catch {
-    // unreadable: start with no editors
   }
   return { open: [], active: null };
 }
@@ -247,7 +243,6 @@ function needsHumanCount(boardView: BoardView): number {
   return boardView.jobs.filter((job) => job.needs !== null).length;
 }
 
-// ---- left sidebar: every board, draggable into the tab strip
 function boardIcon(boardId: string): HTMLElement {
   const icon = createElement("span", "bico");
   icon.innerHTML = BOARD_DEFINITIONS[boardId]?.icon ?? "";
@@ -307,7 +302,6 @@ function setSidebarCollapsed(collapsed: boolean): void {
   applyScale();
 }
 
-// ---- drag and drop
 function dragStart(event: DragEvent, boardId: string): void {
   event.dataTransfer?.setData("text/plain", boardId);
   if (event.dataTransfer) {
@@ -356,7 +350,6 @@ function dropOnTabs(event: DragEvent): void {
   renderAll();
 }
 
-// ---- tabs and filters
 function openBoard(boardId: string): void {
   if (!viewsByBoardId.has(boardId)) {
     return;
@@ -504,7 +497,6 @@ function updateFaviconAndTitle(): void {
   document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}${projectName}${activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
 }
 
-// ---- canvas
 function renderStageNode(boardView: BoardView, stage: Stage, jobs: Job[]): HTMLElement {
   const hasWaitingJob = jobs.some((job) => job.needs !== null);
   const node = createElement(
@@ -615,7 +607,6 @@ function applyScale(): void {
   drawWires(requireElement("wires"), lanes, currentScale);
 }
 
-// ---- side panel
 function createSection(...children: (HTMLElement | null)[]): HTMLElement {
   const section = createElement("div", "sec");
   section.append(...children.filter((child): child is HTMLElement => child !== null));
@@ -1041,7 +1032,6 @@ function closeJob(): void {
   renderAll();
 }
 
-// ---- polling: every board, so the sidebar and tab badges stay live
 const inflightByBoardId = new Map<string, Promise<void>>();
 
 function pollBoard(boardId: string | null): Promise<void> {
@@ -1143,7 +1133,6 @@ function stopPolling(): void {
 
 window.addEventListener("pagehide", stopPolling, { once: true });
 
-// ---- chrome: zoom, panel, sidebar, drop zones
 requireElement("zoom-in").onclick = () => {
   currentView().zoomOverride = Math.min(2, currentScale * 1.2);
   applyScale();
@@ -1215,7 +1204,6 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-// ---- start
 async function start(): Promise<void> {
   initializeAsk({ request, getView: currentView, viewsByBoardId, pollBoard });
   try {

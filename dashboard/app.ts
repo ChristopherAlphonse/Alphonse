@@ -400,36 +400,36 @@ function renderEditorTab(key: string, handle: TabbedEditor): HTMLElement {
 function renderTabs(): void {
   const strip = requireElement("boardtabs");
   strip.replaceChildren(
-    ...openBoardIds.map((boardId) => {
-      const boardView = viewsByBoardId.get(boardId);
-      if (!boardView) {
-        return createElement("span");
-      }
-      const tab = createElement(
-        "div",
-        `btab${boardId === activeBoardId && !activeEditorKey ? " on" : ""}`,
-      );
-      tab.draggable = true;
-      tab.dataset["board"] = boardId;
-      tab.append(boardIcon(boardId), createElement("span", "", boardView.definition.label));
-      const waitingJobCount = needsHumanCount(boardView);
-      if (waitingJobCount) {
-        tab.append(createElement("span", "badge", String(waitingJobCount)));
-      }
-      if (openBoardIds.length > 1) {
-        const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
-        closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
-        closeButton.onclick = (event) => {
-          event.stopPropagation();
-          closeBoard(boardId);
-        };
-        tab.append(closeButton);
-      }
-      tab.onclick = () => openBoard(boardId);
-      tab.ondragstart = (event) => dragStart(event, boardId);
-      tab.ondragend = dragEnd;
-      return tab;
-    }),
+    ...(openBoardIds.length > 1
+      ? openBoardIds.map((boardId) => {
+          const boardView = viewsByBoardId.get(boardId);
+          if (!boardView) {
+            return createElement("span");
+          }
+          const tab = createElement(
+            "div",
+            `btab${boardId === activeBoardId && !activeEditorKey ? " on" : ""}`,
+          );
+          tab.draggable = true;
+          tab.dataset["board"] = boardId;
+          tab.append(boardIcon(boardId), createElement("span", "", boardView.definition.label));
+          const waitingJobCount = needsHumanCount(boardView);
+          if (waitingJobCount) {
+            tab.append(createElement("span", "badge", String(waitingJobCount)));
+          }
+          const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
+          closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
+          closeButton.onclick = (event) => {
+            event.stopPropagation();
+            closeBoard(boardId);
+          };
+          tab.append(closeButton);
+          tab.onclick = () => openBoard(boardId);
+          tab.ondragstart = (event) => dragStart(event, boardId);
+          tab.ondragend = dragEnd;
+          return tab;
+        })
+      : []),
     ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)),
   );
   for (const [key, handle] of editorsByKey) {

@@ -208,7 +208,7 @@ function checkCustom(stages: Json): string[] {
     }
     const skill = c["skill"] ?? "";
     if (skill && !(isText(skill) && missingSkills([skill]).length === 0)) {
-      errs.push(`${i}: no skill named '${txt(skill)}'`);
+      errs.push(`${i}: no skill named '${txt(skill)}' (alphonse ships only the skills in skills/)`);
     }
   }
   return errs;

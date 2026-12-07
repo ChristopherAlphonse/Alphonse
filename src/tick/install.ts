@@ -16,14 +16,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { findOwner } from "../job/owners.ts";
-import {
-  NODES,
-  SKILLS_DIR,
-  adoptSkillsDir,
-  loadCatalog,
-  missingSkills,
-  pipelineSkills,
-} from "../job/pipeline.ts";
+import { SKILLS_DIR, missingSkills, pipelineSkills } from "../job/pipeline.ts";
 import { EXIT } from "../lib/errors.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, same, strs, uniq, txt } from "../lib/value.ts";
@@ -343,29 +336,6 @@ export function harnessFor(given?: string): Harness {
   return chosen;
 }
 
-/** When the node skills are missing, look in the repo's sibling folders; if exactly one holds them all, remember it in config. */
-function findSkillsDir(): void {
-  const names = [...Object.values(NODES), ...Object.values(loadCatalog())]
-    .map((n) => txt(obj(n)["skill"]))
-    .filter(Boolean);
-  if (!missingSkills(names).length || process.env["ALPHONSE_SKILLS"]) {
-    return;
-  }
-  const parent = dirname(ROOT);
-  const found = readdirSync(parent)
-    .map((d) => join(parent, d))
-    .filter((d) => statSync(d).isDirectory() && !missingSkills(names, d).length);
-  const [only] = found;
-  if (found.length !== 1 || !only) {
-    return;
-  }
-  const cfg = exists(CONFIG) ? obj(readJson(CONFIG)) : {};
-  cfg["skills_dir"] = relative(ROOT, only);
-  writeFileSync(CONFIG, `${pyDumps(cfg, { indent: 2 })}\n`);
-  adoptSkillsDir(only);
-  out(`skills found in ${only}; wrote skills_dir to config.json`);
-}
-
 /** Make this project ready, whatever state it is in, and ask nothing. */
 export function cmdSetup(given?: string): void {
   makeScriptsExecutable();
@@ -383,7 +353,6 @@ export function cmdSetup(given?: string): void {
     writeFileSync(CONFIG, `${pyDumps(cfg, { indent: 2 })}\n`);
     out(`wrote config.json: ${pyDumps(cfg)}`);
   }
-  findSkillsDir();
   const harness = harnessFor(given);
   // Always install: it writes only the files that differ, so stage agents follow nodes/ and the generator.
   cmdInstall(harness);
@@ -474,7 +443,7 @@ export function cmdCheck(harness: Harness, quiet = false): void {
   const missing = missingSkills(pipelineSkills(ROOT));
   if (missing.length) {
     die(
-      `skills not found in ${SKILLS_DIR}: ${missing.join(", ")}. Copy their folders there or set ALPHONSE_SKILLS.`,
+      `skills not found in ${SKILLS_DIR}: ${missing.join(", ")}. Restore them from the alphonse repo.`,
     );
   }
   if (!quiet) {

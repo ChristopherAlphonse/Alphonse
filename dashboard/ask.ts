@@ -1,6 +1,6 @@
 import { createButton, createElement, requireElement } from "/static/dom.js";
 import { renderMarkdown } from "/static/markdown.js";
-import { parseAskResponse, parseChatTurns, type RequestFn } from "/static/payloads.js";
+import { isRecord, parseAskResponse, parseChatTurns, type RequestFn } from "/static/payloads.js";
 import type { BoardView } from "/static/types.js";
 
 interface AskDependencies {
@@ -26,26 +26,21 @@ interface AskState {
   availableEngines: string[];
   modelsByEngine: Record<string, string[]>;
   selectedEngine: string;
+  /** The board-wide switch saved in config.json; it governs the ask bar and every stage run. */
   autoCompact: boolean;
+  compactAt: number;
   /** How full the chat's context was after the last answer, in percent of the window. */
   contextPct: number | null;
 }
 
 let dependencies: AskDependencies | null = null;
 
-const COMPACT_KEY = "alphonse-auto-compact";
-
 const state: AskState = {
   availableEngines: [],
   modelsByEngine: {},
   selectedEngine: "",
-  autoCompact: ((): boolean => {
-    try {
-      return localStorage.getItem(COMPACT_KEY) !== "off";
-    } catch {
-      return true;
-    }
-  })(),
+  autoCompact: true,
+  compactAt: 50,
   contextPct: null,
 };
 
@@ -238,24 +233,57 @@ updateEffortBars();
 
 function showCompact(): void {
   const button = requireElement("compact-btn");
-  const used = state.contextPct === null ? "" : ` ${state.contextPct}%`;
-  button.textContent = `Auto-compact ${state.autoCompact ? "on" : "off"}${state.autoCompact ? used : ""}`;
+  button.textContent = state.autoCompact
+    ? `Auto-compact on, ${state.compactAt}%`
+    : "Auto-compact off";
   button.setAttribute("aria-checked", String(state.autoCompact));
   button.title = state.autoCompact
-    ? "On: when the chat fills past the limit, it is summarised and continued in a new session. The percentage is how full the chat is."
-    : "Off: the chat is never summarised by Alphonse. The CLI manages its own context.";
+    ? `On for the whole board: the ask bar and every stage run compact past ${state.compactAt}% of the context window.`
+    : "Off: Alphonse sets no compaction. Each CLI keeps its own defaults.";
+  requireElement("ctx-pct").textContent =
+    state.contextPct === null ? "" : `${state.contextPct}% full`;
+}
+
+function applyCompact(payload: unknown): void {
+  if (isRecord(payload)) {
+    const { auto_compact: on, compact_at: at } = payload;
+    if (typeof on === "boolean") {
+      state.autoCompact = on;
+    }
+    if (typeof at === "number") {
+      state.compactAt = at;
+    }
+  }
+  showCompact();
+}
+
+async function loadCompact(): Promise<void> {
+  try {
+    const response = await requireDependencies().request("/api/compact");
+    if (response.ok) {
+      applyCompact(await response.json());
+    }
+  } catch {
+    // the button keeps its default until the server answers
+  }
 }
 
 function registerAskEvents(): void {
-  requireElement("compact-btn").onclick = () => {
-    state.autoCompact = !state.autoCompact;
+  requireElement("compact-btn").onclick = async () => {
     try {
-      localStorage.setItem(COMPACT_KEY, state.autoCompact ? "on" : "off");
+      const response = await requireDependencies().request("/api/compact", {
+        method: "POST",
+        body: JSON.stringify({ on: !state.autoCompact }),
+      });
+      if (response.ok) {
+        applyCompact(await response.json());
+      }
     } catch {
+      // offline: the button keeps showing the saved value
     }
-    showCompact();
   };
   showCompact();
+  void loadCompact();
   requireElement("ask-history").onclick = () => {
     const sheet = requireElement("ask-sheet");
     sheet.hidden = !sheet.hidden;
@@ -332,7 +360,6 @@ export async function requestAnswer(question: string): Promise<string> {
       engine: state.selectedEngine,
       model: selectMenus.model.value,
       effort: selectMenus.effort.value,
-      compact: state.autoCompact,
     };
     const response = await askDependencies.request("/api/ask", {
       method: "POST",

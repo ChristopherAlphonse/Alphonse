@@ -1618,8 +1618,16 @@ body.dragging #canvas {
   font-size: 12px;
 }
 
+#compact-btn {
+  margin-left: auto;
+  flex: none;
+}
 #compact-btn[aria-checked="false"] {
   opacity: 0.55;
+}
+#ctx-pct {
+  color: var(--text-3);
+  font-size: 12px;
 }
 #ask-log .botname {
   font-size: 11px;

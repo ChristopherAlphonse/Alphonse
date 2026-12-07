@@ -1601,6 +1601,32 @@ body.dragging #canvas {
 .ed.edside-off .edmain.split {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
+.ed-fab {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 10;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--on-text);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.ed-fab:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+}
+.ed-fab svg {
+  width: 22px;
+  height: 22px;
+}
 .btab.etab .ename {
   font-family: var(--mono);
   font-size: 12.5px;

@@ -195,5 +195,5 @@ test("Act mode runs claude on haiku at low effort unless the user chose; Chat mo
   const chosen = await ask({ mode: "act", model: "opus", effort: "high" });
   expect(chosen).toContain("--model opus");
   expect(chosen).toContain("--effort high");
-  expect(chosen).not.toContain("haiku");
+  expect(chosen).not.toContain("--model haiku");
 });

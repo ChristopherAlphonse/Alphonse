@@ -70,6 +70,7 @@ interface EditorElements {
   selectedQuote: HTMLPreElement;
   commentInput: HTMLTextAreaElement;
   threadList: HTMLDivElement;
+  fab: HTMLButtonElement;
 }
 
 const GUARDED_LINE_PATTERN = /^[A-Z]{3,}:.*$/gm;
@@ -172,6 +173,11 @@ function buildEditorElements(
   const sidebar = createElement("aside", "edside");
   sidebar.append(composer, threadList);
   main.append(sidebar);
+  const fab = createElement("button", "ed-fab") as HTMLButtonElement;
+  fab.type = "button";
+  fab.setAttribute("aria-label", "Comment on this file");
+  fab.title = "Comment on this file";
+  fab.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`;
   root.append(banner, main);
   return {
     root,
@@ -184,6 +190,7 @@ function buildEditorElements(
     selectedQuote,
     commentInput,
     threadList,
+    fab,
   };
 }
 
@@ -259,7 +266,8 @@ class EditorSession {
     this.refreshAction();
     this.wireEvents();
     this.startFilePoll();
-    document.body.append(this.root);
+    document.body.append(this.root, this.elements.fab);
+    this.elements.fab.onclick = () => this.openCommentPane();
     this.schedulePreview();
     this.renderStatus();
     this.selectLineRange(this.selectedLines[0], this.selectedLines[1], false);
@@ -684,6 +692,7 @@ class EditorSession {
     window.clearTimeout(this.previewTimeoutId);
     window.clearInterval(this.filePollIntervalId);
     this.root.remove();
+    this.elements.fab.remove();
     this.dependencies.closed();
   }
 

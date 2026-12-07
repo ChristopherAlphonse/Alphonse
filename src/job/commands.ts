@@ -1,9 +1,10 @@
-// The job commands that change state or report it. Ported from bin/job (Phases 6b to 6d).
+
 import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { EXIT, Refused, die, need } from "../lib/errors.ts";
 import { locked } from "../lib/lock.ts";
+import { cleanCommitMessage, hookDepsMissing, installHookDeps } from "./commit-prep.ts";
 import { registerOwner } from "./owners.ts";
 import { pipeline } from "./pipeline.ts";
 import {
@@ -475,9 +476,16 @@ export function cmdCommit(jid: string): void {
     need(!branchHasCommit(job), "the branch already holds a commit");
     need(existsSync(join(d, "pr-body.md")), "pr-body.md missing");
     const msg = join(d, "commit.md");
-    need(existsSync(msg) && readFileSync(msg, "utf8").trim(), "commit.md missing or empty");
+    need(existsSync(msg), "commit.md missing or empty");
+    const message = cleanCommitMessage(readFileSync(msg, "utf8"));
+    need(message.trim(), "commit.md missing or empty");
+    writeFileSync(msg, message);
     const cwd = job.worktree;
     need(cwd, "no worktree");
+    if (hookDepsMissing(cwd)) {
+      const failed = installHookDeps(cwd);
+      need(!failed, `the commit hook needs node_modules and npm ci failed: ${failed}`);
+    }
     const checks = kv(join(d, `round-${job.round}`, CHECKS_FILE));
     need(checks["GATE"] === "PASS", "no passing gate in this round");
     need(

@@ -54,13 +54,14 @@ function buildEditorElements(config, onSendComment) {
   const statusLabel = createElement("span", "edstate");
   const banner = createElement("div", "edbanner");
   banner.hidden = true;
-  const lineNumbers = createElement("div", "gutter");
+  const previewPane = createElement("div", "edprev");
+  previewPane.setAttribute("aria-hidden", "true");
   const textArea = createElement("textarea");
   textArea.wrap = "off";
   textArea.spellcheck = false;
   noAutofill(textArea);
   textArea.value = config.text;
-  const previewPane = createElement("div", "edprev");
+  const lineNumbers = createElement("div", "gutter");
   const wrap = createElement("div", "edwrap");
   wrap.append(lineNumbers, textArea);
   const main = createElement("div", "edmain");
@@ -119,7 +120,6 @@ class EditorSession {
   actionButton = createButton("", "go");
   scrollLeader = null;
   scrollLeaderTimeoutId = 0;
-  isEditing = false;
   banner;
   lineNumbers;
   textArea;
@@ -232,23 +232,9 @@ class EditorSession {
     this.actionButton.textContent = pending?.label ?? "";
     this.actionButton.onclick = pending ? () => void pending.run() : null;
   }
-  toggleEditMode() {
-    this.isEditing = !this.isEditing;
-    this.root.classList.toggle("editing", this.isEditing);
-    if (this.isEditing) {
-      this.textArea.focus();
-    } else {
-      this.schedulePreview();
-    }
-  }
   wireHeader() {
-    const editToggle = createButton("Edit", "");
-    editToggle.onclick = () => {
-      this.toggleEditMode();
-      editToggle.textContent = this.isEditing ? "Preview" : "Edit";
-    };
     const header = createElement("div", "edhead");
-    header.append(createButton("← Board", "", () => this.dependencies.back()), createElement("b", "edname", this.dependencies.fileName), this.statusLabel, createElement("span", "grow"), this.actionButton, editToggle, createButton("Save", "go", () => void this.saveFile()), createButton("Close", "", () => this.requestEditorClose()));
+    header.append(createButton("← Board", "", () => this.dependencies.back()), createElement("b", "edname", this.dependencies.fileName), this.statusLabel, createElement("span", "grow"), this.actionButton, createButton("Save", "go", () => void this.saveFile()), createButton("Close", "", () => this.requestEditorClose()));
     this.root.prepend(header);
   }
   wireEvents() {
@@ -268,6 +254,20 @@ class EditorSession {
     this.previewPane.addEventListener("scroll", () => {
       this.followScroll(this.previewPane, this.textArea);
       this.dependencies.persist();
+    });
+    this.previewPane.addEventListener("click", (event) => {
+      const el = event.target instanceof HTMLElement ? event.target : null;
+      const clickedText = el?.textContent?.trim().slice(0, 80) ?? "";
+      if (clickedText) {
+        const lines = this.textArea.value.split(`
+`);
+        const idx = lines.findIndex((l) => l.includes(clickedText) || clickedText.includes(l.trim().slice(0, 40)));
+        if (idx >= 0) {
+          const offset = lineStartOffset(this.textArea.value, idx + 1);
+          this.textArea.setSelectionRange(offset, offset);
+        }
+      }
+      this.textArea.focus();
     });
     this.previewPane.addEventListener("mouseup", () => {
       const sel = window.getSelection();

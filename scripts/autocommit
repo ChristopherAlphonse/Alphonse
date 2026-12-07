@@ -264,7 +264,7 @@ cmd_run() {
   echo "$$" > "$PID_FILE"
   trap cleanup EXIT
   trap 'exit 0' INT TERM HUP
-  local deadline=$(( SECONDS + MAX_RUN_SECONDS ))
+  local deadline=$(( SECONDS + MAX_RUN_SECONDS )) warned=0
 
   local branch
   branch="$(current_branch)"
@@ -284,6 +284,12 @@ cmd_run() {
     if (( SECONDS >= deadline )); then
       TIMED_OUT=1
       break
+    fi
+
+    if (( ! warned && SECONDS >= deadline - 300 )); then
+      warned=1
+      log "$branch" "5 minutes left before auto-stop. Run scripts/autocommit start to continue after it stops."
+      printf '\033[33m%s\033[0m\n' "5 minutes left before autocommit auto-stops. Run scripts/autocommit start to continue." >&2
     fi
 
     run_cycle || true

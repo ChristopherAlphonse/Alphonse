@@ -323,7 +323,9 @@
       "Bash(terraform fmt*)",
       "Bash(shfmt -w *)",
       "Bash(make format*)",
-      "Bash(make fmt*)"
+      "Bash(make fmt*)",
+      "Bash(/Users/christopheralphonse/Desktop/Alphonse/bin/job)",
+      "Bash(/Users/christopheralphonse/Desktop/Alphonse/bin/job *)"
     ]
   }
 }

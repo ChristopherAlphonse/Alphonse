@@ -6,8 +6,24 @@ import { type Json, type Obj, arr, isArr, isObj, obj, txt } from "../lib/value.t
 
 const SKILL_ROOT = resolve(import.meta.dir, "..", "..");
 export const NODES_DIR = join(SKILL_ROOT, "nodes");
-/** Where skill folders live: ALPHONSE_SKILLS, else the folder this repo sits in. */
-export const SKILLS_DIR = process.env["ALPHONSE_SKILLS"] || join(SKILL_ROOT, "..");
+/** Where skill folders live: ALPHONSE_SKILLS, else `skills_dir` in the project's config.json, else the folder this repo sits in. */
+export let SKILLS_DIR =
+  process.env["ALPHONSE_SKILLS"] || configuredSkillsDir() || join(SKILL_ROOT, "..");
+
+export function adoptSkillsDir(dir: string): void {
+  SKILLS_DIR = dir;
+}
+
+function configuredSkillsDir(): string {
+  const root = resolve(process.env["ALPHONSE_ROOT"] || process.cwd());
+  try {
+    const dir = JSON.parse(readFileSync(join(root, ".planning", "alphonse", "config.json"), "utf8"))
+      .skills_dir;
+    return typeof dir === "string" ? resolve(root, dir) : "";
+  } catch {
+    return "";
+  }
+}
 export const BASE_ORDER: Record<string, string[]> = {
   build: ["shape", "spec", "build", "build-review", "polish", "ship"],
   review: ["scope", "review", "reconcile", "verify", "report"],
@@ -206,7 +222,9 @@ function checkCustom(stages: Json): string[] {
     }
     const skill = c["skill"] ?? "";
     if (skill && !(isText(skill) && missingSkills([skill]).length === 0)) {
-      errs.push(`${i}: no skill named '${txt(skill)}'`);
+      errs.push(
+        `${i}: no skill named '${txt(skill)}' (looked in ${SKILLS_DIR}/${txt(skill)}/SKILL.md; set skills_dir in .planning/alphonse/config.json)`,
+      );
     }
   }
   return errs;
@@ -222,7 +240,14 @@ function orderProblems(wf: string, order: Json | undefined, customIds: Set<strin
   if (new Set(ids).size !== ids.length) {
     errs.push(`a ${wf} stage appears twice`);
   }
-  errs.push(...ids.filter((x) => !known.has(x)).map((x) => `${x} is not a ${wf} stage`));
+  errs.push(
+    ...ids
+      .filter((x) => !known.has(x))
+      .map(
+        (x) =>
+          `${x} is not a ${wf} stage (known: ${[...known].join(", ")}; add it under "stages" or run job pipeline propose add ${wf} ${x} AFTER)`,
+      ),
+  );
   errs.push(
     ...[...customIds]
       .sort()

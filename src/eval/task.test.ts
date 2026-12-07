@@ -69,7 +69,7 @@ test("model ids split at the first colon and name a known CLI", () => {
     cli: "opencode",
     model: "provider/free:latest",
   });
-  expect(parseModelId("kiro-cli:claude-haiku-5.5").cli).toBe("kiro-cli");
+  expect(parseModelId("kiro-cli:claude-haiku-4.5").cli).toBe("kiro-cli");
   expect(refusal(() => parseModelId("haiku"))).toContain("cli:model");
   expect(refusal(() => parseModelId("gemini:x"))).toContain("cli:model");
   expect(refusal(() => parseModelId("claude:"))).toContain("cli:model");

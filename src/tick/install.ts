@@ -345,16 +345,16 @@ export function harnessFor(given?: string): Harness {
 
 /** When the node skills are missing, look in the repo's sibling folders; if exactly one holds them all, remember it in config. */
 function findSkillsDir(): void {
-  const need = [...Object.values(NODES), ...Object.values(loadCatalog())]
+  const names = [...Object.values(NODES), ...Object.values(loadCatalog())]
     .map((n) => txt(obj(n)["skill"]))
     .filter(Boolean);
-  if (!missingSkills(need).length || process.env["ALPHONSE_SKILLS"]) {
+  if (!missingSkills(names).length || process.env["ALPHONSE_SKILLS"]) {
     return;
   }
   const parent = dirname(ROOT);
   const found = readdirSync(parent)
     .map((d) => join(parent, d))
-    .filter((d) => statSync(d).isDirectory() && !missingSkills(need, d).length);
+    .filter((d) => statSync(d).isDirectory() && !missingSkills(names, d).length);
   const [only] = found;
   if (found.length !== 1 || !only) {
     return;

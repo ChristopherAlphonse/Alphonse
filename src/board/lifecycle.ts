@@ -182,9 +182,11 @@ function shutDown(): void {
           killGroup(Number(info["pgid"]));
         }
       } catch {
+        // a run file that is gone or half-written has no group to kill
       }
     }
   } catch {
+    // no run directory means nothing was left running
   }
   process.exit(EXIT.ok);
 }
@@ -207,6 +209,7 @@ export async function cmdWatch(port: string): Promise<void> {
       try {
         srv = serve(p);
       } catch {
+        // the port is taken, so try the next one
       }
     }
   } else {

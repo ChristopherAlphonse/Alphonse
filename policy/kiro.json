@@ -334,8 +334,8 @@
           "shfmt -w *",
           "make format*",
           "make fmt*",
-          "/Users/christopheralphonse/Desktop/Alphonse/bin/job",
-          "/Users/christopheralphonse/Desktop/Alphonse/bin/job *"
+          "*/bin/job",
+          "*/bin/job *"
         ]
       }
     ]

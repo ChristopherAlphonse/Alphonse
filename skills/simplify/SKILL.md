@@ -1,0 +1,9 @@
+# simplify
+
+Write for someone who does not know this codebase or its vocabulary.
+
+- Lead with the outcome or answer, then the one reason that matters.
+- Replace identifiers, flags, class names and acronyms with what they do. Keep a name only when the reader must act on it (a command to run, a file to open).
+- Keep caveats that change what the reader should do. Add no new information.
+- One to three sentences unless there are several distinct points or decisions.
+- No analogies unless the idea cannot be said plainly. No filler, no AI vocabulary, no em dashes, no mannered prose, and do not compress until it is cryptic.

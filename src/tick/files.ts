@@ -2,7 +2,14 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { BASE_ORDER, NODES, loadCatalog, pipelineBytes, readState } from "../job/pipeline.ts";
+import {
+  BASE_ORDER,
+  NODES,
+  SKILLS_DIR,
+  loadCatalog,
+  pipelineBytes,
+  readState,
+} from "../job/pipeline.ts";
 import { pyDumps } from "../lib/json.ts";
 import { type Json, type Obj, isObj, obj, same, shquote, strs } from "../lib/value.ts";
 import {
@@ -146,6 +153,7 @@ const pickModel = (table: Record<string, string>, sid: string): string =>
 function stamp(): string {
   const data = Buffer.concat([
     pipelineBytes(ROOT),
+    Buffer.from(pipelineStages().map(([, skill]) => skillText(skill)).join("\0")),
     Buffer.from(pyDumps([nodes, catalog()], { sortKeys: true })),
   ]);
   const digest = createHash("sha256")
@@ -154,27 +162,19 @@ function stamp(): string {
   return `${GEN_VERSION} sha256:${digest}`;
 }
 
-function stagePrompt(
-  sid: string,
-  skill: string,
-  brief: string,
-  area: string,
-  preloaded = true,
-): string {
+/** The skill's text, shipped in skills/. It goes straight into the stage prompt, so no outside skill is needed. */
+const skillText = (skill: string): string =>
+  skill ? readFileSync(join(SKILLS_DIR, skill, "SKILL.md"), "utf8").trim() : "";
+
+function stagePrompt(sid: string, skill: string, brief: string, area: string): string {
   const parts = [
     `You are the alphonse ${sid} stage agent. The orchestrator's message gives the job id, the job folder, the worktree and branch, and this stage's brief. Do this stage only.`,
   ];
   if (brief) {
     parts.push(`Stage brief: ${brief}`);
   }
-  if (!skill) {
-    parts.push(
-      preloaded ? "No skill is preloaded for this stage." : "This stage has no skill of its own.",
-    );
-  } else {
-    parts.push(
-      preloaded ? `Your preloaded skill is ${skill}.` : `Load the ${skill} skill before you start.`,
-    );
+  if (skill) {
+    parts.push(`Your skill, ${skill}:\n\n${skillText(skill)}\n\n`);
   }
   const onDemand = text(node(sid)["on_demand"]);
   if (onDemand) {
@@ -182,7 +182,7 @@ function stagePrompt(
   }
   if (area === "code") {
     parts.push(
-      "Before you edit a file, load the stack skill for that kind of file (.ts -> typescript-strict-style, .py -> python, and so on).",
+      "Before you edit a file, read the repo's own conventions and run its lint, format and test commands for that kind of file.",
     );
   }
   parts.push(
@@ -259,7 +259,7 @@ function kiroStageFiles(): Files {
       prompt: stagePrompt(sid, skill, brief, area),
       model: pickModel(KIRO_TIER, sid),
       tools: STAGE_TOOLS,
-      resources: skill ? [`skill://.kiro/skills/${skill}/SKILL.md`] : [],
+      resources: [],
       hooks: {
         preToolUse: [
           {
@@ -288,7 +288,7 @@ function claudeStageFiles(): Files {
       ...(model ? [`model: ${model}`] : []), // no model the CLI has: it runs its own default
     ];
     files[`.claude/agents/${SKILL}-${sid}.md`] =
-      `---\n${head.join("\n")}\n---\n\n${stagePrompt(sid, skill, brief, areaOf(sid), false)}\n`;
+      `---\n${head.join("\n")}\n---\n\n${stagePrompt(sid, skill, brief, areaOf(sid))}\n`;
   }
   return files;
 }
@@ -315,7 +315,7 @@ export function opencodeStageAgents(): Obj {
     agents[`${SKILL}-${sid}`] = {
       description: `Alphonse ${sid} stage agent. ${mark}`,
       mode: "subagent",
-      prompt: stagePrompt(sid, skill, brief, area, false),
+      prompt: stagePrompt(sid, skill, brief, area),
       tools: Object.fromEntries(OPENCODE_DROPPED.map((t) => [t, false])),
       permission: { edit, bash: shell },
     };

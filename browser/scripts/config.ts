@@ -1,0 +1,48 @@
+// Every limit, path and timing the browser tool uses, named once. Milliseconds end in Ms.
+import { homedir } from "node:os";
+
+const DEFAULT_BRIDGE_PORT = 9223;
+const PORT_MAX = 65_535;
+
+function portFrom(raw: string | undefined): number {
+  const port = raw === undefined ? DEFAULT_BRIDGE_PORT : Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > PORT_MAX) {
+    throw new Error(
+      `BROWSE_BRIDGE_PORT must be a whole number from 1 to ${PORT_MAX}, got "${raw}"`,
+    );
+  }
+  return port;
+}
+
+/** Raised whenever the CLI and the bridge stop understanding each other, so an old bridge is replaced, not reused. */
+export const PROTOCOL_VERSION = 2;
+export const BRIDGE_HOST = "127.0.0.1";
+export const BRIDGE_PORT = portFrom(process.env["BROWSE_BRIDGE_PORT"]);
+export const STATE_DIR = process.env["BROWSE_STATE"] ?? `${homedir()}/.cache/browse`;
+export const BRIDGE_PIDFILE = `${STATE_DIR}/bridge.pid`;
+export const TOKEN_FILE = `${STATE_DIR}/bridge.token`;
+export const TOKEN_FILE_MODE = 0o600;
+
+export const HTTP_BAD_REQUEST = 400;
+export const HTTP_UNAUTHORIZED = 401;
+export const HTTP_FORBIDDEN = 403;
+
+export const EXTENSION_REPLY_TIMEOUT_MS = 30_000;
+export const BRIDGE_CALL_TIMEOUT_MS = EXTENSION_REPLY_TIMEOUT_MS + 5000;
+export const BRIDGE_START_POLL_MS = 100;
+export const BRIDGE_START_POLLS = 40;
+export const EXTENSION_CONNECT_POLL_MS = 250;
+export const EXTENSION_CONNECT_POLLS = 40;
+export const NAVIGATION_SETTLE_MS = 300;
+export const PAGE_LOAD_POLL_MS = 500;
+export const PAGE_LOAD_POLLS = 60;
+export const ELEMENT_WAIT_POLL_MS = 500;
+export const ELEMENT_WAIT_POLLS = 30;
+export const CURSOR_GLIDE_MS = 450;
+export const CURSOR_SETTLE_MS = 500;
+
+export const OVERLAY_FADE_DELAY_MS = 4000;
+export const EVENT_LINES_PER_QUERY = 100;
+export const EVENTS_KEPT = 2000;
+export const REQUESTS_TRACKED_MAX = 1000;
+export const SCROLL_PAGE_FRACTION = 0.8;

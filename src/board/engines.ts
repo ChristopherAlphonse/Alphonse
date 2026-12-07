@@ -37,11 +37,18 @@ const CLAUDE_MODELS = [
 const ACT_MODEL = "haiku";
 const ACT_EFFORT = "low";
 const ASK_TIMEOUT = 300_000;
-const CHAT_TURN_LIMIT = 20; // a resumed chat slows as it grows, so start a fresh one after this many turns
-const NEW_CHAT = "Started a new chat to keep it fast. Earlier messages are not carried over.";
+// A resumed chat slows and costs more as it grows. Past COMPACT_AT percent of the window, the chat is summarised and restarted.
+// opencode and kiro report no usage and the window differs per model, so both are config keys (compact_at, compact_window).
+const COMPACT_AT = 50;
+const COMPACT_WINDOW = 200_000;
+const SUMMARY_MAX = 6000;
+const COMPACTED = "Compacted the earlier chat to keep it fast. A summary of it carried over.";
+const SUMMARIZE =
+  "Summarise this conversation so a new session can continue it: the goal, decisions made, job ids and files involved, and anything still open. Plain text, under 400 words. Do not run any tools.";
+const estimate = (text: string): number => Math.ceil(text.length / 4);
 const AUTH_FAILURE =
   /not logged in|\/login|log ?in again|sign in again|authentication (failed|error|required)|unauthori[sz]ed|invalid api key|\b401\b|token.{0,20}expired|session expired/i;
-const chatTurns = new Map<string, number>(); // session id -> turns in that conversation
+const chatTokens = new Map<string, number>(); // session id -> tokens in that conversation's context
 
 export const chatKey = { value: "" };
 
@@ -113,6 +120,10 @@ async function runAgent(
       child.stdout?.on("data", (d: Buffer) => (out += d.toString()));
       child.stderr?.on("data", (d: Buffer) => (err += d.toString()));
       if (stdin !== null) {
+        // An agent that exits before reading its prompt closes the pipe; without a handler that EPIPE kills the board.
+        child.stdin?.on("error", (e) =>
+          console.log(`${engine} closed its stdin early: ${e.message}`),
+        );
         child.stdin?.end(stdin);
       }
       const code = await new Promise<number>((resolve, reject) => {
@@ -120,7 +131,6 @@ async function runAgent(
           try {
             killGroup(pid, true);
           } catch {
-            // already gone
           }
           reject(new Error(`timed out after ${ASK_TIMEOUT / 1000}s`));
         }, ASK_TIMEOUT);
@@ -239,11 +249,38 @@ function saveKiroSession(session: string): void {
   }
 }
 
-function countTurn(old: string, now_: string, turns: number): void {
-  chatTurns.delete(old);
+function countTurn(old: string, now_: string, tokens: number): void {
+  chatTokens.delete(old);
   if (now_) {
-    chatTurns.set(now_, turns + 1);
+    chatTokens.set(now_, tokens);
   }
+}
+
+/** Compaction trigger and window, as token counts. Bad config values fall back to the defaults. */
+function compactLimits(): { at: number; window: number } {
+  const cfg = config();
+  const pick = (v: unknown, dflt: number): number => (typeof v === "number" && v > 0 ? v : dflt);
+  const window = pick(cfg["compact_window"], COMPACT_WINDOW);
+  return { at: (compactPct(cfg["compact_at"]) * window) / 100, window };
+}
+
+const compactPct = (v: unknown): number =>
+  Math.min(typeof v === "number" && v > 0 ? v : COMPACT_AT, 95);
+
+/** The board-wide Auto-compact switch, `auto_compact` in config.json. On unless set to false. */
+export function compactSetting(): { auto_compact: boolean; compact_at: number } {
+  const cfg = config();
+  return { auto_compact: cfg["auto_compact"] !== false, compact_at: compactPct(cfg["compact_at"]) };
+}
+
+/** Set only `auto_compact`, keeping every other key in config.json as written. */
+export function setAutoCompact(on: boolean): void {
+  config(); // refuses a config.json that is not a JSON object
+  const path = join(STATE, "config.json");
+  const raw: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  mkdirSync(STATE, { recursive: true });
+  writeFileSync(path, `${JSON.stringify({ ...obj(raw), auto_compact: on }, null, 2)}\n`);
+  audit("auto-compact", "", on ? "on" : "off");
 }
 
 // eslint-disable-next-line no-control-regex
@@ -260,6 +297,7 @@ export async function ask(
   effort0: string,
   act: boolean,
   boards: string[],
+  summarizing = false,
 ): Promise<Obj> {
   if (!boards.includes(board)) {
     return { error: `no board '${board}'` };
@@ -282,18 +320,32 @@ export async function ask(
     return { error: `bad model name '${model}'` };
   }
   let session = engine === "kiro" ? loadKiroSession() : session0;
-  let turns = session ? (chatTurns.get(session) ?? 0) : 0;
-  const fresh = turns >= CHAT_TURN_LIMIT;
-  if (fresh) {
-    session = "";
-    turns = 0;
+  const { at, window } = compactLimits();
+  let seed = "";
+  if (!summarizing && session && compactSetting().auto_compact && (chatTokens.get(session) ?? 0) >= at) {
+    // Summarise inside the old session, on the cheap model for claude. If that fails, keep going in the old session.
+    const cheapClaude = engine === "claude";
+    const sum = await ask(board, jid, SUMMARIZE, session, engine, cheapClaude ? ACT_MODEL : "", cheapClaude ? ACT_EFFORT : "", false, boards, true);
+    seed = txt(sum["answer"]).trim().slice(0, SUMMARY_MAX);
+    if (seed) {
+      session = "";
+    }
+  } // oxfmt-ignore
+  if (engine === "opencode" && !session) {
+    session = `alphonse-${crypto.randomUUID()}`; // opencode prints no session id, but `--session` creates the one it is given
   }
-  const note = (answer: string): string => (fresh ? `${NEW_CHAT}\n\n${answer}` : answer);
+  const system =
+    askSystem(jid, board, act) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
+  const used = (answer: string, reported = 0): number =>
+    reported ||
+    (chatTokens.get(session) ?? estimate(system)) + estimate(question) + estimate(answer);
+  const extra = (tokens: number): Obj => ({ context_pct: Math.round((tokens * 100) / window) });
+  const note = (answer: string): string => (seed ? `${COMPACTED}\n\n${answer}` : answer);
   const [args, stdin] = askArgs(
     engine,
     exe,
     realpathSync(join(SKILL_DIR, "bin", "job")),
-    askSystem(jid, board, act),
+    system,
     question,
     session,
     model,
@@ -332,15 +384,22 @@ export async function ask(
       return { error: (txt(o["result"]) || "claude reported an error").slice(0, 500) };
     }
     const sid = txt(o["session_id"]);
-    countTurn(session, sid, turns);
+    // claude reports the real size of the last request, so use it over the estimate.
+    const u = obj(o["usage"]);
+    const reported = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"].reduce((n, k) => {
+      const v = u[k];
+      return n + (typeof v === "number" ? v : 0);
+    }, 0);
+    const tokens = used(txt(o["result"]), reported);
+    countTurn(session, sid, tokens);
     // claude reports which model answered; that is how the board can show what "default" means.
     const model = Object.keys(obj(o["modelUsage"]))[0] ?? "";
-    return { answer: note(txt(o["result"])), session: sid, ...(model ? { model } : {}) };
-  }
+    return { answer: note(txt(o["result"])), session: sid, ...extra(tokens), ...(model ? { model } : {}) };
+  } // oxfmt-ignore
   if (engine === "kiro") {
     const [sid, answer, error] = kiroResult(r.out);
     if (r.code || error || !answer) {
-      if (session) {
+      if (session || seed) {
         saveKiroSession("");
       }
       return {
@@ -348,8 +407,9 @@ export async function ask(
       };
     }
     saveKiroSession(sid);
-    countTurn(session, sid, turns);
-    return { answer: note(answer.trim()), session: sid };
+    const tokens = used(answer);
+    countTurn(session, sid, tokens);
+    return { answer: note(answer.trim()), session: sid, ...extra(tokens) };
   }
   const text = r.out.replace(ANSI, "").trim();
   if (r.code || !text) {
@@ -357,6 +417,7 @@ export async function ask(
       error: (r.err.replace(ANSI, "").trim() || text || `${engine} exited ${r.code}`).slice(-500),
     };
   }
-  countTurn(session, session, turns);
-  return { answer: note(text) };
+  const tokens = used(text);
+  countTurn(session, session, tokens);
+  return { answer: note(text), session, ...extra(tokens) };
 }

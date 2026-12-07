@@ -13,6 +13,7 @@ import {
 import { connect } from "node:net";
 import { join } from "node:path";
 import { commandOf, alive, killGroup, pidAlive, terminate } from "../lib/compat.ts";
+import { EXIT } from "../lib/errors.ts";
 import { pyDumps, writePrivate } from "../lib/json.ts";
 import { flock } from "../lib/lock.ts";
 import { exitWhenOrphaned } from "../job/owners.ts";
@@ -181,13 +182,11 @@ function shutDown(): void {
           killGroup(Number(info["pgid"]));
         }
       } catch {
-        // unreadable record
       }
     }
   } catch {
-    // no run dir
   }
-  process.exit(0);
+  process.exit(EXIT.ok);
 }
 
 /** Run the board in the foreground. The chat key is the one secret that authorises the chat's board buttons. */
@@ -208,7 +207,6 @@ export async function cmdWatch(port: string): Promise<void> {
       try {
         srv = serve(p);
       } catch {
-        // taken, try the next
       }
     }
   } else {

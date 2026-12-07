@@ -1,9 +1,10 @@
-// The job commands that change state or report it. Ported from bin/job (Phases 6b to 6d).
+
 import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { Refused, die, need } from "../lib/errors.ts";
+import { EXIT, Refused, die, need } from "../lib/errors.ts";
 import { locked } from "../lib/lock.ts";
+import { cleanCommitMessage, hookDepsMissing, installHookDeps } from "./commit-prep.ts";
 import { registerOwner } from "./owners.ts";
 import { pipeline } from "./pipeline.ts";
 import {
@@ -29,6 +30,7 @@ import {
   fingerprint,
   git,
   makeWorktree,
+  missingTicketBranch,
   protectedHits,
   releaseHooks,
   releaseWorktree,
@@ -212,6 +214,10 @@ export function cmdCreate(jid: string, title: string, ...given: string[]): void 
     );
     audit("start", jid, job.stage);
     console.log(jid);
+    const missing = review || prove ? null : missingTicketBranch(jid, repo ?? ROOT);
+    if (missing) {
+      console.error(`before you approve the spec, create the branch: git branch ${missing}`);
+    }
     announceBoard();
   });
 }
@@ -225,37 +231,75 @@ export function cmdStack(jid: string): void {
   });
 }
 
+
+function applyMove(jid: string, to: string): void {
+  const job = loadJob(jid);
+  enforce(job);
+  const cur = job.stage;
+  need(!TERMINAL.has(cur) && cur !== "needs-human", `${jid} is ${cur}, only the user can move it`);
+  need(transitions(job)[cur]?.has(to), `${cur} -> ${to} is not a legal move`);
+  const real = workflowOf(job) === "build" ? justify(job, cur, to) : justifyReview(job, cur, to);
+  if (real === "needs-human") {
+    job.parked_from = cur;
+  }
+  job.stage = real;
+  if (cur === "build" && job.worktree) {
+    job.stack = detectStackFiles(buildFiles(job));
+  }
+  if (TERMINAL.has(real)) {
+    job.ended = now();
+  }
+  saveJob(job);
+  audit("advance", jid, `${cur} -> ${real}`);
+  if (TERMINAL.has(real)) {
+    releaseWorktree(job);
+    saveJob(job);
+  }
+  console.log(`${jid}: ${cur} -> ${real}${real !== to ? " (round limit hit)" : ""}`);
+  if (waitingOnHuman(job)) {
+    announceBoard();
+  }
+}
+
+
+const autoRank = (to: string): number => {
+  if (to === "needs-human") {
+    return 3;
+  }
+  if (to === "rejected") {
+    return 2;
+  }
+  return to === "build" ? 1 : 0;
+};
+
+
+function autoMove(jid: string): void {
+  const cur = loadJob(jid).stage;
+  const legal = [...(transitions(loadJob(jid))[cur] ?? [])].sort(
+    (a, b) => autoRank(a) - autoRank(b),
+  );
+  let first: Refused | null = null;
+  for (const to of legal) {
+    try {
+      applyMove(jid, to);
+      return;
+    } catch (e) {
+      if (!(e instanceof Refused)) {
+        throw e;
+      }
+      first ??= e;
+    }
+  }
+  die(first?.message ?? `${cur} has no legal move`);
+}
+
 export function cmdAdvance(jid: string, to: string): void {
   serialized(() => {
-    const job = loadJob(jid);
-    enforce(job);
-    const cur = job.stage;
-    need(
-      !TERMINAL.has(cur) && cur !== "needs-human",
-      `${jid} is ${cur}, only the user can move it`,
-    );
-    need(transitions(job)[cur]?.has(to), `${cur} -> ${to} is not a legal move`);
-    const real = workflowOf(job) === "build" ? justify(job, cur, to) : justifyReview(job, cur, to);
-    if (real === "needs-human") {
-      job.parked_from = cur;
+    if (to === "auto") {
+      autoMove(jid);
+      return;
     }
-    job.stage = real;
-    if (cur === "build" && job.worktree) {
-      job.stack = detectStackFiles(buildFiles(job));
-    }
-    if (TERMINAL.has(real)) {
-      job.ended = now();
-    }
-    saveJob(job);
-    audit("advance", jid, `${cur} -> ${real}`);
-    if (TERMINAL.has(real)) {
-      releaseWorktree(job);
-      saveJob(job);
-    }
-    console.log(`${jid}: ${cur} -> ${real}${real !== to ? " (round limit hit)" : ""}`);
-    if (waitingOnHuman(job)) {
-      announceBoard();
-    }
+    applyMove(jid, to);
   });
 }
 
@@ -475,9 +519,16 @@ export function cmdCommit(jid: string): void {
     need(!branchHasCommit(job), "the branch already holds a commit");
     need(existsSync(join(d, "pr-body.md")), "pr-body.md missing");
     const msg = join(d, "commit.md");
-    need(existsSync(msg) && readFileSync(msg, "utf8").trim(), "commit.md missing or empty");
+    need(existsSync(msg), "commit.md missing or empty");
+    const message = cleanCommitMessage(readFileSync(msg, "utf8"));
+    need(message.trim(), "commit.md missing or empty");
+    writeFileSync(msg, message);
     const cwd = job.worktree;
     need(cwd, "no worktree");
+    if (hookDepsMissing(cwd)) {
+      const failed = installHookDeps(cwd);
+      need(!failed, `the commit hook needs node_modules and npm ci failed: ${failed}`);
+    }
     const checks = kv(join(d, `round-${job.round}`, CHECKS_FILE));
     need(checks["GATE"] === "PASS", "no passing gate in this round");
     need(
@@ -486,9 +537,9 @@ export function cmdCommit(jid: string): void {
     );
     const hits = protectedHits(cwd, baseOf(job));
     need(!hits.length, `protected paths touched: ${hits.join(", ")}`);
-    need(git(["add", "-A"], cwd).code === 0, "git add failed");
+    need(git(["add", "-A"], cwd).code === EXIT.ok, "git add failed");
     const r = git(["commit", "-F", msg], cwd);
-    need(r.code === 0, `git commit refused: ${(r.stdout + r.stderr).trim().slice(-600)}`);
+    need(r.code === EXIT.ok, `git commit refused: ${(r.stdout + r.stderr).trim().slice(-600)}`);
     job.commit = job.tip = git(["rev-parse", "HEAD"], cwd).stdout.trim();
     saveJob(job);
     audit("commit", jid, job.commit);
@@ -630,7 +681,10 @@ export function cmdUnblock(jid: string): void {
     if (job.worktree) {
       if (review) {
         const r = git(["reset", "--hard", review.head], job.worktree);
-        need(r.code === 0, `could not restore the reviewed commit: ${r.stderr.trim().slice(-300)}`);
+        need(
+          r.code === EXIT.ok,
+          `could not restore the reviewed commit: ${r.stderr.trim().slice(-300)}`,
+        );
       }
       releaseHooks(job);
       job.tip = git(["rev-parse", "HEAD"], job.worktree).stdout.trim();

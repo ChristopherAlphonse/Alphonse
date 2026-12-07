@@ -9,6 +9,15 @@ export function request(path, options = {}) {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   });
 }
+export async function refusalReason(response) {
+  try {
+    const body = await response.json();
+    const reason = isRecord(body) ? body["error"] : undefined;
+    return typeof reason === "string" ? reason : "";
+  } catch {
+    return "";
+  }
+}
 export function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -272,6 +281,7 @@ export function parseFeatureFlags(value) {
 export function parseAskResponse(value) {
   const raw = expectRecord(value, "ask response");
   return {
+    contextPct: typeof raw["context_pct"] === "number" ? raw["context_pct"] : undefined,
     model: optionalString(raw["model"], "ask response.model"),
     actUntil: optionalString(raw["act_until"], "ask response.act_until"),
     answer: optionalString(raw["answer"], "ask response.answer"),

@@ -2,7 +2,7 @@
   "id": "build",
   "workflow": "build",
   "skill": "swe",
-  "model": "large",
+  "model": ["small"],
   "writes": "code",
-  "hint": "swe plus stack skill, one task at a time; a source change needs a test change -> build.md (STATUS: READY, or STATUS: BLOCKED) with a `## Tests added` section listing each test and the claim it covers, or `NO-TESTS: <reason>` under the STATUS line when no test fits"
+  "hint": "swe, one task at a time, using the repo's own conventions and tooling; a source change needs a test change -> build.md (STATUS: READY, or STATUS: BLOCKED) with a `## Tests added` section listing each test and the claim it covers, or `NO-TESTS: <reason>` under the STATUS line when no test fits"
 }

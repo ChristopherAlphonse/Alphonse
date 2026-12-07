@@ -1,0 +1,48 @@
+#!/usr/bin/env bun
+/**
+ * Prompt hook for Claude Code and Kiro CLI (both UserPromptSubmit).
+ *
+ * Reads the hook JSON on stdin, runs scripts/route.ts on the prompt, prints the picks.
+ * The harness adds that stdout to the conversation. No routing logic lives here.
+ * A failure is logged to stderr and exits 0 so a prompt is never blocked.
+ */
+
+import { spawnSync } from "child_process";
+import { join, resolve } from "path";
+
+const SCRIPTS_DIR = resolve(import.meta.dir ?? join(process.cwd(), "scripts"));
+const ROUTE = join(SCRIPTS_DIR, "route.ts");
+const SKILLS_DIR = join(process.env["HOME"] ?? "~", ".kiro", "skills");
+
+async function main(): Promise<void> {
+  let prompt = "";
+  try {
+    const raw = await Bun.stdin.text();
+    if (raw.trim()) prompt = (JSON.parse(raw) as { prompt?: string })?.prompt ?? "";
+    prompt ||= process.env["USER_PROMPT"] ?? ""; // Kiro IDE command-action form
+  } catch (e) {
+    process.stderr.write(`route-hook: skipped routing: ${e}\n`);
+    return;
+  }
+
+  const run = spawnSync("bun", [ROUTE, prompt], { encoding: "utf8", timeout: 10_000 });
+  if (run.status !== 0) {
+    process.stderr.write(`route-hook: scripts/route.ts exited ${run.status}: ${run.stderr.trim()}\n`);
+  }
+
+  const out = run.stdout.trim();
+  if (!out) return;
+
+  const lines = out
+    .split("\n")
+    .map((line) => {
+      const [skill, path, why] = line.split("\t");
+      // path is "skill-name/SKILL.md" — resolve against the installed skills dir
+      return `- ${skill} (${join(SKILLS_DIR, path)}): ${why}`;
+    })
+    .join("\n");
+
+  console.log(`Skill router picked these skills for this prompt. Read each SKILL.md and follow it:\n${lines}`);
+}
+
+main();

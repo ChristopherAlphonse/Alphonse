@@ -1,6 +1,6 @@
 {
   "name": "alphonse",
-  "version": "1.8.2",
+  "version": "1.20.0",
   "private": true,
   "description": "Developer commands for the alphonse skill. Run from this folder with npm run <script>.",
   "scripts": {
@@ -8,20 +8,21 @@
     "dashboard:check": "bun scripts/build-dashboard.ts --check",
     "eval": "bun src/eval/main.ts",
     "lint:js": "oxlint",
-    "test": "bun test src",
-    "test:ts": "bun test src",
+    "test": "bun test src browser",
+    "test:ts": "bun test src browser",
     "verify": "npm run check",
     "typecheck": "npm run typecheck:tsrs:fast",
-    "lint:types": "oxlint bin src dashboard --type-aware --type-check",
-    "typecheck:tsrs": "tsrs -p dashboard/tsconfig.json --noEmit && tsrs -p bin/tsconfig.json --noEmit && tsrs -p src/tsconfig.json --noEmit",
-    "typecheck:tsrs:fast": "tsrs -p dashboard/tsconfig.json --noEmit --fast && tsrs -p bin/tsconfig.json --noEmit --fast && tsrs -p src/tsconfig.json --noEmit --fast",
-    "typecheck:reference": "tsc -p dashboard/tsconfig.json && tsc -p bin/tsconfig.json && tsc -p src/tsconfig.json",
+    "lint:types": "oxlint bin src dashboard browser --type-aware --type-check",
+    "typecheck:tsrs": "tsrs -p dashboard/tsconfig.json --noEmit && tsrs -p bin/tsconfig.json --noEmit && tsrs -p src/tsconfig.json --noEmit && tsrs -p browser/tsconfig.json --noEmit",
+    "typecheck:tsrs:fast": "tsrs -p dashboard/tsconfig.json --noEmit --fast && tsrs -p bin/tsconfig.json --noEmit --fast && tsrs -p src/tsconfig.json --noEmit --fast && tsrs -p browser/tsconfig.json --noEmit --fast",
+    "typecheck:reference": "tsc -p dashboard/tsconfig.json && tsc -p bin/tsconfig.json && tsc -p src/tsconfig.json && tsc -p browser/tsconfig.json",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
-    "format": "oxfmt .",
-    "format:check": "oxfmt . --check",
+    "format": "oxfmt --ignore-path=.oxfmtignore .",
+    "format:check": "oxfmt --ignore-path=.oxfmtignore . --check",
+    "ci:local": "bash scripts/ci/local",
     "check": "bun run dashboard:check && bun run format:check && bun run lint && bun run lint:types && bun run typecheck && bun run test:ts",
-    "fix": "oxlint . --fix && oxfmt ."
+    "fix": "oxlint . --fix && oxfmt --ignore-path=.oxfmtignore ."
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

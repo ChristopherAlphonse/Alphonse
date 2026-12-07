@@ -1,9 +1,9 @@
-// `job gate`: run the project's checks and record the verdict. Ported from bin/job (Phase 6c).
+
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkCommands } from "../lib/config.ts";
-import { need } from "../lib/errors.ts";
-import { enforce, sourceAndTests } from "./logic.ts";
+import { EXIT, need } from "../lib/errors.ts";
+import { enforce, justify, sourceAndTests, transitions } from "./logic.ts";
 import { fingerprint, protectedHits } from "./repo.ts";
 import {
   CHECKS_FILE,
@@ -18,8 +18,10 @@ import {
   kv,
   loadJob,
   repoOf,
+  saveJob,
 } from "./state.ts";
 import { isObj } from "../lib/value.ts";
+import { rtk } from "../rtk.ts";
 
 type Result = [name: string, ok: boolean, why: string, out: string];
 
@@ -33,10 +35,10 @@ function runCheck(
   if (r.exitedDueToTimeout) {
     return [false, `timed out after ${limit}s`];
   }
-  return [r.exitCode === 0, r.stdout.toString() + r.stderr.toString()];
+  return [r.exitCode === EXIT.ok, r.stdout.toString() + r.stderr.toString()];
 }
 
-/** A diff that changes source must change a test, or build.md must say why not. */
+
 function testsTouched(job: Job, cwd: string): Result {
   const [src, tests] = sourceAndTests(job, cwd);
   if (!src.length || tests.length) {
@@ -77,7 +79,7 @@ function coverageCheck(
   // eslint-disable-next-line typescript/no-unsafe-type-assertion -- shape checked just above
   const c = cov as { command: string; min?: number };
   const [ok, out] = runCheck(c.command, cwd, env, limit);
-  const log = `$ ${c.command}\n${out.slice(-4000)}`;
+  const log = `$ ${c.command}\n${rtk(out).slice(-4000)}`;
   const low = c.min ?? 0;
   const nums = [...out.matchAll(/(\d+(?:\.\d+)?)\s*%/g)];
   if (!ok) {
@@ -112,7 +114,7 @@ export function cmdGate(jid: string): void {
     delete env["ALPHONSE_HUMAN_KEY"];
     for (const [name, cmd] of Object.entries(cmds)) {
       const [ok, out] = runCheck(cmd, cwd, env, cfg.checks_timeout);
-      results.push([name, ok, ok ? "" : `${name} failed`, `$ ${cmd}\n${out.slice(-4000)}`]);
+      results.push([name, ok, ok ? "" : `${name} failed`, `$ ${cmd}\n${rtk(out).slice(-4000)}`]);
     }
     results.push(testsTouched(job, cwd));
     if (cfg["coverage"]) {
@@ -153,4 +155,22 @@ export function cmdGate(jid: string): void {
   }
   audit("gate", jid, verdict + (reason ? ` (${reason})` : ""));
   console.log(`GATE: ${verdict}${reason ? ` (${reason})` : ""}`);
+  if (job.stage === "gate") {
+    moveAfterGate(job, passed);
+  }
+}
+
+
+function moveAfterGate(job: Job, passed: boolean): void {
+  const legal = [...(transitions(job)["gate"] ?? [])];
+  const forward = legal.find((x) => x !== "build" && x !== "needs-human");
+  const to = passed ? forward : "build";
+  if (!to || !legal.includes(to)) {
+    return;
+  }
+  const real = justify(job, "gate", to);
+  job.stage = real;
+  saveJob(job);
+  audit("advance", job.id, `gate -> ${real}`);
+  console.log(`${job.id}: gate -> ${real}`);
 }

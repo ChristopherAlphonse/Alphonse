@@ -29,6 +29,17 @@ export function request(path: string, options: RequestOptions = {}): Promise<Res
   });
 }
 
+/** The reason the server gave for refusing a request, or "" when the body carries none. */
+export async function refusalReason(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    const reason = isRecord(body) ? body["error"] : undefined;
+    return typeof reason === "string" ? reason : "";
+  } catch {
+    return "";
+  }
+}
+
 export function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -341,9 +352,11 @@ export function parseAskResponse(value: unknown): {
   error?: string | undefined;
   actUntil?: string | undefined;
   model?: string | undefined;
+  contextPct?: number | undefined;
 } {
   const raw = expectRecord(value, "ask response");
   return {
+    contextPct: typeof raw["context_pct"] === "number" ? raw["context_pct"] : undefined,
     model: optionalString(raw["model"], "ask response.model"),
     actUntil: optionalString(raw["act_until"], "ask response.act_until"),
     answer: optionalString(raw["answer"], "ask response.answer"),

@@ -1,4 +1,4 @@
-// The TypeScript `job`. `bin/job` hands every command to it when ALPHONSE_IMPL=ts.
+// The TypeScript `job`.
 import { runMain, die, need } from "../src/lib/errors.ts";
 import { cmdBoard, cmdWatch } from "../src/job/board.ts";
 import {
@@ -19,6 +19,7 @@ import {
   cmdWait,
 } from "../src/job/commands.ts";
 import { cmdGate } from "../src/job/gate.ts";
+import { cmdHandoff } from "../src/job/handoff.ts";
 import { cmdPipeline } from "../src/job/pipecmd.ts";
 import { cmdCleanup, cmdProcs, cmdStopProc, cmdTimes } from "../src/job/procs.ts";
 
@@ -39,6 +40,7 @@ const COMMANDS: Record<string, [Fn, number | null]> = {
   pipeline: [cmdPipeline, 0],
   standing: [cmdStanding, 0],
   times: [cmdTimes, 0],
+  handoff: [cmdHandoff, 0],
   act: [cmdAct, 1],
   brief: [cmdBrief, 3],
   edit: [cmdEdit, 4],

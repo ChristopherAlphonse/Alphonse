@@ -27,8 +27,6 @@ const GIT_GLOBALS = ["-c", "-C", "--git-dir", "--work-tree", "--namespace"];
 export const BLOCKED: string[][] = [
   ...GIT_WRITES.map((g) => ["git", g]),
   ...GIT_GLOBALS.map((g) => ["git", g]),
-  ["gh"],
-  ["glab"],
   ["curl"],
   ["wget"],
   ["sh", "-c"],
@@ -55,13 +53,15 @@ export const WRITE_AREAS: Record<string, string[]> = {
   code: ["**/.worktrees/**", "**/.planning/alphonse/jobs/**"],
   notes: ["**/.planning/alphonse/jobs/**"],
 };
-// What SKILL.md tells an agent to run.
+// What SKILL.md tells an agent to run. Also the real install path, which need not end in `/alphonse` (a checkout named `Alphonse`).
 const SKILL_COMMANDS = [
-  `*/${SKILL}/bin/job *`,
-  `*/${SKILL}/bin/tick setup`,
-  `*/${SKILL}/bin/tick setup *`,
+  ...[...new Set([`*/${SKILL}`, POLICY_DIR])].flatMap((dir) => [
+    `${dir}/bin/job *`,
+    `${dir}/bin/tick setup`,
+    `${dir}/bin/tick setup *`,
+    `nohup ${dir}/bin/tick loop *`,
+  ]),
   "pgrep -fl *",
-  `nohup */${SKILL}/bin/tick loop *`,
 ];
 
 type Rules = { deny: string[]; ask: string[]; allow: string[] };

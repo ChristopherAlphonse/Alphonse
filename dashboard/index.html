@@ -4,12 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Alphonse</title>
-    <link
-      id="favicon"
-      rel="icon"
-      type="image/svg+xml"
-      href="/favicon-alphonse.svg"
-    />
+    <link id="favicon" rel="icon" type="image/svg+xml" href="/favicon-alphonse.svg" />
     <link rel="stylesheet" href="/static/dashboard.css" />
   </head>
   <body>
@@ -36,18 +31,16 @@
       <div class="brand"><b>Alphonse</b><span id="meta">connecting</span></div>
       <div id="boardtabs" role="tablist" aria-label="Open boards"></div>
       <div id="filters" role="tablist"></div>
-      <button
-        id="wt-btn"
-        type="button"
-        hidden
-        title="Every worktree in this repository"
-      ></button>
+      <button id="wt-btn" type="button" hidden title="Every worktree in this repository"></button>
       <button
         id="sync-btn"
         type="button"
         hidden
         title="Bring this project's alphonse setup up to date"
       ></button>
+      <button class="pill flat" id="compact-btn" type="button" role="switch" aria-checked="true">
+        Auto-compact
+      </button>
     </nav>
     <div id="sync-pop" hidden></div>
     <div id="wt-pop" hidden></div>
@@ -67,8 +60,7 @@
       </div>
       <div id="zoom">
         <button id="zoom-out" type="button" aria-label="Zoom out">−</button
-        ><button id="zoom-fit" type="button" aria-label="Fit to window">
-          ⤢</button
+        ><button id="zoom-fit" type="button" aria-label="Fit to window">⤢</button
         ><button id="zoom-in" type="button" aria-label="Zoom in">+</button>
       </div>
     </main>
@@ -95,8 +87,7 @@
     <div id="ask">
       <div id="ask-sheet" hidden>
         <div id="ask-head">
-          <kbd id="ask-esc" title="Press Esc to close">esc</kbd
-          ><span id="ask-q"></span
+          <kbd id="ask-esc" title="Press Esc to close">esc</kbd><span id="ask-q"></span
           ><button id="ask-close" type="button" aria-label="Close">×</button>
         </div>
         <div id="ask-log"></div>
@@ -116,17 +107,9 @@
           data-form-type="other"
         ></textarea>
         <div id="ask-opts">
-          <div
-            id="modes"
-            role="radiogroup"
-            aria-label="What the agent may do"
-          ></div>
-          <div
-            id="engines"
-            role="radiogroup"
-            aria-label="CLI that answers"
-          ></div>
+          <div id="engines" role="radiogroup" aria-label="CLI that answers"></div>
           <span class="grow"></span>
+          <span id="ctx-pct" title="How full this chat's context is"></span>
           <button
             class="pill flat"
             id="ask-history"
@@ -153,9 +136,7 @@
                 stroke-linejoin="round"
                 aria-hidden="true"
               >
-                <path
-                  d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"
-                />
+                <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
                 <path d="M19 16v4M17 18h4" /></svg
               ><span id="model-label">model</span
               ><svg
@@ -171,13 +152,7 @@
                 <path d="M6 9l6 6 6-6" />
               </svg>
             </button>
-            <div
-              class="pop"
-              id="model-pop"
-              role="listbox"
-              aria-label="Model"
-              hidden
-            ></div>
+            <div class="pop" id="model-pop" role="listbox" aria-label="Model" hidden></div>
           </div>
           <div class="menu" id="effort-wrap">
             <button
@@ -192,14 +167,7 @@
                 <rect class="b" x="3" y="15" width="3.5" height="6" rx="1" />
                 <rect class="b" x="8.5" y="11" width="3.5" height="10" rx="1" />
                 <rect class="b" x="14" y="7" width="3.5" height="14" rx="1" />
-                <rect
-                  class="b"
-                  x="19.5"
-                  y="3"
-                  width="3.5"
-                  height="18"
-                  rx="1"
-                /></svg
+                <rect class="b" x="19.5" y="3" width="3.5" height="18" rx="1" /></svg
               ><span id="effort-label">effort</span
               ><svg
                 class="chev"
@@ -214,13 +182,7 @@
                 <path d="M6 9l6 6 6-6" />
               </svg>
             </button>
-            <div
-              class="pop"
-              id="effort-pop"
-              role="listbox"
-              aria-label="Effort"
-              hidden
-            ></div>
+            <div class="pop" id="effort-pop" role="listbox" aria-label="Effort" hidden></div>
           </div>
           <button id="ask-send" type="submit" aria-label="Send">↑</button>
         </div>

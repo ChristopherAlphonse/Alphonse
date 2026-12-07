@@ -73,9 +73,9 @@ export function askSystem(jid: string, board = "build", act = false): string {
   );
 }
 
-function runSetup(): void {
+function runSetup(): boolean {
   if (process.env["ALPHONSE_NO_SETUP"] === "1") {
-    return;
+    return true;
   }
   const r = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "tick.ts"), "setup"], {
     cwd: ROOT,
@@ -86,10 +86,11 @@ function runSetup(): void {
   if (out) {
     console.error(out);
   }
+  return r.exitCode === 0;
 }
 
 export function cmdBoard(): void {
-  runSetup();
+  need(runSetup(), "board not started: fix pipeline.json, then run job pipeline check");
   const url = ensureWatcher();
   need(url, "auto_watch is off, or the board could not start. Run `job watch` yourself");
   console.log(url);

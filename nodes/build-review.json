@@ -2,8 +2,7 @@
   "id": "build-review",
   "workflow": "build",
   "skill": "review-blind-spots",
-  "model": "mid",
+  "model": ["small"],
   "writes": "notes",
-  "hint": "one reviewer, read-only: read spec.md, build.md and the gated diff from the job's base with review-blind-spots and the stack lens for the files touched; answer the Enterprise checklist rows the diff touches; check each test under `Tests added` exists and covers its claim -> build-review.md (VERDICT: PASS, VERDICT: CHANGES, or VERDICT: BLOCKED). One finding per line: `- [blocker|major|minor|nit] path:line what is wrong, tag` where tag is VERIFIED (read), VERIFIED (ran) with the command and output, or [ASSUMPTION]. Only a VERIFIED blocker or major finding justifies CHANGES; everything else is a note for the PR body, so write PASS. Never edit the worktree",
-  "on_demand": "Load python, dotnet, typescript-strict-style or aws only when the diff has files of that kind."
+  "hint": "one reviewer, read-only: read spec.md, build.md and the gated diff from the job's base with review-blind-spots and the repo's own lint, type and test tooling for the files touched; answer the Enterprise checklist rows the diff touches; check each test under `Tests added` exists and covers its claim -> build-review.md (VERDICT: PASS, VERDICT: CHANGES, or VERDICT: BLOCKED). One finding per line: `- [blocker|major|minor|nit] path:line what is wrong, tag` where tag is VERIFIED (read), VERIFIED (ran) with the command and output, or [ASSUMPTION]. Only a VERIFIED blocker or major finding justifies CHANGES; everything else is a note for the PR body, so write PASS. Never edit the worktree"
 }

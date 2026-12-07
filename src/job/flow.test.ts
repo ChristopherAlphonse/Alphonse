@@ -37,12 +37,19 @@ const stage = (id: string): string =>
   JSON.parse(readFileSync(join(dir(id), "job.json"), "utf8")).stage;
 const round = (id: string): number =>
   JSON.parse(readFileSync(join(dir(id), "job.json"), "utf8")).round;
-const setChecks = (checks: string) =>
+type Coverage = { command: string; min: number };
+const setChecks = (checks: string, coverage?: Coverage) =>
   writeFileSync(
     join(root, ".planning", "alphonse", "config.json"),
-    JSON.stringify({ harness: "claude", checks }),
+    JSON.stringify({ harness: "claude", engines: ["claude", "opencode"], checks, coverage }),
   );
-type Reply = { answer?: string; session?: string; error?: string; model?: string };
+type Reply = {
+  answer?: string;
+  session?: string;
+  error?: string;
+  model?: string;
+  context_pct?: number;
+};
 const json = async (r: Response): Promise<Reply> => {
   const v: unknown = await r.json();
   return v as Reply; // eslint-disable-line typescript/no-unsafe-type-assertion -- test helper
@@ -73,6 +80,9 @@ beforeAll(async () => {
   git(root, "commit", "-qm", "init");
   git(root, "branch", "feature/FL-1");
   git(root, "branch", "feature/FL-2");
+  git(root, "branch", "feature/FL-3");
+  git(root, "branch", "feature/FL-4");
+  git(root, "branch", "feature/FL-5");
   mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
   setChecks("true");
   const ensure = run("board", "ensure");
@@ -101,8 +111,7 @@ test("a quick job goes spec, build, gate, ship, ready, with approval and commit 
   expect(job("advance", "fl-1", "gate").code).toBe(0);
   const gate = job("gate", "fl-1");
   expect(gate.out).toContain("GATE: PASS");
-  expect(job("advance", "fl-1", "ship").code).toBe(0);
-  expect(stage("fl-1")).toBe("ship");
+  expect(stage("fl-1")).toBe("ship"); // the gate moved the job on by itself
   writeFileSync(join(dir("fl-1"), "pr-body.md"), "body\n");
   writeFileSync(join(dir("fl-1"), "commit.md"), "feat: x\n");
   expect((await post("/api/build/commit", { id: "fl-1" })).status).toBe(200);
@@ -119,17 +128,62 @@ test("a failing gate blocks ship and sends the job back to build", async () => {
   writeFileSync(join(root, ".worktrees", "fl-2", "b.ts"), "export const y = 2;\n");
   setChecks("echo boom; exit 1");
   expect(job("advance", "fl-2", "gate").code).toBe(0);
+  const gatedRound = round("fl-2");
   const gate = job("gate", "fl-2");
   setChecks("true");
   expect(gate.out).toContain("GATE: FAIL");
   expect(
-    readFileSync(join(dir("fl-2"), `round-${round("fl-2")}`, "checks.md"), "utf8").includes(
+    readFileSync(join(dir("fl-2"), `round-${gatedRound}`, "checks.md"), "utf8").includes(
       "GATE: FAIL",
     ),
   ).toBe(true);
+  expect(stage("fl-2")).toBe("build"); // the gate sent it back by itself
   expect(job("advance", "fl-2", "ship").code).not.toBe(0); // a failed gate does not pass the job on
-  expect(job("advance", "fl-2", "build").code).toBe(0);
-  expect(stage("fl-2")).toBe("build");
+});
+
+const gateWith = async (id: string, checks: string, coverage?: Coverage) => {
+  expect(job("create", id, "Gate", "--quick").code).toBe(0);
+  writeFileSync(join(dir(id), "spec.md"), "STATUS: READY\n\nspec\n");
+  await post("/api/build/approve", { id });
+  writeFileSync(join(dir(id), "build.md"), "STATUS: READY\nNO-TESTS: docs only\n\nbuilt\n");
+  writeFileSync(join(root, ".worktrees", id, "c.ts"), "export const z = 3;\n");
+  setChecks(checks, coverage);
+  expect(job("advance", id, "gate").code).toBe(0);
+  const gatedRound = round(id);
+  const gate = job("gate", id);
+  setChecks("true");
+  const log = readFileSync(join(dir(id), `round-${gatedRound}`, "checks.md"), "utf8");
+  return { out: gate.out, checks: log };
+};
+
+test("the gate stores check output through rtk, so a run of repeats shrinks to one line", async () => {
+  const loud = "for i in $(seq 100); do echo Compiling; done; echo boom; exit 1";
+  const gate = await gateWith("fl-3", loud);
+  expect(gate.out).toContain("GATE: FAIL");
+  expect(gate.checks).toContain("Compiling [x100]\nboom");
+  expect(stage("fl-3")).toBe("build");
+});
+
+test("the gate itself moves a passing job on, without an advance call", async () => {
+  const gate = await gateWith("fl-5", "true");
+  expect(gate.out).toContain("GATE: PASS");
+  expect(stage("fl-5")).not.toBe("gate");
+});
+
+test("advance auto refuses with the reason when no move is justified", () => {
+  expect(job("create", "au-1", "Auto", "--quick").code).toBe(0);
+  const r = job("advance", "au-1", "auto");
+  expect(r.code).not.toBe(0);
+  expect(stage("au-1")).toBe("spec");
+});
+
+test("coverage reads its percentage from the raw output, not the filtered log", async () => {
+  const gate = await gateWith("fl-4", "true", {
+    command: "printf '90%%\\n50%%\\n90%%\\n'",
+    min: 80,
+  });
+  expect(gate.out).toContain("GATE: PASS");
+  expect(gate.checks).toContain("changed-line coverage: 90% (min 80%)");
 });
 
 test("a chat turn goes through the agent CLI and the answer is logged", async () => {
@@ -179,21 +233,130 @@ test("a chat turn for an unknown board or a bad model name is refused", async ()
   expect(model.error).toContain("bad model name");
 });
 
-test("Act mode runs claude on haiku at low effort unless the user chose; Chat mode adds neither", async () => {
+test("the chat bar runs claude on haiku at low effort unless the user chose", async () => {
   const seen = join(fakeBin, "args");
   fakeClaude(`echo "$@" > "${seen}"\necho '{"result":"ok","session_id":"s2"}'`);
   const ask = async (body: object): Promise<string> => {
     await post("/api/ask", { board: "build", id: "", question: "x", engine: "claude", ...body });
     return readFileSync(seen, "utf8");
   };
-  const chat = await ask({ mode: "chat" });
-  expect(chat).not.toContain("--model");
-  expect(chat).not.toContain("--effort");
-  const act = await ask({ mode: "act" });
+  const act = await ask({});
   expect(act).toContain("--model haiku");
   expect(act).toContain("--effort low");
-  const chosen = await ask({ mode: "act", model: "opus", effort: "high" });
+  const chosen = await ask({ model: "opus", effort: "high" });
   expect(chosen).toContain("--model opus");
   expect(chosen).toContain("--effort high");
   expect(chosen).not.toContain("--model haiku");
+});
+
+test("a chat past the compaction limit is summarised and continued in a new session; off keeps the old one", async () => {
+  const seen = join(fakeBin, "calls");
+  rmSync(seen, { force: true });
+  fakeClaude(
+    `echo "CALL $@" >> "${seen}"\ncat >> "${seen}"\necho '{"result":"the summary","session_id":"s3","usage":{"input_tokens":150000}}'`,
+  );
+  const ask = (body: object) =>
+    post("/api/ask", { board: "build", id: "", question: "next", engine: "claude", ...body }).then(
+      json,
+    );
+  const first = await ask({});
+  expect(first.context_pct).toBe(75); // 150k of the default 200k window
+  const second = await ask({ session: "s3" });
+  expect(String(second.answer)).toContain("Compacted");
+  const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
+  expect(calls).toHaveLength(3); // first turn, summary, the new turn
+  expect(calls[1]).toContain("--resume s3");
+  expect(calls[1]).toContain("Summarise this conversation");
+  expect(calls[2]).not.toContain("--resume");
+  expect(calls[2]).toContain("Summary of the earlier chat:\nthe summary");
+  // The saved board switch decides; a flag in the request body is ignored.
+  expect((await post("/api/compact", { on: false })).status).toBe(200);
+  const off = await ask({ session: "s3", compact: true });
+  expect(String(off.answer)).not.toContain("Compacted");
+  expect(readFileSync(seen, "utf8").split("CALL ").slice(1)).toHaveLength(4); // one more call, no summary
+  expect((await post("/api/compact", { on: true })).status).toBe(200);
+});
+
+test("the Auto-compact switch is saved in config.json and every other key is kept", async () => {
+  const cfgPath = join(root, ".planning", "alphonse", "config.json");
+  const before = JSON.parse(readFileSync(cfgPath, "utf8"));
+  const get = () =>
+    fetch(`http://${host}/api/compact`, { headers: { cookie, "x-alphonse": "1" } }).then((r) =>
+      r.json(),
+    );
+  expect(await get()).toEqual({ auto_compact: true, compact_at: 50 });
+  expect((await post("/api/compact", { on: false })).status).toBe(200);
+  expect(await get()).toEqual({ auto_compact: false, compact_at: 50 });
+  expect(JSON.parse(readFileSync(cfgPath, "utf8"))).toEqual({ ...before, auto_compact: false });
+  expect((await post("/api/compact", { on: "yes" })).status).toBe(400);
+  expect((await post("/api/compact", {})).status).toBe(400);
+  expect((await post("/api/compact", { on: true })).status).toBe(200);
+  expect(JSON.parse(readFileSync(cfgPath, "utf8"))).toEqual({ ...before, auto_compact: true });
+  expect(readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8")).toContain(
+    "auto-compact",
+  );
+});
+
+test("opencode chats keep one session: the board makes the id and passes it back each turn", async () => {
+  const seen = join(fakeBin, "opencode-calls");
+  rmSync(seen, { force: true });
+  writeFileSync(join(fakeBin, "opencode"), `#!/bin/sh\necho "CALL $@" >> "${seen}"\necho "hi"\n`);
+  chmodSync(join(fakeBin, "opencode"), 0o755);
+  const ask = (body: object) =>
+    post("/api/ask", { board: "build", id: "", question: "x", engine: "opencode", ...body }).then(
+      json,
+    );
+  const first = await ask({});
+  expect(first.session).toMatch(/^alphonse-/);
+  const second = await ask({ session: first.session });
+  expect(second.session).toBe(first.session);
+  const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
+  expect(calls[0]).toContain(`--session ${first.session}`);
+  expect(calls[1]).toContain(`--session ${first.session}`);
+});
+
+test("handoff prints the open jobs and saves them for the next session", () => {
+  expect(job("create", "ho-1", "Handoff me", "--quick").code).toBe(0);
+  const r = job("handoff");
+  expect(r.code).toBe(0);
+  expect(r.out).toContain("ho-1: Handoff me");
+  expect(readFileSync(join(root, ".planning", "alphonse", "handoff.md"), "utf8")).toBe(r.out);
+});
+
+test("handoff stays under 4000 characters with many open jobs and long briefs", () => {
+  for (let i = 0; i < 25; i++) {
+    expect(job("create", `hc-${i}`, `Capped job ${i}`, "--quick").code).toBe(0);
+    const p = join(dir(`hc-${i}`), "job.json");
+    const j = JSON.parse(readFileSync(p, "utf8"));
+    j.briefs = { build: "y".repeat(900) };
+    writeFileSync(p, JSON.stringify(j, null, 2));
+  }
+  const r = job("handoff");
+  expect(r.code).toBe(0);
+  expect(r.out.length).toBeLessThanOrEqual(4000);
+  expect(r.out).toContain("also open (see job.json):");
+  for (const line of r.out.split("\n").filter((l) => l.includes("brief for"))) {
+    expect(line.length).toBeLessThanOrEqual(220);
+  }
+  // the full brief stays on disk
+  expect(JSON.parse(readFileSync(join(dir("hc-0"), "job.json"), "utf8")).briefs.build).toHaveLength(900);
+});
+
+test("create tells you to make the ticket branch when it is missing, and stays quiet when it exists", () => {
+  const missing = job("create", "nb-1", "No branch", "--quick");
+  expect(missing.code).toBe(0);
+  expect(missing.err).toContain("git branch feature/NB-1");
+  git(root, "branch", "feature/NB-2");
+  const present = job("create", "nb-2", "Has branch", "--quick");
+  expect(present.code).toBe(0);
+  expect(present.err).not.toContain("git branch");
+});
+
+test("approving a spec without its ticket branch is refused with the reason in the body", async () => {
+  expect(job("create", "nb-3", "Approve me", "--quick").code).toBe(0);
+  writeFileSync(join(dir("nb-3"), "spec.md"), "STATUS: READY\n\n# Spec\n");
+  const r = await post("/api/build/approve", { id: "nb-3" });
+  expect(r.status).toBe(409);
+  expect((await json(r)).error).toContain("feature/NB-3 does not exist");
+  expect(stage("nb-3")).toBe("spec");
 });

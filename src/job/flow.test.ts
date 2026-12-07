@@ -37,10 +37,11 @@ const stage = (id: string): string =>
   JSON.parse(readFileSync(join(dir(id), "job.json"), "utf8")).stage;
 const round = (id: string): number =>
   JSON.parse(readFileSync(join(dir(id), "job.json"), "utf8")).round;
-const setChecks = (checks: string) =>
+type Coverage = { command: string; min: number };
+const setChecks = (checks: string, coverage?: Coverage) =>
   writeFileSync(
     join(root, ".planning", "alphonse", "config.json"),
-    JSON.stringify({ harness: "claude", engines: ["claude", "opencode"], checks }),
+    JSON.stringify({ harness: "claude", engines: ["claude", "opencode"], checks, coverage }),
   );
 type Reply = {
   answer?: string;
@@ -79,6 +80,8 @@ beforeAll(async () => {
   git(root, "commit", "-qm", "init");
   git(root, "branch", "feature/FL-1");
   git(root, "branch", "feature/FL-2");
+  git(root, "branch", "feature/FL-3");
+  git(root, "branch", "feature/FL-4");
   mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
   setChecks("true");
   const ensure = run("board", "ensure");
@@ -136,6 +139,36 @@ test("a failing gate blocks ship and sends the job back to build", async () => {
   expect(job("advance", "fl-2", "ship").code).not.toBe(0); // a failed gate does not pass the job on
   expect(job("advance", "fl-2", "build").code).toBe(0);
   expect(stage("fl-2")).toBe("build");
+});
+
+const gateWith = async (id: string, checks: string, coverage?: Coverage) => {
+  expect(job("create", id, "Gate", "--quick").code).toBe(0);
+  writeFileSync(join(dir(id), "spec.md"), "STATUS: READY\n\nspec\n");
+  await post("/api/build/approve", { id });
+  writeFileSync(join(dir(id), "build.md"), "STATUS: READY\nNO-TESTS: docs only\n\nbuilt\n");
+  writeFileSync(join(root, ".worktrees", id, "c.ts"), "export const z = 3;\n");
+  setChecks(checks, coverage);
+  expect(job("advance", id, "gate").code).toBe(0);
+  const gate = job("gate", id);
+  setChecks("true");
+  const log = readFileSync(join(dir(id), `round-${round(id)}`, "checks.md"), "utf8");
+  return { out: gate.out, checks: log };
+};
+
+test("the gate stores check output through rtk, so a run of repeats shrinks to one line", async () => {
+  const loud = "for i in $(seq 100); do echo Compiling; done; echo boom; exit 1";
+  const gate = await gateWith("fl-3", loud);
+  expect(gate.out).toContain("GATE: FAIL");
+  expect(gate.checks).toContain("Compiling [x100]\nboom");
+});
+
+test("coverage reads its percentage from the raw output, not the filtered log", async () => {
+  const gate = await gateWith("fl-4", "true", {
+    command: "printf '90%%\\n50%%\\n90%%\\n'",
+    min: 80,
+  });
+  expect(gate.out).toContain("GATE: PASS");
+  expect(gate.checks).toContain("changed-line coverage: 90% (min 80%)");
 });
 
 test("a chat turn goes through the agent CLI and the answer is logged", async () => {
@@ -250,4 +283,23 @@ test("handoff prints the open jobs and saves them for the next session", () => {
   expect(r.code).toBe(0);
   expect(r.out).toContain("ho-1: Handoff me");
   expect(readFileSync(join(root, ".planning", "alphonse", "handoff.md"), "utf8")).toBe(r.out);
+});
+
+test("create tells you to make the ticket branch when it is missing, and stays quiet when it exists", () => {
+  const missing = job("create", "nb-1", "No branch", "--quick");
+  expect(missing.code).toBe(0);
+  expect(missing.err).toContain("git branch feature/NB-1");
+  git(root, "branch", "feature/NB-2");
+  const present = job("create", "nb-2", "Has branch", "--quick");
+  expect(present.code).toBe(0);
+  expect(present.err).not.toContain("git branch");
+});
+
+test("approving a spec without its ticket branch is refused with the reason in the body", async () => {
+  expect(job("create", "nb-3", "Approve me", "--quick").code).toBe(0);
+  writeFileSync(join(dir("nb-3"), "spec.md"), "STATUS: READY\n\n# Spec\n");
+  const r = await post("/api/build/approve", { id: "nb-3" });
+  expect(r.status).toBe(409);
+  expect((await json(r)).error).toContain("feature/NB-3 does not exist");
+  expect(stage("nb-3")).toBe("spec");
 });

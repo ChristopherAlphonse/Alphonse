@@ -28,6 +28,7 @@ import {
   parseJobs,
   parseJson,
   parseStages,
+  refusalReason,
   request,
 } from "/static/payloads.js";
 import { drawWires } from "/static/wires.js";
@@ -205,7 +206,9 @@ async function postAction(action: string, body: Record<string, unknown>): Promis
       body: JSON.stringify(body),
     });
     if (!response.ok) {
-      requireElement("meta").textContent = `Refused: ${action} (${response.status})`;
+      const reason = await refusalReason(response);
+      requireElement("meta").textContent =
+        `Refused: ${action} (${response.status})${reason ? `: ${reason}` : ""}`;
     }
   } catch {
     requireElement("meta").textContent = "offline";

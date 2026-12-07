@@ -7,23 +7,8 @@ import { type Json, type Obj, arr, isArr, isObj, obj, txt } from "../lib/value.t
 const SKILL_ROOT = resolve(import.meta.dir, "..", "..");
 export const NODES_DIR = join(SKILL_ROOT, "nodes");
 
-export let SKILLS_DIR =
-  process.env["ALPHONSE_SKILLS"] || configuredSkillsDir() || join(SKILL_ROOT, "..");
-
-export function adoptSkillsDir(dir: string): void {
-  SKILLS_DIR = dir;
-}
-
-function configuredSkillsDir(): string {
-  const root = resolve(process.env["ALPHONSE_ROOT"] || process.cwd());
-  try {
-    const dir = JSON.parse(readFileSync(join(root, ".planning", "alphonse", "config.json"), "utf8"))
-      .skills_dir;
-    return typeof dir === "string" ? resolve(root, dir) : "";
-  } catch {
-    return "";
-  }
-}
+/** The skill texts alphonse ships (skills/<name>/SKILL.md). Stage agents get them in their prompt. */
+export const SKILLS_DIR = join(SKILL_ROOT, "skills");
 
 export const BASE_ORDER: Record<string, string[]> = {
   build: ["shape", "spec", "build", "build-review", "polish", "ship"],

@@ -131,7 +131,6 @@ async function runAgent(
           try {
             killGroup(pid, true);
           } catch {
-            // already gone
           }
           reject(new Error(`timed out after ${ASK_TIMEOUT / 1000}s`));
         }, ASK_TIMEOUT);

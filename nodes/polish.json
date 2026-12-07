@@ -1,9 +1,9 @@
 {
   "id": "polish",
   "workflow": "build",
-  "skill": "comment-reaper",
-  "model": "mid",
+  "skill": "",
+  "model": ["small"],
   "writes": "code",
-  "hint": "comment-reaper then simplify -> polish.md (STATUS: DONE, or STATUS: REWORK to send it back to build)",
-  "on_demand": "Load simplify for prose you touched."
+  "hint": "remove comments that add no value from the job's changed files -> polish.md (STATUS: DONE, or STATUS: REWORK to send it back to build)",
+  "on_demand": "Remove comments that add no value from the TypeScript and JavaScript files this job changed (the job's worktree, diffed against the base branch). Remove only comments: do not rewrite, refactor, reformat, or touch unrelated code. Delete: comments inside empty catch or other blocks that only restate the no-op (keep one that explains why the block is intentionally empty); section banners such as `// ---- tabs and filters`; narration that repeats the code, a condition, a return value, or the action just before it. Keep: `shortcut: <limit>, <when to upgrade>` comments; tool directives such as eslint-disable, oxlint-disable and @ts-expect-error; file-level docs describing a module's contract, usage or design; JSDoc on exported functions and types; inline why-comments about non-obvious constraints, tradeoffs, timing, recovery paths or risks. Five-second test: if a competent reader can infer the comment from the surrounding code in under five seconds, delete it; otherwise keep it. Find candidates with grep for lines starting with // in the changed files, skipping node_modules, dist/ and generated files. Remove each comment with its own Edit that changes only that comment. Never modify dist/ or other generated output, block comments that are not section banners, or files outside the job's changed files. Then run the project's typecheck and lint, and if either fails, put the output in the status file."
 }

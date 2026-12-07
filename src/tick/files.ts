@@ -136,7 +136,11 @@ export function pipelineStages(): [string, string, string][] {
 }
 
 const areaOf = (sid: string): string => text(node(sid)["writes"]) || "notes";
-const tier = (sid: string): string => text(node(sid)["model"]) || "mid";
+/** The stage's tiers in preference order, mapped through one CLI's table: the first tier that CLI has wins. */
+const pickModel = (table: Record<string, string>, sid: string): string =>
+  strs(node(sid)["model"])
+    .map((t) => table[t])
+    .find(Boolean) ?? "";
 
 /** Hash of pipeline.json, the node files and the generator version. */
 function stamp(): string {
@@ -176,8 +180,12 @@ function stagePrompt(
   if (onDemand) {
     parts.push(onDemand);
   }
+  if (area === "code") {
+    parts.push(
+      "Before you edit a file, load the stack skill for that kind of file (.ts -> typescript-strict-style, .py -> python, and so on).",
+    );
+  }
   parts.push(
-    "Before you edit a file, load the stack skill for that kind of file (.ts -> typescript-strict-style, .py -> python, and so on).",
     `You may write only ${AREA_TEXT[area]}. Everything else is read-only.`,
     "Plain git commit and git push are allowed; never force-push, merge, rebase, or open a PR or MR, and never use the network beyond a plain push.",
     "Write the stage's file with its status line first, then reply with one line.",
@@ -249,7 +257,7 @@ function kiroStageFiles(): Files {
       name: `${SKILL}-${sid}`,
       description: `Alphonse ${sid} stage agent. ${mark}`,
       prompt: stagePrompt(sid, skill, brief, area),
-      model: KIRO_TIER[tier(sid)] ?? "",
+      model: pickModel(KIRO_TIER, sid),
       tools: STAGE_TOOLS,
       resources: skill ? [`skill://.kiro/skills/${skill}/SKILL.md`] : [],
       hooks: {
@@ -272,11 +280,12 @@ function claudeStageFiles(): Files {
   const mark = stamp();
   const files: Files = {};
   for (const [sid, skill, brief] of pipelineStages()) {
+    const model = pickModel(CLAUDE_TIER, sid);
     const head = [
       `name: ${SKILL}-${sid}`,
       `description: Alphonse ${sid} stage agent. ${mark}`,
       `tools: ${CLAUDE_TOOLS.join(", ")}`,
-      `model: ${CLAUDE_TIER[tier(sid)]}`,
+      ...(model ? [`model: ${model}`] : []), // no model the CLI has: it runs its own default
     ];
     files[`.claude/agents/${SKILL}-${sid}.md`] =
       `---\n${head.join("\n")}\n---\n\n${stagePrompt(sid, skill, brief, areaOf(sid), false)}\n`;

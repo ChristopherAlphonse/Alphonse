@@ -2,7 +2,7 @@
   "id": "reconcile",
   "workflow": "review",
   "skill": "reconcile-reviews",
-  "model": "mid",
+  "model": ["small"],
   "writes": "notes",
   "hint": "reconcile-reviews -> reconcile.md (STATUS: READY), one ranked list with file and line"
 }

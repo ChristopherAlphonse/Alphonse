@@ -568,7 +568,7 @@ export function needsYou(job: Job): Obj | null {
     action: "Unblock",
     files: "blocked.md",
     why: job.note || "The job stopped and cannot continue on its own.",
-    todo: "Read blocked.md or the activity log to see why. Then click Unblock to grant more rounds, or leave it parked.",
+    todo: " ",
   };
 }
 

@@ -333,7 +333,9 @@
           "terraform fmt*",
           "shfmt -w *",
           "make format*",
-          "make fmt*"
+          "make fmt*",
+          "/Users/christopheralphonse/Desktop/Alphonse/bin/job",
+          "/Users/christopheralphonse/Desktop/Alphonse/bin/job *"
         ]
       }
     ]

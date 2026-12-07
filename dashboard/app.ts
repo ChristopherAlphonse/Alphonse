@@ -323,10 +323,10 @@ function dragEnd(event: DragEvent): void {
 
 function dropTabIndex(clientX: number): number {
   const tabs = [...requireElement("boardtabs").querySelectorAll<HTMLElement>(".btab")];
-  const index = tabs.findIndex(
-    (tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2,
-  );
-  return index < 0 ? tabs.length : index;
+  const before = tabs.find((tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2);
+  // The active board has no tab, so a tab's place among the tabs is not its place in openBoardIds.
+  const index = before ? openBoardIds.indexOf(before.dataset["board"] ?? "") : -1;
+  return index < 0 ? openBoardIds.length : index;
 }
 
 function dropOnTabs(event: DragEvent): void {
@@ -397,11 +397,16 @@ function renderEditorTab(key: string, handle: TabbedEditor): HTMLElement {
   return tab;
 }
 
+// The board you are on has no tab; while a doc editor is in front, no board is "on", so all of them show.
+function tabBoardIds(): string[] {
+  return openBoardIds.filter((boardId) => boardId !== activeBoardId || activeEditorKey);
+}
+
 function renderTabs(): void {
   const strip = requireElement("boardtabs");
   strip.replaceChildren(
     ...(openBoardIds.length > 1
-      ? openBoardIds.map((boardId) => {
+      ? tabBoardIds().map((boardId) => {
           const boardView = viewsByBoardId.get(boardId);
           if (!boardView) {
             return createElement("span");

@@ -251,8 +251,9 @@ function dragEnd(event) {
 }
 function dropTabIndex(clientX) {
   const tabs = [...requireElement("boardtabs").querySelectorAll(".btab")];
-  const index = tabs.findIndex((tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2);
-  return index < 0 ? tabs.length : index;
+  const before = tabs.find((tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2);
+  const index = before ? openBoardIds.indexOf(before.dataset["board"] ?? "") : -1;
+  return index < 0 ? openBoardIds.length : index;
 }
 function dropOnTabs(event) {
   event.preventDefault();
@@ -313,9 +314,12 @@ function renderEditorTab(key, handle) {
   tab.onclick = () => focusEditor(key);
   return tab;
 }
+function tabBoardIds() {
+  return openBoardIds.filter((boardId) => boardId !== activeBoardId || activeEditorKey);
+}
 function renderTabs() {
   const strip = requireElement("boardtabs");
-  strip.replaceChildren(...openBoardIds.length > 1 ? openBoardIds.map((boardId) => {
+  strip.replaceChildren(...openBoardIds.length > 1 ? tabBoardIds().map((boardId) => {
     const boardView = viewsByBoardId.get(boardId);
     if (!boardView) {
       return createElement("span");

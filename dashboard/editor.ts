@@ -171,7 +171,12 @@ function buildEditorElements(
   composer.append(composeHead, selectedRangeLabel, selectedQuote, commentInput, sendRow);
   const threadList = createElement("div", "edthreads");
   const sidebar = createElement("aside", "edside");
-  sidebar.append(composer, threadList);
+  const dismissBtn = createButton("×", "ed-dismiss", () => {
+    root.classList.add("edside-off");
+    config.persist();
+  });
+  dismissBtn.setAttribute("aria-label", "Close");
+  sidebar.append(dismissBtn, composer, threadList);
   main.append(sidebar);
   const fab = createElement("button", "ed-fab") as HTMLButtonElement;
   fab.type = "button";
@@ -267,7 +272,14 @@ class EditorSession {
     this.wireEvents();
     this.startFilePoll();
     document.body.append(this.root, this.elements.fab);
-    this.elements.fab.onclick = () => this.openCommentPane();
+    this.elements.fab.onclick = () => {
+      if (this.root.classList.contains("edside-off")) {
+        this.openCommentPane();
+      } else {
+        this.root.classList.add("edside-off");
+        this.dependencies.persist();
+      }
+    };
     this.schedulePreview();
     this.renderStatus();
     this.selectLineRange(this.selectedLines[0], this.selectedLines[1], false);

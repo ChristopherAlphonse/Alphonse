@@ -1438,10 +1438,10 @@ body.dragging #canvas {
 /* Comment modal in the full-screen editor (opens on text selection) */
 .ed .edside {
   position: absolute;
-  top: 72px;
+  top: calc(72px + 10rem);
   right: 20px;
-  bottom: 20px;
-  width: min(420px, calc(100vw - 40px));
+  width: min(480px, calc(100vw - 40px));
+  max-height: calc(100vh - 100px);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1455,8 +1455,28 @@ body.dragging #canvas {
   z-index: 4;
   overflow: hidden;
 }
-.ed .edcompose {
-  padding: 12px 14px;
+.ed .ed-dismiss {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  font-size: 15px;
+  color: var(--text-3);
+  background: none;
+  border: none;
+  cursor: pointer;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+.ed .ed-dismiss:hover {
+  color: var(--text);
+  background: var(--raise);
+}
+.ed .edcompose {  padding: 12px 14px;
   border-bottom: 1px solid var(--hair);
   display: flex;
   flex-direction: column;

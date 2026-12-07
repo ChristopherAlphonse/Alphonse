@@ -1456,11 +1456,11 @@ body.dragging #canvas {
   overflow: hidden;
 }
 .ed .edcompose {
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--hair);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .ed .edhrow {
   display: flex;
@@ -1484,8 +1484,8 @@ body.dragging #canvas {
 }
 .ed .edpick {
   margin: 0;
-  padding: 8px 10px;
-  max-height: 160px;
+  padding: 6px 10px;
+  max-height: 80px;
   overflow: auto;
   border-radius: 8px;
   background: var(--raise);
@@ -1496,7 +1496,7 @@ body.dragging #canvas {
 .ed .edcompose textarea {
   width: 100%;
   box-sizing: border-box;
-  min-height: 120px;
+  min-height: 72px;
   resize: vertical;
   padding: 8px 10px;
   border: 1px solid var(--hair-2);

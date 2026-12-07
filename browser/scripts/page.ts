@@ -51,9 +51,10 @@ export const overlay = (agent: string, label: string, target?: string): string =
     o = document.createElement("div");
     o.id = ID;
     o.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:${Z_INDEX_MAX};box-shadow:inset 0 0 60px 8px ${GLOW};transition:opacity ${FADE_TRANSITION_MS}ms";
-    o.innerHTML = '<div id="__b_pill" style="position:absolute;top:0;left:50%;transform:translateX(-50%);background:${BLUE};color:#fff;font:600 15px system-ui;padding:10px 22px;border-radius:0 0 14px 14px"></div>'
-      + '<div id="__b_cur" style="position:absolute;left:50%;top:60%;transition:left ${CURSOR_GLIDE_MS}ms ease,top ${CURSOR_GLIDE_MS}ms ease"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 2l7 19 3-8 8-3z" fill="#fff" stroke="${BLUE}" stroke-width="2" stroke-linejoin="round"/></svg>'
-      + '<div id="__b_lbl" style="position:absolute;left:18px;top:26px;background:${BLUE};color:#fff;font:600 13px system-ui;padding:6px 12px;border-radius:12px;white-space:nowrap"></div></div>';
+    o.innerHTML = '<div id="__b_pill"></div><div id="__b_cur"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 2l7 19 3-8 8-3z" fill="#fff" stroke="${BLUE}" stroke-width="2" stroke-linejoin="round"/></svg><div id="__b_lbl"></div></div>';
+    o.querySelector("#__b_pill").style.cssText = "position:absolute;top:0;left:50%;transform:translateX(-50%);background:${BLUE};color:#fff;font:600 15px system-ui;padding:10px 22px;border-radius:0 0 14px 14px";
+    o.querySelector("#__b_cur").style.cssText = "position:absolute;left:50%;top:60%;transition:left ${CURSOR_GLIDE_MS}ms ease,top ${CURSOR_GLIDE_MS}ms ease";
+    o.querySelector("#__b_lbl").style.cssText = "position:absolute;left:18px;top:26px;background:${BLUE};color:#fff;font:600 13px system-ui;padding:6px 12px;border-radius:12px;white-space:nowrap";
     document.documentElement.appendChild(o);
   }
   o.style.opacity = 1;

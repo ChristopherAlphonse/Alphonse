@@ -315,7 +315,7 @@ function renderEditorTab(key, handle) {
 }
 function renderTabs() {
   const strip = requireElement("boardtabs");
-  strip.replaceChildren(...openBoardIds.map((boardId) => {
+  strip.replaceChildren(...openBoardIds.length > 1 ? openBoardIds.map((boardId) => {
     const boardView = viewsByBoardId.get(boardId);
     if (!boardView) {
       return createElement("span");
@@ -328,20 +328,18 @@ function renderTabs() {
     if (waitingJobCount) {
       tab.append(createElement("span", "badge", String(waitingJobCount)));
     }
-    if (openBoardIds.length > 1) {
-      const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
-      closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
-      closeButton.onclick = (event) => {
-        event.stopPropagation();
-        closeBoard(boardId);
-      };
-      tab.append(closeButton);
-    }
+    const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
+    closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
+    closeButton.onclick = (event) => {
+      event.stopPropagation();
+      closeBoard(boardId);
+    };
+    tab.append(closeButton);
     tab.onclick = () => openBoard(boardId);
     tab.ondragstart = (event) => dragStart(event, boardId);
     tab.ondragend = dragEnd;
     return tab;
-  }), ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)));
+  }) : [], ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)));
   for (const [key, handle] of editorsByKey) {
     if (key === activeEditorKey) {
       continue;

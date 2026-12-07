@@ -78,7 +78,8 @@ test("the board refuses requests without the session and the header", async () =
   try {
     expect((await fetch(`http://${host}/api/boards`)).status).toBe(403);
     const login = await fetch(`http://${host}/?c=${code}`, { redirect: "manual" });
-    expect(login.status).toBe(303);
+    expect(login.status).toBe(200);
+    expect(await login.text()).toContain('http-equiv="refresh" content="0;url=/"');
     const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
     expect(cookie).toContain("alphonse-board-");
     expect((await fetch(`http://${host}/api/boards`, { headers: { cookie } })).status).toBe(403);

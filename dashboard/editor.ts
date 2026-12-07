@@ -321,7 +321,7 @@ class EditorSession {
         this.root.hidden = false;
         this.textArea.scrollTop = this.pendingScroll[0];
         this.previewPane.scrollTop = this.pendingScroll[1];
-        this.textArea.focus();
+        this.textArea.focus({ preventScroll: true });
       },
     };
   }
@@ -391,16 +391,24 @@ class EditorSession {
           this.textArea.setSelectionRange(offset, offset);
         }
       }
-      this.textArea.focus();
+      this.textArea.focus({ preventScroll: true });
     });
     this.previewPane.addEventListener("mouseup", () => {
-      const sel = window.getSelection();
-      const text = sel?.toString().trim() ?? "";
-      if (text && this.previewPane.contains(sel?.anchorNode ?? null)) {
-        this.selectedQuote.textContent = text.slice(0, MAX_QUOTE_LENGTH);
-        this.selectedRangeLabel.textContent = this.dependencies.fileName;
-        this.openCommentPane();
-      }
+      // selectionchange fires mid-drag; defer one tick so the browser has finalised the selection.
+      setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) return;
+        const text = sel.toString().trim();
+        if (!text) return;
+        // Check both endpoints are inside the preview — anchorNode can be a text node so walk up.
+        const inside = (node: Node | null) =>
+          node != null && (this.previewPane.contains(node));
+        if (inside(sel.anchorNode) && inside(sel.focusNode)) {
+          this.selectedQuote.textContent = text.slice(0, MAX_QUOTE_LENGTH);
+          this.selectedRangeLabel.textContent = this.dependencies.fileName;
+          this.openCommentPane();
+        }
+      }, 0);
     });
     this.commentInput.addEventListener("input", () => this.dependencies.persist());
     this.lineNumbers.addEventListener("click", (event) => this.handleLineClick(event));
@@ -417,7 +425,7 @@ class EditorSession {
       if (event.key === "Escape" && !this.root.classList.contains("edside-off")) {
         event.preventDefault();
         this.root.classList.add("edside-off");
-        this.textArea.focus();
+        this.textArea.focus({ preventScroll: true });
         this.dependencies.persist();
       }
     });
@@ -540,7 +548,7 @@ class EditorSession {
         lineStartOffset(this.textArea.value, selectedStart),
         lineEndOffset(this.textArea.value, selectedEnd),
       );
-      this.textArea.focus();
+      this.textArea.focus({ preventScroll: true });
       this.openCommentPane();
     }
     this.renderLineNumbers();

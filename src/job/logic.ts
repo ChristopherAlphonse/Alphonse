@@ -1,4 +1,3 @@
-// Stage rules: which moves are legal and what justifies them, plus what the board reads. Ported from bin/job (Phase 6b).
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { EXIT, Refused, die, need } from "../lib/errors.ts";

@@ -7,7 +7,7 @@ Automated checks already pass (`bun test src`, `npm run lint`, `npm run lint:typ
 ## 0. Setup
 
 ```sh
-SKILL=/Users/christopheralphonse/Desktop/calphonse-skills/alphonse
+SKILL=<path-to-calphonse-skills/alphonse>   # set this to your local clone
 cd "$SKILL" && npm ci --ignore-scripts && bun --version      # Bun 1.4.5 or newer
 export P=$(mktemp -d) && cd "$P" && git init -q -b main && git config user.email t@e.invalid && git config user.name T
 echo 'export {};' > a.ts && git add -A && git commit -qm init

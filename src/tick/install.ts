@@ -16,7 +16,14 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { findOwner } from "../job/owners.ts";
-import { SKILLS_DIR, missingSkills, pipelineSkills } from "../job/pipeline.ts";
+import {
+  NODES,
+  SKILLS_DIR,
+  adoptSkillsDir,
+  loadCatalog,
+  missingSkills,
+  pipelineSkills,
+} from "../job/pipeline.ts";
 import { EXIT } from "../lib/errors.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, same, strs, uniq, txt } from "../lib/value.ts";

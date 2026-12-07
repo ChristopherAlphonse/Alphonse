@@ -119,12 +119,20 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
   const picked = new Map<string, string>(); // skill -> reason (first wins)
 
   function add(skills: string[], reason: string): void {
-    for (const s of skills) if (!picked.has(s)) picked.set(s, reason);
+    for (const s of skills) {
+      if (!picked.has(s)) {
+        picked.set(s, reason);
+      }
+    }
   }
 
   for (const rule of rules.intent) {
-    if (rule.git === "dirty" && !dirty) continue;
-    if (new RegExp(rule.when).test(t)) add(rule.skills, rule.reason);
+    if (rule.git === "dirty" && !dirty) {
+      continue;
+    }
+    if (new RegExp(rule.when).test(t)) {
+      add(rule.skills, rule.reason);
+    }
   }
 
   const stack = detectStack(files, rules);
@@ -140,7 +148,9 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
   if (new RegExp(rv.trigger).test(t) && !new RegExp(rv.unless).test(t)) {
     const named = rv.named.filter((n) => new RegExp(n.when).test(t));
     if (named.length > 0) {
-      for (const n of named) add(n.skills, n.reason);
+      for (const n of named) {
+        add(n.skills, n.reason);
+      }
     } else {
       const tsSuffixes = new Set(files.map((f) => extname(f).toLowerCase()).filter((s) => TS_SUFFIXES.has(s)));
       const isFrontend =
@@ -151,7 +161,9 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
 
   if (picked.size > 0 || new RegExp(rules.work).test(t)) {
     for (const s of stack) {
-      if (intentStack.size === 0 || intentStack.has(s)) add([s], "stack of the changed files");
+      if (intentStack.size === 0 || intentStack.has(s)) {
+        add([s], "stack of the changed files");
+      }
     }
   }
 
@@ -171,21 +183,29 @@ function check(rules?: Rules): number {
     : new Set<string>();
 
   const routed = new Set<string>();
-  for (const r of rules.intent) r.skills.forEach((s) => routed.add(s));
-  for (const n of rules.review.named) n.skills.forEach((s) => routed.add(s));
+  for (const r of rules.intent) {
+    r.skills.forEach((s) => routed.add(s));
+  }
+  for (const n of rules.review.named) {
+    n.skills.forEach((s) => routed.add(s));
+  }
   rules.review.frontend.skills.forEach((s) => routed.add(s));
   rules.review.default.skills.forEach((s) => routed.add(s));
   stackRules(rules).forEach(([skill]) => routed.add(skill));
   const manual = new Set(Object.keys(rules.manual));
 
   for (const s of [...routed, ...manual].sort()) {
-    if (!onDisk.has(s)) errors.push(`names a skill with no entry in ~/.kiro/skills/${s}`);
+    if (!onDisk.has(s)) {
+      errors.push(`names a skill with no entry in ~/.kiro/skills/${s}`);
+    }
   }
   for (const rule of [...rules.intent, ...rules.review.named]) {
     try { new RegExp(rule.when); } catch (e) { errors.push(`bad regex ${rule.when}: ${e}`); }
   }
 
-  for (const e of errors) process.stderr.write(`route-rules.json: ${e}\n`);
+  for (const e of errors) {
+    process.stderr.write(`route-rules.json: ${e}\n`);
+  }
   return errors.length > 0 ? 1 : 0;
 }
 
@@ -200,7 +220,9 @@ const filesIdx = args.indexOf("--files");
 const manualFiles = filesIdx >= 0 ? args.slice(filesIdx + 1) : null;
 const task = args.find((a) => !a.startsWith("--")) ?? "";
 
-if (checkFlag) process.exit(check());
+if (checkFlag) {
+  process.exit(check());
+}
 
 const [gitFiles, dirty] = gitState();
 const files = manualFiles ?? gitFiles;
@@ -209,5 +231,7 @@ const result = route(task, files, dirty);
 if (jsonFlag) {
   console.log(JSON.stringify(result, null, 2));
 } else {
-  for (const r of result) process.stdout.write(`${r.skill}\t${r.path}\t${r.reason}\n`);
+  for (const r of result) {
+    process.stdout.write(`${r.skill}\t${r.path}\t${r.reason}\n`);
+  }
 }

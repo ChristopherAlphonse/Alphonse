@@ -93,6 +93,7 @@ function saveLayout(): void {
   try {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
   } catch {
+    // private browsing or a full quota: the layout still works for this session
   }
 }
 
@@ -128,6 +129,7 @@ function writeEditors(): void {
   try {
     localStorage.setItem(EDITORS_STORAGE_KEY, JSON.stringify(stored));
   } catch {
+    // private browsing or a full quota: the editor list still works for this session
   }
 }
 
@@ -161,6 +163,7 @@ function readEditors(): StoredEditors {
       };
     }
   } catch {
+    // unreadable or corrupt storage: start with no saved editors
   }
   return { open: [], active: null };
 }

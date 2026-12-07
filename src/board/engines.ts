@@ -131,6 +131,7 @@ async function runAgent(
           try {
             killGroup(pid, true);
           } catch {
+            // the timeout is the failure worth reporting, not a failed cleanup
           }
           reject(new Error(`timed out after ${ASK_TIMEOUT / 1000}s`));
         }, ASK_TIMEOUT);

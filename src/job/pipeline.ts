@@ -434,6 +434,7 @@ export function pipeline(root: string): Record<string, Comp> {
     const st = statSync(pipelineFile(root));
     key = `${st.mtimeMs}:${st.size}`;
   } catch {
+    // no pipeline.json yet, so the cache key stays empty
   }
   if (cache?.key !== key) {
     cache = { key, comp: compileState(readState(root)) };

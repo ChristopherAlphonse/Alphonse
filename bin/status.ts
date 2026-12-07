@@ -144,6 +144,7 @@ function contextTokens(transcript: string): number | null {
       }
     }
   } catch {
+    // a log with no usage lines has nothing to total
   }
   return null;
 }

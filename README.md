@@ -8,7 +8,7 @@ Agent skills and a local board for getting software work done with AI coding age
 | -------- | -------------------------- | ---------------------------------------------------------------------------- |
 | Alphonse | `/alphonse <feature idea>` | Takes a feature from idea to a reviewed, committed change on a local branch. |
 
-It chains this repo's other skills as stages. You follow the work, approve, and chat on a board.
+It chains its own stages, each with a short built-in skill from `skills/`. You follow the work, approve, and chat on a board.
 
 Alphonse also runs three other kinds of job:
 
@@ -43,7 +43,7 @@ stateDiagram-v2
 
 ## Quick start
 
-1. Link Alphonse and the skills it calls into `~/.claude/skills`: `alphonse`, `lets-talk-about-it`, `prd-mode`, `swe`, `simplify`, `review-blind-spots`, `reconcile-reviews`, `code-review-frontend`, `qa-review`, `test-review`, `comment-reaper`, `prove-it-works`, `pr-body-style`, plus your stack skills.
+1. Link Alphonse into `~/.claude/skills`. It needs no other skill: the compact skill texts it uses live in `skills/` and go straight into each stage agent's prompt.
 2. Install the harness policy: `bin/tick setup`. The skill runs it on first use. It detects your harness, writes `.planning/alphonse/config.json` if missing (with `checks` when it finds a test command), and merges into `.claude/settings.local.json`, which is not committed.
 3. Optional: edit `.planning/alphonse/config.json` to set the commands that must pass before review. The gate runs each check, and also fails when source changes with no test change.
 

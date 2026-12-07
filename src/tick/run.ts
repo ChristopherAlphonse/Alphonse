@@ -44,12 +44,16 @@ function customStageCommand(): unknown {
   return existsSync(CONFIG) ? obj(readJson(CONFIG))["stage_command"] : undefined;
 }
 
-/** The brief for one stage. The runner, not the agent, moves the job afterwards. */
+/**
+ * The brief for one stage. The runner, not the agent, moves the job afterwards.
+ * Fixed text first, then the stage, then the job: a provider's prompt cache can reuse the shared start.
+ */
 export function stagePrompt(id: string, stage: string, hint: string): string {
   return (
-    `Alphonse job ${id}, stage ${stage}. ${hint} ` +
     "Write the stage's files in the job folder with the STATUS line first. " +
-    "Do not move the job, approve it, or use the board: the runner moves it after you finish."
+    "Do not move the job, approve it, or use the board: the runner moves it after you finish. " +
+    `Stage ${stage}: ${hint} ` +
+    `Alphonse job ${id}.`
   );
 }
 const STALL_LIMIT = 2; // passes in a row with no job-file change
@@ -113,6 +117,12 @@ export async function runAgent(
   }
   const limit = passTimeout() * 1000;
   log(harness, "start");
+  // No CLI compaction flag is applied until haiku-harness spike A7 names one; guessing a flag could break the run.
+  if (existsSync(CONFIG) && obj(readJson(CONFIG))["auto_compact"] === false) {
+    log(harness, "auto-compact off: no compaction setting applied");
+  } else {
+    log(harness, "auto-compact on: no compaction setting known for this CLI yet (waits on spike A7)");
+  }
   const dir = join(STATE, "run");
   mkdirSync(dir, { recursive: true });
   const rec = join(dir, `${process.pid}.json`);

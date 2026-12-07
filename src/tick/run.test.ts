@@ -23,7 +23,16 @@ test("a malformed stage_command falls back to the harness command", () => {
 
 test("the stage brief names the job and stage and keeps the agent off the job's state", () => {
   const brief = stagePrompt("fx-1", "build", "swe, write build.md.");
-  expect(brief).toContain("job fx-1, stage build");
-  expect(brief).toContain("swe, write build.md.");
+  expect(brief).toContain("Stage build: swe, write build.md.");
+  expect(brief).toContain("job fx-1");
   expect(brief).toContain("Do not move the job");
+});
+
+test("stage briefs share their fixed start and end with the job id, so a prompt cache can reuse them", () => {
+  const a = stagePrompt("aa-1", "build", "x");
+  const b = stagePrompt("bb-2", "spec", "y");
+  const fixed = a.slice(0, a.indexOf("Stage "));
+  expect(fixed.length).toBeGreaterThan(50);
+  expect(b.startsWith(fixed)).toBe(true);
+  expect(a.endsWith("Alphonse job aa-1.")).toBe(true);
 });

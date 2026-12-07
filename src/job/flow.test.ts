@@ -269,9 +269,32 @@ test("a chat past the compaction limit is summarised and continued in a new sess
   expect(calls[1]).toContain("Summarise this conversation");
   expect(calls[2]).not.toContain("--resume");
   expect(calls[2]).toContain("Summary of the earlier chat:\nthe summary");
-  const off = await ask({ session: "s3", compact: false });
+  // The saved board switch decides; a flag in the request body is ignored.
+  expect((await post("/api/compact", { on: false })).status).toBe(200);
+  const off = await ask({ session: "s3", compact: true });
   expect(String(off.answer)).not.toContain("Compacted");
   expect(readFileSync(seen, "utf8").split("CALL ").slice(1)).toHaveLength(4); // one more call, no summary
+  expect((await post("/api/compact", { on: true })).status).toBe(200);
+});
+
+test("the Auto-compact switch is saved in config.json and every other key is kept", async () => {
+  const cfgPath = join(root, ".planning", "alphonse", "config.json");
+  const before = JSON.parse(readFileSync(cfgPath, "utf8"));
+  const get = () =>
+    fetch(`http://${host}/api/compact`, { headers: { cookie, "x-alphonse": "1" } }).then((r) =>
+      r.json(),
+    );
+  expect(await get()).toEqual({ auto_compact: true, compact_at: 50 });
+  expect((await post("/api/compact", { on: false })).status).toBe(200);
+  expect(await get()).toEqual({ auto_compact: false, compact_at: 50 });
+  expect(JSON.parse(readFileSync(cfgPath, "utf8"))).toEqual({ ...before, auto_compact: false });
+  expect((await post("/api/compact", { on: "yes" })).status).toBe(400);
+  expect((await post("/api/compact", {})).status).toBe(400);
+  expect((await post("/api/compact", { on: true })).status).toBe(200);
+  expect(JSON.parse(readFileSync(cfgPath, "utf8"))).toEqual({ ...before, auto_compact: true });
+  expect(readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8")).toContain(
+    "auto-compact",
+  );
 });
 
 test("opencode chats keep one session: the board makes the id and passes it back each turn", async () => {

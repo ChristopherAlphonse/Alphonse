@@ -168,6 +168,7 @@ For browser tasks, load `browser/SKILL.md`. It controls the user's Chrome throug
 - Optional coverage config (`command`, `min`) fails below the minimum.
 - Failed gates and build-review returns append lessons to `lessons.md`. Builders read it first.
 - Every subagent starts fresh with job ID, folder, worktree, branch, and stage brief. It returns one line.
+- Stage prompts keep one fixed order so a provider's prompt cache can reuse the shared start: the shared rules first, then the stage, then the job id and paths, then the user note last.
 - Use stage model preferences from `nodes/` or catalog. Opus: spec only. Mid-size: architecture review. Smallest: all others. Escalate one tier if necessary.
 - Claude: spawn `alphonse-<stage>`. OpenCode: `agent.alphonse-<stage>`. Kiro: `kiro-cli chat --model <id> --v3 --no-interactive --agent alphonse-<stage>`.
 - Spawn permitted parallel stages together and wait for all. No background agents remain when a headless pass ends.

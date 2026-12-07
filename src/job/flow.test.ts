@@ -82,6 +82,7 @@ beforeAll(async () => {
   git(root, "branch", "feature/FL-2");
   git(root, "branch", "feature/FL-3");
   git(root, "branch", "feature/FL-4");
+  git(root, "branch", "feature/FL-5");
   mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
   setChecks("true");
   const ensure = run("board", "ensure");
@@ -110,8 +111,7 @@ test("a quick job goes spec, build, gate, ship, ready, with approval and commit 
   expect(job("advance", "fl-1", "gate").code).toBe(0);
   const gate = job("gate", "fl-1");
   expect(gate.out).toContain("GATE: PASS");
-  expect(job("advance", "fl-1", "ship").code).toBe(0);
-  expect(stage("fl-1")).toBe("ship");
+  expect(stage("fl-1")).toBe("ship"); // the gate moved the job on by itself
   writeFileSync(join(dir("fl-1"), "pr-body.md"), "body\n");
   writeFileSync(join(dir("fl-1"), "commit.md"), "feat: x\n");
   expect((await post("/api/build/commit", { id: "fl-1" })).status).toBe(200);
@@ -128,17 +128,17 @@ test("a failing gate blocks ship and sends the job back to build", async () => {
   writeFileSync(join(root, ".worktrees", "fl-2", "b.ts"), "export const y = 2;\n");
   setChecks("echo boom; exit 1");
   expect(job("advance", "fl-2", "gate").code).toBe(0);
+  const gatedRound = round("fl-2");
   const gate = job("gate", "fl-2");
   setChecks("true");
   expect(gate.out).toContain("GATE: FAIL");
   expect(
-    readFileSync(join(dir("fl-2"), `round-${round("fl-2")}`, "checks.md"), "utf8").includes(
+    readFileSync(join(dir("fl-2"), `round-${gatedRound}`, "checks.md"), "utf8").includes(
       "GATE: FAIL",
     ),
   ).toBe(true);
+  expect(stage("fl-2")).toBe("build"); // the gate sent it back by itself
   expect(job("advance", "fl-2", "ship").code).not.toBe(0); // a failed gate does not pass the job on
-  expect(job("advance", "fl-2", "build").code).toBe(0);
-  expect(stage("fl-2")).toBe("build");
 });
 
 const gateWith = async (id: string, checks: string, coverage?: Coverage) => {
@@ -149,9 +149,10 @@ const gateWith = async (id: string, checks: string, coverage?: Coverage) => {
   writeFileSync(join(root, ".worktrees", id, "c.ts"), "export const z = 3;\n");
   setChecks(checks, coverage);
   expect(job("advance", id, "gate").code).toBe(0);
+  const gatedRound = round(id);
   const gate = job("gate", id);
   setChecks("true");
-  const log = readFileSync(join(dir(id), `round-${round(id)}`, "checks.md"), "utf8");
+  const log = readFileSync(join(dir(id), `round-${gatedRound}`, "checks.md"), "utf8");
   return { out: gate.out, checks: log };
 };
 
@@ -160,6 +161,20 @@ test("the gate stores check output through rtk, so a run of repeats shrinks to o
   const gate = await gateWith("fl-3", loud);
   expect(gate.out).toContain("GATE: FAIL");
   expect(gate.checks).toContain("Compiling [x100]\nboom");
+  expect(stage("fl-3")).toBe("build");
+});
+
+test("the gate itself moves a passing job on, without an advance call", async () => {
+  const gate = await gateWith("fl-5", "true");
+  expect(gate.out).toContain("GATE: PASS");
+  expect(stage("fl-5")).not.toBe("gate");
+});
+
+test("advance auto refuses with the reason when no move is justified", () => {
+  expect(job("create", "au-1", "Auto", "--quick").code).toBe(0);
+  const r = job("advance", "au-1", "auto");
+  expect(r.code).not.toBe(0);
+  expect(stage("au-1")).toBe("spec");
 });
 
 test("coverage reads its percentage from the raw output, not the filtered log", async () => {

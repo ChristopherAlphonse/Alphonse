@@ -98,11 +98,24 @@ export function diffFiles(job: Job): string[] {
 }
 
 /** A build job works on feature/<TICKET>. It must already exist: the alphonse never creates a branch. */
-function ticketBranch(jid: string, repo: string): string {
+function ticketBranchName(jid: string): string {
   const m = /^[a-z]+-\d+(?=-|$)/.exec(jid);
-  const name = `feature/${(m ? m[0] : jid).toUpperCase()}`;
+  return `feature/${(m ? m[0] : jid).toUpperCase()}`;
+}
+
+const branchExists = (name: string, repo: string): boolean =>
+  git(["rev-parse", "--verify", "--quiet", `refs/heads/${name}`], repo).code === EXIT.ok;
+
+/** The branch a build job needs that does not exist yet, or null when it is there. */
+export function missingTicketBranch(jid: string, repo: string): string | null {
+  const name = ticketBranchName(jid);
+  return branchExists(name, repo) ? null : name;
+}
+
+function ticketBranch(jid: string, repo: string): string {
+  const name = ticketBranchName(jid);
   need(
-    git(["rev-parse", "--verify", "--quiet", `refs/heads/${name}`], repo).code === EXIT.ok,
+    branchExists(name, repo),
     `branch ${name} does not exist. Create it yourself (and keep the main working tree off it); the alphonse never creates a branch`,
   );
   return name;

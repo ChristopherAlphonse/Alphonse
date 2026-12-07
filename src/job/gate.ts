@@ -20,6 +20,7 @@ import {
   repoOf,
 } from "./state.ts";
 import { isObj } from "../lib/value.ts";
+import { rtk } from "../rtk.ts";
 
 type Result = [name: string, ok: boolean, why: string, out: string];
 
@@ -77,7 +78,7 @@ function coverageCheck(
   // eslint-disable-next-line typescript/no-unsafe-type-assertion -- shape checked just above
   const c = cov as { command: string; min?: number };
   const [ok, out] = runCheck(c.command, cwd, env, limit);
-  const log = `$ ${c.command}\n${out.slice(-4000)}`;
+  const log = `$ ${c.command}\n${rtk(out).slice(-4000)}`;
   const low = c.min ?? 0;
   const nums = [...out.matchAll(/(\d+(?:\.\d+)?)\s*%/g)];
   if (!ok) {
@@ -112,7 +113,7 @@ export function cmdGate(jid: string): void {
     delete env["ALPHONSE_HUMAN_KEY"];
     for (const [name, cmd] of Object.entries(cmds)) {
       const [ok, out] = runCheck(cmd, cwd, env, cfg.checks_timeout);
-      results.push([name, ok, ok ? "" : `${name} failed`, `$ ${cmd}\n${out.slice(-4000)}`]);
+      results.push([name, ok, ok ? "" : `${name} failed`, `$ ${cmd}\n${rtk(out).slice(-4000)}`]);
     }
     results.push(testsTouched(job, cwd));
     if (cfg["coverage"]) {

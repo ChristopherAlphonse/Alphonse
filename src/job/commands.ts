@@ -30,6 +30,7 @@ import {
   fingerprint,
   git,
   makeWorktree,
+  missingTicketBranch,
   protectedHits,
   releaseHooks,
   releaseWorktree,
@@ -213,6 +214,10 @@ export function cmdCreate(jid: string, title: string, ...given: string[]): void 
     );
     audit("start", jid, job.stage);
     console.log(jid);
+    const missing = review || prove ? null : missingTicketBranch(jid, repo ?? ROOT);
+    if (missing) {
+      console.error(`before you approve the spec, create the branch: git branch ${missing}`);
+    }
     announceBoard();
   });
 }

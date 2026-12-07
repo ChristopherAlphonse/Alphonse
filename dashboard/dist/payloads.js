@@ -9,6 +9,15 @@ export function request(path, options = {}) {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   });
 }
+export async function refusalReason(response) {
+  try {
+    const body = await response.json();
+    const reason = isRecord(body) ? body["error"] : undefined;
+    return typeof reason === "string" ? reason : "";
+  } catch {
+    return "";
+  }
+}
 export function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

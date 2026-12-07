@@ -267,6 +267,11 @@ function propose(op: string, a: string[]): void {
   );
 }
 
+function check(): void {
+  readState(ROOT); // throws Refused with every problem when pipeline.json is invalid
+  console.log("ok");
+}
+
 function clear(): void {
   rmSync(PROPOSAL_FILE, { force: true });
   console.log("pending change discarded");
@@ -309,11 +314,14 @@ export function cmdPipeline(...args: string[]): void {
   locked(STATE, () => {
     need(
       args.length,
-      "usage: pipeline show | propose add|remove|move ... | clear | apply | discard",
+      "usage: pipeline show | check | propose add|remove|move ... | clear | apply | discard",
     );
     const [sub = "", ...rest] = args;
     if (sub === "show") {
       return show();
+    }
+    if (sub === "check") {
+      return check();
     }
     if (sub === "apply" || sub === "discard" || sub === "clear") {
       need(!rest.length, `pipeline ${sub} takes no arguments`);

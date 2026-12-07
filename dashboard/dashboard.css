@@ -1309,15 +1309,20 @@ body.dragging #canvas {
 .ed .edmain.split {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-.ed .edmain:not(.split) .edprev {
-  display: none;
-}
+/* Preview is the default view; textarea shown only in edit mode */
 .ed .edwrap {
-  display: flex;
+  display: none;
   min-height: 0;
   min-width: 0;
 }
+.ed.editing .edwrap {
+  display: flex;
+}
+.ed.editing .edprev {
+  display: none;
+}
 .ed .edmain.split .edwrap {
+  display: flex;
   border-right: 1px solid var(--hair);
 }
 .ed .gutter {

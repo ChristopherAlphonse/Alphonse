@@ -178,7 +178,7 @@ function stagePrompt(sid: string, skill: string, brief: string, area: string): s
   }
   const onDemand = text(node(sid)["on_demand"]);
   if (onDemand) {
-    parts.push(onDemand);
+    parts.push(onDemand.replaceAll("{skills}", SKILLS_DIR));
   }
   if (area === "code") {
     parts.push(

@@ -23,13 +23,35 @@ import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL, TICK, die } from "./env.
 import { policyGaps } from "./gaps.ts";
 import { cmdCheck, cmdInstall } from "./install.ts";
 
-const PROMPT =
-  "Use the alphonse skill and run one pass (alphonse run). Wait for every stage agent you spawn. Plain git commit and git push are allowed; never force-push, merge, or create a PR or MR. Stop after the pass.";
 const COMMANDS: Record<Harness, (p: string) => string[]> = {
   claude: (p) => ["claude", "-p", p],
   opencode: (p) => ["opencode", "run", p],
   kiro: (p) => ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "alphonse", p],
 };
+
+/**
+ * The command that runs one stage agent. `stage_command` in config.json, an argv with `{prompt}`
+ * where the brief goes, runs any CLI; without it the harness's built-in command runs.
+ */
+export function stageArgv(custom: unknown, harness: Harness, prompt: string): string[] {
+  if (Array.isArray(custom) && custom.length && custom.every((a) => typeof a === "string")) {
+    return custom.map((a) => a.replaceAll("{prompt}", prompt));
+  }
+  return COMMANDS[harness](prompt);
+}
+
+function customStageCommand(): unknown {
+  return existsSync(CONFIG) ? obj(readJson(CONFIG))["stage_command"] : undefined;
+}
+
+/** The brief for one stage. The runner, not the agent, moves the job afterwards. */
+export function stagePrompt(id: string, stage: string, hint: string): string {
+  return (
+    `Alphonse job ${id}, stage ${stage}. ${hint} ` +
+    "Write the stage's files in the job folder with the STATUS line first. " +
+    "Do not move the job, approve it, or use the board: the runner moves it after you finish."
+  );
+}
 const STALL_LIMIT = 2; // passes in a row with no job-file change
 const JOB = join(POLICY_DIR, "bin", "job.ts");
 const STATE = join(ROOT, ".planning", SKILL);
@@ -79,8 +101,13 @@ async function stopGroup(pid: number, exited: Promise<unknown>): Promise<void> {
   }
 }
 
-export async function runPass(harness: Harness, signal?: AbortSignal): Promise<number> {
-  const argv = COMMANDS[harness](PROMPT);
+/** Run one stage agent to its end, with its timeout and lock. Returns its exit code. */
+export async function runAgent(
+  harness: Harness,
+  prompt: string,
+  signal?: AbortSignal,
+): Promise<number> {
+  const argv = stageArgv(customStageCommand(), harness, prompt);
   if (!Bun.which(argv[0] ?? "")) {
     die(`${argv[0]} is not on PATH`);
   }
@@ -153,13 +180,14 @@ export async function runPass(harness: Harness, signal?: AbortSignal): Promise<n
 export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
   cmdCheck(harness, true);
   if (dry) {
-    process.stdout.write(`${pyDumps(COMMANDS[harness](PROMPT))}\n`);
+    process.stdout.write(`${pyDumps(stageArgv(customStageCommand(), harness, "<brief>"))}\n`);
     return;
   }
   const ctl = new AbortController();
   process.once("SIGINT", () => ctl.abort());
   try {
-    process.exit(await runPass(harness, ctl.signal));
+    const stalls = new Map<string, number>();
+    console.log(await driveRows(harness, stalls, ctl.signal));
   } catch (e) {
     if (e instanceof Interrupted) {
       process.exit(EXIT.interrupted);
@@ -168,8 +196,8 @@ export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
   }
 }
 
-function jobCommand(arg: string): { code: number; out: string; err: string } {
-  const r = Bun.spawnSync([process.execPath, JOB, arg], { cwd: ROOT, env: jobEnv });
+function jobCommand(...args: string[]): { code: number; out: string; err: string } {
+  const r = Bun.spawnSync([process.execPath, JOB, ...args], { cwd: ROOT, env: jobEnv });
   return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
 }
 
@@ -196,28 +224,43 @@ function jobsFingerprint(): string {
   return h.digest("hex");
 }
 
-/** One look at the queue. Runs a pass when a job can run. Returns a one-line status. */
-async function loopStep(
+/**
+ * One look at the queue. Each `run` row gets its stage agent, one at a time, then the engine moves
+ * the job (`advance auto`). A gate row runs `job gate`, which moves the job itself. Returns a one-line status.
+ */
+async function driveRows(
   harness: Harness,
   stalls: Map<string, number>,
   signal: AbortSignal,
 ): Promise<string> {
-  const todo = queueRows()
-    .filter((r) => r[0] === "run")
-    .map((r) => r[1] ?? "");
-  if (!todo.length) {
+  const rows = queueRows().filter((r) => r[0] === "run");
+  if (!rows.length) {
     return "idle: nothing to run";
   }
+  const ids = rows.map((r) => r[1] ?? "").join(", ");
   const before = jobsFingerprint();
   if ((stalls.get(before) ?? 0) >= STALL_LIMIT) {
-    return `stalled: ${todo.join(", ")} made no progress in ${STALL_LIMIT} passes, look at the board`;
+    return `stalled: ${ids} made no progress in ${STALL_LIMIT} passes, look at the board`;
   }
-  const code = await runPass(harness, signal);
+  const done: string[] = [];
+  for (const [, id = "", stage = "", hint = ""] of rows) {
+    if (signal.aborted) {
+      throw new Interrupted();
+    }
+    if (stage === "gate") {
+      done.push(`${id} gate ${jobCommand("gate", id).code}`);
+      continue;
+    }
+    const code = await runAgent(harness, stagePrompt(id, stage, hint), signal);
+    const moved = jobCommand("advance", id, "auto");
+    const outcome = moved.code === 0 ? moved.out.trim() : `held (${moved.err.trim().slice(-160)})`;
+    done.push(`${id} ${stage} exit ${code}: ${outcome}`);
+  }
   jobCommand("cleanup");
   if (jobsFingerprint() === before) {
     stalls.set(before, (stalls.get(before) ?? 0) + 1);
   }
-  return `pass for ${todo.join(", ")} exit ${code}`;
+  return done.join("; ");
 }
 
 /** Print a line when an agent process Alphonse did not start appears. */
@@ -273,7 +316,7 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
   try {
     while (!ctl.signal.aborted) {
       seen = alertUnmanaged(seen);
-      const status = await loopStep(harness, stalls, ctl.signal);
+      const status = await driveRows(harness, stalls, ctl.signal);
       if (status !== last) {
         console.log(`${clock()} ${status}`);
         last = status;

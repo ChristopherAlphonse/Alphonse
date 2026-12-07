@@ -231,37 +231,75 @@ export function cmdStack(jid: string): void {
   });
 }
 
+
+function applyMove(jid: string, to: string): void {
+  const job = loadJob(jid);
+  enforce(job);
+  const cur = job.stage;
+  need(!TERMINAL.has(cur) && cur !== "needs-human", `${jid} is ${cur}, only the user can move it`);
+  need(transitions(job)[cur]?.has(to), `${cur} -> ${to} is not a legal move`);
+  const real = workflowOf(job) === "build" ? justify(job, cur, to) : justifyReview(job, cur, to);
+  if (real === "needs-human") {
+    job.parked_from = cur;
+  }
+  job.stage = real;
+  if (cur === "build" && job.worktree) {
+    job.stack = detectStackFiles(buildFiles(job));
+  }
+  if (TERMINAL.has(real)) {
+    job.ended = now();
+  }
+  saveJob(job);
+  audit("advance", jid, `${cur} -> ${real}`);
+  if (TERMINAL.has(real)) {
+    releaseWorktree(job);
+    saveJob(job);
+  }
+  console.log(`${jid}: ${cur} -> ${real}${real !== to ? " (round limit hit)" : ""}`);
+  if (waitingOnHuman(job)) {
+    announceBoard();
+  }
+}
+
+
+const autoRank = (to: string): number => {
+  if (to === "needs-human") {
+    return 3;
+  }
+  if (to === "rejected") {
+    return 2;
+  }
+  return to === "build" ? 1 : 0;
+};
+
+
+function autoMove(jid: string): void {
+  const cur = loadJob(jid).stage;
+  const legal = [...(transitions(loadJob(jid))[cur] ?? [])].sort(
+    (a, b) => autoRank(a) - autoRank(b),
+  );
+  let first: Refused | null = null;
+  for (const to of legal) {
+    try {
+      applyMove(jid, to);
+      return;
+    } catch (e) {
+      if (!(e instanceof Refused)) {
+        throw e;
+      }
+      first ??= e;
+    }
+  }
+  die(first?.message ?? `${cur} has no legal move`);
+}
+
 export function cmdAdvance(jid: string, to: string): void {
   serialized(() => {
-    const job = loadJob(jid);
-    enforce(job);
-    const cur = job.stage;
-    need(
-      !TERMINAL.has(cur) && cur !== "needs-human",
-      `${jid} is ${cur}, only the user can move it`,
-    );
-    need(transitions(job)[cur]?.has(to), `${cur} -> ${to} is not a legal move`);
-    const real = workflowOf(job) === "build" ? justify(job, cur, to) : justifyReview(job, cur, to);
-    if (real === "needs-human") {
-      job.parked_from = cur;
+    if (to === "auto") {
+      autoMove(jid);
+      return;
     }
-    job.stage = real;
-    if (cur === "build" && job.worktree) {
-      job.stack = detectStackFiles(buildFiles(job));
-    }
-    if (TERMINAL.has(real)) {
-      job.ended = now();
-    }
-    saveJob(job);
-    audit("advance", jid, `${cur} -> ${real}`);
-    if (TERMINAL.has(real)) {
-      releaseWorktree(job);
-      saveJob(job);
-    }
-    console.log(`${jid}: ${cur} -> ${real}${real !== to ? " (round limit hit)" : ""}`);
-    if (waitingOnHuman(job)) {
-      announceBoard();
-    }
+    applyMove(jid, to);
   });
 }
 

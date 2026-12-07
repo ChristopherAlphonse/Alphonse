@@ -165,14 +165,8 @@ function buildEditorElements(
     createButton("Send to agent", "go", onSendComment),
   );
   const composer = createElement("div", "edcompose");
-  const closeModal = createButton("×", "iconbtn edclose", () => {
-    root.classList.add("edside-off");
-    config.persist();
-  });
-  closeModal.setAttribute("aria-label", "Close comment");
-  closeModal.title = "Close";
   const composeHead = createElement("div", "edhrow");
-  composeHead.append(createElement("div", "edh", "Comment on lines"), closeModal);
+  composeHead.append(createElement("div", "edh", "Comment on selection"));
   composer.append(composeHead, selectedRangeLabel, selectedQuote, commentInput, sendRow);
   const threadList = createElement("div", "edthreads");
   const sidebar = createElement("aside", "edside");
@@ -379,6 +373,12 @@ class EditorSession {
       this.dependencies.persist();
     });
     this.previewPane.addEventListener("click", (event) => {
+      // Close comment pane when clicking outside a selection (no drag).
+      const sel = window.getSelection();
+      if (sel?.isCollapsed && !this.root.classList.contains("edside-off")) {
+        this.root.classList.add("edside-off");
+        this.dependencies.persist();
+      }
       // Find the closest text from the clicked element, match it to a markdown line,
       // position the textarea caret there, and focus it so typing works immediately.
       const el = event.target instanceof HTMLElement ? event.target : null;
@@ -394,21 +394,18 @@ class EditorSession {
       this.textArea.focus({ preventScroll: true });
     });
     this.previewPane.addEventListener("mouseup", () => {
-      // selectionchange fires mid-drag; defer one tick so the browser has finalised the selection.
-      setTimeout(() => {
-        const sel = window.getSelection();
-        if (!sel || sel.isCollapsed) return;
-        const text = sel.toString().trim();
-        if (!text) return;
-        // Check both endpoints are inside the preview — anchorNode can be a text node so walk up.
-        const inside = (node: Node | null) =>
-          node != null && (this.previewPane.contains(node));
-        if (inside(sel.anchorNode) && inside(sel.focusNode)) {
-          this.selectedQuote.textContent = text.slice(0, MAX_QUOTE_LENGTH);
+      const sel = window.getSelection();
+      const text = !sel || sel.isCollapsed ? "" : sel.toString().trim();
+      const inside = (node: Node | null) => node != null && this.previewPane.contains(node);
+      const captured =
+        text && inside(sel!.anchorNode) && inside(sel!.focusNode) ? text : "";
+      if (captured) {
+        setTimeout(() => {
+          this.selectedQuote.textContent = captured.slice(0, MAX_QUOTE_LENGTH);
           this.selectedRangeLabel.textContent = this.dependencies.fileName;
           this.openCommentPane();
-        }
-      }, 0);
+        }, 0);
+      }
     });
     this.commentInput.addEventListener("input", () => this.dependencies.persist());
     this.lineNumbers.addEventListener("click", (event) => this.handleLineClick(event));

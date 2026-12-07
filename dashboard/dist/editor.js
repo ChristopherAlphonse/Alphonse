@@ -76,14 +76,8 @@ function buildEditorElements(config, onSendComment) {
   const sendRow = createElement("div", "edsend");
   sendRow.append(createElement("span", "edhint", "Cmd+Enter sends. Unsaved edits are saved first."), createButton("Send to agent", "go", onSendComment));
   const composer = createElement("div", "edcompose");
-  const closeModal = createButton("×", "iconbtn edclose", () => {
-    root.classList.add("edside-off");
-    config.persist();
-  });
-  closeModal.setAttribute("aria-label", "Close comment");
-  closeModal.title = "Close";
   const composeHead = createElement("div", "edhrow");
-  composeHead.append(createElement("div", "edh", "Comment on lines"), closeModal);
+  composeHead.append(createElement("div", "edh", "Comment on selection"));
   composer.append(composeHead, selectedRangeLabel, selectedQuote, commentInput, sendRow);
   const threadList = createElement("div", "edthreads");
   const sidebar = createElement("aside", "edside");
@@ -256,6 +250,11 @@ class EditorSession {
       this.dependencies.persist();
     });
     this.previewPane.addEventListener("click", (event) => {
+      const sel = window.getSelection();
+      if (sel?.isCollapsed && !this.root.classList.contains("edside-off")) {
+        this.root.classList.add("edside-off");
+        this.dependencies.persist();
+      }
       const el = event.target instanceof HTMLElement ? event.target : null;
       const clickedText = el?.textContent?.trim().slice(0, 80) ?? "";
       if (clickedText) {
@@ -270,20 +269,17 @@ class EditorSession {
       this.textArea.focus({ preventScroll: true });
     });
     this.previewPane.addEventListener("mouseup", () => {
-      setTimeout(() => {
-        const sel = window.getSelection();
-        if (!sel || sel.isCollapsed)
-          return;
-        const text = sel.toString().trim();
-        if (!text)
-          return;
-        const inside = (node) => node != null && this.previewPane.contains(node);
-        if (inside(sel.anchorNode) && inside(sel.focusNode)) {
-          this.selectedQuote.textContent = text.slice(0, MAX_QUOTE_LENGTH);
+      const sel = window.getSelection();
+      const text = !sel || sel.isCollapsed ? "" : sel.toString().trim();
+      const inside = (node) => node != null && this.previewPane.contains(node);
+      const captured = text && inside(sel.anchorNode) && inside(sel.focusNode) ? text : "";
+      if (captured) {
+        setTimeout(() => {
+          this.selectedQuote.textContent = captured.slice(0, MAX_QUOTE_LENGTH);
           this.selectedRangeLabel.textContent = this.dependencies.fileName;
           this.openCommentPane();
-        }
-      }, 0);
+        }, 0);
+      }
     });
     this.commentInput.addEventListener("input", () => this.dependencies.persist());
     this.lineNumbers.addEventListener("click", (event) => this.handleLineClick(event));

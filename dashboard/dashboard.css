@@ -1309,20 +1309,25 @@ body.dragging #canvas {
 .ed .edmain.split {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-/* Preview is the default view; textarea shown only in edit mode */
+/* Preview is the visible surface; edwrap (textarea + gutter) is hidden — focus() makes it receive keys */
 .ed .edwrap {
-  display: none;
-  min-height: 0;
-  min-width: 0;
-}
-.ed.editing .edwrap {
-  display: flex;
-}
-.ed.editing .edprev {
-  display: none;
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 .ed .edmain.split .edwrap {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  width: auto;
+  height: auto;
+  overflow: visible;
   display: flex;
+  min-height: 0;
+  min-width: 0;
   border-right: 1px solid var(--hair);
 }
 .ed .gutter {
@@ -1376,6 +1381,8 @@ body.dragging #canvas {
 }
 .ed .edprev > * {
   max-width: 760px;
+  margin-left: auto;
+  margin-right: auto;
 }
 .ed .edprev h1 {
   font-size: 24px;

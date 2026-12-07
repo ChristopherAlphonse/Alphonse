@@ -5,3 +5,6 @@
 .worktrees/
 __pycache__/
 node_modules/
+.kiro/*
+.opencode/*
+*.kiro/hooks/alphonse.json

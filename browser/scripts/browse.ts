@@ -232,7 +232,17 @@ const commands: Record<string, Command> = {
   },
   async goto(args) {
     const tab = arg(args, 0, "TAB");
-    await cdp(tab, "Page.navigate", { url: arg(args, 1, "URL") });
+    const url = arg(args, 1, "URL");
+
+    const inPage = await evaluate(
+      tab,
+      `(() => { const u = new URL(${JSON.stringify(url)}, location.href);
+        if (!/^https?:$/.test(location.protocol) || u.origin !== location.origin) return false;
+        location.href = u.href; return true; })()`,
+    ).catch(() => false);
+    if (!inPage) {
+      await cdp(tab, "Page.navigate", { url });
+    }
     await waitLoaded(tab);
     await show(tab, "Opening page");
     return "ok";

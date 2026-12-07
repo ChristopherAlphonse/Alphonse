@@ -32,6 +32,7 @@ const CHAT_MAX_BYTES = 1_000_000;
 const MAX_BODY = 64 * 1024;
 const MAX_LIBRARY = 20_000_000;
 const COOKIE = "alphonse-board";
+const TO_ROOT = '<!doctype html><meta http-equiv="refresh" content="0;url=/"><a href="/">Open the board</a>';
 const SCRIPT_NAME = /^[a-z0-9][a-z0-9-]*\.js$/;
 const STATIC_CSS: Record<string, string> = { "dashboard.css": "text/css" };
 const CSP =
@@ -308,9 +309,10 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
           return jsonRes(HTTP.forbidden, "{}");
         }
         const given = q.get("c") ?? "";
+        // The page moves itself to "/", not a 303: a redirect from a link opened by a script or a
+        // DevTools-driven browser counts as cross-site, so Chrome would hold back the SameSite=Strict cookie.
         if (given && secrets.code && eq(given, secrets.code)) {
-          return send(HTTP.seeOther, "", "application/json", {
-            Location: "/",
+          return send(HTTP.ok, TO_ROOT, "text/html; charset=utf-8", {
             "Set-Cookie": `${COOKIE}-${ctx.port}=${secrets.session}; HttpOnly; SameSite=Strict; Path=/`,
           });
         }
@@ -318,7 +320,7 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
           return jsonRes(HTTP.forbidden, "{}");
         }
         if (q.has("c")) {
-          return send(HTTP.seeOther, "", "application/json", { Location: "/" });
+          return send(HTTP.ok, TO_ROOT, "text/html; charset=utf-8");
         }
         let page = readFileSync(join(DASH_DIR, "index.html"), "utf8");
         const name = esc(basename(ROOT));

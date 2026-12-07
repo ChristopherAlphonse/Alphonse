@@ -55,7 +55,7 @@ export const WRITE_AREAS: Record<string, string[]> = {
 };
 // What SKILL.md tells an agent to run. Also the real install path, which need not end in `/alphonse` (a checkout named `Alphonse`).
 const SKILL_COMMANDS = [
-  ...new Set([`*/${SKILL}`, POLICY_DIR]).values().flatMap((dir) => [
+  ...[...new Set([`*/${SKILL}`, POLICY_DIR])].flatMap((dir) => [
     `${dir}/bin/job *`,
     `${dir}/bin/tick setup`,
     `${dir}/bin/tick setup *`,

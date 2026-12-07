@@ -251,9 +251,8 @@ function dragEnd(event) {
 }
 function dropTabIndex(clientX) {
   const tabs = [...requireElement("boardtabs").querySelectorAll(".btab")];
-  const before = tabs.find((tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2);
-  const index = before ? openBoardIds.indexOf(before.dataset["board"] ?? "") : -1;
-  return index < 0 ? openBoardIds.length : index;
+  const index = tabs.findIndex((tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2);
+  return index < 0 ? tabs.length : index;
 }
 function dropOnTabs(event) {
   event.preventDefault();
@@ -283,19 +282,6 @@ function openBoard(boardId) {
   saveLayout();
   renderAll();
 }
-function closeBoard(boardId) {
-  if (openBoardIds.length < 2) {
-    return;
-  }
-  const closedIndex = openBoardIds.indexOf(boardId);
-  openBoardIds = openBoardIds.filter((id) => id !== boardId);
-  if (activeBoardId === boardId) {
-    activeBoardId = openBoardIds[Math.min(closedIndex, openBoardIds.length - 1)] ?? openBoardIds[0] ?? null;
-  }
-  activeEditorKey = null;
-  saveLayout();
-  renderAll();
-}
 function renderEditorTab(key, handle) {
   const tab = createElement("div", `btab etab${key === activeEditorKey ? " on" : ""}`);
   tab.title = `Editing ${handle.fileName}`;
@@ -314,36 +300,9 @@ function renderEditorTab(key, handle) {
   tab.onclick = () => focusEditor(key);
   return tab;
 }
-function tabBoardIds() {
-  return openBoardIds.filter((boardId) => boardId !== activeBoardId || activeEditorKey);
-}
 function renderTabs() {
   const strip = requireElement("boardtabs");
-  strip.replaceChildren(...openBoardIds.length > 1 ? tabBoardIds().map((boardId) => {
-    const boardView = viewsByBoardId.get(boardId);
-    if (!boardView) {
-      return createElement("span");
-    }
-    const tab = createElement("div", `btab${boardId === activeBoardId && !activeEditorKey ? " on" : ""}`);
-    tab.draggable = true;
-    tab.dataset["board"] = boardId;
-    tab.append(boardIcon(boardId), createElement("span", "", boardView.definition.label));
-    const waitingJobCount = needsHumanCount(boardView);
-    if (waitingJobCount) {
-      tab.append(createElement("span", "badge", String(waitingJobCount)));
-    }
-    const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
-    closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
-    closeButton.onclick = (event) => {
-      event.stopPropagation();
-      closeBoard(boardId);
-    };
-    tab.append(closeButton);
-    tab.onclick = () => openBoard(boardId);
-    tab.ondragstart = (event) => dragStart(event, boardId);
-    tab.ondragend = dragEnd;
-    return tab;
-  }) : [], ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)));
+  strip.replaceChildren(...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)));
   for (const [key, handle] of editorsByKey) {
     if (key === activeEditorKey) {
       continue;

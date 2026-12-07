@@ -1386,16 +1386,16 @@ body.dragging #canvas {
 }
 .ed .edprev h1 {
   font-size: 24px;
-  margin: 0 0 14px;
+  margin: 0 auto 14px;
 }
 .ed .edprev h2 {
   font-size: 19px;
-  margin: 26px 0 10px;
+  margin: 26px auto 10px;
 }
 .ed .edprev h3,
 .ed .edprev h4 {
   font-size: 16px;
-  margin: 20px 0 8px;
+  margin: 20px auto 8px;
 }
 .ed .edprev pre,
 .ed .edprev code {

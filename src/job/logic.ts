@@ -203,7 +203,6 @@ const fromPolish: Justify = (job, d, rd, to) => {
     try {
       rmFile(join(rd, CHECKS_FILE));
     } catch {
-      // no checks file yet
     }
   } else if (to === "build") {
     need(s === "REWORK", "polish.md needs STATUS: REWORK");

@@ -182,11 +182,9 @@ function shutDown(): void {
           killGroup(Number(info["pgid"]));
         }
       } catch {
-        // unreadable record
       }
     }
   } catch {
-    // no run dir
   }
   process.exit(EXIT.ok);
 }
@@ -209,7 +207,6 @@ export async function cmdWatch(port: string): Promise<void> {
       try {
         srv = serve(p);
       } catch {
-        // taken, try the next
       }
     }
   } else {

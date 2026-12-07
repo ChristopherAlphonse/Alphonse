@@ -35,6 +35,8 @@ export type EditorDependencies = {
   persist: () => void;
   /** The state saved before the last reload, if any. */
   initial?: EditorState | null;
+  /** The job's pending human action (approve/unblock), or null when none. Read on every refresh. */
+  action?: () => { label: string; run: () => Promise<void> } | null;
 };
 
 export type EditorHandle = {
@@ -43,6 +45,8 @@ export type EditorHandle = {
   state: () => EditorState;
   show: () => void;
   hide: () => void;
+  /** Re-read the job's pending action and show or hide its header button. */
+  refresh: () => void;
   /** Close it, asking first when there are unsaved edits. */
   requestClose: () => void;
 };
@@ -66,6 +70,7 @@ interface EditorElements {
   selectedQuote: HTMLPreElement;
   commentInput: HTMLTextAreaElement;
   threadList: HTMLDivElement;
+  fab: HTMLButtonElement;
 }
 
 const GUARDED_LINE_PATTERN = /^[A-Z]{3,}:.*$/gm;
@@ -126,10 +131,6 @@ function lineAtPosition(text: string, position: number): number {
   return text.slice(0, position).split("\n").length;
 }
 
-// The board panel's edge tab: a chevron that points right to collapse and flips when collapsed.
-const CHEVRON_ICON =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-
 function buildEditorElements(
   config: EditorDependencies,
   onSendComment: () => void,
@@ -139,17 +140,18 @@ function buildEditorElements(
   const statusLabel = createElement("span", "edstate");
   const banner = createElement("div", "edbanner");
   banner.hidden = true;
-  const lineNumbers = createElement("div", "gutter");
+  const previewPane = createElement("div", "edprev");
+  previewPane.setAttribute("aria-hidden", "true");
   const textArea = createElement("textarea");
   textArea.wrap = "off";
   textArea.spellcheck = false;
   noAutofill(textArea);
   textArea.value = config.text;
-  const previewPane = createElement("div", "edprev");
+  const lineNumbers = createElement("div", "gutter");
   const wrap = createElement("div", "edwrap");
   wrap.append(lineNumbers, textArea);
-  const main = createElement("div", "edmain split");
-  main.append(wrap, previewPane);
+  const main = createElement("div", "edmain");
+  main.append(previewPane, wrap);
 
   const selectedRangeLabel = createElement("div", "edref");
   const selectedQuote = createElement("pre", "edpick");
@@ -164,25 +166,24 @@ function buildEditorElements(
     createButton("Send to agent", "go", onSendComment),
   );
   const composer = createElement("div", "edcompose");
-  const toggleComments = (): void => {
-    root.classList.toggle("edside-off");
-    config.persist();
-  };
-  const edgeTab = createButton("", "edtab", toggleComments);
-  edgeTab.insertAdjacentHTML("afterbegin", CHEVRON_ICON);
-  edgeTab.title = "Collapse or show the comment pane";
-  composer.append(
-    createElement("div", "edh", "Comment on lines"),
-    selectedRangeLabel,
-    selectedQuote,
-    commentInput,
-    sendRow,
-  );
+  const composeHead = createElement("div", "edhrow");
+  composeHead.append(createElement("div", "edh", "Comment on selection"));
+  composer.append(composeHead, selectedRangeLabel, selectedQuote, commentInput, sendRow);
   const threadList = createElement("div", "edthreads");
   const sidebar = createElement("aside", "edside");
-  sidebar.append(composer, threadList);
+  const dismissBtn = createButton("×", "ed-dismiss", () => {
+    root.classList.add("edside-off");
+    config.persist();
+  });
+  dismissBtn.setAttribute("aria-label", "Close");
+  sidebar.append(dismissBtn, composer, threadList);
   main.append(sidebar);
-  root.append(banner, main, edgeTab);
+  const fab = createElement("button", "ed-fab") as HTMLButtonElement;
+  fab.type = "button";
+  fab.setAttribute("aria-label", "Comment on this file");
+  fab.title = "Comment on this file";
+  fab.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`;
+  root.append(banner, main);
   return {
     root,
     statusLabel,
@@ -194,6 +195,7 @@ function buildEditorElements(
     selectedQuote,
     commentInput,
     threadList,
+    fab,
   };
 }
 
@@ -225,6 +227,9 @@ class EditorSession {
   private readonly elements: EditorElements;
   private readonly root: HTMLDivElement;
   private readonly statusLabel: HTMLSpanElement;
+  private readonly actionButton = createButton("", "go");
+  private scrollLeader: HTMLElement | null = null;
+  private scrollLeaderTimeoutId = 0;
   private readonly banner: HTMLDivElement;
   private readonly lineNumbers: HTMLDivElement;
   private readonly textArea: HTMLTextAreaElement;
@@ -263,9 +268,18 @@ class EditorSession {
     this.threadList = this.elements.threadList;
     this.restoreState(dependencies.initial);
     this.wireHeader();
+    this.refreshAction();
     this.wireEvents();
     this.startFilePoll();
-    document.body.append(this.root);
+    document.body.append(this.root, this.elements.fab);
+    this.elements.fab.onclick = () => {
+      if (this.root.classList.contains("edside-off")) {
+        this.openCommentPane();
+      } else {
+        this.root.classList.add("edside-off");
+        this.dependencies.persist();
+      }
+    };
     this.schedulePreview();
     this.renderStatus();
     this.selectLineRange(this.selectedLines[0], this.selectedLines[1], false);
@@ -313,6 +327,7 @@ class EditorSession {
       dirty: () => this.isDirty(),
       state: () => this.state(),
       requestClose: () => this.requestEditorClose(),
+      refresh: () => this.refreshAction(),
       hide: () => {
         this.root.hidden = true;
       },
@@ -320,9 +335,29 @@ class EditorSession {
         this.root.hidden = false;
         this.textArea.scrollTop = this.pendingScroll[0];
         this.previewPane.scrollTop = this.pendingScroll[1];
-        this.textArea.focus();
+        this.textArea.focus({ preventScroll: true });
       },
     };
+  }
+
+  // shortcut: matches by scroll fraction, not by line, so a tall image or diagram drifts; upgrade to heading anchors if it bothers.
+  private followScroll(source: HTMLElement, target: HTMLElement): void {
+    if (this.scrollLeader !== null && this.scrollLeader !== source) {
+      return; // this event is the echo of our own write to the other pane
+    }
+    this.scrollLeader = source;
+    window.clearTimeout(this.scrollLeaderTimeoutId);
+    this.scrollLeaderTimeoutId = window.setTimeout(() => (this.scrollLeader = null), 100);
+    const sourceRange = source.scrollHeight - source.clientHeight;
+    const targetRange = target.scrollHeight - target.clientHeight;
+    target.scrollTop = sourceRange > 0 ? (source.scrollTop / sourceRange) * targetRange : 0;
+  }
+
+  private refreshAction(): void {
+    const pending = this.dependencies.action?.() ?? null;
+    this.actionButton.hidden = pending === null;
+    this.actionButton.textContent = pending?.label ?? "";
+    this.actionButton.onclick = pending ? () => void pending.run() : null;
   }
 
   private wireHeader(): void {
@@ -332,6 +367,7 @@ class EditorSession {
       createElement("b", "edname", this.dependencies.fileName),
       this.statusLabel,
       createElement("span", "grow"),
+      this.actionButton,
       createButton("Save", "go", () => void this.saveFile()),
       createButton("Close", "", () => this.requestEditorClose()),
     );
@@ -349,9 +385,48 @@ class EditorSession {
     }
     this.textArea.addEventListener("scroll", () => {
       this.lineNumbers.scrollTop = this.textArea.scrollTop;
+      this.followScroll(this.textArea, this.previewPane);
       this.dependencies.persist();
     });
-    this.previewPane.addEventListener("scroll", () => this.dependencies.persist());
+    this.previewPane.addEventListener("scroll", () => {
+      this.followScroll(this.previewPane, this.textArea);
+      this.dependencies.persist();
+    });
+    this.previewPane.addEventListener("click", (event) => {
+      // Close comment pane when clicking outside a selection (no drag).
+      const sel = window.getSelection();
+      if (sel?.isCollapsed && !this.root.classList.contains("edside-off")) {
+        this.root.classList.add("edside-off");
+        this.dependencies.persist();
+      }
+      // Find the closest text from the clicked element, match it to a markdown line,
+      // position the textarea caret there, and focus it so typing works immediately.
+      const el = event.target instanceof HTMLElement ? event.target : null;
+      const clickedText = el?.textContent?.trim().slice(0, 80) ?? "";
+      if (clickedText) {
+        const lines = this.textArea.value.split("\n");
+        const idx = lines.findIndex((l) => l.includes(clickedText) || clickedText.includes(l.trim().slice(0, 40)));
+        if (idx >= 0) {
+          const offset = lineStartOffset(this.textArea.value, idx + 1);
+          this.textArea.setSelectionRange(offset, offset);
+        }
+      }
+      this.textArea.focus({ preventScroll: true });
+    });
+    this.previewPane.addEventListener("mouseup", () => {
+      const sel = window.getSelection();
+      const text = !sel || sel.isCollapsed ? "" : sel.toString().trim();
+      const inside = (node: Node | null) => node != null && this.previewPane.contains(node);
+      const captured =
+        text && inside(sel!.anchorNode) && inside(sel!.focusNode) ? text : "";
+      if (captured) {
+        setTimeout(() => {
+          this.selectedQuote.textContent = captured.slice(0, MAX_QUOTE_LENGTH);
+          this.selectedRangeLabel.textContent = this.dependencies.fileName;
+          this.openCommentPane();
+        }, 0);
+      }
+    });
     this.commentInput.addEventListener("input", () => this.dependencies.persist());
     this.lineNumbers.addEventListener("click", (event) => this.handleLineClick(event));
     this.commentInput.addEventListener("keydown", (event) => {
@@ -363,6 +438,12 @@ class EditorSession {
       if ((event.metaKey || event.ctrlKey) && event.key === "s") {
         event.preventDefault();
         void this.saveFile();
+      }
+      if (event.key === "Escape" && !this.root.classList.contains("edside-off")) {
+        event.preventDefault();
+        this.root.classList.add("edside-off");
+        this.textArea.focus({ preventScroll: true });
+        this.dependencies.persist();
       }
     });
   }
@@ -484,7 +565,7 @@ class EditorSession {
         lineStartOffset(this.textArea.value, selectedStart),
         lineEndOffset(this.textArea.value, selectedEnd),
       );
-      this.textArea.focus();
+      this.textArea.focus({ preventScroll: true });
       this.openCommentPane();
     }
     this.renderLineNumbers();
@@ -623,6 +704,7 @@ class EditorSession {
     window.clearTimeout(this.previewTimeoutId);
     window.clearInterval(this.filePollIntervalId);
     this.root.remove();
+    this.elements.fab.remove();
     this.dependencies.closed();
   }
 

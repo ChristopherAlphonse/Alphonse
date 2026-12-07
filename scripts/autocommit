@@ -3,7 +3,7 @@
 # Automatically commit and push working-tree changes.
 #
 # Usage:
-#   scripts/autocommit start [seconds]
+#   scripts/autocommit start [seconds]   # runs in the foreground; Ctrl+C or closing the terminal stops it; auto-stops after 30 minutes
 #   scripts/autocommit stop
 #   scripts/autocommit restart [seconds]
 #   scripts/autocommit status
@@ -21,6 +21,8 @@
 set -Eeuo pipefail
 
 INTERVAL_DEFAULT=30
+MAX_RUN_SECONDS=1800
+TIMED_OUT=0
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "Error: not inside a Git repository." >&2
   exit 1
@@ -231,11 +233,16 @@ run_cycle() {
 }
 
 cleanup() {
-  local branch
+  local branch msg
   branch="$(current_branch)"
   [[ -n "$branch" ]] || branch="detached-HEAD"
 
-  log "$branch" "Autocommit process stopped"
+  msg="Autocommit process stopped"
+  if [[ "$TIMED_OUT" == 1 ]]; then
+    msg="Autocommit auto-stopped after 30 minutes. Run scripts/autocommit start to continue."
+    echo "$msg"
+  fi
+  log "$branch" "$msg"
 
   rm -f "$PID_FILE" "$STOP_FILE"
   rm -rf "$LOCK_DIR"
@@ -256,7 +263,8 @@ cmd_run() {
 
   echo "$$" > "$PID_FILE"
   trap cleanup EXIT
-  trap 'exit 0' INT TERM
+  trap 'exit 0' INT TERM HUP
+  local deadline=$(( SECONDS + MAX_RUN_SECONDS )) warned=0
 
   local branch
   branch="$(current_branch)"
@@ -272,6 +280,17 @@ cmd_run() {
     wait $! || true
 
     [[ ! -f "$STOP_FILE" ]] || break
+
+    if (( SECONDS >= deadline )); then
+      TIMED_OUT=1
+      break
+    fi
+
+    if (( ! warned && SECONDS >= deadline - 300 )); then
+      warned=1
+      log "$branch" "5 minutes left before auto-stop. Run scripts/autocommit start to continue after it stops."
+      printf '\033[33m%s\033[0m\n' "5 minutes left before autocommit auto-stops. Run scripts/autocommit start to continue." >&2
+    fi
 
     run_cycle || true
   done
@@ -305,11 +324,9 @@ cmd_start() {
 
   rm -f "$STOP_FILE"
 
-  nohup bash "$SELF" run "$interval" >/dev/null 2>&1 &
-
-  local pid=$!
-  echo "Autocommit starting (pid $pid, every ${interval}s)"
+  echo "Autocommit running every ${interval}s in this terminal. Ctrl+C or closing the terminal stops it; auto-stops after 30 minutes."
   echo "Logs: $LOG_DIR"
+  cmd_run "$interval"
 }
 
 cmd_stop() {

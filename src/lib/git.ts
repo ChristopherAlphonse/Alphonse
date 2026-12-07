@@ -1,4 +1,4 @@
-import { need } from "./errors.ts";
+import { EXIT, need } from "./errors.ts";
 
 export function git(
   args: readonly string[],
@@ -13,7 +13,7 @@ export function git(
 
 export function gitOut(args: readonly string[], cwd: string): string {
   const r = git(args, cwd);
-  need(r.code === 0, `git ${args[0]} failed: ${r.stderr.trim().slice(-200)}`);
+  need(r.code === EXIT.ok, `git ${args[0]} failed: ${r.stderr.trim().slice(-200)}`);
   return r.stdout;
 }
 

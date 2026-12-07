@@ -1,28 +1,20 @@
 # Alphonse
 
-Alphonse is a set of agent skills and a local board for getting software work done with AI coding agents, without handing them the keys. Agents do the work. A script checks the evidence before anything moves forward, and you approve the steps that matter.
+Agent skills and a local board for getting software work done with AI coding agents. Agents do the work, a script checks the evidence before each move, and you approve the steps that matter.
 
 ## Modes
-
-Alphonse works in modes. Each mode is a skill you start from your agent.
 
 | Mode     | Command                    | What it does                                                                 |
 | -------- | -------------------------- | ---------------------------------------------------------------------------- |
 | Alphonse | `/alphonse <feature idea>` | Takes a feature from idea to a reviewed, committed change on a local branch. |
 
-Alphonse chains this repo's other skills as stages. A script moves each job from stage to stage and checks evidence before every move. You follow the work, approve, and chat on a board of connected stages.
+It chains its own stages, each with a short built-in skill from `skills/`. You follow the work, approve, and chat on a board.
 
 Alphonse also runs three other kinds of job:
 
 - **Review.** Scopes an existing branch or diff, runs independent reviewers, verifies the findings, and writes a report with paste-ready comments. A review never writes code and never posts unless you say so.
 - **Investigate.** Answers a question that has no diff, such as "how good is X?".
 - **Prove.** Checks that a finished task works for real and writes a UAT (user acceptance test) document.
-
-## What agents can and cannot do
-
-Agents can edit code in a job's worktree, commit, and push with plain `git commit` and `git push`. Force pushes are blocked. No agent approves a spec, unblocks a parked job, or opens a PR or MR. Those stay with you.
-
-`SKILL.md` is the contract an agent follows.
 
 ## How a job moves
 
@@ -51,8 +43,8 @@ stateDiagram-v2
 
 ## Quick start
 
-1. Link Alphonse and the skills it calls into `~/.claude/skills`: `alphonse`, `lets-talk-about-it`, `prd-mode`, `swe`, `simplify`, `review-blind-spots`, `reconcile-reviews`, `code-review-frontend`, `qa-review`, `test-review`, `comment-reaper`, `prove-it-works`, `pr-body-style`, plus your stack skills.
-2. Install the harness policy: `bin/tick setup` (the Alphonse skill runs it for you on first use). It detects your harness, writes `.planning/alphonse/config.json` when it is missing (adding `checks` when it can see the repo's test command), and merges into `.claude/settings.local.json`, which is not committed.
+1. Link Alphonse into `~/.claude/skills`. It needs no other skill: the compact skill texts it uses live in `skills/` and go straight into each stage agent's prompt.
+2. Install the harness policy: `bin/tick setup`. The skill runs it on first use. It detects your harness, writes `.planning/alphonse/config.json` if missing (with `checks` when it finds a test command), and merges into `.claude/settings.local.json`, which is not committed.
 3. Optional: edit `.planning/alphonse/config.json` to set the commands that must pass before review. The gate runs each check, and also fails when source changes with no test change.
 
    ```json
@@ -69,19 +61,25 @@ stateDiagram-v2
 
 Gitignore `.planning/` and `.worktrees/` in the project.
 
-Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/alphonse run`. Look into a question with no diff ("how good is X?"): `bin/job create <id> "<title>" --investigate`. Check something already built works: `bin/job create <id> "<what to check>" --prove`. In a new project `/alphonse` sets itself up on first run, and Alphonse Bot can start the job from the board's chat.
+Other jobs:
+
+- Review a branch: `bin/job create <id> "<title>" --review BASE HEAD`, then `/alphonse run`.
+- Investigate a question with no diff: `bin/job create <id> "<title>" --investigate`.
+- Prove something already built works: `bin/job create <id> "<what to check>" --prove`.
+
+In a new project `/alphonse` sets itself up on first run. Alphonse Bot can start a job from the board's chat.
 
 ## Who can do what
 
-| Action                                 | Agent                   | You, on the board               |
-| -------------------------------------- | ----------------------- | ------------------------------- |
-| Create, advance, gate, route, progress | yes, through `bin/job`  | no need                         |
-| Edit code in the worktree              | yes, may commit         |                                 |
-| Approve the spec                       | no                      | yes                             |
-| Commit                                 | yes, plain `git commit` | yes, one click                  |
-| Unblock a parked job                   | no                      | yes                             |
-| Push                                   | yes, plain `git push`   | your own step                   |
-| Open a PR or MR                        | no                      | your own step, outside Alphonse |
+| Action                                 | Agent                                  | You, on the board   |
+| -------------------------------------- | -------------------------------------- | ------------------- |
+| Create, advance, gate, route, progress | yes, through `bin/job`                 | no need             |
+| Edit code in the worktree              | yes, may commit                        |                     |
+| Approve the spec                       | no                                     | yes                 |
+| Commit                                 | yes, plain `git commit`                | yes, one click      |
+| Unblock a parked job                   | no                                     | yes                 |
+| Push                                   | yes, plain `git push`                  | your own step       |
+| Open a PR or MR                        | yes (`gh pr create`, `glab mr create`) | merging stays yours |
 
 ## Where to read more
 

@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "alphonse-teach",
+      "description": "When the alphonse skill is active, inject teaching and narration instructions.",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "/Users/christopheralphonse/Desktop/Alphonse/scripts/alphonse-teach-hook"
+      },
+      "timeout": 5
+    }
+  ]
+}

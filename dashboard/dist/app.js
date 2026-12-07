@@ -5,7 +5,7 @@ import {
   restoreChat,
   setAvailableEngines,
   showEngine,
-  showMode
+  showComposer
 } from "/static/ask.js";
 import { BOARD_DEFINITIONS } from "/static/boards.js";
 import {
@@ -27,6 +27,7 @@ import {
   parseJobs,
   parseJson,
   parseStages,
+  refusalReason,
   request
 } from "/static/payloads.js";
 import { drawWires } from "/static/wires.js";
@@ -131,7 +132,7 @@ function restoreLayout() {
       openTabs: raw["openTabs"],
       active: raw["active"],
       sideCollapsed: raw["sideCollapsed"],
-      edside: typeof raw["edside"] === "boolean" ? raw["edside"] : undefined
+      ...typeof raw["edside"] === "boolean" ? { edside: raw["edside"] } : {}
     };
   } catch {
     return null;
@@ -148,7 +149,8 @@ async function postAction(action, body) {
       body: JSON.stringify(body)
     });
     if (!response.ok) {
-      requireElement("meta").textContent = `Refused: ${action} (${response.status})`;
+      const reason = await refusalReason(response);
+      requireElement("meta").textContent = `Refused: ${action} (${response.status})${reason ? `: ${reason}` : ""}`;
     }
   } catch {
     requireElement("meta").textContent = "offline";
@@ -280,19 +282,6 @@ function openBoard(boardId) {
   saveLayout();
   renderAll();
 }
-function closeBoard(boardId) {
-  if (openBoardIds.length < 2) {
-    return;
-  }
-  const closedIndex = openBoardIds.indexOf(boardId);
-  openBoardIds = openBoardIds.filter((id) => id !== boardId);
-  if (activeBoardId === boardId) {
-    activeBoardId = openBoardIds[Math.min(closedIndex, openBoardIds.length - 1)] ?? openBoardIds[0] ?? null;
-  }
-  activeEditorKey = null;
-  saveLayout();
-  renderAll();
-}
 function renderEditorTab(key, handle) {
   const tab = createElement("div", `btab etab${key === activeEditorKey ? " on" : ""}`);
   tab.title = `Editing ${handle.fileName}`;
@@ -313,33 +302,7 @@ function renderEditorTab(key, handle) {
 }
 function renderTabs() {
   const strip = requireElement("boardtabs");
-  strip.replaceChildren(...openBoardIds.map((boardId) => {
-    const boardView = viewsByBoardId.get(boardId);
-    if (!boardView) {
-      return createElement("span");
-    }
-    const tab = createElement("div", `btab${boardId === activeBoardId && !activeEditorKey ? " on" : ""}`);
-    tab.draggable = true;
-    tab.dataset["board"] = boardId;
-    tab.append(boardIcon(boardId), createElement("span", "", boardView.definition.label));
-    const waitingJobCount = needsHumanCount(boardView);
-    if (waitingJobCount) {
-      tab.append(createElement("span", "badge", String(waitingJobCount)));
-    }
-    if (openBoardIds.length > 1) {
-      const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
-      closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
-      closeButton.onclick = (event) => {
-        event.stopPropagation();
-        closeBoard(boardId);
-      };
-      tab.append(closeButton);
-    }
-    tab.onclick = () => openBoard(boardId);
-    tab.ondragstart = (event) => dragStart(event, boardId);
-    tab.ondragend = dragEnd;
-    return tab;
-  }), ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)));
+  strip.replaceChildren(...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)));
   for (const [key, handle] of editorsByKey) {
     if (key === activeEditorKey) {
       continue;
@@ -445,6 +408,9 @@ function renderAll() {
   renderCanvas();
   renderPanel();
   showEngine();
+  for (const editor of editorsByKey.values()) {
+    editor.refresh();
+  }
 }
 function applyScale() {
   if (!activeBoardId) {
@@ -690,6 +656,17 @@ async function openFileEditor(fileName, target) {
       }
     },
     comment: (text) => requestAnswer(text),
+    action: () => {
+      const view = viewsByBoardId.get(boardId);
+      const job = view?.jobs.find((candidate) => candidate.id === jobId);
+      if (!view || !job?.needs) {
+        return null;
+      }
+      return {
+        label: job.needs.action,
+        run: () => postAction(view.definition.humanActionPath(job), { id: job.id })
+      };
+    },
     back: () => {
       activeEditorKey = null;
       persistEditors();
@@ -915,7 +892,7 @@ async function start() {
   document.body.classList.add("with-panel");
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
   setEdside(savedLayout?.edside ?? true);
-  showMode();
+  showComposer();
   restoreChat();
   try {
     const response = await request("/api/engines");

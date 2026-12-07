@@ -4,7 +4,7 @@ import {
   restoreChat,
   setAvailableEngines,
   showEngine,
-  showMode,
+  showComposer,
 } from "/static/ask.js";
 import { BOARD_DEFINITIONS } from "/static/boards.js";
 import {
@@ -28,6 +28,7 @@ import {
   parseJobs,
   parseJson,
   parseStages,
+  refusalReason,
   request,
 } from "/static/payloads.js";
 import { drawWires } from "/static/wires.js";
@@ -42,7 +43,6 @@ const CANVAS_VERTICAL_PADDING = 200;
 const STALE_BOARD_TEXT = "restart the board: its code changed since it started";
 const PAGE_CHANGED_TEXT = "page code changed: save your edits, then reload";
 
-// ---- state: one View per board, plus which boards are open as tabs
 const viewsByBoardId = new Map<string, BoardView>();
 let boardOrder: string[] = [];
 let openBoardIds: string[] = [];
@@ -93,7 +93,6 @@ function saveLayout(): void {
   try {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
   } catch {
-    // private window or blocked storage: the layout just is not remembered
   }
 }
 
@@ -129,7 +128,6 @@ function writeEditors(): void {
   try {
     localStorage.setItem(EDITORS_STORAGE_KEY, JSON.stringify(stored));
   } catch {
-    // blocked storage: the editors just are not remembered
   }
 }
 
@@ -163,7 +161,6 @@ function readEditors(): StoredEditors {
       };
     }
   } catch {
-    // unreadable: start with no editors
   }
   return { open: [], active: null };
 }
@@ -187,7 +184,7 @@ function restoreLayout(): StoredLayout | null {
       openTabs: raw["openTabs"],
       active: raw["active"],
       sideCollapsed: raw["sideCollapsed"],
-      edside: typeof raw["edside"] === "boolean" ? raw["edside"] : undefined,
+      ...(typeof raw["edside"] === "boolean" ? { edside: raw["edside"] } : {}),
     };
   } catch {
     return null;
@@ -205,7 +202,9 @@ async function postAction(action: string, body: Record<string, unknown>): Promis
       body: JSON.stringify(body),
     });
     if (!response.ok) {
-      requireElement("meta").textContent = `Refused: ${action} (${response.status})`;
+      const reason = await refusalReason(response);
+      requireElement("meta").textContent =
+        `Refused: ${action} (${response.status})${reason ? `: ${reason}` : ""}`;
     }
   } catch {
     requireElement("meta").textContent = "offline";
@@ -244,7 +243,6 @@ function needsHumanCount(boardView: BoardView): number {
   return boardView.jobs.filter((job) => job.needs !== null).length;
 }
 
-// ---- left sidebar: every board, draggable into the tab strip
 function boardIcon(boardId: string): HTMLElement {
   const icon = createElement("span", "bico");
   icon.innerHTML = BOARD_DEFINITIONS[boardId]?.icon ?? "";
@@ -304,7 +302,6 @@ function setSidebarCollapsed(collapsed: boolean): void {
   applyScale();
 }
 
-// ---- drag and drop
 function dragStart(event: DragEvent, boardId: string): void {
   event.dataTransfer?.setData("text/plain", boardId);
   if (event.dataTransfer) {
@@ -353,7 +350,6 @@ function dropOnTabs(event: DragEvent): void {
   renderAll();
 }
 
-// ---- tabs and filters
 function openBoard(boardId: string): void {
   if (!viewsByBoardId.has(boardId)) {
     return;
@@ -362,21 +358,6 @@ function openBoard(boardId: string): void {
     openBoardIds.push(boardId);
   }
   activeBoardId = boardId;
-  activeEditorKey = null;
-  saveLayout();
-  renderAll();
-}
-
-function closeBoard(boardId: string): void {
-  if (openBoardIds.length < 2) {
-    return;
-  }
-  const closedIndex = openBoardIds.indexOf(boardId);
-  openBoardIds = openBoardIds.filter((id) => id !== boardId);
-  if (activeBoardId === boardId) {
-    activeBoardId =
-      openBoardIds[Math.min(closedIndex, openBoardIds.length - 1)] ?? openBoardIds[0] ?? null;
-  }
   activeEditorKey = null;
   saveLayout();
   renderAll();
@@ -404,36 +385,6 @@ function renderEditorTab(key: string, handle: TabbedEditor): HTMLElement {
 function renderTabs(): void {
   const strip = requireElement("boardtabs");
   strip.replaceChildren(
-    ...openBoardIds.map((boardId) => {
-      const boardView = viewsByBoardId.get(boardId);
-      if (!boardView) {
-        return createElement("span");
-      }
-      const tab = createElement(
-        "div",
-        `btab${boardId === activeBoardId && !activeEditorKey ? " on" : ""}`,
-      );
-      tab.draggable = true;
-      tab.dataset["board"] = boardId;
-      tab.append(boardIcon(boardId), createElement("span", "", boardView.definition.label));
-      const waitingJobCount = needsHumanCount(boardView);
-      if (waitingJobCount) {
-        tab.append(createElement("span", "badge", String(waitingJobCount)));
-      }
-      if (openBoardIds.length > 1) {
-        const closeButton = createButton("×", "tabx", () => closeBoard(boardId));
-        closeButton.setAttribute("aria-label", `Close ${boardView.definition.label}`);
-        closeButton.onclick = (event) => {
-          event.stopPropagation();
-          closeBoard(boardId);
-        };
-        tab.append(closeButton);
-      }
-      tab.onclick = () => openBoard(boardId);
-      tab.ondragstart = (event) => dragStart(event, boardId);
-      tab.ondragend = dragEnd;
-      return tab;
-    }),
     ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)),
   );
   for (const [key, handle] of editorsByKey) {
@@ -501,7 +452,6 @@ function updateFaviconAndTitle(): void {
   document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}${projectName}${activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
 }
 
-// ---- canvas
 function renderStageNode(boardView: BoardView, stage: Stage, jobs: Job[]): HTMLElement {
   const hasWaitingJob = jobs.some((job) => job.needs !== null);
   const node = createElement(
@@ -584,6 +534,9 @@ function renderAll(): void {
   renderCanvas();
   renderPanel();
   showEngine();
+  for (const editor of editorsByKey.values()) {
+    editor.refresh();
+  }
 }
 
 function applyScale(): void {
@@ -609,7 +562,6 @@ function applyScale(): void {
   drawWires(requireElement("wires"), lanes, currentScale);
 }
 
-// ---- side panel
 function createSection(...children: (HTMLElement | null)[]): HTMLElement {
   const section = createElement("div", "sec");
   section.append(...children.filter((child): child is HTMLElement => child !== null));
@@ -989,6 +941,17 @@ async function openFileEditor(fileName: string, target?: StoredEditor): Promise<
       }
     },
     comment: (text) => requestAnswer(text),
+    action: () => {
+      const view = viewsByBoardId.get(boardId);
+      const job = view?.jobs.find((candidate) => candidate.id === jobId);
+      if (!view || !job?.needs) {
+        return null;
+      }
+      return {
+        label: job.needs.action,
+        run: () => postAction(view.definition.humanActionPath(job), { id: job.id }),
+      };
+    },
     back: () => {
       activeEditorKey = null;
       persistEditors();
@@ -1024,7 +987,6 @@ function closeJob(): void {
   renderAll();
 }
 
-// ---- polling: every board, so the sidebar and tab badges stay live
 const inflightByBoardId = new Map<string, Promise<void>>();
 
 function pollBoard(boardId: string | null): Promise<void> {
@@ -1126,7 +1088,6 @@ function stopPolling(): void {
 
 window.addEventListener("pagehide", stopPolling, { once: true });
 
-// ---- chrome: zoom, panel, sidebar, drop zones
 requireElement("zoom-in").onclick = () => {
   currentView().zoomOverride = Math.min(2, currentScale * 1.2);
   applyScale();
@@ -1198,7 +1159,6 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-// ---- start
 async function start(): Promise<void> {
   initializeAsk({ request, getView: currentView, viewsByBoardId, pollBoard });
   try {
@@ -1245,7 +1205,7 @@ async function start(): Promise<void> {
   // first visit: both side panels start closed
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
   setEdside(savedLayout?.edside ?? true);
-  showMode();
+  showComposer();
   void restoreChat();
   try {
     const response = await request("/api/engines");

@@ -1,6 +1,6 @@
 # Building an AI Agent Harness From Scratch: From an Empty Loop to a Production-Ready Coding Agent
 
-*Understanding the tools, context management, guardrails, and orchestration that turn a language model into a reliable agent.*
+_Understanding the tools, context management, guardrails, and orchestration that turn a language model into a reliable agent._
 
 ## Introduction
 
@@ -310,9 +310,7 @@ Now tool execution becomes straightforward:
 
 ```typescript
 async function runTool(name, args) {
-  const tool = tools.find(
-    (item) => item.name === name
-  );
+  const tool = tools.find((item) => item.name === name);
 
   if (!tool) {
     throw new Error(`Unknown tool: ${name}`);
@@ -346,9 +344,9 @@ The first type controls how much work an agent can perform.
 
 For example, the workshop implementation used:
 
-| Limit | Maximum |
-|---|---:|
-| Execution steps | 25 |
+| Limit                 | Maximum |
+| --------------------- | ------: |
+| Execution steps       |      25 |
 | Total tokens per task | 300,000 |
 
 The harness tracks usage and checks whether the agent has exceeded its limits.
@@ -398,11 +396,7 @@ Others can have significant consequences:
 The harness can maintain a list of tools that require approval before execution.
 
 ```typescript
-const askFirst = [
-  "delete_file",
-  "run_destructive_command",
-  "git_push",
-];
+const askFirst = ["delete_file", "run_destructive_command", "git_push"];
 ```
 
 Before executing a requested tool, the harness checks whether it requires permission.
@@ -530,10 +524,10 @@ The workshop presented an experiment involving a 120-step task.
 
 The reported results were:
 
-| Execution strategy | Success rate |
-|---|---:|
-| One continuous agent loop | 29% |
-| Ten independent phases | 85% |
+| Execution strategy        | Success rate |
+| ------------------------- | -----------: |
+| One continuous agent loop |          29% |
+| Ten independent phases    |          85% |
 
 The phased approach divided the work into ten phases, each containing twelve tasks.
 

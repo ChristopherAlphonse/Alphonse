@@ -1304,15 +1304,27 @@ body.dragging #canvas {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr;
-}
-.ed .edmain {
-  grid-template-columns: minmax(0, 1fr) var(--edw);
+  grid-template-columns: minmax(0, 1fr);
 }
 .ed .edmain.split {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--edw);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
+/* Preview is the visible surface; edwrap (textarea + gutter) is hidden — focus() makes it receive keys */
 .ed .edwrap {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.ed .edmain.split .edwrap {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  width: auto;
+  height: auto;
+  overflow: visible;
   display: flex;
   min-height: 0;
   min-width: 0;
@@ -1369,19 +1381,21 @@ body.dragging #canvas {
 }
 .ed .edprev > * {
   max-width: 760px;
+  margin-left: auto;
+  margin-right: auto;
 }
 .ed .edprev h1 {
   font-size: 24px;
-  margin: 0 0 14px;
+  margin: 0 auto 14px;
 }
 .ed .edprev h2 {
   font-size: 19px;
-  margin: 26px 0 10px;
+  margin: 26px auto 10px;
 }
 .ed .edprev h3,
 .ed .edprev h4 {
   font-size: 16px;
-  margin: 20px 0 8px;
+  margin: 20px auto 8px;
 }
 .ed .edprev pre,
 .ed .edprev code {
@@ -1421,19 +1435,57 @@ body.dragging #canvas {
   }
 }
 
-/* Comments sidebar in the full-screen editor */
+/* Comment modal in the full-screen editor (opens on text selection) */
 .ed .edside {
+  position: absolute;
+  top: calc(72px + 10rem);
+  right: 20px;
+  width: min(480px, calc(100vw - 40px));
+  max-height: calc(100vh - 100px);
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-left: 1px solid var(--hair);
-  background: var(--surface);
+  border: 1px solid var(--hair-2);
+  border-radius: var(--r-panel);
+  background: var(--elev);
+  backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow:
+    0 0 0 1px var(--hair-2),
+    0 24px 64px -24px rgba(0, 0, 0, 0.6);
+  z-index: 4;
+  overflow: hidden;
 }
-.ed .edcompose {
-  padding: 14px 16px;
+.ed .ed-dismiss {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  font-size: 15px;
+  color: var(--text-3);
+  background: none;
+  border: none;
+  cursor: pointer;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+.ed .ed-dismiss:hover {
+  color: var(--text);
+  background: var(--raise);
+}
+.ed .edcompose {  padding: 12px 14px;
   border-bottom: 1px solid var(--hair);
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+.ed .edhrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 .ed .edh {
@@ -1441,14 +1493,19 @@ body.dragging #canvas {
   font-weight: 500;
   color: var(--text-3);
 }
+.ed .edclose {
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+}
 .ed .edref {
   font: 12px var(--mono);
   color: var(--acc);
 }
 .ed .edpick {
   margin: 0;
-  padding: 8px 10px;
-  max-height: 160px;
+  padding: 6px 10px;
+  max-height: 80px;
   overflow: auto;
   border-radius: 8px;
   background: var(--raise);
@@ -1459,7 +1516,7 @@ body.dragging #canvas {
 .ed .edcompose textarea {
   width: 100%;
   box-sizing: border-box;
-  min-height: 120px;
+  min-height: 72px;
   resize: vertical;
   padding: 8px 10px;
   border: 1px solid var(--hair-2);
@@ -1531,6 +1588,7 @@ body.dragging #canvas {
 }
 .ed .edsend button {
   white-space: nowrap;
+  margin-block: 1rem;
 }
 
 /* Mermaid diagrams, drawn in a sandboxed frame */
@@ -1563,6 +1621,32 @@ body.dragging #canvas {
 }
 .ed.edside-off .edmain.split {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.ed-fab {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 10;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--on-text);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.ed-fab:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+}
+.ed-fab svg {
+  width: 22px;
+  height: 22px;
 }
 .btab.etab .ename {
   font-family: var(--mono);
@@ -1598,26 +1682,16 @@ body.dragging #canvas {
   font-size: 12px;
 }
 
-/* Chat or Act */
-#modes {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 999px;
-  background: var(--raise);
-  margin-right: 6px;
+#compact-btn {
+  margin-left: auto;
+  flex: none;
 }
-#modes .mode {
-  border: 0;
-  border-radius: 999px;
-  padding: 4px 10px;
-  background: transparent;
+#compact-btn[aria-checked="false"] {
+  opacity: 0.55;
+}
+#ctx-pct {
   color: var(--text-3);
   font-size: 12px;
-}
-#modes .mode.on {
-  background: var(--on);
-  color: var(--on-text);
 }
 #ask-log .botname {
   font-size: 11px;

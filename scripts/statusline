@@ -1,0 +1,133 @@
+#!/usr/bin/env bun
+/**
+ * Claude Code status line: model | folder | git branch | context | 5h and 7d usage | last skill.
+ *
+ * Reads Claude Code's status line JSON on stdin. Never throws: a status line that
+ * fails should be blank, not noisy.
+ */
+
+import { openSync, readSync, fstatSync, closeSync, readdirSync, readFileSync } from "fs";
+import { join } from "path";
+import { spawnSync } from "child_process";
+
+const TAIL_BYTES = 400_000; // last skill call is near the end; never read a whole transcript
+const SKILL_FRESH_SECONDS = 30 * 60;
+const SKILL_CALL = /"name":\s*"Skill",\s*"input":\s*\{\s*"skill":\s*"([^"]+)"/;
+const SLASH_CMD = /<command-name>\/?([^<\s]+)<\/command-name>/;
+
+const SKILLS_DIR = join(process.env["HOME"] ?? "~", ".kiro", "skills");
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function get(d: unknown, ...keys: string[]): unknown {
+  for (const k of keys) d = d != null && typeof d === "object" ? (d as Record<string, unknown>)[k] : undefined;
+  return d;
+}
+
+function gitBranch(cwd: string): string {
+  function run(...args: string[]): string {
+    return spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 1000 }).stdout?.trim() ?? "";
+  }
+  const branch = run("symbolic-ref", "--short", "HEAD") || run("rev-parse", "--short", "HEAD");
+  if (!branch) return "";
+  return branch + (run("status", "--porcelain") ? "*" : "");
+}
+
+function knownSkills(): Set<string> {
+  try {
+    return new Set(readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name));
+  } catch {
+    return new Set();
+  }
+}
+
+function activeSkill(transcript: string | undefined): string {
+  if (!transcript) return "";
+  let lines: string[];
+  try {
+    // Read only the tail — transcripts grow large; the last skill is always near the end
+    const fd = openSync(transcript, "r");
+    const size = fstatSync(fd).size;
+    const start = Math.max(0, size - TAIL_BYTES);
+    const buf = Buffer.alloc(size - start);
+    readSync(fd, buf, 0, buf.length, start);
+    closeSync(fd);
+    lines = buf.toString("utf8").split("\n");
+  } catch {
+    return "";
+  }
+
+  let known: Set<string> | null = null;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]!;
+    let name: string | null = null;
+    const mSkill = SKILL_CALL.exec(line);
+    if (mSkill) {
+      name = mSkill[1] ?? null;
+    } else {
+      const mSlash = SLASH_CMD.exec(line);
+      if (mSlash) {
+        known ??= knownSkills();
+        name = known.has(mSlash[1] ?? "") ? (mSlash[1] ?? null) : null;
+      }
+    }
+    if (!name) continue;
+    try {
+      const ts = new Date((JSON.parse(line) as { timestamp?: string }).timestamp?.replace("Z", "+00:00") ?? "").getTime() / 1000;
+      return Date.now() / 1000 - ts <= SKILL_FRESH_SECONDS ? name : "";
+    } catch {
+      return name; // no readable time: show it rather than hide it
+    }
+  }
+  return "";
+}
+
+function windowStr(label: string, w: unknown, fmt: "time-short" | "day-time"): string {
+  const pct = get(w, "used_percentage");
+  if (pct == null) return "";
+  const used = Math.round(pct as number);
+  let out = `${label} ${used}% used, ${Math.max(0, 100 - used)}% left`;
+  const reset = get(w, "resets_at");
+  if (typeof reset === "number") {
+    const d = new Date(reset * 1000);
+    const formatted =
+      fmt === "time-short"
+        ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).toLowerCase()
+        : d.toLocaleDateString("en-US", { weekday: "short", hour: "numeric" }).toLowerCase();
+    out += `, resets ${formatted}`;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+
+try {
+  const data = JSON.parse(readFileSync("/dev/stdin", "utf8")) as Record<string, unknown>;
+  const cwd = (get(data, "workspace", "current_dir") as string | undefined) ?? (data["cwd"] as string | undefined) ?? ".";
+  const parts: string[] = [
+    (get(data, "model", "display_name") as string | undefined) ?? "claude",
+    cwd.split("/").at(-1) ?? cwd,
+  ];
+
+  const branch = gitBranch(cwd);
+  if (branch) parts.push(branch);
+
+  const ctx = get(data, "context_window", "used_percentage");
+  if (ctx != null) parts.push(`ctx ${Math.round(ctx as number)}%`);
+
+  const fiveHour = windowStr("5h", get(data, "rate_limits", "five_hour"), "time-short");
+  const sevenDay = windowStr("7d", get(data, "rate_limits", "seven_day"), "day-time");
+  if (fiveHour) parts.push(fiveHour);
+  if (sevenDay) parts.push(sevenDay);
+
+  const skill = activeSkill(data["transcript_path"] as string | undefined);
+  if (skill) parts.push(`skill: ${skill}`);
+
+  process.stdout.write(parts.filter(Boolean).join(" | "));
+} catch (e) {
+  process.stderr.write(`statusline: ${e}\n`);
+}

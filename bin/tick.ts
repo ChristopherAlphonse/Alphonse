@@ -1,6 +1,5 @@
-// The TypeScript `tick`: every command. `bin/tick` hands these to it when
-// ALPHONSE_IMPL=ts.
-import { Refused } from "../src/lib/errors.ts";
+// The TypeScript `tick`: every command.
+import { EXIT, Refused } from "../src/lib/errors.ts";
 import { BLOCKED } from "../src/tick/policy.ts";
 import { die, isHarness } from "../src/tick/env.ts";
 import { cmdLoop, cmdRun, cmdStop } from "../src/tick/run.ts";
@@ -45,6 +44,7 @@ async function main(): Promise<void> {
     }
     await cmdLoop(harnessFor(given), nums[0] ? Number(nums[0]) : 15, rest.includes("--once"));
   } else if (cmd === "list" && a.length === 1) {
+    // oxlint-disable-next-line no-console
     console.log(BLOCKED.map((b) => b.join(" ")).join("\n"));
   } else if (isHarness(cmd) && (a.length === 1 || arg === "--dry-run")) {
     await cmdRun(harnessFor(cmd), a.length === 2);
@@ -57,9 +57,10 @@ try {
   await main();
 } catch (e) {
   if (e instanceof Refused) {
+    // oxlint-disable-next-line no-console
     console.error(`refused: ${e.message}`);
-    process.exit(2); // tick refuses with 2, also for a pipeline that bin/job would refuse with 1
+    process.exit(EXIT.blocked); // tick refuses with 2, also for a pipeline that bin/job would refuse with 1
   }
   throw e;
 }
-process.exit(0);
+process.exit(EXIT.ok);

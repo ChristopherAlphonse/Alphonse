@@ -1,7 +1,6 @@
-// Stage rules: which moves are legal and what justifies them, plus what the board reads. Ported from bin/job (Phase 6b).
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { Refused, die, need } from "../lib/errors.ts";
+import { EXIT, Refused, die, need } from "../lib/errors.ts";
 import { NODES, type Comp, compileState, pipeline, readState } from "./pipeline.ts";
 import {
   branchHasCommit,
@@ -203,7 +202,6 @@ const fromPolish: Justify = (job, d, rd, to) => {
     try {
       rmFile(join(rd, CHECKS_FILE));
     } catch {
-      // no checks file yet
     }
   } else if (to === "build") {
     need(s === "REWORK", "polish.md needs STATUS: REWORK");
@@ -241,7 +239,7 @@ const fromShip: Justify = (job, d, rd, to) => {
 
 const revParse = (ref: string, cwd: string): string => {
   const r = git(["rev-parse", ref], cwd);
-  need(r.code === 0, `git rev-parse failed: ${r.stderr.trim().slice(-200)}`);
+  need(r.code === EXIT.ok, `git rev-parse failed: ${r.stderr.trim().slice(-200)}`);
   return r.stdout.trim();
 };
 
@@ -569,7 +567,7 @@ export function needsYou(job: Job): Obj | null {
     action: "Unblock",
     files: "blocked.md",
     why: job.note || "The job stopped and cannot continue on its own.",
-    todo: "Read blocked.md or the activity log to see why. Then click Unblock to grant more rounds, or leave it parked.",
+    todo: " ",
   };
 }
 

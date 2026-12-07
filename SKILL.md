@@ -182,12 +182,12 @@ Every stage writes its named file with the required status first.
 |---|---|---|
 | shape | `lets-talk-about-it`; `spike` for unknowns; `simplify` | `shape.md` READY or `rejection.md`; advance spec/rejected |
 | spec | `prd-mode`, task list, `simplify` | `spec.md` + tasks in `.planning/tasks/`; user approves on board before build |
-| build | `swe` + relevant stack skills, one task at a time | `build.md` READY/BLOCKED, tests added and claims covered; `JOB progress <id> <done> <total>` after each task |
+| build | `swe` and the repo's own conventions, one task at a time | `build.md` READY/BLOCKED, tests added and claims covered; `JOB progress <id> <done> <total>` after each task |
 | gate | `JOB gate <id>` | `round-N/checks.md`; PASS to build-review, FAIL to build |
-| build-review | `review-blind-spots` + stack lens | `build-review.md`; PASS to polish, CHANGES to build, BLOCKED to needs-human |
-| polish | `comment-reaper`, then `simplify` on touched prose | `polish.md` DONE/REWORK; gate after DONE |
+| build-review | `review-blind-spots` + the repo's own tooling | `build-review.md`; PASS to polish, CHANGES to build, BLOCKED to needs-human |
+| polish | `simplify` on touched prose; drop comments that only restate the code | `polish.md` DONE/REWORK; gate after DONE |
 | final gate | `JOB gate <id>` | PASS to ship |
-| ship | `pr-body-style`, optional `demo-script` | `pr-body.md` and `commit.md`; user commits on board or existing commit advances to ready |
+| ship | `pr-body-style` | `pr-body.md` and `commit.md`; user commits on board or existing commit advances to ready |
 
 `commit.md` contains only the commit message: `type(scope): subject`. Never put STATUS in it.
 
@@ -195,26 +195,15 @@ Build-review is one read-only reviewer on gated code. Only verified blocker/majo
 
 On a ready build, the user may click Review this branch to create a full review job.
 
-## Stack skills and reviewers
+## Reviewers
 
-`JOB stack <id>` refreshes suggested skills from changed files. Treat suggestions as guidance.
-
-| Files | Skill |
-|---|---|
-| TS/JS | `typescript-strict-style` |
-| React/Next | `vercel-react-best-practices` |
-| Proxy/middleware | `nextjs-proxy-csp-hardening` |
-| C# | `dotnet` |
-| Python | `python` |
-| Terraform/CDK/serverless | `aws` |
-
-Run `whats-going-on` before shape if `.planning/` lacks a codebase map.
+Alphonse ships every skill it uses in `skills/`. For language and framework rules it relies on the repo's own conventions and its lint, type and test commands. `JOB stack <id>` suggestions are optional guidance.
 
 Build-review uses one read-only reviewer. Full review always includes `qa-review`, `test-review`, and a language-appropriate `code` reviewer. Add `architecture-review` across service/module boundaries. Register additional reviewers with `JOB route <id> <names>` before spawning.
 
 Reviewer names: `code`, `qa`, `test`, `architecture`, `security`.
 
-`qa-review` disables automatic invocation. Give the QA agent the absolute path to its `SKILL.md`.
+The review stage's brief tells each reviewer which shipped skill to read.
 
 The security reviewer tests tenant isolation, role authorization, and personal-data exposure in logs.
 
@@ -257,15 +246,7 @@ Reviewers inspect reachable definitions and report unreachable ones as `UNCHECKE
 
 ### Code reviewer selection
 
-| Diff | Reviewer |
-|---|---|
-| TS/JS/React | `code-review-frontend` + `typescript-strict-style`; React also uses Vercel best practices |
-| Python | `python` anti-pattern checklist and relevant sub-skill |
-| C# | `dotnet` |
-| Terraform/CDK | `aws` |
-| Other | Repo-native lint/type/test tooling |
-
-Never apply frontend review to backend code. Mixed diffs receive matching reviewers per file type. `review-blind-spots` applies to all.
+The `code` reviewer uses the repo's own lint, type and test tooling for the languages in the diff. Never apply frontend review to backend code. `review-blind-spots` applies to all.
 
 ### Verification and reporting
 

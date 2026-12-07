@@ -17,7 +17,7 @@ const jobLines = (j: Job): string[] => [
   `  stage ${j.stage}, round ${j.round}/${j.round_limit}${j.branch ? `, branch ${j.branch}` : ""}${j.worktree ? `, worktree ${j.worktree}` : ""}`,
   ...(j.note ? [`  note: ${cut(j.note)}`] : []),
   ...Object.entries(j.briefs ?? {}).map(([stage, text]) => `  brief for ${stage}: ${cut(text)}`),
-  ...(j.review_blockers ?? []).map((b) => `  blocker in ${b.file}: ${b.text}`),
+  ...(j.review_blockers ?? []).map((b) => `  blocker in ${b.file}: ${cut(b.text)}`),
   ...(j.activity ?? []).slice(-RECENT).map((a) => `  ${a.ts} ${a.text}`),
 ];
 
@@ -28,14 +28,30 @@ export function buildHandoff(): string {
     return "";
   }
   const rules = standingRules();
-  return [
+  const head = [
     "Alphonse handoff. Job state is the source of truth under .planning/alphonse/jobs/; read it before acting.",
     "",
     "Open jobs:",
-    ...open.flatMap(jobLines),
-    ...(rules.length ? ["", "Standing rules:", ...rules.map((r) => `- ${r}`)] : []),
-    "",
-  ].join("\n");
+  ];
+  const tail = [...(rules.length ? ["", "Standing rules:", ...rules.map((r) => `- ${r}`)] : []), ""];
+  const size = (lines: string[]): number => lines.join("\n").length;
+  // Room left for jobs, keeping space for the line that names the ones left out.
+  const room = HANDOFF_MAX - size([...head, ...tail]) - 200;
+  const body: string[] = [];
+  const skipped: string[] = [];
+  for (const j of open) {
+    const lines = jobLines(j);
+    if (!skipped.length && size([...body, ...lines]) + 1 <= room) {
+      body.push(...lines);
+    } else {
+      skipped.push(j.id);
+    }
+  }
+  if (skipped.length) {
+    const ids = skipped.join(", ");
+    body.push(`- also open (see job.json): ${ids.length > 180 ? `${ids.slice(0, 179)}…` : ids}`);
+  }
+  return [...head, ...body, ...tail].join("\n").slice(0, HANDOFF_MAX);
 }
 
 export function cmdHandoff(): void {

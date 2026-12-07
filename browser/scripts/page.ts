@@ -1,5 +1,3 @@
-// Scripts that run inside the page. Each builder returns one expression for Runtime.evaluate.
-// The extension screens every expression (see extension/policy.js), so keep them free of storage, cookie and download APIs.
 import { CURSOR_GLIDE_MS, OVERLAY_FADE_DELAY_MS, SCROLL_PAGE_FRACTION } from "./config.ts";
 
 const BLUE = "#1a73e8";
@@ -12,12 +10,11 @@ const LABEL_LENGTH_MAX = 70;
 
 const quote = JSON.stringify;
 
-/** "@3" is a ref handed out by `snapshot` or `find`. Anything else is a CSS selector. */
 export const cssFor = (target: string): string =>
   /^@\d+$/.test(target) ? `[${REF_ATTRIBUTE}="${target.slice(1)}"]` : target;
 
 export const elementOrThrow = (target: string): string =>
-  `(() => { const e = document.querySelector(${quote(cssFor(target))}); if (!e) throw new Error("no match for ${target.replace(/"/g, "'")}"); return e; })()`;
+  `(() => { const e = document.querySelector(${quote(cssFor(target))}); if (!e) throw new Error(${quote(`no match for ${target}`)}); return e; })()`;
 
 export const removeOverlay = (): string =>
   `document.getElementById(${quote(OVERLAY_ID)})?.remove()`;
@@ -35,7 +32,6 @@ const SCROLL_MOVES: Record<string, string> = {
   bottom: "scrollTo(0, document.body.scrollHeight)",
 };
 
-/** Scrolls by a named move or to a selector, and returns the new vertical offset. */
 export const scrollTo = (to: string): string => {
   const move = Object.hasOwn(SCROLL_MOVES, to)
     ? `window.${SCROLL_MOVES[to]}`
@@ -43,7 +39,6 @@ export const scrollTo = (to: string): string => {
   return `${move}; Math.round(scrollY)`;
 };
 
-/** Glow border, a pill naming the agent, and a labelled cursor that glides to the target. Fades after the last command. */
 export const overlay = (agent: string, label: string, target?: string): string => `(() => {
   const ID = ${quote(OVERLAY_ID)};
   let o = document.getElementById(ID);
@@ -66,7 +61,6 @@ export const overlay = (agent: string, label: string, target?: string): string =
   window.__b_t = setTimeout(() => { o.style.opacity = 0; }, ${OVERLAY_FADE_DELAY_MS});
 })()`;
 
-/** Visible interactive elements, each stamped with a stable ref so later commands can say "@N". `filter` keeps matches only. */
 export const snapshot = (filter: string): string => `(() => {
   const f = ${quote(filter.toLowerCase())};
   const sel = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],[onclick],[contenteditable=""],[contenteditable=true]';

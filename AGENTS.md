@@ -8,3 +8,9 @@
 - Blockers get fixed, not reported: when a tool, extension, hook, lock, stale state or failing check stops the work, find the cause, fix it in this session, and re-run the thing that failed to prove it. Retry a failing browser or tool call at most twice with a changed approach, then switch to the repo's own path (for browsing, `bun browser/scripts/browse.ts`). If the fix needs something only the user may do (approve, commit, advance, merge, a guard-blocked command), do all the rest first, then give the one command. Never route around a guard or weaken a policy to get unblocked.
 - Say whose turn it is: end each reply with "done" or "waiting on you for X".
 
+
+## Comments
+
+- No comment at the top of a file. Keep a shebang on line 1 and nothing else above the code.
+- Comment only the why the code cannot show: a rule, a limit, a trap, a lint-suppression reason. Never narrate what a name, a type or the next line already says.
+- Don't write a doc comment that restates a function, class or constant name.

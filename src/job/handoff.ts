@@ -5,12 +5,18 @@ import { join } from "node:path";
 import { type Job, STATE, TERMINAL, allJobs, standingRules } from "./state.ts";
 
 const RECENT = 3;
+// Every new session pays for this text, so it is capped. Full briefs stay in job.json.
+export const HANDOFF_MAX = 4000;
+export const BRIEF_MAX = 200;
+
+const cut = (text: string): string =>
+  text.length > BRIEF_MAX ? `${text.slice(0, BRIEF_MAX - 1)}…` : text;
 
 const jobLines = (j: Job): string[] => [
   `- ${j.id}: ${j.title}`,
   `  stage ${j.stage}, round ${j.round}/${j.round_limit}${j.branch ? `, branch ${j.branch}` : ""}${j.worktree ? `, worktree ${j.worktree}` : ""}`,
-  ...(j.note ? [`  note: ${j.note}`] : []),
-  ...Object.entries(j.briefs ?? {}).map(([stage, text]) => `  brief for ${stage}: ${text}`),
+  ...(j.note ? [`  note: ${cut(j.note)}`] : []),
+  ...Object.entries(j.briefs ?? {}).map(([stage, text]) => `  brief for ${stage}: ${cut(text)}`),
   ...(j.review_blockers ?? []).map((b) => `  blocker in ${b.file}: ${b.text}`),
   ...(j.activity ?? []).slice(-RECENT).map((a) => `  ${a.ts} ${a.text}`),
 ];

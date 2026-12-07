@@ -345,7 +345,16 @@ export function policyFiles(harness: Harness): Files {
       command: `${SETUP_HOOK_MARK}${shquote(TICK)} setup claude > /dev/null`,
     };
     const handoff = { type: "command", command: `${SETUP_HOOK_MARK}${shquote(JOB)} handoff` };
-    const hooks = { ...obj(hooks0), SessionStart: [{ hooks: [setup, handoff] }] };
+    // A bad pipeline.json edit fails in the same turn: exit 2 sends the problems back to the agent.
+    const pipelineCheck = {
+      type: "command",
+      command: `grep -q 'alphonse/pipeline.json' || exit 0; ${SETUP_HOOK_MARK}${shquote(JOB)} pipeline check >&2 || exit 2`,
+    };
+    const hooks = {
+      ...obj(hooks0),
+      SessionStart: [{ hooks: [setup, handoff] }],
+      PostToolUse: [{ matcher: "Edit|Write", hooks: [pipelineCheck] }],
+    };
     files[GENERATED_STATUS] = read(join(BIN, "status.ts"));
     return {
       [CLAUDE_SETTINGS]: `${pyDumps({ permissions: perms, hooks, statusLine: status }, { indent: 2 })}\n`,

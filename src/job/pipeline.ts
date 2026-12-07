@@ -2,10 +2,12 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { Refused, need } from "../lib/errors.ts";
-import { type Json, type Obj, arr, isObj, obj, txt } from "../lib/value.ts";
+import { type Json, type Obj, arr, isArr, isObj, obj, txt } from "../lib/value.ts";
 
 const SKILL_ROOT = resolve(import.meta.dir, "..", "..");
 export const NODES_DIR = join(SKILL_ROOT, "nodes");
+/** Where skill folders live: ALPHONSE_SKILLS, else the folder this repo sits in. */
+export const SKILLS_DIR = process.env["ALPHONSE_SKILLS"] || join(SKILL_ROOT, "..");
 export const BASE_ORDER: Record<string, string[]> = {
   build: ["shape", "spec", "build", "build-review", "polish", "ship"],
   review: ["scope", "review", "reconcile", "verify", "report"],
@@ -39,6 +41,10 @@ const MAX_CUSTOM = 12;
 const MAX_LABEL = 24;
 const MAX_BRIEF = 200;
 const MODELS = ["large", "mid", "small"];
+/** A stage's model: tiers in preference order. The first one the CLI maps wins (see files.ts). */
+const isModels = (v: Json | undefined): boolean =>
+  isArr(v) && v.length > 0 && v.every((m) => typeof m === "string" && MODELS.includes(m));
+const MODEL_ERROR = `model must be a non-empty list of ${MODELS.join(", ")}`;
 const WRITES = ["planning", "code", "notes"];
 const NODE_FIELDS = ["id", "workflow", "skill", "model", "writes", "hint", "on_demand"];
 const CATALOG_FIELDS = ["id", "workflow", "label", "skill", "model", "writes", "hint"];
@@ -56,23 +62,19 @@ function nodeProblems(n: Json, stem: string): string[] {
     ...Object.keys(n)
       .filter((k) => !NODE_FIELDS.includes(k))
       .map((k) => `unknown field '${k}'`),
-    ...NODE_FIELDS.filter((k) => k in n && !isText(n[k])).map((k) => `${k} must be text`),
+    ...NODE_FIELDS.filter((k) => k !== "model" && k in n && !isText(n[k])).map((k) => `${k} must be text`),
     ...NODE_FIELDS.filter((k) => k !== "on_demand" && !(k in n)).map((k) => `needs ${k}`),
+    ...(isModels(n["model"]) ? [] : [MODEL_ERROR]),
   ];
   if (errs.length) {
     return errs;
   }
-  const [id, wf, skill, model, writes] = ["id", "workflow", "skill", "model", "writes"].map((k) =>
-    txt(n[k]),
-  );
+  const [id, wf, skill, writes] = ["id", "workflow", "skill", "writes"].map((k) => txt(n[k]));
   if (id !== stem) {
     errs.push(`id '${id}' does not match the file name`);
   }
   if (!wf || !(wf in BASE_ORDER) || !BASE_ORDER[wf]?.includes(stem)) {
     errs.push(`${stem} is not a ${wf} stage`);
-  }
-  if (!MODELS.includes(model ?? "")) {
-    errs.push(`model must be one of ${MODELS.join(", ")}`);
   }
   if (!WRITES.includes(writes ?? "")) {
     errs.push(`writes must be one of ${WRITES.join(", ")}`);
@@ -91,20 +93,18 @@ function catalogProblems(n: Json, stem: string): string[] {
     ...Object.keys(n)
       .filter((k) => !CATALOG_FIELDS.includes(k))
       .map((k) => `unknown field '${k}'`),
-    ...CATALOG_FIELDS.filter((k) => !isText(n[k])).map((k) => `needs ${k} as text`),
+    ...CATALOG_FIELDS.filter((k) => k !== "model" && !isText(n[k])).map((k) => `needs ${k} as text`),
+    ...(isModels(n["model"]) ? [] : [MODEL_ERROR]),
   ];
   if (errs.length) {
     return errs;
   }
-  const [id, wf, label, skill, model, writes, hint] = CATALOG_FIELDS.map((k) => txt(n[k]));
+  const [id, wf, label, skill, writes, hint] = ["id", "workflow", "label", "skill", "writes", "hint"].map((k) => txt(n[k]));
   if (id !== stem || !STAGE_ID.test(stem) || BUILTIN_IDS.has(stem)) {
     errs.push(`id '${id}' must match the file name and not be a built-in stage`);
   }
   if (!wf || !(wf in BASE_ORDER)) {
     errs.push("workflow must be build, review or prove");
-  }
-  if (!MODELS.includes(model ?? "")) {
-    errs.push(`model must be one of ${MODELS.join(", ")}`);
   }
   if (writes !== "notes") {
     errs.push("writes must be notes: only build and polish change code");
@@ -205,14 +205,7 @@ function checkCustom(stages: Json): string[] {
       errs.push(`${i}: brief must be at most ${MAX_BRIEF} characters`);
     }
     const skill = c["skill"] ?? "";
-    if (
-      skill &&
-      !(
-        isText(skill) &&
-        SKILL_NAME.test(skill) &&
-        existsSync(join(SKILL_ROOT, "..", skill, "SKILL.md"))
-      )
-    ) {
+    if (skill && !(isText(skill) && missingSkills([skill]).length === 0)) {
       errs.push(`${i}: no skill named '${txt(skill)}'`);
     }
   }
@@ -343,6 +336,21 @@ export const pipelineBytes = (root: string): Buffer => {
 
 export const GATE_HINT = "job gate <id>: it passes the job on, or sends it back to build";
 export const NODES = loadNodes();
+
+/** Every skill the pipeline names: built-in nodes, the catalog, and custom stages. */
+export function pipelineSkills(root: string): string[] {
+  const stages = readState(root).stages.filter(isObj);
+  return [...Object.values(NODES), ...Object.values(loadCatalog()), ...stages]
+    .map((n) => txt(obj(n)["skill"]))
+    .filter(Boolean);
+}
+
+/** The names that have no SKILL.md under dir, sorted. */
+export function missingSkills(names: string[], dir = SKILLS_DIR): string[] {
+  return [...new Set(names)]
+    .filter((n) => !SKILL_NAME.test(n) || !existsSync(join(dir, n, "SKILL.md")))
+    .sort();
+}
 export { BUILTIN_IDS, MAX_BRIEF, MAX_LABEL, WORKFLOWS };
 
 const stageHints = (wf: string): Record<string, string> => {
@@ -417,7 +425,6 @@ export function pipeline(root: string): Record<string, Comp> {
     const st = statSync(pipelineFile(root));
     key = `${st.mtimeMs}:${st.size}`;
   } catch {
-    // no file means the default order
   }
   if (cache?.key !== key) {
     cache = { key, comp: compileState(readState(root)) };

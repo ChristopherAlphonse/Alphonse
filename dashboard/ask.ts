@@ -252,7 +252,6 @@ function registerAskEvents(): void {
     try {
       localStorage.setItem(COMPACT_KEY, state.autoCompact ? "on" : "off");
     } catch {
-      // the choice just is not remembered
     }
     showCompact();
   };

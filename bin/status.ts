@@ -144,7 +144,6 @@ function contextTokens(transcript: string): number | null {
       }
     }
   } catch {
-    // no transcript, no gauge
   }
   return null;
 }

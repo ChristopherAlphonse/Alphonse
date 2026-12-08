@@ -31,6 +31,7 @@ fi
 # The same steps as .github/workflows/ci.yml, in the same order.
 docker run --rm ${platform:+--platform "$platform"} \
   -v "$work:/w" -v "$bun_cache_volume:/root/.bun/install/cache" -w /w/alphonse "$image" bash -ec "
+    command -v git >/dev/null && command -v ps >/dev/null || { apt-get update -qq && apt-get install -y -qq git procps >/dev/null; }
     git config --global user.email ci@example.invalid
     git config --global user.name ci
     bun install --frozen-lockfile --ignore-scripts >/dev/null

@@ -73,6 +73,8 @@
     "unicorn/prefer-array-flat-map": "error",
     "typescript/prefer-for-of": "error",
     "array-callback-return": "error",
+    "no-magic-numbers": ["warn", { "ignore": [0, 1, -1, 2], "detectObjects": true }],
+    "id-length": ["warn", { "min": 2, "exceptions": ["_"] }],
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
@@ -80,6 +82,7 @@
   },
   "overrides": [
     { "files": ["**/*.ts"], "rules": { "curly": ["error", "all"] } },
-    { "files": ["browser/**"], "rules": { "no-console": "off" } }
+    { "files": ["browser/**"], "rules": { "no-console": "off" } },
+    { "files": ["**/*.test.ts"], "rules": { "no-magic-numbers": "off", "id-length": "off" } }
   ]
 }

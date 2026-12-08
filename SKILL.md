@@ -31,6 +31,7 @@ The board provides Approve spec, Commit locally, Unblock, job notes, and chat. T
 `JOB board` runs `TICK setup`.
 
 Setup:
+
 - Makes scripts executable and links `alphonse-stop`.
 - Adds `~/.local/bin` to PATH in `~/.zshenv`.
 - Installs or updates harness policy.
@@ -57,15 +58,15 @@ Pass `USER NOTE` and `USER STANDING RULES` from queue hints to every applicable 
 
 ## Workflows
 
-| Workflow | Command | Result |
-|---|---|---|
-| Build | `JOB create <id> "<title>"` | Feature to local commit and PR body |
-| Full build | Add `--full` | Includes shape stage for unknown designs or causes |
-| Quick build | Add `--quick` | Spec, build, gate, ship only |
-| Multi-repo | Add `--repo <dir>` | One job per repo, same ticket branch |
-| Review | `--review <base> <head>` | Read-only verified review |
-| Investigate | `--investigate` | Read-only project investigation |
-| Prove | `--prove` | UAT against a finished task |
+| Workflow    | Command                     | Result                                             |
+| ----------- | --------------------------- | -------------------------------------------------- |
+| Build       | `JOB create <id> "<title>"` | Feature to local commit and PR body                |
+| Full build  | Add `--full`                | Includes shape stage for unknown designs or causes |
+| Quick build | Add `--quick`               | Spec, build, gate, ship only                       |
+| Multi-repo  | Add `--repo <dir>`          | One job per repo, same ticket branch               |
+| Review      | `--review <base> <head>`    | Read-only verified review                          |
+| Investigate | `--investigate`             | Read-only project investigation                    |
+| Prove       | `--prove`                   | UAT against a finished task                        |
 
 Quick builds still require spec approval and gate checks. Use `--quick` for small, clear fixes; `--full` when design or cause is unknown.
 
@@ -102,6 +103,7 @@ Every stage must answer each applicable item in its output or explicitly mark `n
 9. **Evidence:** Document ticket, review scope, tests, and customer impact.
 
 Application:
+
 - Spec: Add an Enterprise checklist to `spec.md` for user approval.
 - Build: Implement checklist commitments and test every isolation, authorization, and compatibility claim.
 - Gate: Run unit, integration, migration, and tenant-isolation tests. Missing isolation coverage must be reported in `build.md`.
@@ -112,6 +114,7 @@ Application:
 ## Enterprise policy
 
 Harness policies live in `policy/`:
+
 - `claude.json`
 - `opencode.policy.jsonc`
 - `kiro.json`
@@ -121,6 +124,7 @@ They enforce human approval for repository-changing actions, deny force pushes/h
 Agents may commit locally. Commits must match the tree that passed the gate. `JOB advance <id> ready` refuses uncommitted changes or a different committed tree. The board's Commit locally button runs repository hooks and verifies the gated tree.
 
 Stage agents and unattended passes NEVER run:
+
 - `git merge`, `rebase`, `config`, `-c`, or `-C`
 - `curl` or `wget`
 - Network operations beyond plain push
@@ -179,16 +183,16 @@ For browser tasks, load `browser/SKILL.md`. It controls the user's Chrome throug
 
 Every stage writes its named file with the required status first.
 
-| Stage | Skill / action | Output and transition |
-|---|---|---|
-| shape | `lets-talk-about-it`; `spike` for unknowns; `simplify` | `shape.md` READY or `rejection.md`; advance spec/rejected |
-| spec | `prd-mode`, task list, `simplify` | `spec.md` + tasks in `.planning/tasks/`; user approves on board before build |
-| build | `swe` and the repo's own conventions, one task at a time | `build.md` READY/BLOCKED, tests added and claims covered; `JOB progress <id> <done> <total>` after each task |
-| gate | `JOB gate <id>` | `round-N/checks.md`; PASS to build-review, FAIL to build |
-| build-review | `review-blind-spots` + the repo's own tooling | `build-review.md`; PASS to polish, CHANGES to build, BLOCKED to needs-human |
-| polish | `simplify` on touched prose; drop comments that only restate the code | `polish.md` DONE/REWORK; gate after DONE |
-| final gate | `JOB gate <id>` | PASS to ship |
-| ship | `pr-body-style` | `pr-body.md` and `commit.md`; user commits on board or existing commit advances to ready |
+| Stage        | Skill / action                                                        | Output and transition                                                                                        |
+| ------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| shape        | `lets-talk-about-it`; `spike` for unknowns; `simplify`                | `shape.md` READY or `rejection.md`; advance spec/rejected                                                    |
+| spec         | `prd-mode`, task list, `simplify`                                     | `spec.md` + tasks in `.planning/tasks/`; user approves on board before build                                 |
+| build        | `swe` and the repo's own conventions, one task at a time              | `build.md` READY/BLOCKED, tests added and claims covered; `JOB progress <id> <done> <total>` after each task |
+| gate         | `JOB gate <id>`                                                       | `round-N/checks.md`; PASS to build-review, FAIL to build                                                     |
+| build-review | `review-blind-spots` + the repo's own tooling                         | `build-review.md`; PASS to polish, CHANGES to build, BLOCKED to needs-human                                  |
+| polish       | `simplify` on touched prose; drop comments that only restate the code | `polish.md` DONE/REWORK; gate after DONE                                                                     |
+| final gate   | `JOB gate <id>`                                                       | PASS to ship                                                                                                 |
+| ship         | `pr-body-style`                                                       | `pr-body.md` and `commit.md`; user commits on board or existing commit advances to ready                     |
 
 `commit.md` contains only the commit message: `type(scope): subject`. Never put STATUS in it.
 
@@ -216,13 +220,13 @@ The security reviewer tests tenant isolation, role authorization, and personal-d
 
 Reviews run once, without build rounds. Fixes always require a separate build job.
 
-| Stage | Action | Output |
-|---|---|---|
-| scope | Discover repo tooling, codebase map, and Boundary map | `scope.md` READY or `rejection.md` |
-| review | Required reviewers + `review-blind-spots` | `round-1/review-<name>.md` |
-| reconcile | `reconcile-reviews` | `reconcile.md` READY, ranked findings and open questions |
-| verify | `prove-it-works` | `verified.md` READY |
-| report | `simplify` | `report.md`, `comments.md` |
+| Stage     | Action                                                | Output                                                   |
+| --------- | ----------------------------------------------------- | -------------------------------------------------------- |
+| scope     | Discover repo tooling, codebase map, and Boundary map | `scope.md` READY or `rejection.md`                       |
+| review    | Required reviewers + `review-blind-spots`             | `round-1/review-<name>.md`                               |
+| reconcile | `reconcile-reviews`                                   | `reconcile.md` READY, ranked findings and open questions |
+| verify    | `prove-it-works`                                      | `verified.md` READY                                      |
+| report    | `simplify`                                            | `report.md`, `comments.md`                               |
 
 Reviewers write `blocked.md` when unable to proceed. Advance to `needs-human`; user resumes through Unblock.
 
@@ -235,6 +239,7 @@ Reviewers write `blocked.md` when unable to proceed. Advance to `needs-human`; u
 ### Boundary map
 
 Scope must document:
+
 - Every external system read/written, including tables, columns, views, infra, libraries, queues, and shared files, with definition path or `UNREACHABLE`.
 - Tenant-scoped resources and tenant-filter locations.
 - Changed public contracts and compatibility references.
@@ -252,6 +257,7 @@ The `code` reviewer uses the repo's own lint, type and test tooling for the lang
 ### Verification and reporting
 
 The verifier independently checks every ranked finding:
+
 - Opens cited files/lines and quotes the actual code.
 - Re-runs every `VERIFIED (ran)` claim in scratch.
 - Marks each `CONFIRMED`, `DROPPED`, or `UNVERIFIABLE` with reason.
@@ -261,6 +267,7 @@ The verifier independently checks every ranked finding:
 End `verified.md` with counts of CONFIRMED, DROPPED, UNVERIFIABLE, and MISREAD.
 
 `report.md` starts with exactly:
+
 ```text
 STATUS: READY
 FINDINGS: <n>
@@ -303,6 +310,7 @@ All state is file-backed, so jobs resume across harnesses.
 One board serves Feature, Audit, and Acceptance workflows. It displays connected stage nodes, job status, notes, files, approvals, and filters.
 
 Buttons:
+
 - Approve spec
 - Commit locally
 - Unblock

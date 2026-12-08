@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { cleanCommitMessage, hookDepsMissing } from "./commit-prep.ts";
 
 test("a leading STATUS line and blank lines are dropped from the message", () => {
-  expect(cleanCommitMessage("STATUS: READY\n\nfeat(job): x\n\nbody\n")).toBe("feat(job): x\n\nbody\n");
+  expect(cleanCommitMessage("STATUS: READY\n\nfeat(job): x\n\nbody\n")).toBe(
+    "feat(job): x\n\nbody\n",
+  );
 });
 
 test("a plain message is left as it is", () => {
@@ -30,15 +32,13 @@ function worktree(files: string[]): string {
 }
 
 test("deps are missing when the hook and lockfile exist but commitlint does not", () => {
-  expect(hookDepsMissing(worktree([".githooks/commit-msg", "package-lock.json"]))).toBe(true);
+  expect(hookDepsMissing(worktree([".githooks/commit-msg", "bun.lock"]))).toBe(true);
 });
 
 test("deps are not missing without the hook, without a lockfile, or with commitlint present", () => {
-  expect(hookDepsMissing(worktree(["package-lock.json"]))).toBe(false);
+  expect(hookDepsMissing(worktree(["bun.lock"]))).toBe(false);
   expect(hookDepsMissing(worktree([".githooks/commit-msg"]))).toBe(false);
   expect(
-    hookDepsMissing(
-      worktree([".githooks/commit-msg", "package-lock.json", "node_modules/.bin/commitlint"]),
-    ),
+    hookDepsMissing(worktree([".githooks/commit-msg", "bun.lock", "node_modules/.bin/commitlint"])),
   ).toBe(false);
 });

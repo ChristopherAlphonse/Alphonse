@@ -291,7 +291,7 @@ class EditorSession {
       const sel = window.getSelection();
       const text = !sel || sel.isCollapsed ? "" : sel.toString().trim();
       const inside = (node) => node != null && this.previewPane.contains(node);
-      const captured = text && inside(sel.anchorNode) && inside(sel.focusNode) ? text : "";
+      const captured = sel && text && inside(sel.anchorNode) && inside(sel.focusNode) ? text : "";
       if (captured) {
         setTimeout(() => {
           this.selectedQuote.textContent = captured.slice(0, MAX_QUOTE_LENGTH);

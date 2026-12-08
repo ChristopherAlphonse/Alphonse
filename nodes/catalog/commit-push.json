@@ -6,5 +6,4 @@
   "model": ["small"],
   "writes": "notes",
   "hint": "Commit the worktree with a plain git commit and git push the job's branch. Never force-push."
-
 }

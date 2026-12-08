@@ -41,8 +41,8 @@ bun browser/scripts/browse.ts snapshot <tab>
 
 ```sh
 bun test browser
-npm run check       # format, lint, types, tests
-npm run ci:local    # the same checks on Linux in Docker
+bun run check       # format, lint, types, tests
+bun run ci:local    # the same checks on Linux in Docker
 ```
 
 Change the port in `scripts/config.ts` and `extension/background.js` together.

@@ -405,7 +405,9 @@ class EditorSession {
       const clickedText = el?.textContent?.trim().slice(0, 80) ?? "";
       if (clickedText) {
         const lines = this.textArea.value.split("\n");
-        const idx = lines.findIndex((l) => l.includes(clickedText) || clickedText.includes(l.trim().slice(0, 40)));
+        const idx = lines.findIndex(
+          (l) => l.includes(clickedText) || clickedText.includes(l.trim().slice(0, 40)),
+        );
         if (idx >= 0) {
           const offset = lineStartOffset(this.textArea.value, idx + 1);
           this.textArea.setSelectionRange(offset, offset);
@@ -417,8 +419,7 @@ class EditorSession {
       const sel = window.getSelection();
       const text = !sel || sel.isCollapsed ? "" : sel.toString().trim();
       const inside = (node: Node | null) => node != null && this.previewPane.contains(node);
-      const captured =
-        text && inside(sel!.anchorNode) && inside(sel!.focusNode) ? text : "";
+      const captured = sel && text && inside(sel.anchorNode) && inside(sel.focusNode) ? text : "";
       if (captured) {
         setTimeout(() => {
           this.selectedQuote.textContent = captured.slice(0, MAX_QUOTE_LENGTH);

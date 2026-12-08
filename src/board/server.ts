@@ -87,7 +87,6 @@ const esc = (s: string): string =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#x27;");
 export const token = (n: number): string => randomBytes(n).toString("base64url");
-// Route keys come from the URL, so a plain lookup would hit "constructor" and other prototype keys.
 const own = <T>(table: Record<string, T>, key: string): T | undefined =>
   Object.hasOwn(table, key) ? table[key] : undefined;
 

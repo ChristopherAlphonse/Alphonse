@@ -1,4 +1,0 @@
-{
-  "allowed": ["src/orders.ts", "src/pricing.ts", "test/**"],
-  "timeLimitSeconds": 600
-}

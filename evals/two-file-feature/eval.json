@@ -1,4 +1,0 @@
-{
-  "allowed": ["src/inventory.ts", "src/report.ts", "test/**"],
-  "timeLimitSeconds": 600
-}

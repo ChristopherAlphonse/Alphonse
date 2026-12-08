@@ -1,7 +1,0 @@
-{
-  "name": "careful-refactor",
-  "private": true,
-  "scripts": {
-    "test": "bun test"
-  }
-}

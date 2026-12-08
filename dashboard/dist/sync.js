@@ -7,6 +7,8 @@ import {
   requireElement
 } from "/static/dom.js";
 import { isRecord, request } from "/static/payloads.js";
+const RESTART_REDIRECT_MS = 1500;
+const UPDATED_NOTICE_MS = 3000;
 const REFRESH_MS = 30000;
 const ICONS = {
   ok: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M8 12l3 3 5-6"],
@@ -154,7 +156,7 @@ async function runSync() {
       requireElement("meta").textContent = "board updated, moving to the new one";
       window.setTimeout(() => {
         window.location.href = entry.restartUrl;
-      }, 1500);
+      }, RESTART_REDIRECT_MS);
       return;
     }
   } catch {}
@@ -170,7 +172,7 @@ async function runSync() {
   window.setTimeout(() => {
     justUpdated = false;
     render();
-  }, 3000);
+  }, UPDATED_NOTICE_MS);
 }
 function closePopovers() {
   requireElement("sync-pop").hidden = true;

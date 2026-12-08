@@ -40,8 +40,8 @@ export function parseOptions(argv: string[]): Options {
   let values: ReturnType<typeof readArgs>;
   try {
     values = readArgs(argv);
-  } catch (e) {
-    return die(`${e instanceof Error ? e.message : String(e)}\n${USAGE}`, 2);
+  } catch (err) {
+    return die(`${err instanceof Error ? err.message : String(err)}\n${USAGE}`, 2);
   }
   const reps = values.reps === undefined ? null : Number(values.reps);
   if (reps !== null && (!Number.isInteger(reps) || reps < 1)) {
@@ -55,11 +55,19 @@ export function plan(options: Options, listed: ModelEntry[]): ModelEntry[] {
   const chosen = options.models.length
     ? options.models.map(
         (id) =>
-          listed.find((e) => e.id === id) ?? { id, ...parseModelId(id), reps: 1, reference: false },
+          listed.find((entry) => entry.id === id) ?? {
+            id,
+            ...parseModelId(id),
+            reps: 1,
+            reference: false,
+          },
       )
     : listed;
-  const ordered = [...chosen.filter((e) => e.reference), ...chosen.filter((e) => !e.reference)];
-  return ordered.map((e) => (options.reps === null ? e : { ...e, reps: options.reps }));
+  const ordered = [
+    ...chosen.filter((entry) => entry.reference),
+    ...chosen.filter((entry) => !entry.reference),
+  ];
+  return ordered.map((entry) => (options.reps === null ? entry : { ...entry, reps: options.reps }));
 }
 
 export function resultLine(
@@ -100,14 +108,16 @@ const median = (xs: number[]): number | null => {
   if (!xs.length) {
     return null;
   }
-  const s = [...xs].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? (s[mid] ?? null) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
+  const sorted = [...xs].sort((left, right) => left - right);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? (sorted[mid] ?? null)
+    : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 };
-const show = (n: number | null, digits = 0) => (n === null ? "n/a" : n.toFixed(digits));
-const tokensOf = (r: Obj): number | null =>
-  typeof r["input_tokens"] === "number" && typeof r["output_tokens"] === "number"
-    ? r["input_tokens"] + r["output_tokens"]
+const show = (value: number | null, digits = 0) => (value === null ? "n/a" : value.toFixed(digits));
+const tokensOf = (record: Obj): number | null =>
+  typeof record["input_tokens"] === "number" && typeof record["output_tokens"] === "number"
+    ? record["input_tokens"] + record["output_tokens"]
     : null;
 
 /** One row per cli:model in `ids` order. Broken runs are left out of the counts; they said nothing about the model. */
@@ -122,12 +132,15 @@ export function formatTable(records: Obj[], ids: string[]): string {
     "tokens/pass",
   ];
   const rows = ids.map((id) => {
-    const mine = records.filter((r) => `${txt(r["cli"])}:${txt(r["model"])}` === id);
-    const scored = mine.filter((r) => r["outcome"] !== "broken");
-    const passes = scored.filter((r) => r["outcome"] === "pass").length;
-    const tokens = scored.map(tokensOf).filter((t) => t !== null);
-    const seconds = scored.map((r) => r["seconds"]).filter((s) => typeof s === "number");
-    const perPass = tokens.length && passes ? tokens.reduce((a, b) => a + b, 0) / passes : null;
+    const mine = records.filter((record) => `${txt(record["cli"])}:${txt(record["model"])}` === id);
+    const scored = mine.filter((record) => record["outcome"] !== "broken");
+    const passes = scored.filter((record) => record["outcome"] === "pass").length;
+    const tokens = scored.map(tokensOf).filter((token) => token !== null);
+    const seconds = scored
+      .map((record) => record["seconds"])
+      .filter((value) => typeof value === "number");
+    const perPass =
+      tokens.length && passes ? tokens.reduce((total, value) => total + value, 0) / passes : null;
     return [
       id,
       String(passes),
@@ -138,11 +151,13 @@ export function formatTable(records: Obj[], ids: string[]): string {
       show(perPass),
     ];
   });
-  const widths = header.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
+  const widths = header.map((heading, index) =>
+    Math.max(heading.length, ...rows.map((row) => (row[index] ?? "").length)),
+  );
   return [header, ...rows]
-    .map((r) =>
-      r
-        .map((c, i) => c.padEnd(widths[i] ?? 0))
+    .map((row) =>
+      row
+        .map((cell, index) => cell.padEnd(widths[index] ?? 0))
         .join("  ")
         .trimEnd(),
     )
@@ -150,8 +165,8 @@ export function formatTable(records: Obj[], ids: string[]): string {
 }
 
 function alphonseCommit(): string | null {
-  const r = git(["rev-parse", "HEAD"], REPO);
-  return r.code === 0 ? r.stdout.trim() : null;
+  const result = git(["rev-parse", "HEAD"], REPO);
+  return result.code === 0 ? result.stdout.trim() : null;
 }
 
 async function runAll(entries: ModelEntry[], tasks: Task[], ctx: Context): Promise<Obj[]> {
@@ -196,12 +211,12 @@ export async function main(argv: string[], given: Partial<Context> = {}): Promis
   try {
     const options = parseOptions(argv);
     const entries = plan(options, readModels(join(ctx.evals, "models.json")));
-    const tasks = (options.task ? [options.task] : taskNames(ctx.evals)).map((t) =>
-      readTask(ctx.evals, t),
+    const tasks = (options.task ? [options.task] : taskNames(ctx.evals)).map((taskName) =>
+      readTask(ctx.evals, taskName),
     );
-    const missing = [...new Set(entries.map((e) => ADAPTERS[e.cli].command("", "")[0]))].filter(
-      (exe) => !Bun.which(exe, { PATH: ctx.env["PATH"] ?? "" }),
-    );
+    const missing = [
+      ...new Set(entries.map((entry) => ADAPTERS[entry.cli].command("", "")[0])),
+    ].filter((exe) => !Bun.which(exe, { PATH: ctx.env["PATH"] ?? "" }));
     if (missing.length) {
       return die(`not on PATH: ${missing.join(", ")}`, 2);
     }
@@ -210,16 +225,16 @@ export async function main(argv: string[], given: Partial<Context> = {}): Promis
     ctx.print(
       formatTable(
         records,
-        entries.map((e) => e.id),
+        entries.map((entry) => entry.id),
       ),
     );
-    return records.some((r) => r["outcome"] === "broken") ? 2 : 0;
-  } catch (e) {
-    if (e instanceof Refused) {
-      process.stderr.write(`refused: ${e.message}\n`);
-      return e.code;
+    return records.some((record) => record["outcome"] === "broken") ? 2 : 0;
+  } catch (err) {
+    if (err instanceof Refused) {
+      process.stderr.write(`refused: ${err.message}\n`);
+      return err.code;
     }
-    throw e;
+    throw err;
   }
 }
 

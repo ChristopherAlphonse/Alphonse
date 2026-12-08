@@ -11,8 +11,8 @@ export const mentionsHidden = (raw: string): boolean => HIDDEN_PATH.test(raw);
 
 /** The changed paths no `allowed` glob covers. */
 export function outsideAllowed(changed: string[], allowed: string[]): string[] {
-  const globs = allowed.map((p) => new Bun.Glob(p));
-  return changed.filter((path) => !globs.some((g) => g.match(path)));
+  const globs = allowed.map((pattern) => new Bun.Glob(pattern));
+  return changed.filter((path) => !globs.some((glob) => glob.match(path)));
 }
 
 export function outcome(run: {

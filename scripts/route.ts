@@ -134,15 +134,16 @@ function loadRules(): Rules {
 }
 
 function stackRules(rules: Rules): Array<[string, Set<string>, Set<string>]> {
-  return rules.stack.map((r) => [r.skill, new Set(r.suffixes), new Set(r.names)]);
+  return rules.stack.map((rule) => [rule.skill, new Set(rule.suffixes), new Set(rule.names)]);
 }
 
 function detectStack(files: string[], rules: Rules): string[] {
-  const suffixes = new Set(files.map((f) => extname(f).toLowerCase()));
-  const names = new Set(files.map((f) => f.split("/").at(-1) ?? f));
+  const suffixes = new Set(files.map((file) => extname(file).toLowerCase()));
+  const names = new Set(files.map((file) => file.split("/").at(-1) ?? file));
   return stackRules(rules)
     .filter(
-      ([, sufs, ns]) => [...sufs].some((s) => suffixes.has(s)) || [...ns].some((n) => names.has(n)),
+      ([, sufs, ns]) =>
+        [...sufs].some((suffix) => suffixes.has(suffix)) || [...ns].some((name) => names.has(name)),
     )
     .map(([skill]) => skill);
 }
@@ -152,18 +153,19 @@ function detectStack(files: string[], rules: Rules): string[] {
 // ---------------------------------------------------------------------------
 
 function git(...args: string[]): string {
-  const r = spawnSync("git", args, { encoding: "utf8" });
-  return r.status === 0 ? r.stdout.trim() : "";
+  const result = spawnSync("git", args, { encoding: "utf8" });
+  return result.status === 0 ? result.stdout.trim() : "";
 }
 
 function gitState(): [string[], boolean] {
   const candidates = ["origin/main", "main", "origin/master", "master"];
-  const base = candidates.find((b) => git("rev-parse", "--verify", "-q", b) !== "") ?? "";
+  const base =
+    candidates.find((candidate) => git("rev-parse", "--verify", "-q", candidate) !== "") ?? "";
   const mb = base ? git("merge-base", "HEAD", base) : "";
   const diffFiles = mb ? git("diff", "--name-only", `${mb}..HEAD`).split("\n").filter(Boolean) : [];
   const statusLines = git("status", "--porcelain").split("\n").filter(Boolean);
   const statusFiles = statusLines.map(
-    (l) => l.slice(PORCELAIN_PATH_OFFSET).split(" -> ").at(-1) ?? "",
+    (line) => line.slice(PORCELAIN_PATH_OFFSET).split(" -> ").at(-1) ?? "",
   );
   const files = [...new Set([...diffFiles, ...statusFiles])].filter(Boolean).sort();
   return [files, statusLines.length > 0];
@@ -175,13 +177,13 @@ function gitState(): [string[], boolean] {
 
 function route(text: string, files: string[], dirty: boolean, rules?: Rules): RouteResult[] {
   rules ??= loadRules();
-  const t = text.toLowerCase();
+  const lowered = text.toLowerCase();
   const picked = new Map<string, string>(); // skill -> reason (first wins)
 
   function add(skills: string[], reason: string): void {
-    for (const s of skills) {
-      if (!picked.has(s)) {
-        picked.set(s, reason);
+    for (const skill of skills) {
+      if (!picked.has(skill)) {
+        picked.set(skill, reason);
       }
     }
   }
@@ -190,39 +192,41 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
     if (rule.git === "dirty" && !dirty) {
       continue;
     }
-    if (new RegExp(rule.when).test(t)) {
+    if (new RegExp(rule.when).test(lowered)) {
       add(rule.skills, rule.reason);
     }
   }
 
   const stack = detectStack(files, rules);
-  const intentStack = new Set(stack.filter((s) => picked.has(s)));
+  const intentStack = new Set(stack.filter((skill) => picked.has(skill)));
   const frontendStack = new Set(
     stackRules(rules)
       .filter(
         ([, sufs, ns]) =>
-          [...sufs].some((s) => TS_SUFFIXES.has(s)) ||
-          [...ns].some((n) => TS_SUFFIXES.has(extname(n).toLowerCase())),
+          [...sufs].some((suffix) => TS_SUFFIXES.has(suffix)) ||
+          [...ns].some((name) => TS_SUFFIXES.has(extname(name).toLowerCase())),
       )
       .map(([skill]) => skill),
   );
-  const otherStack = new Set(stack.filter((s) => !frontendStack.has(s)));
+  const otherStack = new Set(stack.filter((skill) => !frontendStack.has(skill)));
 
   const rv = rules.review;
-  if (new RegExp(rv.trigger).test(t) && !new RegExp(rv.unless).test(t)) {
-    const named = rv.named.filter((n) => new RegExp(n.when).test(t));
+  if (new RegExp(rv.trigger).test(lowered) && !new RegExp(rv.unless).test(lowered)) {
+    const named = rv.named.filter((entry) => new RegExp(entry.when).test(lowered));
     if (named.length > 0) {
-      for (const n of named) {
-        add(n.skills, n.reason);
+      for (const entry of named) {
+        add(entry.skills, entry.reason);
       }
     } else {
       const tsSuffixes = new Set(
-        files.map((f) => extname(f).toLowerCase()).filter((s) => TS_SUFFIXES.has(s)),
+        files
+          .map((file) => extname(file).toLowerCase())
+          .filter((suffix) => TS_SUFFIXES.has(suffix)),
       );
       const isFrontend =
         tsSuffixes.size > 0 &&
         otherStack.size === 0 &&
-        [...intentStack].every((s) => frontendStack.has(s));
+        [...intentStack].every((skill) => frontendStack.has(skill));
       add(
         (isFrontend ? rv.frontend : rv.default).skills,
         (isFrontend ? rv.frontend : rv.default).reason,
@@ -230,10 +234,10 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
     }
   }
 
-  if (picked.size > 0 || new RegExp(rules.work).test(t)) {
-    for (const s of stack) {
-      if (intentStack.size === 0 || intentStack.has(s)) {
-        add([s], "stack of the changed files");
+  if (picked.size > 0 || new RegExp(rules.work).test(lowered)) {
+    for (const skill of stack) {
+      if (intentStack.size === 0 || intentStack.has(skill)) {
+        add([skill], "stack of the changed files");
       }
     }
   }
@@ -257,45 +261,45 @@ function check(rules?: Rules): number {
     ? new Set(
         readdirSync(SKILLS_DIR, { withFileTypes: true })
           // Installed skills are usually symlinks into a skills checkout.
-          .filter((d) => d.isDirectory() || d.isSymbolicLink())
-          .map((d) => d.name),
+          .filter((dirent) => dirent.isDirectory() || dirent.isSymbolicLink())
+          .map((dirent) => dirent.name),
       )
     : new Set<string>();
 
   const routed = new Set<string>();
-  for (const r of rules.intent) {
-    for (const s of r.skills) {
-      routed.add(s);
+  for (const rule of rules.intent) {
+    for (const skill of rule.skills) {
+      routed.add(skill);
     }
   }
-  for (const n of rules.review.named) {
-    for (const s of n.skills) {
-      routed.add(s);
+  for (const entry of rules.review.named) {
+    for (const skill of entry.skills) {
+      routed.add(skill);
     }
   }
-  for (const s of [...rules.review.frontend.skills, ...rules.review.default.skills]) {
-    routed.add(s);
+  for (const skill of [...rules.review.frontend.skills, ...rules.review.default.skills]) {
+    routed.add(skill);
   }
   for (const [skill] of stackRules(rules)) {
     routed.add(skill);
   }
   const manual = new Set(Object.keys(rules.manual));
 
-  for (const s of [...routed, ...manual].sort()) {
-    if (!onDisk.has(s)) {
-      errors.push(`names a skill with no entry in ~/.kiro/skills/${s}`);
+  for (const skill of [...routed, ...manual].sort()) {
+    if (!onDisk.has(skill)) {
+      errors.push(`names a skill with no entry in ~/.kiro/skills/${skill}`);
     }
   }
   for (const rule of [...rules.intent, ...rules.review.named]) {
     try {
       new RegExp(rule.when);
-    } catch (e) {
-      errors.push(`bad regex ${rule.when}: ${String(e)}`);
+    } catch (err) {
+      errors.push(`bad regex ${rule.when}: ${String(err)}`);
     }
   }
 
-  for (const e of errors) {
-    process.stderr.write(`route-rules.json: ${e}\n`);
+  for (const error of errors) {
+    process.stderr.write(`route-rules.json: ${error}\n`);
   }
   return errors.length > 0 ? 1 : 0;
 }
@@ -309,7 +313,7 @@ const checkFlag = args.includes("--check");
 const jsonFlag = args.includes("--json");
 const filesIdx = args.indexOf("--files");
 const manualFiles = filesIdx >= 0 ? args.slice(filesIdx + 1) : null;
-const task = args.find((a) => !a.startsWith("--")) ?? "";
+const task = args.find((arg) => !arg.startsWith("--")) ?? "";
 
 if (checkFlag) {
   process.exit(check());
@@ -322,7 +326,7 @@ const result = route(task, files, dirty);
 if (jsonFlag) {
   console.log(JSON.stringify(result, null, 2));
 } else {
-  for (const r of result) {
-    process.stdout.write(`${r.skill}\t${r.path}\t${r.reason}\n`);
+  for (const entry of result) {
+    process.stdout.write(`${entry.skill}\t${entry.path}\t${entry.reason}\n`);
   }
 }

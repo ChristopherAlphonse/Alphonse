@@ -22,7 +22,8 @@ export type Adapter = {
 };
 
 const NO_USAGE = { reportedModel: null, inputTokens: null, outputTokens: null, costUsd: null };
-const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const num = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
 const tail = (stdout: string, stderr: string): string =>
   (stderr.trim() || stdout.trim()).slice(-PROVIDER_ERROR_CHARS) || "no output";
 /** A non-zero exit that was not our timeout means the CLI could not run the model. Spike A checks this per CLI. */
@@ -34,7 +35,7 @@ const lastObject = (text: string) =>
     .split("\n")
     .reverse()
     .map((line) => parseObj(line.trim()))
-    .find((o) => o !== null) ?? null;
+    .find((item) => item !== null) ?? null;
 
 /** `claude -p --output-format json` ends with one result object; `modelUsage` is what src/board/engines.ts reads. */
 function parseClaude(stdout: string, stderr: string, exitCode: number): Usage {
@@ -42,11 +43,12 @@ function parseClaude(stdout: string, stderr: string, exitCode: number): Usage {
   if (!result) {
     return { ...NO_USAGE, providerError: exitError(stdout, stderr, exitCode) };
   }
-  const perModel = Object.entries(obj(result["modelUsage"])).filter(([, u]) => isObj(u));
+  const perModel = Object.entries(obj(result["modelUsage"])).filter(([, usage]) => isObj(usage));
   const sum = (keys: string[]) =>
     perModel.length
       ? perModel.reduce(
-          (total, [, u]) => total + keys.reduce((s, k) => s + (num(obj(u)[k]) ?? 0), 0),
+          (total, [, usage]) =>
+            total + keys.reduce((subtotal, key) => subtotal + (num(obj(usage)[key]) ?? 0), 0),
           0,
         )
       : null;
@@ -67,7 +69,7 @@ function parseKiro(stdout: string, stderr: string, exitCode: number): Usage {
     .split("\n")
     .reverse()
     .map((line) => parseObj(line.trim()))
-    .find((o) => o?.["type"] === "runFinished");
+    .find((event) => event?.["type"] === "runFinished");
   const data = obj(finished?.["data"]);
   const failed = finished !== undefined && data["status"] !== "success";
   return {

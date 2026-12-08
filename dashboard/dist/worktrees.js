@@ -1,6 +1,7 @@
 // Generated from worktrees.ts by scripts/build-dashboard.ts. Do not edit.
 import { createButton, createElement, createIcon, requireElement } from "/static/dom.js";
 import { isRecord, request } from "/static/payloads.js";
+const SHORT_SHA_LENGTH = 7;
 const REFRESH_MS = 30000;
 const BRANCH_ICON = [
   "M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
@@ -26,7 +27,7 @@ function parseRow(raw) {
   return {
     path: text(row["path"]),
     branch: text(row["branch"], "(detached)"),
-    head: text(row["head"]).slice(0, 7),
+    head: text(row["head"]).slice(0, SHORT_SHA_LENGTH),
     subject: text(row["subject"]),
     ageDays: typeof row["age_days"] === "number" ? row["age_days"] : null,
     dirty: count(row["dirty"]),

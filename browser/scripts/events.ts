@@ -18,7 +18,9 @@ export class Tracker {
         const rawArgs = field(params, "args");
         const args = Array.isArray(rawArgs) ? rawArgs.map(record) : [];
         const shown = args
-          .map((a) => text(field(a, "value") ?? field(a, "description") ?? field(a, "type")))
+          .map((arg) =>
+            text(field(arg, "value") ?? field(arg, "description") ?? field(arg, "type")),
+          )
           .join(" ");
         return { line: { kind: "console", text: `[${text(field(params, "type"))}] ${shown}` } };
       }
@@ -107,12 +109,14 @@ export class EventStore {
   query(tab: string, kinds: EventKind[], pattern?: string): string {
     const matcher = pattern ? new RegExp(pattern, "i") : null;
     const wanted = this.lines.filter(
-      (l) =>
-        l.tab === tab && kinds.includes(l.line.kind) && (!matcher || matcher.test(l.line.text)),
+      (entry) =>
+        entry.tab === tab &&
+        kinds.includes(entry.line.kind) &&
+        (!matcher || matcher.test(entry.line.text)),
     );
     return wanted
       .slice(-EVENT_LINES_PER_QUERY)
-      .map((l) => l.line.text)
+      .map((entry) => entry.line.text)
       .join("\n");
   }
 }

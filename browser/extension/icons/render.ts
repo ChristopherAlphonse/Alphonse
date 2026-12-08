@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { deflateSync } from "node:zlib";
 
+// oxlint-disable id-length -- x, y, t, u and n are the names of the geometry and CRC math here
 // oxlint-disable no-magic-numbers -- icon pixel geometry, PNG header bytes and the CRC-32 polynomial are the data of this generator
 const SIZES = [16, 32, 48, 128];
 const VIEWBOX = 100;

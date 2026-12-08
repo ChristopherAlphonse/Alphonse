@@ -86,6 +86,33 @@ export type Job = {
   [extra: string]: unknown;
 };
 
+const isText = (value: unknown): value is string => typeof value === "string";
+const isTextOrNull = (value: unknown): value is string | null => value === null || isText(value);
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(isText);
+const isNumberList = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "number");
+
+/** Checks every required field of Job. Optional fields are still checked where they are read. */
+export function isJob(value: unknown): value is Job {
+  if (!isObj(value)) {
+    return false;
+  }
+  return (
+    ["id", "title", "stage", "started", "note"].every((key) => isText(value[key])) &&
+    ["branch", "worktree", "commit", "tip", "ended", "repo"].every((key) =>
+      isTextOrNull(value[key]),
+    ) &&
+    typeof value["round"] === "number" &&
+    typeof value["round_limit"] === "number" &&
+    typeof value["polished"] === "boolean" &&
+    isObj(value["approvals"]) &&
+    isTextList(value["reviewers"]) &&
+    isTextList(value["stack"]) &&
+    isNumberList(value["progress"])
+  );
+}
+
 /** Whether the current call comes from a person at the board. Set only around a board action. */
 let human = false;
 export const isHuman = (): boolean => human;
@@ -117,9 +144,11 @@ export function readJob(path: string): Job {
   } catch {
     return die(`${path} is not valid JSON`);
   }
-  need(isObj(parsed), `${path} must hold an object`);
-  // eslint-disable-next-line typescript/no-unsafe-type-assertion
-  return parsed as Job; // job.json is written only by this module; the fields are checked where they are used
+  need(
+    isJob(parsed),
+    `${path} is not a valid job: a required field is missing or has the wrong type`,
+  );
+  return parsed;
 }
 
 export function loadJob(jid: string): Job {
@@ -149,12 +178,11 @@ export function allJobs(): Job[] {
     }
     try {
       const parsed: unknown = JSON.parse(readFileSync(jobFile, "utf8"));
-      if (!isObj(parsed)) {
-        console.error(`skipped ${jobFile}: not a job object`);
+      if (!isJob(parsed)) {
+        console.error(`skipped ${jobFile}: not a valid job`);
         continue;
       }
-      // eslint-disable-next-line typescript/no-unsafe-type-assertion
-      jobs.push(parsed as Job);
+      jobs.push(parsed);
     } catch {
       console.error(`skipped ${jobFile}: not valid JSON`);
     }

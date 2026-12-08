@@ -14,7 +14,7 @@
 
 import { spawnSync } from "child_process";
 import { existsSync, readdirSync, readFileSync } from "fs";
-import { extname, join, resolve } from "path";
+import { extname, join } from "path";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -63,7 +63,7 @@ interface RouteResult {
 // Paths — skills live in ~/.kiro/skills, rules sit next to this script
 // ---------------------------------------------------------------------------
 
-const SCRIPTS_DIR = resolve(import.meta.dir ?? join(process.cwd(), "scripts"));
+const SCRIPTS_DIR = import.meta.dir;
 const RULES_PATH = join(SCRIPTS_DIR, "route-rules.json");
 const SKILLS_DIR = join(process.env["HOME"] ?? "~", ".kiro", "skills");
 
@@ -73,8 +73,62 @@ const TS_SUFFIXES = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs
 // Rules
 // ---------------------------------------------------------------------------
 
+type Fields = Record<string, unknown>;
+const isFields = (value: unknown): value is Fields =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+const isSkillSet = (value: unknown): value is Fields & { skills: string[]; reason: string } =>
+  isFields(value) && isTextList(value["skills"]) && typeof value["reason"] === "string";
+
+function isStackRule(value: unknown): value is StackRule {
+  return (
+    isFields(value) &&
+    typeof value["skill"] === "string" &&
+    isTextList(value["suffixes"]) &&
+    isTextList(value["names"])
+  );
+}
+
+function isIntentRule(value: unknown): value is IntentRule {
+  return (
+    isSkillSet(value) &&
+    typeof value["when"] === "string" &&
+    (value["git"] === undefined || value["git"] === "dirty")
+  );
+}
+
+function isNamedReviewRule(value: unknown): value is NamedReviewRule {
+  return isSkillSet(value) && typeof value["when"] === "string";
+}
+
+function isRules(value: unknown): value is Rules {
+  if (!isFields(value) || !isFields(value["review"]) || !isFields(value["manual"])) {
+    return false;
+  }
+  const review = value["review"];
+  return (
+    typeof value["work"] === "string" &&
+    Object.values(value["manual"]).every((reason) => typeof reason === "string") &&
+    Array.isArray(value["stack"]) &&
+    value["stack"].every(isStackRule) &&
+    Array.isArray(value["intent"]) &&
+    value["intent"].every(isIntentRule) &&
+    typeof review["trigger"] === "string" &&
+    typeof review["unless"] === "string" &&
+    Array.isArray(review["named"]) &&
+    review["named"].every(isNamedReviewRule) &&
+    isSkillSet(review["frontend"]) &&
+    isSkillSet(review["default"])
+  );
+}
+
 function loadRules(): Rules {
-  return JSON.parse(readFileSync(RULES_PATH, "utf8")) as Rules;
+  const parsed: unknown = JSON.parse(readFileSync(RULES_PATH, "utf8"));
+  if (!isRules(parsed)) {
+    throw new Error(`${RULES_PATH} does not match the rules shape`);
+  }
+  return parsed;
 }
 
 function stackRules(rules: Rules): Array<[string, Set<string>, Set<string>]> {
@@ -198,7 +252,8 @@ function check(rules?: Rules): number {
   const onDisk = existsSync(SKILLS_DIR)
     ? new Set(
         readdirSync(SKILLS_DIR, { withFileTypes: true })
-          .filter((d) => d.isDirectory())
+          // Installed skills are usually symlinks into a skills checkout.
+          .filter((d) => d.isDirectory() || d.isSymbolicLink())
           .map((d) => d.name),
       )
     : new Set<string>();
@@ -231,7 +286,7 @@ function check(rules?: Rules): number {
     try {
       new RegExp(rule.when);
     } catch (e) {
-      errors.push(`bad regex ${rule.when}: ${e}`);
+      errors.push(`bad regex ${rule.when}: ${String(e)}`);
     }
   }
 

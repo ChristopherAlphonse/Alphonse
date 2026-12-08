@@ -8,12 +8,10 @@ const gitOut = (cwd: string, ...args: string[]) => {
 };
 
 function trunks(cwd: string): string[] {
-  const head = gitOut(
-    cwd,
-    "symbolic-ref",
-    "--short",
-    "refs/remotes/origin/HEAD",
-  ).replace(/^origin\//, "");
+  const head = gitOut(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(
+    /^origin\//,
+    "",
+  );
   return ["main", "master", head].filter(Boolean);
 }
 
@@ -31,25 +29,17 @@ function checkTrunk(
   const here = gitOut(cwd, "rev-parse", "--abbrev-ref", "HEAD");
   if (verb === "commit") {
     if (trunk.includes(here)) {
-      block(
-        `\`${segment}\` commits to ${here}, the default branch. ${TRUNK_HELP}`,
-      );
+      block(`\`${segment}\` commits to ${here}, the default branch. ${TRUNK_HELP}`);
     }
     return;
   }
   const args = commandWords.slice(at + 1);
   const refs = args.filter((arg) => !arg.startsWith("-")).slice(1);
   const dest = refs.map((ref) =>
-    (ref.includes(":") ? (ref.split(":").pop() ?? "") : ref).replace(
-      /^\+|^refs\/heads\//g,
-      "",
-    ),
+    (ref.includes(":") ? (ref.split(":").pop() ?? "") : ref).replace(/^\+|^refs\/heads\//g, ""),
   );
   const toTrunk =
-    dest.some(
-      (name) =>
-        trunk.includes(name) || (name === "HEAD" && trunk.includes(here)),
-    ) ||
+    dest.some((name) => trunk.includes(name) || (name === "HEAD" && trunk.includes(here))) ||
     (!refs.length && trunk.includes(here)) ||
     args.includes("--all");
   if (toTrunk) {
@@ -60,9 +50,7 @@ function checkTrunk(
 /** Read `git push` as git does: `-uf` and `+ref` force, `:ref` and `--prune` delete. A glob cannot see `-uf`. */
 export function checkPush(segment: string, cwd: string) {
   const commandWords = words(segment);
-  const at = commandWords.findIndex(
-    (word) => word === "push" || word === "commit",
-  );
+  const at = commandWords.findIndex((word) => word === "push" || word === "commit");
   if (at < 0 || !commandWords.slice(0, at).includes("git")) {
     return;
   }
@@ -72,8 +60,7 @@ export function checkPush(segment: string, cwd: string) {
     return;
   }
   for (const arg of commandWords.slice(at + 1)) {
-    const shortForce =
-      arg.startsWith("-") && !arg.startsWith("--") && arg.includes("f");
+    const shortForce = arg.startsWith("-") && !arg.startsWith("--") && arg.includes("f");
     if (
       shortForce ||
       ["+", ":", "--force", "--delete", "--mirror", "--prune"].some((prefix) =>

@@ -21,8 +21,7 @@ function realpath(path: string): string {
 }
 
 export function checkWrite(rules: Rules, cwd: string, raw: string) {
-  const expanded =
-    raw === "~" || raw.startsWith("~/") ? `${homedir()}${raw.slice(1)}` : raw;
+  const expanded = raw === "~" || raw.startsWith("~/") ? `${homedir()}${raw.slice(1)}` : raw;
   const path = realpath(resolve(cwd, expanded)).split(sep).join("/"); // the globs use /
   if (anyMatch(rules.no_write, path, pathGlob)) {
     block(`writing ${path}`);

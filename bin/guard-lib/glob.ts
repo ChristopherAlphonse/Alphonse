@@ -1,5 +1,7 @@
-const escapeRe = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+
+const BARE_SUFFIX = " *";
+const RECURSIVE_DIR = "**/";
 
 const compiled = new Map<string, RegExp>();
 const cached = (key: string, make: () => RegExp) => {
@@ -19,8 +21,8 @@ export function shellGlob(pattern: string): RegExp {
       Array.from(text)
         .map((char) => (char === "*" ? ".*" : escapeRe(char)))
         .join("");
-    const bare = pattern.endsWith(" *");
-    const body = bare ? pattern.slice(0, -2) : pattern;
+    const bare = pattern.endsWith(BARE_SUFFIX);
+    const body = bare ? pattern.slice(0, -BARE_SUFFIX.length) : pattern;
     return new RegExp(
       `^${body.split("*/").map(star).join("\\S*/")}${bare ? "(?: .*)?" : ""}$`,
       "s",
@@ -31,28 +33,25 @@ export function shellGlob(pattern: string): RegExp {
 export function pathGlob(pattern: string): RegExp {
   return cached(`p${pattern}`, () => {
     let out = "";
-    let i = 0;
-    while (i < pattern.length) {
-      if (pattern.startsWith("**/", i)) {
+    let index = 0;
+    while (index < pattern.length) {
+      if (pattern.startsWith(RECURSIVE_DIR, index)) {
         out += "(?:.*/)?";
-        i += 3;
-      } else if (pattern.startsWith("**", i)) {
+        index += RECURSIVE_DIR.length;
+      } else if (pattern.startsWith("**", index)) {
         out += ".*";
-        i += 2;
-      } else if (pattern.charAt(i) === "*") {
+        index += 2;
+      } else if (pattern.charAt(index) === "*") {
         out += "[^/]*";
-        i += 1;
+        index += 1;
       } else {
-        out += escapeRe(pattern.charAt(i));
-        i += 1;
+        out += escapeRe(pattern.charAt(index));
+        index += 1;
       }
     }
     return new RegExp(`^${out}$`);
   });
 }
 
-export const anyMatch = (
-  patterns: string[],
-  text: string,
-  compile: (pattern: string) => RegExp,
-) => patterns.some((pattern) => compile(pattern).test(text));
+export const anyMatch = (patterns: string[], text: string, compile: (pattern: string) => RegExp) =>
+  patterns.some((pattern) => compile(pattern).test(text));

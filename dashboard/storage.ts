@@ -84,9 +84,7 @@ function parseStoredEditor(item: unknown): StoredEditor | null {
 
 export function readEditors(): StoredEditors {
   try {
-    const raw: unknown = JSON.parse(
-      localStorage.getItem(EDITORS_STORAGE_KEY) ?? "null",
-    );
+    const raw: unknown = JSON.parse(localStorage.getItem(EDITORS_STORAGE_KEY) ?? "null");
     if (isRecord(raw) && Array.isArray(raw["open"])) {
       const active = raw["active"];
       return {
@@ -106,9 +104,7 @@ window.addEventListener("pagehide", writeEditors);
 
 export function restoreLayout(): StoredLayout | null {
   try {
-    const raw: unknown = JSON.parse(
-      localStorage.getItem(LAYOUT_STORAGE_KEY) ?? "null",
-    );
+    const raw: unknown = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY) ?? "null");
     if (
       !isRecord(raw) ||
       !isStringArray(raw["order"]) ||

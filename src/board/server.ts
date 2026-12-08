@@ -1,4 +1,3 @@
-// The board's HTTP server: pages, static files, sessions, the JSON API. Ported from bin/board (Phase 5).
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   appendFileSync,
@@ -29,8 +28,19 @@ const BOARD_STATE = join(ROOT, ".planning", "alphonse-board");
 const CHAT_LOG = join(BOARD_STATE, "chat.jsonl");
 const CHAT_SHOWN = 200;
 const CHAT_MAX_BYTES = 1_000_000;
-const MAX_BODY = 64 * 1024;
+const MAX_BODY = 65_536;
 const MAX_LIBRARY = 20_000_000;
+const BUILD_TIMEOUT_MS = 5000;
+const PRIVATE_MODE = 0o600;
+const TMP_SUFFIX_BYTES = 6;
+const NEVER_FAILED = 0n;
+const ISO_SECONDS = "YYYY-MM-DDTHH:MM:SS".length;
+const STATIC_PREFIX = "/static/";
+const FRAME_PREFIX = "/frame/";
+const EMPTY = "{}";
+const HTML = "text/html; charset=utf-8";
+const JS = "text/javascript";
+const JSON_TYPE = "application/json";
 const COOKIE = "alphonse-board";
 const TO_ROOT =
   '<!doctype html><meta http-equiv="refresh" content="0;url=/"><a href="/">Open the board</a>';
@@ -42,16 +52,20 @@ const CSP =
 const FRAME_CSP =
   "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; sandbox allow-scripts";
 const FRAME_HEADERS = { "Content-Security-Policy": FRAME_CSP, "X-Frame-Options": "SAMEORIGIN" };
-const FRAME_FILES: Record<string, [string, string]> = {
-  "mermaid.html": [DASH_DIR, "text/html; charset=utf-8"],
-  "mermaid-frame.js": [DIST_DIR, "text/javascript"],
+const FRAME_FILES: Record<string, { dir: string; type: string }> = {
+  "mermaid.html": { dir: DASH_DIR, type: HTML },
+  "mermaid-frame.js": { dir: DIST_DIR, type: JS },
 };
 const STALE_META = '<span id="meta">restart the board: its code changed since it started</span>';
-const BOARD_SPECS: Record<string, [string, (j: Job) => boolean]> = {
-  build: ["Feature", (j) => !j.review && !j.prove],
-  review: ["Audit", (j) => Boolean(j.review)],
-  prove: ["Acceptance", (j) => Boolean(j.prove)],
+type BoardSpec = { label: string; pick: (job: Job) => boolean };
+const BOARD_SPECS: Record<string, BoardSpec> = {
+  build: { label: "Feature", pick: (job) => !job.review && !job.prove },
+  review: { label: "Audit", pick: (job) => Boolean(job.review) },
+  prove: { label: "Acceptance", pick: (job) => Boolean(job.prove) },
 };
+const FAVICON_ROUTE = /^\/favicon-(?<board>[a-z]+)\.svg$/;
+const BOARD_ROUTE = /^\/api\/(?<board>[a-z]+)\/(?<kind>[a-z]+)$/;
+const SAVE_KIND = "save";
 const GLYPH: Record<string, [string, string]> = {
   alphonse: ["#e8e8e8", '<path d="M5 18V9l5 3V9l5 3V6h4v12z"/>'],
   build: ["#7aa7ff", '<path d="M12 5l7 4-7 4-7-4zM5 13l7 4 7-4"/>'],
@@ -73,6 +87,9 @@ const esc = (s: string): string =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#x27;");
 export const token = (n: number): string => randomBytes(n).toString("base64url");
+// Route keys come from the URL, so a plain lookup would hit "constructor" and other prototype keys.
+const own = <T>(table: Record<string, T>, key: string): T | undefined =>
+  Object.hasOwn(table, key) ? table[key] : undefined;
 
 function favicon(board: string, dot: boolean): string {
   const [color, glyph] = GLYPH[board] ?? GLYPH["alphonse"] ?? ["", ""];
@@ -113,7 +130,7 @@ function distStamp(): string {
   }
 }
 
-let failedAt = 0n;
+let failedAt = NEVER_FAILED;
 let rebuilding = false;
 /** Regenerate dist/ when a .ts is newer. The committed dist is the fallback, so this never throws. */
 export function rebuildDashboard(): void {
@@ -129,7 +146,7 @@ export function rebuildDashboard(): void {
         statSync(join(DASH_DIR, f), { bigint: true }).mtimeNs > m
           ? statSync(join(DASH_DIR, f), { bigint: true }).mtimeNs
           : m,
-      0n,
+      NEVER_FAILED,
     );
     const stale_ = srcs.some((f) => {
       const out = join(DIST_DIR, f.replace(/\.ts$/, ".js"));
@@ -142,12 +159,13 @@ export function rebuildDashboard(): void {
     const r = spawnSync(process.execPath, [join(SKILL_DIR, "scripts", "build-dashboard.ts")], {
       cwd: DASH_DIR,
       encoding: "utf8",
-      timeout: 5000,
+      timeout: BUILD_TIMEOUT_MS,
     });
     if (r.error || r.status) {
-      return warn(`rebuild failed (${(r.stderr.trim().split("\n").at(-1) ?? "") || "no output"})`);
+      warn(`rebuild failed (${(r.stderr.trim().split("\n").at(-1) ?? "") || "no output"})`);
+      return;
     }
-    failedAt = 0n;
+    failedAt = NEVER_FAILED;
   } catch (e) {
     warn(`cannot compare sources with dist/ (${String(e)})`);
   } finally {
@@ -158,7 +176,7 @@ export function rebuildDashboard(): void {
 function chatAppend(entry: Obj): void {
   try {
     mkdirSync(BOARD_STATE, { recursive: true });
-    appendFileSync(CHAT_LOG, `${pyDumps(entry)}\n`, { mode: 0o600 });
+    appendFileSync(CHAT_LOG, `${pyDumps(entry)}\n`, { mode: PRIVATE_MODE });
     if (statSync(CHAT_LOG).size > CHAT_MAX_BYTES) {
       writePrivate(
         CHAT_LOG,
@@ -216,12 +234,12 @@ function applyForAct(): string {
 }
 
 const jsonRes = (code: number, body: Obj | string, extra: Record<string, string> = {}): Response =>
-  send(code, typeof body === "string" ? body : pyDumps(body), "application/json", extra);
+  send(code, typeof body === "string" ? body : pyDumps(body), JSON_TYPE, extra);
 
 function send(
   code: number,
   body: string | Uint8Array,
-  ctype = "application/json",
+  ctype = JSON_TYPE,
   extra: Record<string, string> = {},
 ): Response {
   const headers: Record<string, string> = {
@@ -243,7 +261,7 @@ const jobFile = (board: string, jid: string, name: string): string | null => {
     return null;
   }
   try {
-    const pick = BOARD_SPECS[board]?.[1];
+    const pick = own(BOARD_SPECS, board)?.pick;
     if (!pick || !allJobs().some((j) => j.id === jid && pick(j))) {
       return null;
     }
@@ -261,10 +279,10 @@ function postSave(board: string, jid: string, body: Obj): Response {
   const p = jobFile(board, jid, str(body, "name"));
   const { text, base } = body;
   if (!p) {
-    return jsonRes(HTTP.notFound, "{}");
+    return jsonRes(HTTP.notFound, EMPTY);
   }
   if (typeof text !== "string" || typeof base !== "string") {
-    return jsonRes(HTTP.badRequest, "{}");
+    return jsonRes(HTTP.badRequest, EMPTY);
   }
   try {
     const old = readFileSync(p);
@@ -274,12 +292,12 @@ function postSave(board: string, jid: string, body: Obj): Response {
     if (!editAllowed(old.toString("utf8"), text)) {
       return jsonRes(HTTP.unprocessable, { error: "guarded" });
     }
-    const tmp = join(resolve(p, ".."), `.edit-${token(6)}`);
+    const tmp = join(resolve(p, ".."), `.edit-${token(TMP_SUFFIX_BYTES)}`);
     writeFileSync(tmp, text);
     renameSync(tmp, p);
     return jsonRes(HTTP.ok, { base: sha(text) });
   } catch {
-    return jsonRes(HTTP.serverError, "{}");
+    return jsonRes(HTTP.serverError, EMPTY);
   }
 }
 
@@ -290,10 +308,253 @@ export type Ctx = {
   startBoard: () => Promise<[number, number, string] | null>;
 };
 
-export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
-  return async (req) => {
+type Reply = Response | Promise<Response>;
+type Access = { hostOk: boolean; sessionOk: boolean };
+type BoardGet = { board: string; spec: BoardSpec; ctx: Ctx; query: URLSearchParams };
+type PostReq = { ctx: Ctx; body: Obj; jid: string };
+
+const forbidden = (): Response => jsonRes(HTTP.forbidden, EMPTY);
+const notFound = (): Response => jsonRes(HTTP.notFound, EMPTY);
+const badRequest = (): Response => jsonRes(HTTP.badRequest, EMPTY);
+
+function servePage(ctx: Ctx, query: URLSearchParams, access: Access): Response {
+  if (!access.hostOk) {
+    return forbidden();
+  }
+  const given = query.get("c") ?? "";
+  // The page moves itself to "/", not a 303: a redirect from a link opened by a script or a
+  // DevTools-driven browser counts as cross-site, so Chrome would hold back the SameSite=Strict cookie.
+  if (given && secrets.code && eq(given, secrets.code)) {
+    return send(HTTP.ok, TO_ROOT, HTML, {
+      "Set-Cookie": `${COOKIE}-${ctx.port}=${secrets.session}; HttpOnly; SameSite=Strict; Path=/`,
+    });
+  }
+  if (!access.sessionOk) {
+    return forbidden();
+  }
+  if (query.has("c")) {
+    return send(HTTP.ok, TO_ROOT, HTML);
+  }
+  const name = esc(basename(ROOT));
+  const page = readFileSync(join(DASH_DIR, "index.html"), "utf8")
+    .replace("<title>Alphonse</title>", () => `<title>${name}</title>`)
+    .replace("<b>Alphonse</b>", () => `<b>${name}</b>`);
+  return send(
+    HTTP.ok,
+    ctx.stale() ? page.replace('<span id="meta">connecting</span>', () => STALE_META) : page,
+    HTML,
+  );
+}
+
+function serveStatic(name: string, access: Access): Response {
+  if (!(access.hostOk && access.sessionOk)) {
+    return forbidden();
+  }
+  const css = own(STATIC_CSS, name);
+  if (css) {
+    return send(HTTP.ok, readFileSync(join(DASH_DIR, name)), css);
+  }
+  const script = join(DIST_DIR, name);
+  return SCRIPT_NAME.test(name) && existsSync(script)
+    ? send(HTTP.ok, readFileSync(script), JS)
+    : forbidden();
+}
+
+// No cookie in the sandboxed frame, so only the Host check guards these; none holds anything private.
+function serveFrame(name: string, access: Access): Response {
+  if (!access.hostOk) {
+    return forbidden();
+  }
+  if (name === "mermaid.js") {
+    const lib = mermaidLibrary();
+    return lib ? send(HTTP.ok, readFileSync(lib), JS, FRAME_HEADERS) : notFound();
+  }
+  const file = own(FRAME_FILES, name);
+  return file
+    ? send(HTTP.ok, readFileSync(join(file.dir, name)), file.type, FRAME_HEADERS)
+    : notFound();
+}
+
+const PREFIXED: { prefix: string; serve: (name: string, access: Access) => Response }[] = [
+  { prefix: STATIC_PREFIX, serve: serveStatic },
+  { prefix: FRAME_PREFIX, serve: serveFrame },
+];
+
+const GET_API: Record<string, (ctx: Ctx) => Reply> = {
+  "/api/sync": async (ctx) => jsonRes(HTTP.ok, await syncStatus(ctx.stale())),
+  "/api/worktrees": async () => jsonRes(HTTP.ok, await worktreeReport()),
+  "/api/boards": () =>
+    jsonRes(
+      HTTP.ok,
+      JSON.stringify(Object.entries(BOARD_SPECS).map(([id, spec]) => ({ id, label: spec.label }))),
+    ),
+  "/api/chat": () => jsonRes(HTTP.ok, JSON.stringify(chatTail())),
+  "/api/features": () => jsonRes(HTTP.ok, { mermaid: mermaidLibrary() !== null }),
+  "/api/engines": () => jsonRes(HTTP.ok, modelChoices()),
+  "/api/compact": () => jsonRes(HTTP.ok, compactSetting()),
+};
+
+const BOARD_GET: Record<string, (req: BoardGet) => Response> = {
+  stages: ({ board }) => {
+    const comp = pipeline(ROOT);
+    const custom = Object.keys(BASE_ORDER)
+      .flatMap((workflow) => Object.values(comp[workflow]?.custom ?? {}))
+      .filter((stage) => stage["workflow"] === board);
+    return jsonRes(HTTP.ok, {
+      order: comp[board]?.order ?? [],
+      custom: Object.fromEntries(
+        custom.map((stage) => [
+          txt(stage["id"]),
+          { label: stage["label"] ?? null, blurb: stage["brief"] || stage["label"] || null },
+        ]),
+      ),
+      proposal: proposalSummary(),
+    });
+  },
+  jobs: ({ spec, ctx }) => {
+    rebuildDashboard();
+    return jsonRes(HTTP.ok, JSON.stringify(allJobs().filter(spec.pick).map(snapshot)), {
+      "X-Dist": distStamp(),
+      ...(ctx.stale() ? { "X-Board-Stale": "1" } : {}),
+    });
+  },
+  file: ({ board, query }) => {
+    const path = jobFile(board, query.get("job") ?? "", query.get("name") ?? "");
+    if (!path) {
+      return notFound();
+    }
+    const data = readFileSync(path);
+    return send(HTTP.ok, data, "text/plain; charset=utf-8", { "X-Base": sha(data) });
+  },
+};
+
+async function postAsk({ body, jid }: PostReq): Promise<Response> {
+  const out = await ask(
+    str(body, "board"),
+    jid,
+    str(body, "question"),
+    str(body, "session"),
+    str(body, "engine"),
+    str(body, "model"),
+    str(body, "effort"),
+    true, // the board's chat bar only acts; there is no read-only chat mode
+    Object.keys(BOARD_SPECS),
+  );
+  if (!out["error"]) {
+    out["answer"] = `${txt(out["answer"])}\n\n${applyForAct()}`.trim();
+  }
+  chatAppend({
+    ts: new Date().toISOString().slice(0, ISO_SECONDS),
+    board: str(body, "board"),
+    job: jid,
+    question: str(body, "question"),
+    mode: "act",
+    answer: out["answer"] ?? "",
+    error: out["error"] ?? "",
+  });
+  return jsonRes(HTTP.ok, out);
+}
+
+const POST_API: Record<string, (req: PostReq) => Reply> = {
+  "/api/worktrees/remove": async ({ body }) =>
+    jsonRes(HTTP.ok, await removeWorktree(str(body, "path"))),
+  "/api/sync/run": async ({ ctx }) =>
+    jsonRes(HTTP.ok, await runSync(ctx.stale, ctx.startBoard, ctx.shutdown)),
+  "/api/compact": ({ body }) => {
+    if (typeof body["on"] !== "boolean") {
+      return badRequest();
+    }
+    setAutoCompact(body["on"]);
+    return jsonRes(HTTP.ok, compactSetting());
+  },
+  "/api/ask": postAsk,
+};
+
+function runAction(path: string, action: (jid: string, body: Obj) => void, req: PostReq): Response {
+  try {
+    asHuman(() => action(req.jid, req.body));
+  } catch (e) {
+    if (e instanceof Refused) {
+      console.error(`board request ${path} refused: ${e.message}`);
+      return jsonRes(HTTP.conflict, { error: e.message });
+    }
+    console.error(`board request ${path} failed: ${String(e)}`);
+    return jsonRes(HTTP.serverError, EMPTY);
+  }
+  return jsonRes(HTTP.ok, EMPTY);
+}
+
+function handleGet(ctx: Ctx, url: URL, access: Access, trusted: boolean): Reply {
+  const path = url.pathname;
+  const query = url.searchParams;
+  if (path === "/") {
+    return servePage(ctx, query, access);
+  }
+  const icon = FAVICON_ROUTE.exec(path)?.groups;
+  if (icon) {
+    return access.hostOk
+      ? send(HTTP.ok, favicon(icon["board"] ?? "", query.get("dot") === "1"), "image/svg+xml")
+      : forbidden();
+  }
+  const prefixed = PREFIXED.find(({ prefix }) => path.startsWith(prefix));
+  if (prefixed) {
+    return prefixed.serve(path.slice(prefixed.prefix.length), access);
+  }
+  if (!trusted) {
+    return forbidden();
+  }
+  const route = own(GET_API, path);
+  if (route) {
+    return route(ctx);
+  }
+  const { board = "", kind = "" } = BOARD_ROUTE.exec(path)?.groups ?? {};
+  const spec = own(BOARD_SPECS, board);
+  const boardRoute = own(BOARD_GET, kind);
+  return spec && boardRoute ? boardRoute({ board, spec, ctx, query }) : notFound();
+}
+
+async function readBody(req: Request): Promise<Obj | null> {
+  const length = Number(req.headers.get("content-length") || 0);
+  if (!Number.isInteger(length) || length < 0 || length > MAX_BODY) {
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse((await req.text()) || EMPTY);
+    return isObj(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function handlePost(ctx: Ctx, req: Request, path: string): Promise<Response> {
+  if (Number(req.headers.get("content-length") || 0) > MAX_BODY) {
+    return jsonRes(HTTP.tooLarge, EMPTY);
+  }
+  const body = await readBody(req);
+  const jid = body?.["id"] ?? "";
+  if (!body || typeof jid !== "string") {
+    return badRequest();
+  }
+  const post = { ctx, body, jid };
+  const route = own(POST_API, path);
+  if (route) {
+    return route(post);
+  }
+  const { board = "", kind = "" } = BOARD_ROUTE.exec(path)?.groups ?? {};
+  if (!own(BOARD_SPECS, board)) {
+    return notFound();
+  }
+  if (kind === SAVE_KIND) {
+    return postSave(board, jid, body);
+  }
+  const action = own(ACTIONS, kind);
+  return action ? runAction(path, action, post) : notFound();
+}
+
+export function handler(ctx: Ctx): (req: Request) => Reply {
+  return (req) => {
     lastRequest.at = Date.now();
-    const u = new URL(req.url);
+    const url = new URL(req.url);
     const hostOk = [`127.0.0.1:${ctx.port}`, `localhost:${ctx.port}`].includes(
       req.headers.get("host") ?? "",
     );
@@ -301,220 +562,9 @@ export function handler(ctx: Ctx): (req: Request) => Promise<Response> {
       new Bun.CookieMap(req.headers.get("cookie") ?? "").get(`${COOKIE}-${ctx.port}`) ?? "";
     const sessionOk = Boolean(cookie && secrets.session) && eq(cookie, secrets.session);
     const trusted = hostOk && sessionOk && req.headers.get("x-alphonse") === "1";
-    const path = u.pathname;
-    const q = u.searchParams;
-
     if (req.method === "GET") {
-      if (path === "/") {
-        if (!hostOk) {
-          return jsonRes(HTTP.forbidden, "{}");
-        }
-        const given = q.get("c") ?? "";
-        // The page moves itself to "/", not a 303: a redirect from a link opened by a script or a
-        // DevTools-driven browser counts as cross-site, so Chrome would hold back the SameSite=Strict cookie.
-        if (given && secrets.code && eq(given, secrets.code)) {
-          return send(HTTP.ok, TO_ROOT, "text/html; charset=utf-8", {
-            "Set-Cookie": `${COOKIE}-${ctx.port}=${secrets.session}; HttpOnly; SameSite=Strict; Path=/`,
-          });
-        }
-        if (!sessionOk) {
-          return jsonRes(HTTP.forbidden, "{}");
-        }
-        if (q.has("c")) {
-          return send(HTTP.ok, TO_ROOT, "text/html; charset=utf-8");
-        }
-        let page = readFileSync(join(DASH_DIR, "index.html"), "utf8");
-        const name = esc(basename(ROOT));
-        page = page
-          .replace("<title>Alphonse</title>", () => `<title>${name}</title>`)
-          .replace("<b>Alphonse</b>", () => `<b>${name}</b>`);
-        if (ctx.stale()) {
-          page = page.replace('<span id="meta">connecting</span>', () => STALE_META);
-        }
-        return send(HTTP.ok, page, "text/html; charset=utf-8");
-      }
-      const icon = /^\/favicon-([a-z]+)\.svg$/.exec(path);
-      if (icon) {
-        return hostOk
-          ? send(HTTP.ok, favicon(icon[1] ?? "", q.get("dot") === "1"), "image/svg+xml")
-          : jsonRes(HTTP.forbidden, "{}");
-      }
-      if (path.startsWith("/static/")) {
-        const name = path.slice(8);
-        if (!(hostOk && sessionOk)) {
-          return jsonRes(HTTP.forbidden, "{}");
-        }
-        if (name in STATIC_CSS) {
-          return send(HTTP.ok, readFileSync(join(DASH_DIR, name)), STATIC_CSS[name]);
-        }
-        const script = join(DIST_DIR, name);
-        return SCRIPT_NAME.test(name) && existsSync(script)
-          ? send(HTTP.ok, readFileSync(script), "text/javascript")
-          : jsonRes(HTTP.forbidden, "{}");
-      }
-      if (path.startsWith("/frame/")) {
-        // No cookie in the sandboxed frame, so only the Host check guards these; none holds anything private.
-        const name = path.slice(7);
-        if (!hostOk) {
-          return jsonRes(HTTP.forbidden, "{}");
-        }
-        if (name === "mermaid.js") {
-          const lib = mermaidLibrary();
-          return lib
-            ? send(HTTP.ok, readFileSync(lib), "text/javascript", FRAME_HEADERS)
-            : jsonRes(HTTP.notFound, "{}");
-        }
-        const f = FRAME_FILES[name];
-        return f
-          ? send(HTTP.ok, readFileSync(join(f[0], name)), f[1], FRAME_HEADERS)
-          : jsonRes(HTTP.notFound, "{}");
-      }
-      if (!trusted) {
-        return jsonRes(HTTP.forbidden, "{}");
-      }
-      if (path === "/api/sync") {
-        return jsonRes(HTTP.ok, await syncStatus(ctx.stale()));
-      }
-      if (path === "/api/worktrees") {
-        return jsonRes(HTTP.ok, await worktreeReport());
-      }
-      if (path === "/api/boards") {
-        return jsonRes(
-          HTTP.ok,
-          JSON.stringify(Object.entries(BOARD_SPECS).map(([id, s]) => ({ id, label: s[0] }))),
-        );
-      }
-      if (path === "/api/chat") {
-        return jsonRes(HTTP.ok, JSON.stringify(chatTail()));
-      }
-      if (path === "/api/features") {
-        return jsonRes(HTTP.ok, { mermaid: mermaidLibrary() !== null });
-      }
-      if (path === "/api/engines") {
-        return jsonRes(HTTP.ok, modelChoices());
-      }
-      if (path === "/api/compact") {
-        return jsonRes(HTTP.ok, compactSetting());
-      }
-      const m = /^\/api\/([a-z]+)\/(jobs|file|stages)$/.exec(path);
-      const board = m?.[1] ?? "";
-      const spec = BOARD_SPECS[board];
-      if (!m || !spec) {
-        return jsonRes(HTTP.notFound, "{}");
-      }
-      if (m[2] === "stages") {
-        const comp = pipeline(ROOT);
-        const custom = Object.keys(BASE_ORDER)
-          .flatMap((wf) => Object.values(comp[wf]?.custom ?? {}))
-          .filter((c) => c["workflow"] === board);
-        return jsonRes(HTTP.ok, {
-          order: comp[board]?.order ?? [],
-          custom: Object.fromEntries(
-            custom.map((c) => [
-              txt(c["id"]),
-              { label: c["label"] ?? null, blurb: c["brief"] || c["label"] || null },
-            ]),
-          ),
-          proposal: proposalSummary(),
-        });
-      }
-      if (m[2] === "jobs") {
-        rebuildDashboard();
-        return jsonRes(HTTP.ok, JSON.stringify(allJobs().filter(spec[1]).map(snapshot)), {
-          "X-Dist": distStamp(),
-          ...(ctx.stale() ? { "X-Board-Stale": "1" } : {}),
-        });
-      }
-      const p = jobFile(board, q.get("job") ?? "", q.get("name") ?? "");
-      if (!p) {
-        return jsonRes(HTTP.notFound, "{}");
-      }
-      const data = readFileSync(p);
-      return send(HTTP.ok, data, "text/plain; charset=utf-8", { "X-Base": sha(data) });
+      return handleGet(ctx, url, { hostOk, sessionOk }, trusted);
     }
-
-    if (req.method !== "POST" || !trusted) {
-      return jsonRes(HTTP.forbidden, "{}");
-    }
-    const n = Number(req.headers.get("content-length") || 0);
-    if (!Number.isInteger(n) || n < 0) {
-      return jsonRes(HTTP.badRequest, "{}");
-    }
-    if (n > MAX_BODY) {
-      return jsonRes(HTTP.tooLarge, "{}");
-    }
-    let body: Obj;
-    try {
-      const v: unknown = JSON.parse((await req.text()) || "{}");
-      if (!isObj(v)) {
-        return jsonRes(HTTP.badRequest, "{}");
-      }
-      body = v;
-    } catch {
-      return jsonRes(HTTP.badRequest, "{}");
-    }
-    const jid = body["id"] ?? "";
-    if (typeof jid !== "string") {
-      return jsonRes(HTTP.badRequest, "{}");
-    }
-    if (path === "/api/worktrees/remove") {
-      return jsonRes(HTTP.ok, await removeWorktree(str(body, "path")));
-    }
-    if (path === "/api/sync/run") {
-      return jsonRes(HTTP.ok, await runSync(ctx.stale, ctx.startBoard, ctx.shutdown));
-    }
-    if (path === "/api/compact") {
-      if (typeof body["on"] !== "boolean") {
-        return jsonRes(HTTP.badRequest, "{}");
-      }
-      setAutoCompact(body["on"]);
-      return jsonRes(HTTP.ok, compactSetting());
-    }
-    if (path === "/api/ask") {
-      const out = await ask(
-        str(body, "board"),
-        jid,
-        str(body, "question"),
-        str(body, "session"),
-        str(body, "engine"),
-        str(body, "model"),
-        str(body, "effort"),
-        true, // the board's chat bar only acts; there is no read-only chat mode
-        Object.keys(BOARD_SPECS),
-      );
-      if (!out["error"]) {
-        out["answer"] = `${txt(out["answer"])}\n\n${applyForAct()}`.trim();
-      }
-      chatAppend({
-        ts: new Date().toISOString().slice(0, 19),
-        board: str(body, "board"),
-        job: jid,
-        question: str(body, "question"),
-        mode: "act",
-        answer: out["answer"] ?? "",
-        error: out["error"] ?? "",
-      });
-      return jsonRes(HTTP.ok, out);
-    }
-    const sv = /^\/api\/([a-z]+)\/save$/.exec(path);
-    if (sv && sv[1] && sv[1] in BOARD_SPECS) {
-      return postSave(sv[1], jid, body);
-    }
-    const am = /^\/api\/([a-z]+)\/([a-z]+)$/.exec(path);
-    const action = am && am[1] && am[1] in BOARD_SPECS ? ACTIONS[am[2] ?? ""] : undefined;
-    if (!action) {
-      return jsonRes(HTTP.notFound, "{}");
-    }
-    try {
-      asHuman(() => action(jid, body));
-    } catch (e) {
-      if (e instanceof Refused) {
-        console.error(`board request ${path} refused: ${e.message}`);
-        return jsonRes(HTTP.conflict, { error: e.message });
-      }
-      console.error(`board request ${path} failed: ${String(e)}`);
-      return jsonRes(HTTP.serverError, "{}");
-    }
-    return jsonRes(HTTP.ok, "{}");
+    return req.method === "POST" && trusted ? handlePost(ctx, req, url.pathname) : forbidden();
   };
 }

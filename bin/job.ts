@@ -64,7 +64,7 @@ runMain(() => {
   }
   const fn = COMMANDS[name];
   if (!fn) {
-    return die(`usage: job ${Object.keys(COMMANDS).join("|")}`);
+    die(`usage: job ${Object.keys(COMMANDS).join("|")}`);
   }
   if (name in DEFAULT_ARG && !args.length) {
     args = [DEFAULT_ARG[name] ?? ""];

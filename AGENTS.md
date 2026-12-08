@@ -19,3 +19,16 @@
 - No comment at the top of a file. Keep a shebang on line 1 and nothing else above the code.
 - Comment only the why the code cannot show: a rule, a limit, a trap, a lint-suppression reason. Never narrate what a name, a type or the next line already says.
 - Don't write a doc comment that restates a function, class or constant name.
+
+## TypeScript iteration
+
+| Situation                         | Use                       |
+| --------------------------------- | ------------------------- |
+| Simple synchronous transformation | `map()`                   |
+| Filtering                         | `filter()`                |
+| Finding an element                | `find()`                  |
+| Checking conditions               | `some()` / `every()`      |
+| Side effects, simple iteration    | `for...of`                |
+| Sequential async operations       | `for...of`                |
+| Parallel async operations         | `Promise.all()` + `map()` |
+| Accumulation                      | `reduce()` or `for...of`  |

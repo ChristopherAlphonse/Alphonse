@@ -107,7 +107,7 @@ export function scan({ root = process.cwd(), useGit = true } = {}) {
       continue;
     }
 
-    text.split(/\r?\n/).forEach((line, index) => {
+    for (const [index, line] of text.split(/\r?\n/).entries()) {
       for (const pattern of PATTERNS) {
         if (!pattern.re.test(line)) {
           continue;
@@ -120,7 +120,7 @@ export function scan({ root = process.cwd(), useGit = true } = {}) {
           match: "[redacted]",
         });
       }
-    });
+    }
   }
 
   const counts = { critical: 0, high: 0, medium: 0 };

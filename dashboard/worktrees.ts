@@ -71,7 +71,7 @@ function parseReport(raw: unknown): WorktreeReport | null {
   }
   const body = raw;
   const rows = Array.isArray(body["worktrees"])
-    ? body["worktrees"].map(parseRow).filter((r): r is WorktreeRow => r !== null)
+    ? body["worktrees"].map(parseRow).filter((row): row is WorktreeRow => row !== null)
     : [];
   return { base: text(body["base"], "(none)"), attention: count(body["attention"]), rows };
 }

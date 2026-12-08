@@ -39,7 +39,7 @@ export function flock(fd: number, path: string, nonblock = false): void {
 // The state dir this process already holds the lock for, so a nested call does not deadlock.
 let heldDir: string | null = null;
 
-export function locked<T>(stateDir: string, fn: () => T, nonblock = false): T {
+export function locked<Result>(stateDir: string, fn: () => Result, nonblock = false): Result {
   if (heldDir === stateDir) {
     return fn();
   }

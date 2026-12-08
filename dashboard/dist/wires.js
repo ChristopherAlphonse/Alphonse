@@ -1,4 +1,6 @@
 // Generated from wires.ts by scripts/build-dashboard.ts. Do not edit.
+const SVG_PATH_DATA = "d";
+const SVG_RADIUS = "r";
 function pointAt(points, index) {
   const point = points[index];
   if (point === undefined) {
@@ -65,12 +67,12 @@ export function drawWires(svg, lanes, scale) {
         [(fromBounds.right + toBounds.left) / 2, toCenterY],
         [toBounds.left, toCenterY]
       ];
-      wireShapes.push(createSvgElement("path", { d: routeWithRoundedCorners(wireRoute) }, `wire${isLit}`));
+      wireShapes.push(createSvgElement("path", { [SVG_PATH_DATA]: routeWithRoundedCorners(wireRoute) }, `wire${isLit}`));
       for (const [endpointX, endpointY] of [
         wireRoute[0],
         pointAt(wireRoute, wireRoute.length - 1)
       ]) {
-        wireShapes.push(createSvgElement("circle", { cx: String(endpointX), cy: String(endpointY), r: "4.5" }, `port${isLit}`));
+        wireShapes.push(createSvgElement("circle", { cx: String(endpointX), cy: String(endpointY), [SVG_RADIUS]: "4.5" }, `port${isLit}`));
       }
     }
   }

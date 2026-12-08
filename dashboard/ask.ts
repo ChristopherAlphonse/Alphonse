@@ -35,12 +35,39 @@ interface AskState {
 
 let dependencies: AskDependencies | null = null;
 
+const API = { ask: "/api/ask", chat: "/api/chat", compact: "/api/compact" } as const;
+
+const ELEMENT = {
+  sheet: "ask-sheet",
+  log: "ask-log",
+  history: "ask-history",
+  close: "ask-close",
+  input: "ask-input",
+  form: "ask-form",
+  question: "ask-q",
+  compact: "compact-btn",
+  contextPct: "ctx-pct",
+  engines: "engines",
+  modelWrap: "model-wrap",
+} as const;
+
+const BUBBLE = { me: "me", bot: "bot", err: "err" } as const;
+type Bubble = (typeof BUBBLE)[keyof typeof BUBBLE];
+
+const MENU = { model: "model", effort: "effort" } as const;
+const SELECTED_CLASS = "on";
+const DEFAULT_LABEL = "Default";
+const OFFLINE = "offline";
+const ACT_MODE = "act";
+// Keep in step with COMPACT_AT in src/board/engines.ts; the server's answer replaces it on load.
+const DEFAULT_COMPACT_AT = 50;
+
 const state: AskState = {
   availableEngines: [],
   modelsByEngine: {},
   selectedEngine: "",
   autoCompact: true,
-  compactAt: 50,
+  compactAt: DEFAULT_COMPACT_AT,
   contextPct: null,
 };
 
@@ -60,14 +87,13 @@ const ENGINE_ICONS: Record<string, string> = {
 };
 
 const BOT_DISPLAY_NAME = "Alphonse Bot";
-const EFFORT_BAR_COUNT: Record<string, number> = {
-  "": 0,
-  low: 1,
-  medium: 2,
-  high: 3,
-  xhigh: 4,
-  max: 4,
-};
+const EFFORTS = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+  { value: "xhigh", label: "Extra high" },
+  { value: "max", label: "Max" },
+];
 const openMenuCloseCallbacks = new Set<() => void>();
 
 function requireDependencies(): AskDependencies {
@@ -78,10 +104,10 @@ function requireDependencies(): AskDependencies {
 }
 
 // Who is talking, so a short message is not mistaken for the agent's, or the other way round.
-const SPEAKER: Record<string, string> = { me: "You", bot: "Agent" };
+const SPEAKER: Partial<Record<Bubble, string>> = { [BUBBLE.me]: "You", [BUBBLE.bot]: "Agent" };
 
-function appendChatBubble(className: string, text: string, revealSheet = true, author = ""): void {
-  const sheet = requireElement("ask-sheet");
+function appendChatBubble(className: Bubble, text: string, revealSheet = true, author = ""): void {
+  const sheet = requireElement(ELEMENT.sheet);
   if (revealSheet) {
     sheet.hidden = false;
   }
@@ -91,31 +117,31 @@ function appendChatBubble(className: string, text: string, revealSheet = true, a
     line.append(createElement("div", "botname", name));
   }
   // The agent writes markdown. What you typed, and errors, stay as text.
-  if (className === "bot") {
+  if (className === BUBBLE.bot) {
     line.append(renderMarkdown(text));
   } else {
     line.append(text);
   }
-  requireElement("ask-log").append(line);
+  requireElement(ELEMENT.log).append(line);
   sheet.scrollTop = sheet.scrollHeight;
 }
 
 // Bring back the saved chat after a reload. The log stays closed until you open it.
 export async function restoreChat(): Promise<void> {
   try {
-    const response = await requireDependencies().request("/api/chat");
+    const response = await requireDependencies().request(API.chat);
     if (!response.ok) {
       return;
     }
     const savedTurns: unknown = await response.json();
     for (const turn of parseChatTurns(savedTurns)) {
-      appendChatBubble("me", turn.question, false);
+      appendChatBubble(BUBBLE.me, turn.question, false);
       if (turn.answer || turn.error) {
         appendChatBubble(
-          turn.error ? "err" : "bot",
+          turn.error ? BUBBLE.err : BUBBLE.bot,
           turn.error || turn.answer,
           false,
-          turn.mode === "act" && !turn.error ? BOT_DISPLAY_NAME : "",
+          turn.mode === ACT_MODE && !turn.error ? BOT_DISPLAY_NAME : "",
         );
       }
     }
@@ -134,14 +160,19 @@ function closeOpenMenus(): void {
 
 function createMenu(
   menuId: string,
-  placeholder: string,
   options: MenuOption[],
   onSelectionChange?: () => void,
 ): AskMenu {
   const triggerButton = requireElement(`${menuId}-btn`);
   const popup = requireElement(`${menuId}-pop`);
   const label = requireElement(`${menuId}-label`);
-  const menu: AskMenu = { value: "", options, placeholder, defaultLabel: "Default", render };
+  const menu: AskMenu = {
+    value: "",
+    options,
+    placeholder: menuId,
+    defaultLabel: DEFAULT_LABEL,
+    render,
+  };
   const closeMenu = (): void => {
     popup.hidden = true;
     triggerButton.setAttribute("aria-expanded", "false");
@@ -154,7 +185,7 @@ function createMenu(
       ...[{ value: "", label: menu.defaultLabel }, ...menu.options].map((option) => {
         const optionButton = createButton(
           "",
-          `popitem${option.value === menu.value ? " on" : ""}`,
+          `popitem${option.value === menu.value ? ` ${SELECTED_CLASS}` : ""}`,
           () => {
             menu.value = option.value;
             render();
@@ -189,32 +220,22 @@ function createMenu(
 }
 
 const selectMenus = {
-  model: createMenu("model", "model", []),
-  effort: createMenu(
-    "effort",
-    "effort",
-    [
-      { value: "low", label: "Low" },
-      { value: "medium", label: "Medium" },
-      { value: "high", label: "High" },
-      { value: "xhigh", label: "Extra high" },
-      { value: "max", label: "Max" },
-    ],
-    () => updateEffortBars(),
-  ),
+  model: createMenu(MENU.model, []),
+  effort: createMenu(MENU.effort, EFFORTS, () => updateEffortBars()),
 };
 
 /** The chat bar on claude runs cheap unless the user picks (the server does the same). Say so on the buttons. */
+const CHEAP_ENGINE = "claude";
 const ACT_MODEL = "haiku";
 const ACT_EFFORT = "low";
 
 function showActDefaults(): void {
-  const cheap = state.selectedEngine === "claude";
+  const cheap = state.selectedEngine === CHEAP_ENGINE;
   const shownModel = cheap ? ACT_MODEL : "";
-  selectMenus.model.placeholder = shownModel || "model";
-  selectMenus.model.defaultLabel = shownModel ? `Default (${shownModel})` : "Default";
-  selectMenus.effort.placeholder = cheap ? ACT_EFFORT : "effort";
-  selectMenus.effort.defaultLabel = cheap ? `Default (${ACT_EFFORT})` : "Default";
+  selectMenus.model.placeholder = shownModel || MENU.model;
+  selectMenus.model.defaultLabel = shownModel ? `${DEFAULT_LABEL} (${shownModel})` : DEFAULT_LABEL;
+  selectMenus.effort.placeholder = cheap ? ACT_EFFORT : MENU.effort;
+  selectMenus.effort.defaultLabel = cheap ? `${DEFAULT_LABEL} (${ACT_EFFORT})` : DEFAULT_LABEL;
   selectMenus.model.render();
   selectMenus.effort.render();
   updateEffortBars();
@@ -223,16 +244,21 @@ function showActDefaults(): void {
 function updateEffortBars(): void {
   const effective =
     selectMenus.effort.value || (selectMenus.effort.placeholder === ACT_EFFORT ? ACT_EFFORT : "");
-  const barCount = EFFORT_BAR_COUNT[effective] ?? 0;
-  for (const [index, bar] of document.querySelectorAll("#effort-icon .b").entries()) {
-    bar.classList.toggle("on", index < barCount);
+  const bars = document.querySelectorAll("#effort-icon .b");
+  // The icon draws fewer bars than there are efforts, so the top efforts share a full icon.
+  const barCount = Math.min(
+    EFFORTS.findIndex((effort) => effort.value === effective) + 1,
+    bars.length,
+  );
+  for (const [index, bar] of bars.entries()) {
+    bar.classList.toggle(SELECTED_CLASS, index < barCount);
   }
 }
 
 updateEffortBars();
 
 function showCompact(): void {
-  const button = requireElement("compact-btn");
+  const button = requireElement(ELEMENT.compact);
   button.textContent = state.autoCompact
     ? `Auto-compact on, ${state.compactAt}%`
     : "Auto-compact off";
@@ -240,7 +266,7 @@ function showCompact(): void {
   button.title = state.autoCompact
     ? `On for the whole board: the ask bar and every stage run compact past ${state.compactAt}% of the context window.`
     : "Off: Alphonse sets no compaction. Each CLI keeps its own defaults.";
-  requireElement("ctx-pct").textContent =
+  requireElement(ELEMENT.contextPct).textContent =
     state.contextPct === null ? "" : `${state.contextPct}% full`;
 }
 
@@ -259,7 +285,7 @@ function applyCompact(payload: unknown): void {
 
 async function loadCompact(): Promise<void> {
   try {
-    const response = await requireDependencies().request("/api/compact");
+    const response = await requireDependencies().request(API.compact);
     if (response.ok) {
       applyCompact(await response.json());
     }
@@ -269,9 +295,9 @@ async function loadCompact(): Promise<void> {
 }
 
 function registerAskEvents(): void {
-  requireElement("compact-btn").onclick = async () => {
+  requireElement(ELEMENT.compact).onclick = async () => {
     try {
-      const response = await requireDependencies().request("/api/compact", {
+      const response = await requireDependencies().request(API.compact, {
         method: "POST",
         body: JSON.stringify({ on: !state.autoCompact }),
       });
@@ -284,22 +310,22 @@ function registerAskEvents(): void {
   };
   showCompact();
   void loadCompact();
-  requireElement("ask-history").onclick = () => {
-    const sheet = requireElement("ask-sheet");
+  requireElement(ELEMENT.history).onclick = () => {
+    const sheet = requireElement(ELEMENT.sheet);
     sheet.hidden = !sheet.hidden;
     sheet.scrollTop = sheet.scrollHeight;
   };
-  requireElement("ask-close").onclick = () => {
-    requireElement("ask-sheet").hidden = true;
+  requireElement(ELEMENT.close).onclick = () => {
+    requireElement(ELEMENT.sheet).hidden = true;
   };
 
-  const composerElement = requireElement("ask-input");
+  const composerElement = requireElement(ELEMENT.input);
   if (!(composerElement instanceof HTMLTextAreaElement)) {
-    throw new Error("ask-input is not a textarea");
+    throw new Error(`${ELEMENT.input} is not a textarea`);
   }
-  const formElement = requireElement("ask-form");
+  const formElement = requireElement(ELEMENT.form);
   if (!(formElement instanceof HTMLFormElement)) {
-    throw new Error("ask-form is not a form");
+    throw new Error(`${ELEMENT.form} is not a form`);
   }
 
   composerElement.addEventListener("input", () => {
@@ -336,7 +362,7 @@ function registerAskEvents(): void {
       closeOpenMenus();
       return;
     }
-    requireElement("ask-sheet").hidden = true;
+    requireElement(ELEMENT.sheet).hidden = true;
   });
 }
 
@@ -348,9 +374,9 @@ export function initializeAsk(newDependencies: AskDependencies): void {
 export async function requestAnswer(question: string): Promise<string> {
   const askDependencies = requireDependencies();
   const boardView = askDependencies.getView();
-  requireElement("ask-q").textContent =
+  requireElement(ELEMENT.question).textContent =
     `${boardView.definition.label}: ${question.split("\n")[0] ?? ""}`;
-  appendChatBubble("me", question);
+  appendChatBubble(BUBBLE.me, question);
   try {
     const requestBody = {
       board: boardView.definition.id,
@@ -361,7 +387,7 @@ export async function requestAnswer(question: string): Promise<string> {
       model: selectMenus.model.value,
       effort: selectMenus.effort.value,
     };
-    const response = await askDependencies.request("/api/ask", {
+    const response = await askDependencies.request(API.ask, {
       method: "POST",
       body: JSON.stringify(requestBody),
     });
@@ -374,7 +400,7 @@ export async function requestAnswer(question: string): Promise<string> {
     }
     const answerText = reply.error ?? reply.answer ?? "";
     appendChatBubble(
-      reply.error ? "err" : "bot",
+      reply.error ? BUBBLE.err : BUBBLE.bot,
       answerText,
       true,
       reply.error ? "" : BOT_DISPLAY_NAME,
@@ -382,13 +408,13 @@ export async function requestAnswer(question: string): Promise<string> {
     await askDependencies.pollBoard(boardView.definition.id);
     return answerText;
   } catch {
-    appendChatBubble("err", "offline");
-    return "offline";
+    appendChatBubble(BUBBLE.err, OFFLINE);
+    return OFFLINE;
   }
 }
 
 export function showComposer(): void {
-  const composer = requireElement("ask-input");
+  const composer = requireElement(ELEMENT.input);
   if (composer instanceof HTMLTextAreaElement) {
     composer.placeholder = "Tell Alphonse Bot what to change on the board";
   }
@@ -397,11 +423,11 @@ export function showComposer(): void {
 
 export function showEngine(): void {
   const askDependencies = requireDependencies();
-  requireElement("engines").replaceChildren(
+  requireElement(ELEMENT.engines).replaceChildren(
     ...state.availableEngines.map((engineName) => {
       const engineButton = createElement(
         "button",
-        `eng${engineName === state.selectedEngine ? " on" : ""}`,
+        `eng${engineName === state.selectedEngine ? ` ${SELECTED_CLASS}` : ""}`,
       );
       engineButton.type = "button";
       engineButton.title = ENGINE_LABELS[engineName] ?? engineName;
@@ -435,7 +461,7 @@ export function showEngine(): void {
     selectMenus.model.value = "";
   }
   showActDefaults();
-  requireElement("model-wrap").hidden = !state.modelsByEngine[state.selectedEngine]?.length;
+  requireElement(ELEMENT.modelWrap).hidden = !state.modelsByEngine[state.selectedEngine]?.length;
 }
 
 export function setAvailableEngines(

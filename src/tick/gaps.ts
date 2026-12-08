@@ -44,7 +44,7 @@ function guardGaps(harness: Harness, hooksNow: Json | undefined): string[] {
     // the settings file also holds the project's own hooks
     have =
       isObj(hooksNow) &&
-      arr(hooksNow["PreToolUse"]).some((h) => same(h, arr(obj(hooks)["PreToolUse"])[0]));
+      arr(hooksNow["PreToolUse"]).some((hook) => same(hook, arr(obj(hooks)["PreToolUse"])[0]));
   } else if (harness === "kiro") {
     have = isObj(hooksNow) && same(hooksNow["preToolUse"], obj(hooks)["preToolUse"]);
   } else {
@@ -59,19 +59,19 @@ function guardGaps(harness: Harness, hooksNow: Json | undefined): string[] {
 function claudeGaps(pol: Rules): string[] {
   const deny = new Set<string>();
   const ask = new Set<string>();
-  for (const f of ["settings.json", "settings.local.json"]) {
-    const perms = obj(obj(readJson(join(ROOT, ".claude", f)))["permissions"]);
-    for (const x of strs(perms["deny"])) {
-      deny.add(x);
+  for (const file of ["settings.json", "settings.local.json"]) {
+    const perms = obj(obj(readJson(join(ROOT, ".claude", file)))["permissions"]);
+    for (const rule of strs(perms["deny"])) {
+      deny.add(rule);
     }
-    for (const x of strs(perms["ask"])) {
-      ask.add(x);
+    for (const rule of strs(perms["ask"])) {
+      ask.add(rule);
     }
   }
   const gaps = [
-    ...pol.deny.filter((p) => !deny.has(`Bash(${p})`)),
-    ...pol.ask.filter((p) => !deny.has(`Bash(${p})`) && !ask.has(`Bash(${p})`)),
-    ...NO_WRITE.filter((g) => !deny.has(`Edit(${g})`)).map((g) => `write ${g}`),
+    ...pol.deny.filter((pattern) => !deny.has(`Bash(${pattern})`)),
+    ...pol.ask.filter((pattern) => !deny.has(`Bash(${pattern})`) && !ask.has(`Bash(${pattern})`)),
+    ...NO_WRITE.filter((glob) => !deny.has(`Edit(${glob})`)).map((glob) => `write ${glob}`),
   ];
   const hooksNow = obj(readJson(join(ROOT, CLAUDE_SETTINGS)))["hooks"];
   return [...gaps, ...guardGaps("claude", hooksNow), ...stageGaps("claude")];
@@ -79,38 +79,46 @@ function claudeGaps(pol: Rules): string[] {
 
 function opencodeGaps(pol: Rules): string[] {
   let cfg: Obj = {};
-  for (const f of ["opencode.jsonc", "opencode.json"]) {
-    if (fileText(f) !== null) {
-      cfg = obj(readJson(join(ROOT, f), true));
+  for (const file of ["opencode.jsonc", "opencode.json"]) {
+    if (fileText(file) !== null) {
+      cfg = obj(readJson(join(ROOT, file), true));
       break;
     }
   }
   const rules = new Set(
     arr(cfg["permissions"]).map(
-      (r) => `${txt(obj(r)["action"])}\0${txt(obj(r)["resource"])}\0${txt(obj(r)["effect"])}`,
+      (rule) =>
+        `${txt(obj(rule)["action"])}\0${txt(obj(rule)["resource"])}\0${txt(obj(rule)["effect"])}`,
     ),
   );
   const legacyCfg = obj(cfg["permission"]);
   const legacy = obj(legacyCfg["bash"]);
   const legacyEdit = obj(legacyCfg["edit"]);
-  const effect = (p: string) =>
-    ["deny", "ask"].filter((e) => rules.has(`shell\0${p}\0${e}`) || legacy[p] === e);
+  const effect = (pattern: string) =>
+    ["deny", "ask"].filter(
+      (kind) => rules.has(`shell\0${pattern}\0${kind}`) || legacy[pattern] === kind,
+    );
   const gaps = [
-    ...pol.deny.filter((p) => !effect(p).includes("deny")),
-    ...pol.ask.filter((p) => !effect(p).length),
-    ...NO_WRITE.filter((g) => !rules.has(`edit\0${g}\0deny`) && legacyEdit[g] !== "deny").map(
-      (g) => `write ${g}`,
-    ),
+    ...pol.deny.filter((pattern) => !effect(pattern).includes("deny")),
+    ...pol.ask.filter((pattern) => !effect(pattern).length),
+    ...NO_WRITE.filter(
+      (glob) => !rules.has(`edit\0${glob}\0deny`) && legacyEdit[glob] !== "deny",
+    ).map((glob) => `write ${glob}`),
   ];
   const agents = obj(cfg["agent"]);
   const expected = opencodeStageAgents();
   gaps.push(
     ...Object.entries(expected)
-      .filter(([n, a]) => !same(agents[n], a))
-      .map(([n]) => `opencode.jsonc agent ${n} is missing or differs from \`tick print opencode\``),
+      .filter(([name, agent]) => !same(agents[name], agent))
+      .map(
+        ([name]) =>
+          `opencode.jsonc agent ${name} is missing or differs from \`tick print opencode\``,
+      ),
     ...Object.entries(agents)
-      .filter(([n, a]) => !(n in expected) && isGeneratedAgent(n, a))
-      .map(([n]) => `opencode.jsonc agent ${n} is a generated stage agent that no stage uses`),
+      .filter(([name, agent]) => !(name in expected) && isGeneratedAgent(name, agent))
+      .map(
+        ([name]) => `opencode.jsonc agent ${name} is a generated stage agent that no stage uses`,
+      ),
   );
   return [...gaps, ...guardGaps("opencode", null)];
 }
@@ -121,15 +129,17 @@ function kiroGaps(pol: Rules): string[] {
   const matched = (capability: string, effect: string) =>
     new Set(
       rules
-        .filter((r) => r["capability"] === capability && r["effect"] === effect)
-        .flatMap((r) => strs(r["match"])),
+        .filter((rule) => rule["capability"] === capability && rule["effect"] === effect)
+        .flatMap((rule) => strs(rule["match"])),
     );
   const deny = matched("shell", "deny");
   const ask = matched("shell", "ask");
   const gaps = [
-    ...pol.deny.filter((p) => !deny.has(p)),
-    ...pol.ask.filter((p) => !deny.has(p) && !ask.has(p)),
-    ...NO_WRITE.filter((g) => !matched("fs_write", "deny").has(g)).map((g) => `write ${g}`),
+    ...pol.deny.filter((pattern) => !deny.has(pattern)),
+    ...pol.ask.filter((pattern) => !deny.has(pattern) && !ask.has(pattern)),
+    ...NO_WRITE.filter((glob) => !matched("fs_write", "deny").has(glob)).map(
+      (glob) => `write ${glob}`,
+    ),
   ];
   const hooksNow = cfg["hooks"];
   gaps.push(...guardGaps("kiro", hooksNow));

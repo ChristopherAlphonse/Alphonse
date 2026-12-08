@@ -40,12 +40,12 @@ const BOARD_BIN = join(SKILL_DIR, "bin", "board");
 const sources = (): string[] => [
   ...OWN,
   ...[...new Bun.Glob("**/*.ts").scanSync(join(SKILL_DIR, "src"))]
-    .filter((f) => !f.endsWith(".test.ts"))
+    .filter((file) => !file.endsWith(".test.ts"))
     .toSorted()
-    .map((f) => join(SKILL_DIR, "src", f)),
+    .map((file) => join(SKILL_DIR, "src", file)),
 ];
 const fingerprint = (): number[][] =>
-  sources().map((p) => [Number(statSync(p, { bigint: true }).mtimeNs), statSync(p).size]);
+  sources().map((path) => [Number(statSync(path, { bigint: true }).mtimeNs), statSync(path).size]);
 const startedAs = JSON.stringify(fingerprint());
 
 export function stale(): boolean {
@@ -56,18 +56,18 @@ export function stale(): boolean {
   }
 }
 
-const sha = (s: string): string => createHash("sha256").update(s).digest("hex");
+const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
 
 function listening(port: number): Promise<boolean> {
   return new Promise((done) => {
-    const s = connect({ host: "127.0.0.1", port, timeout: 300 });
-    s.on("connect", () => {
-      s.destroy();
+    const socket = connect({ host: "127.0.0.1", port, timeout: 300 });
+    socket.on("connect", () => {
+      socket.destroy();
       done(true);
     });
-    s.on("error", () => done(false));
-    s.on("timeout", () => {
-      s.destroy();
+    socket.on("error", () => done(false));
+    socket.on("timeout", () => {
+      socket.destroy();
       done(false);
     });
   });
@@ -75,8 +75,8 @@ function listening(port: number): Promise<boolean> {
 
 function readWatch(): Obj {
   try {
-    const v: unknown = JSON.parse(readFileSync(join(state, WATCH_FILE), "utf8"));
-    return isObj(v) ? v : {};
+    const parsed: unknown = JSON.parse(readFileSync(join(state, WATCH_FILE), "utf8"));
+    return isObj(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -93,8 +93,8 @@ export async function startBoard(): Promise<[number, number, string] | null> {
   const line = await new Promise<string>((done) => {
     let buf = "";
     const timer = setTimeout(() => done(""), 10_000);
-    child.stdout.on("data", (d: Buffer) => {
-      buf += d.toString();
+    child.stdout.on("data", (chunk: Buffer) => {
+      buf += chunk.toString();
       if (buf.includes("\n")) {
         clearTimeout(timer);
         done(buf);
@@ -105,18 +105,23 @@ export async function startBoard(): Promise<[number, number, string] | null> {
       done(buf);
     });
   });
-  const m = /^watch: (127\.0\.0\.1:(\d+)\/\?c=\S+)/.exec(line);
+  const match = /^watch: (127\.0\.0\.1:(\d+)\/\?c=\S+)/.exec(line);
   child.stdout.destroy();
-  if (!m || !child.pid) {
+  if (!match || !child.pid) {
     child.kill();
     return null;
   }
   child.unref();
   writePrivate(
     join(state, WATCH_FILE),
-    pyDumps({ pid: child.pid, port: Number(m[2]), url: m[1] ?? "", fingerprint: fingerprint() }),
+    pyDumps({
+      pid: child.pid,
+      port: Number(match[2]),
+      url: match[1] ?? "",
+      fingerprint: fingerprint(),
+    }),
   );
-  return [child.pid, Number(m[2]), m[1] ?? ""];
+  return [child.pid, Number(match[2]), match[1] ?? ""];
 }
 
 export async function cmdEnsure(): Promise<void> {
@@ -167,7 +172,7 @@ export async function cmdStop(quiet = false): Promise<void> {
     return;
   }
   terminate(pid);
-  for (let i = 0; i < 30 && pidAlive(pid); i++) {
+  for (let attempt = 0; attempt < 30 && pidAlive(pid); attempt++) {
     await Bun.sleep(100);
   }
   if (!quiet) {
@@ -179,16 +184,16 @@ export async function cmdStop(quiet = false): Promise<void> {
 function shutDown(): void {
   const run = join(JOB_STATE, "run");
   try {
-    for (const f of readdirSync(run).filter(
-      (n) => n.startsWith(`${process.pid}-`) && n.endsWith(".json"),
+    for (const file of readdirSync(run).filter(
+      (name) => name.startsWith(`${process.pid}-`) && name.endsWith(".json"),
     )) {
       try {
-        const info: unknown = JSON.parse(readFileSync(join(run, f), "utf8"));
+        const info: unknown = JSON.parse(readFileSync(join(run, file), "utf8"));
         if (isObj(info) && alive(Number(info["pgid"]), Number(info["start"]))) {
           killGroup(Number(info["pgid"]));
         }
       } catch (err) {
-        console.log(`lifecycle: cannot stop agent from ${f}`, err);
+        console.log(`lifecycle: cannot stop agent from ${file}`, err);
       }
     }
   } catch (err) {
@@ -207,15 +212,15 @@ export async function cmdWatch(port: string): Promise<void> {
   writePrivate(join(JOB_STATE, HASH_FILE), `${sha(token(32))}\n`);
   writePrivate(join(JOB_STATE, CHAT_HASH_FILE), `${sha(chatKey.value)}\n`);
   const ctx = { port: 0, shutdown: shutDown, stale, startBoard };
-  const serve = (p: number) =>
-    Bun.serve({ hostname: "127.0.0.1", port: p, idleTimeout: 255, fetch: handler(ctx) });
+  const serve = (candidate: number) =>
+    Bun.serve({ hostname: "127.0.0.1", port: candidate, idleTimeout: 255, fetch: handler(ctx) });
   let srv: ReturnType<typeof serve> | undefined;
   if (port === "auto") {
-    for (let p = FIRST_PORT; p < FIRST_PORT + PORT_TRIES && !srv; p++) {
+    for (let candidate = FIRST_PORT; candidate < FIRST_PORT + PORT_TRIES && !srv; candidate++) {
       try {
-        srv = serve(p);
+        srv = serve(candidate);
       } catch (err) {
-        console.log(`lifecycle: port ${p} unavailable`, err);
+        console.log(`lifecycle: port ${candidate} unavailable`, err);
       }
     }
   } else {

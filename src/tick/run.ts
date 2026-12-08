@@ -25,10 +25,10 @@ import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL, TICK, die } from "./env.
 import { policyGaps } from "./gaps.ts";
 import { cmdCheck, cmdInstall } from "./install.ts";
 
-const COMMANDS: Record<Harness, (p: string) => string[]> = {
-  claude: (p) => ["claude", "-p", p],
-  opencode: (p) => ["opencode", "run", p],
-  kiro: (p) => ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "alphonse", p],
+const COMMANDS: Record<Harness, (prompt: string) => string[]> = {
+  claude: (prompt) => ["claude", "-p", prompt],
+  opencode: (prompt) => ["opencode", "run", prompt],
+  kiro: (prompt) => ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "alphonse", prompt],
 };
 
 /**
@@ -46,8 +46,8 @@ const COMPACT_ENV: Record<Harness, ((pct: number) => Record<string, string>) | n
  * where the brief goes, runs any CLI; without it the harness's built-in command runs.
  */
 export function stageArgv(custom: unknown, harness: Harness, prompt: string): string[] {
-  if (Array.isArray(custom) && custom.length && custom.every((a) => typeof a === "string")) {
-    return custom.map((a) => a.replaceAll("{prompt}", prompt));
+  if (Array.isArray(custom) && custom.length && custom.every((arg) => typeof arg === "string")) {
+    return custom.map((arg) => arg.replaceAll("{prompt}", prompt));
   }
   return COMMANDS[harness](prompt);
 }
@@ -135,7 +135,7 @@ export async function runAgent(
   log(harness, "start");
   const { auto_compact: compactOn, compact_at: compactAt } = compactSetting();
   const compactEnv = compactOn ? COMPACT_ENV[harness]?.(compactAt) : undefined;
-  const applied = Object.entries(compactEnv ?? {}).map(([k, v]) => `${k}=${v}`);
+  const applied = Object.entries(compactEnv ?? {}).map(([key, value]) => `${key}=${value}`);
   let note = "auto-compact on: no compaction setting known for this CLI";
   if (!compactOn) {
     note = "auto-compact off: no compaction setting applied";
@@ -222,40 +222,40 @@ export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
   try {
     const stalls = new Map<string, number>();
     console.log(await driveRows(harness, stalls, ctl.signal));
-  } catch (e) {
-    if (e instanceof Interrupted) {
+  } catch (error) {
+    if (error instanceof Interrupted) {
       process.exit(EXIT.interrupted);
     }
-    throw e;
+    throw error;
   }
 }
 
 function jobCommand(...args: string[]): { code: number; out: string; err: string } {
-  const r = Bun.spawnSync([process.execPath, JOB, ...args], { cwd: ROOT, env: jobEnv });
-  return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+  const result = Bun.spawnSync([process.execPath, JOB, ...args], { cwd: ROOT, env: jobEnv });
+  return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };
 }
 
 function queueRows(): string[][] {
-  const r = jobCommand("queue");
-  if (r.code) {
-    die(`job queue failed: ${r.err.trim().slice(-200)}`);
+  const result = jobCommand("queue");
+  if (result.code) {
+    die(`job queue failed: ${result.err.trim().slice(-200)}`);
   }
-  return r.out
+  return result.out
     .split("\n")
-    .filter((l) => l.trim())
-    .map((l) => l.split("\t"));
+    .filter((line) => line.trim())
+    .map((line) => line.split("\t"));
 }
 
 function jobsFingerprint(): string {
-  const h = createHash("sha256");
+  const hash = createHash("sha256");
   const jobs = join(ROOT, ".planning", "alphonse", "jobs");
-  for (const d of existsSync(jobs) ? readdirSync(jobs).sort() : []) {
-    const p = join(jobs, d, "job.json");
-    if (existsSync(p)) {
-      h.update(readFileSync(p));
+  for (const dir of existsSync(jobs) ? readdirSync(jobs).sort() : []) {
+    const jobFile = join(jobs, dir, "job.json");
+    if (existsSync(jobFile)) {
+      hash.update(readFileSync(jobFile));
     }
   }
-  return h.digest("hex");
+  return hash.digest("hex");
 }
 
 /**
@@ -267,11 +267,11 @@ async function driveRows(
   stalls: Map<string, number>,
   signal: AbortSignal,
 ): Promise<string> {
-  const rows = queueRows().filter((r) => r[0] === "run");
+  const rows = queueRows().filter((row) => row[0] === "run");
   if (!rows.length) {
     return "idle: nothing to run";
   }
-  const ids = rows.map((r) => r[1] ?? "").join(", ");
+  const ids = rows.map((row) => row[1] ?? "").join(", ");
   const before = jobsFingerprint();
   if ((stalls.get(before) ?? 0) >= STALL_LIMIT) {
     return `stalled: ${ids} made no progress in ${STALL_LIMIT} passes, look at the board`;
@@ -302,10 +302,10 @@ function alertUnmanaged(seen: Set<string>): Set<string> {
   const now = new Set(
     jobCommand("procs")
       .out.split("\n")
-      .filter((l) => l.startsWith("UNMANAGED"))
-      .map((l) => l.split(/\s+/)[2] ?? ""),
+      .filter((line) => line.startsWith("UNMANAGED"))
+      .map((line) => line.split(/\s+/)[2] ?? ""),
   );
-  const fresh = [...now].filter((p) => !seen.has(p)).sort();
+  const fresh = [...now].filter((pid) => !seen.has(pid)).sort();
   if (fresh.length) {
     console.log(
       `alert: unmanaged agent process(es) ${fresh.join(", ")}. Run \`job procs\` to see them.`,
@@ -327,11 +327,11 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
   const lock = openSync(lockPath, "w"); // held open for the lock
   try {
     flock(lock, lockPath, true);
-  } catch (e) {
-    if (e instanceof LockBusy) {
+  } catch (error) {
+    if (error instanceof LockBusy) {
       die("another tick loop is already running for this project");
     }
-    throw e;
+    throw error;
   }
   writeFileSync(
     join(state, "tick-loop.pid"),
@@ -360,9 +360,9 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
       }
       await sleep(seconds * 1000, ctl.signal);
     }
-  } catch (e) {
-    if (!(e instanceof Interrupted)) {
-      throw e;
+  } catch (error) {
+    if (!(error instanceof Interrupted)) {
+      throw error;
     }
   }
 }
@@ -394,7 +394,7 @@ export async function cmdStop(): Promise<void> {
     return;
   }
   terminate(pid);
-  for (let i = 0; i < 100 && procStart(pid) === start; i++) {
+  for (let attempt = 0; attempt < 100 && procStart(pid) === start; attempt++) {
     await sleep(100);
   }
   console.log(`stopped loop ${pid}`);

@@ -5,8 +5,8 @@ import { ProcessGone, alive, killGroup, procStart, procTable, terminate } from "
 import { need } from "../lib/errors.ts";
 import { obj, txt } from "../lib/value.ts";
 
-const startOf = (v: unknown): number | string | null =>
-  typeof v === "string" || typeof v === "number" ? v : null;
+const startOf = (value: unknown): number | string | null =>
+  typeof value === "string" || typeof value === "number" ? value : null;
 import { cmdPrune } from "./commands.ts";
 import { auditedState } from "./logic.ts";
 import { exeName } from "./owners.ts";
@@ -17,9 +17,9 @@ const runDir = join(STATE, "run");
 const records = (suffix = ".json"): string[] =>
   existsSync(runDir)
     ? readdirSync(runDir)
-        .filter((n) => n.endsWith(suffix))
+        .filter((name) => name.endsWith(suffix))
         .sort()
-        .map((n) => join(runDir, n))
+        .map((name) => join(runDir, name))
     : [];
 
 type Row = [label: string, pid: number, ppid: number, command: string];
@@ -29,12 +29,12 @@ function scanAgents(): { managed: Set<number>; table: ReturnType<typeof procTabl
   const managed = new Set<number>();
   for (const rec of records()) {
     try {
-      const r = obj(JSON.parse(readFileSync(rec, "utf8")));
-      const pgid = Number(r["pgid"]);
-      if (alive(pgid, startOf(r["start"]))) {
+      const record = obj(JSON.parse(readFileSync(rec, "utf8")));
+      const pgid = Number(record["pgid"]);
+      if (alive(pgid, startOf(record["start"]))) {
         managed.add(pgid);
         console.log(
-          `managed    pgid ${pgid}  ${txt(r["harness"] ?? "?")}  owner ${txt(r["tick"])}`,
+          `managed    pgid ${pgid}  ${txt(record["harness"] ?? "?")}  owner ${txt(record["tick"])}`,
         );
       }
     } catch {
@@ -48,13 +48,13 @@ function scanAgents(): { managed: Set<number>; table: ReturnType<typeof procTabl
   }
   mine.delete(1); // launchd is everyone's ancestor, so it would call every detached process yours
   const rows: Row[] = [...table]
-    .sort(([a], [b]) => a - b)
-    .filter(([, p]) => AGENT_CLIS.has(exeName(p.command)) && !managed.has(p.pgid))
-    .map(([pid, p]) => [
-      mine.has(pid) || mine.has(p.ppid) ? "yours" : "UNMANAGED",
+    .sort(([leftPid], [rightPid]) => leftPid - rightPid)
+    .filter(([, proc]) => AGENT_CLIS.has(exeName(proc.command)) && !managed.has(proc.pgid))
+    .map(([pid, proc]) => [
+      mine.has(pid) || mine.has(proc.ppid) ? "yours" : "UNMANAGED",
       pid,
-      p.ppid,
-      p.command,
+      proc.ppid,
+      proc.command,
     ]);
   return { managed, table, rows };
 }
@@ -75,15 +75,19 @@ export function cmdProcs(): void {
     const cwd =
       out
         .split("\n")
-        .find((l) => l.startsWith("n"))
+        .find((line) => line.startsWith("n"))
         ?.slice(1) ?? "?";
     console.log(
       `${label.padEnd(10)} pid ${pid}  ppid ${ppid}  since ${String(procStart(pid))}  cwd ${cwd}\n           ${command.slice(0, 160)}`,
     );
   }
-  for (const p of records(".block").filter((f) => f.split("/").pop()?.startsWith("auth-"))) {
-    const stem = (p.split("/").pop() ?? "").replace(/\.block$/, "");
-    console.log(`BLOCKED    ${stem.slice(5)} refused its login: sign in yourself, then rm ${p}`);
+  for (const blockFile of records(".block").filter((file) =>
+    file.split("/").pop()?.startsWith("auth-"),
+  )) {
+    const stem = (blockFile.split("/").pop() ?? "").replace(/\.block$/, "");
+    console.log(
+      `BLOCKED    ${stem.slice(5)} refused its login: sign in yourself, then rm ${blockFile}`,
+    );
   }
   console.log(`${managed.size} managed group(s), ${rows.length} other agent process(es)`);
 }
@@ -97,7 +101,7 @@ export function cmdStopProc(pid: string): void {
   need(/^\d+$/.test(pid), "stop-proc takes a pid");
   const { table, rows } = scanAgents();
   need(
-    rows.some((r) => r[0] === "UNMANAGED" && r[1] === Number(pid)),
+    rows.some((row) => row[0] === "UNMANAGED" && row[1] === Number(pid)),
     `${pid} is not a listed UNMANAGED agent process`,
   );
   const victims: number[] = [];
@@ -105,17 +109,17 @@ export function cmdStopProc(pid: string): void {
   while (todo.length) {
     const cur = todo.pop() ?? 0;
     victims.push(cur);
-    todo.push(...[...table].filter(([, p]) => p.ppid === cur).map(([c]) => c));
+    todo.push(...[...table].filter(([, proc]) => proc.ppid === cur).map(([child]) => child));
   }
-  for (const v of [...victims].reverse()) {
+  for (const victim of [...victims].reverse()) {
     try {
-      terminate(v);
-    } catch (e) {
+      terminate(victim);
+    } catch (error) {
       if (
-        !(e instanceof ProcessGone) &&
-        !(e instanceof Error && "code" in e && e.code === "EPERM")
+        !(error instanceof ProcessGone) &&
+        !(error instanceof Error && "code" in error && error.code === "EPERM")
       ) {
-        throw e;
+        throw error;
       }
     }
   }
@@ -125,7 +129,7 @@ export function cmdStopProc(pid: string): void {
     `SIGTERM [${victims.join(", ")}] (${(table.get(Number(pid))?.command ?? "").slice(0, 80)})`,
   );
   Bun.sleepSync(2000);
-  const left = victims.filter((v) => procStart(v));
+  const left = victims.filter((victim) => procStart(victim));
   console.log(
     `stopped ${victims.length - left.length} of ${victims.length}${left.length ? `; still running: [${left.join(", ")}]. Stop them yourself.` : ""}`,
   );
@@ -147,19 +151,19 @@ export function cmdCleanup(): void {
   for (const rec of records()) {
     let pgid: number;
     let start: unknown;
-    let r: ReturnType<typeof obj>;
+    let runRecord: ReturnType<typeof obj>;
     try {
-      r = obj(JSON.parse(readFileSync(rec, "utf8")));
-      pgid = Number(r["pgid"]);
-      start = r["start"];
-      if (!Number.isInteger(pgid) || !("tick" in r) || !("start" in r)) {
+      runRecord = obj(JSON.parse(readFileSync(rec, "utf8")));
+      pgid = Number(runRecord["pgid"]);
+      start = runRecord["start"];
+      if (!Number.isInteger(pgid) || !("tick" in runRecord) || !("start" in runRecord)) {
         throw new TypeError("bad record");
       }
     } catch {
       rmSync(rec, { force: true });
       continue;
     }
-    if (alive(Number(r["tick"]), startOf(r["tick_start"]))) {
+    if (alive(Number(runRecord["tick"]), startOf(runRecord["tick_start"]))) {
       continue; // its tick is still running the pass
     }
     if (alive(pgid, startOf(start))) {
@@ -180,26 +184,31 @@ function stageSpans(lines: ReturnType<typeof auditLines>): [string, string, numb
   const spans: [string, string, number][] = [];
   const jobs = [
     ...new Set(
-      lines.map((e) => e["job"]).filter((j): j is string => typeof j === "string" && j !== ""),
+      lines
+        .map((entry) => entry["job"])
+        .filter((jobId): jobId is string => typeof jobId === "string" && jobId !== ""),
     ),
   ];
-  const all = [...lines, ...jobs.map((j) => ({ job: j, action: "now", actor: "", ts: now() }))];
-  for (const e of all) {
-    const jid = e["job"];
+  const all = [
+    ...lines,
+    ...jobs.map((jobId) => ({ job: jobId, action: "now", actor: "", ts: now() })),
+  ];
+  for (const entry of all) {
+    const jid = entry["job"];
     if (typeof jid !== "string" || !jid) {
       continue;
     }
-    const stage = auditedState(jid, [e]).stage;
-    if (stage && e["action"] !== "now" && entered.get(jid)?.[0] === stage) {
+    const stage = auditedState(jid, [entry]).stage;
+    if (stage && entry["action"] !== "now" && entered.get(jid)?.[0] === stage) {
       continue; // `create` then `start` name the same first stage
     }
-    if (e["action"] === "now" || stage) {
+    if (entry["action"] === "now" || stage) {
       const was = entered.get(jid);
       if (was) {
-        spans.push([jid, was[0], secs(txt(e["ts"])) - was[1]]);
+        spans.push([jid, was[0], secs(txt(entry["ts"])) - was[1]]);
       }
       if (stage && !TERMINAL.has(stage)) {
-        entered.set(jid, [stage, secs(txt(e["ts"]))]);
+        entered.set(jid, [stage, secs(txt(entry["ts"]))]);
       } else {
         entered.delete(jid);
       }
@@ -211,21 +220,21 @@ function stageSpans(lines: ReturnType<typeof auditLines>): [string, string, numb
 /** Where the time goes: per stage, how many jobs passed through it and how long they stayed. */
 export function cmdTimes(): void {
   const by = new Map<string, number[]>();
-  for (const [, stage, t] of stageSpans(auditLines())) {
-    by.set(stage, [...(by.get(stage) ?? []), t]);
+  for (const [, stage, duration] of stageSpans(auditLines())) {
+    by.set(stage, [...(by.get(stage) ?? []), duration]);
   }
   if (!by.size) {
     console.log("no stage moves in the audit log yet");
     return;
   }
-  const fmt = (t: number): string =>
-    t >= 3600 ? `${(t / 3600).toFixed(1)}h` : `${Math.round(t / 60)}m`;
+  const fmt = (duration: number): string =>
+    duration >= 3600 ? `${(duration / 3600).toFixed(1)}h` : `${Math.round(duration / 60)}m`;
   console.log(
     `${"stage".padEnd(14)}${"visits".padStart(7)}${"median".padStart(9)}${"max".padStart(9)}${"total".padStart(9)}`,
   );
-  const sum = (ts: number[]) => ts.reduce((a, b) => a + b, 0);
-  for (const [stage, list] of [...by].sort(([, a], [, b]) => sum(b) - sum(a))) {
-    const ts = [...list].sort((a, b) => a - b);
+  const sum = (ts: number[]) => ts.reduce((total, value) => total + value, 0);
+  for (const [stage, list] of [...by].sort(([, left], [, right]) => sum(right) - sum(left))) {
+    const ts = [...list].sort((left, right) => left - right);
     console.log(
       `${stage.padEnd(14)}${String(ts.length).padStart(7)}${fmt(ts[Math.floor(ts.length / 2)] ?? 0).padStart(9)}${fmt(ts.at(-1) ?? 0).padStart(9)}${fmt(sum(ts)).padStart(9)}`,
     );

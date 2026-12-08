@@ -12,18 +12,20 @@ export const BRIEF_MAX = 200;
 const cut = (text: string): string =>
   text.length > BRIEF_MAX ? `${text.slice(0, BRIEF_MAX - 1)}…` : text;
 
-const jobLines = (j: Job): string[] => [
-  `- ${j.id}: ${j.title}`,
-  `  stage ${j.stage}, round ${j.round}/${j.round_limit}${j.branch ? `, branch ${j.branch}` : ""}${j.worktree ? `, worktree ${j.worktree}` : ""}`,
-  ...(j.note ? [`  note: ${cut(j.note)}`] : []),
-  ...Object.entries(j.briefs ?? {}).map(([stage, text]) => `  brief for ${stage}: ${cut(text)}`),
-  ...(j.review_blockers ?? []).map((b) => `  blocker in ${b.file}: ${cut(b.text)}`),
-  ...(j.activity ?? []).slice(-RECENT).map((a) => `  ${a.ts} ${a.text}`),
+const jobLines = (job: Job): string[] => [
+  `- ${job.id}: ${job.title}`,
+  `  stage ${job.stage}, round ${job.round}/${job.round_limit}${job.branch ? `, branch ${job.branch}` : ""}${job.worktree ? `, worktree ${job.worktree}` : ""}`,
+  ...(job.note ? [`  note: ${cut(job.note)}`] : []),
+  ...Object.entries(job.briefs ?? {}).map(([stage, text]) => `  brief for ${stage}: ${cut(text)}`),
+  ...(job.review_blockers ?? []).map(
+    (finding) => `  blocker in ${finding.file}: ${cut(finding.text)}`,
+  ),
+  ...(job.activity ?? []).slice(-RECENT).map((entry) => `  ${entry.ts} ${entry.text}`),
 ];
 
 /** The handoff text; empty when no job is open. */
 export function buildHandoff(): string {
-  const open = allJobs().filter((j) => !j.ended && !TERMINAL.has(j.stage));
+  const open = allJobs().filter((job) => !job.ended && !TERMINAL.has(job.stage));
   if (!open.length) {
     return "";
   }
@@ -34,7 +36,7 @@ export function buildHandoff(): string {
     "Open jobs:",
   ];
   const tail = [
-    ...(rules.length ? ["", "Standing rules:", ...rules.map((r) => `- ${r}`)] : []),
+    ...(rules.length ? ["", "Standing rules:", ...rules.map((rule) => `- ${rule}`)] : []),
     "",
   ];
   const size = (lines: string[]): number => lines.join("\n").length;
@@ -42,12 +44,12 @@ export function buildHandoff(): string {
   const room = HANDOFF_MAX - size([...head, ...tail]) - 200;
   const body: string[] = [];
   const skipped: string[] = [];
-  for (const j of open) {
-    const lines = jobLines(j);
+  for (const job of open) {
+    const lines = jobLines(job);
     if (!skipped.length && size([...body, ...lines]) + 1 <= room) {
       body.push(...lines);
     } else {
-      skipped.push(j.id);
+      skipped.push(job.id);
     }
   }
   if (skipped.length) {

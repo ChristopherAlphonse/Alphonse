@@ -89,7 +89,7 @@ export type Job = {
 /** Whether the current call comes from a person at the board. Set only around a board action. */
 let human = false;
 export const isHuman = (): boolean => human;
-export function asHuman<T>(fn: () => T): T {
+export function asHuman<Result>(fn: () => Result): Result {
   human = true;
   try {
     return fn();
@@ -110,31 +110,31 @@ export const jobdir = (jid: string): string => {
   return join(JOBS, jid);
 };
 
-export function readJob(p: string): Job {
-  let v: unknown;
+export function readJob(path: string): Job {
+  let parsed: unknown;
   try {
-    v = JSON.parse(readFileSync(p, "utf8"));
+    parsed = JSON.parse(readFileSync(path, "utf8"));
   } catch {
-    return die(`${p} is not valid JSON`);
+    return die(`${path} is not valid JSON`);
   }
-  need(isObj(v), `${p} must hold an object`);
+  need(isObj(parsed), `${path} must hold an object`);
   // eslint-disable-next-line typescript/no-unsafe-type-assertion
-  return v as Job; // job.json is written only by this module; the fields are checked where they are used
+  return parsed as Job; // job.json is written only by this module; the fields are checked where they are used
 }
 
 export function loadJob(jid: string): Job {
-  const p = join(jobdir(jid), "job.json");
-  if (!existsSync(p)) {
+  const jobFile = join(jobdir(jid), "job.json");
+  if (!existsSync(jobFile)) {
     die(`no job ${jid}`);
   }
-  return readJob(p);
+  return readJob(jobFile);
 }
 
 export function saveJob(job: Job): void {
-  const d = jobdir(job.id);
-  const tmp = join(d, `.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+  const dir = jobdir(job.id);
+  const tmp = join(dir, `.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
   writeFileSync(tmp, pyDumps(job, { indent: 2 }));
-  renameSync(tmp, join(d, "job.json"));
+  renameSync(tmp, join(dir, "job.json"));
 }
 
 export function allJobs(): Job[] {
@@ -143,20 +143,20 @@ export function allJobs(): Job[] {
   }
   const jobs: Job[] = [];
   for (const name of readdirSync(JOBS).sort()) {
-    const p = join(JOBS, name, "job.json");
-    if (!existsSync(p)) {
+    const jobFile = join(JOBS, name, "job.json");
+    if (!existsSync(jobFile)) {
       continue;
     }
     try {
-      const v: unknown = JSON.parse(readFileSync(p, "utf8"));
-      if (!isObj(v)) {
-        console.error(`skipped ${p}: not a job object`);
+      const parsed: unknown = JSON.parse(readFileSync(jobFile, "utf8"));
+      if (!isObj(parsed)) {
+        console.error(`skipped ${jobFile}: not a job object`);
         continue;
       }
       // eslint-disable-next-line typescript/no-unsafe-type-assertion
-      jobs.push(v as Job);
+      jobs.push(parsed as Job);
     } catch {
-      console.error(`skipped ${p}: not valid JSON`);
+      console.error(`skipped ${jobFile}: not valid JSON`);
     }
   }
   return jobs;
@@ -175,11 +175,11 @@ export function kv(path: string): Record<string, string> {
       }
       continue;
     }
-    const m = /^([A-Z][A-Z0-9_ -]*):\s*(.*)/.exec(line);
-    if (!m) {
+    const match = /^([A-Z][A-Z0-9_ -]*):\s*(.*)/.exec(line);
+    if (!match) {
       break;
     }
-    out[(m[1] ?? "").trim()] = (m[2] ?? "").trim();
+    out[(match[1] ?? "").trim()] = (match[2] ?? "").trim();
   }
   return out;
 }
@@ -206,77 +206,81 @@ export function sectionItems(path: string, title: string): string[] {
 export function firstErrors(out: string, keep = 4): string[] {
   const lines = out
     .split(/\r?\n/)
-    .map((l) => l.trim().slice(0, 200))
+    .map((line) => line.trim().slice(0, 200))
     .filter(Boolean);
-  const hits = lines.filter((l) => /error|fail|assert|exception|traceback|refused/i.test(l));
+  const hits = lines.filter((line) => /error|fail|assert|exception|traceback|refused/i.test(line));
   return (hits.length ? hits : lines.slice(-keep)).slice(0, keep);
 }
 
 /** Append what failed to the job's lessons.md, so the next build round does not repeat it. */
 export function addLesson(jid: string, title: string, items: string[]): void {
-  const p = join(jobdir(jid), LESSONS_FILE);
-  const head = existsSync(p)
+  const lessonsPath = join(jobdir(jid), LESSONS_FILE);
+  const head = existsSync(lessonsPath)
     ? ""
     : "# Lessons from earlier rounds\n\nWhat failed before, newest last. Read it before you build.\n";
   const body =
     items
-      .filter((i) => i.trim())
-      .map((i) => `- ${i}`)
+      .filter((item) => item.trim())
+      .map((item) => `- ${item}`)
       .join("\n") || "- (no detail)";
-  appendFileSync(p, `${head}\n## ${title}\n\n${body}\n`);
+  appendFileSync(lessonsPath, `${head}\n## ${title}\n\n${body}\n`);
 }
 
 /** Python fnmatch.fnmatchcase: `*` crosses slashes. */
 function fnmatch(name: string, pat: string): boolean {
   let re = "";
-  for (let i = 0; i < pat.length; i++) {
-    const c = pat[i] ?? "";
-    if (c === "*") {
+  for (let index = 0; index < pat.length; index++) {
+    const char = pat[index] ?? "";
+    if (char === "*") {
       re += ".*";
-    } else if (c === "?") {
+    } else if (char === "?") {
       re += ".";
-    } else if (c === "[") {
-      let j = i + 1;
-      if (pat[j] === "!") {
-        j++;
+    } else if (char === "[") {
+      let end = index + 1;
+      if (pat[end] === "!") {
+        end++;
       }
-      if (pat[j] === "]") {
-        j++;
+      if (pat[end] === "]") {
+        end++;
       }
-      while (j < pat.length && pat[j] !== "]") {
-        j++;
+      while (end < pat.length && pat[end] !== "]") {
+        end++;
       }
-      if (j >= pat.length) {
+      if (end >= pat.length) {
         re += "\\[";
       } else {
-        let stuff = pat.slice(i + 1, j).replaceAll("\\", "\\\\");
+        let stuff = pat.slice(index + 1, end).replaceAll("\\", "\\\\");
         stuff = stuff.startsWith("!")
           ? `^${stuff.slice(1)}`
           : stuff.startsWith("^")
             ? `\\${stuff}`
             : stuff;
         re += `[${stuff}]`;
-        i = j;
+        index = end;
       }
     } else {
-      re += c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      re += char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     }
   }
   return new RegExp(`^(?:${re})$`, "s").test(name);
 }
 
 export function pathMatches(file: string, pats: string[]): boolean {
-  const f = file.toLowerCase();
+  const lowerFile = file.toLowerCase();
   return pats
-    .map((p) => p.toLowerCase())
-    .some((p) => fnmatch(f, p) || fnmatch(f, p.startsWith("**/") ? p.slice(3) : p));
+    .map((pattern) => pattern.toLowerCase())
+    .some(
+      (pattern) =>
+        fnmatch(lowerFile, pattern) ||
+        fnmatch(lowerFile, pattern.startsWith("**/") ? pattern.slice(3) : pattern),
+    );
 }
 
 /** Python Path(f).suffix. */
-export const suffix = (f: string): string => {
-  const n = basename(f);
-  const i = n.lastIndexOf(".");
-  return i <= 0 || i === n.length - 1 ? "" : n.slice(i);
+export const suffix = (file: string): string => {
+  const name = basename(file);
+  const dot = name.lastIndexOf(".");
+  return dot <= 0 || dot === name.length - 1 ? "" : name.slice(dot);
 };
 
 const STACK_RULES: [string, Set<string>, Set<string>][] = [
@@ -306,19 +310,20 @@ const STACK_RULES: [string, Set<string>, Set<string>][] = [
 
 /** Pick the stack skills from file suffixes and names, so no agent has to judge it. */
 export function detectStack(files: string[]): string[] {
-  const sufs = new Set(files.map((f) => suffix(f).toLowerCase()));
-  const names = new Set(files.map((f) => basename(f)));
+  const sufs = new Set(files.map((file) => suffix(file).toLowerCase()));
+  const names = new Set(files.map((file) => basename(file)));
   return STACK_RULES.filter(
-    ([, ss, ns]) => [...sufs].some((s) => ss.has(s)) || [...names].some((n) => ns.has(n)),
-  ).map(([s]) => s);
+    ([, ss, ns]) =>
+      [...sufs].some((fileSuffix) => ss.has(fileSuffix)) || [...names].some((name) => ns.has(name)),
+  ).map(([skill]) => skill);
 }
 
 /** Which stack skill each kind of file in the diff calls for, e.g. *.ts -> typescript-strict-style. */
 export function stackMap(files: string[], off: Set<string>): string {
   const out = new Map<string, string[]>();
-  for (const f of files) {
-    const name = basename(f);
-    const suf = suffix(f).toLowerCase();
+  for (const file of files) {
+    const name = basename(file);
+    const suf = suffix(file).toLowerCase();
     for (const [skill, sufs, ns] of STACK_RULES) {
       const key = ns.has(name) ? name : sufs.has(suf) ? `*${suf}` : null;
       if (!key || off.has(skill)) {
@@ -332,9 +337,9 @@ export function stackMap(files: string[], off: Set<string>): string {
     }
   }
   return [...out]
-    .filter(([, v]) => v.length)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([k, v]) => `${k} -> ${v.join(", ")}`)
+    .filter(([, skills]) => skills.length)
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([pattern, skills]) => `${pattern} -> ${skills.join(", ")}`)
     .join("; ");
 }
 
@@ -345,32 +350,32 @@ export function standingRules(): string[] {
   try {
     return readFileSync(join(STATE, "standing.md"), "utf8")
       .split(/\r?\n/)
-      .filter((l) => l.startsWith("- "))
-      .map((l) => l.slice(2).trim());
+      .filter((line) => line.startsWith("- "))
+      .map((line) => line.slice(2).trim());
   } catch {
     return [];
   }
 }
 
 export function auditLines(): Obj[] {
-  const p = join(STATE, "audit.log");
-  return existsSync(p)
-    ? readFileSync(p, "utf8")
+  const auditPath = join(STATE, "audit.log");
+  return existsSync(auditPath)
+    ? readFileSync(auditPath, "utf8")
         .split(/\r?\n/)
-        .filter((l) => l.trim())
-        .map((l) => obj(JSON.parse(l)))
+        .filter((line) => line.trim())
+        .map((line) => obj(JSON.parse(line)))
     : [];
 }
 
 export const ensureState = (): void => void mkdirSync(STATE, { recursive: true });
-export const isDir = (p: string): boolean => {
+export const isDir = (path: string): boolean => {
   try {
-    return statSync(p).isDirectory();
+    return statSync(path).isDirectory();
   } catch {
     return false;
   }
 };
 export const within = (parent: string, child: string): boolean =>
   child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
-export const strList = (v: unknown): string[] =>
-  arr(v).filter((x): x is string => typeof x === "string");
+export const strList = (value: unknown): string[] =>
+  arr(value).filter((item): item is string => typeof item === "string");

@@ -24,8 +24,8 @@ export const GIT_WRITES = [
 ];
 const GIT_GLOBALS = ["-c", "-C", "--git-dir", "--work-tree", "--namespace"];
 export const BLOCKED: string[][] = [
-  ...GIT_WRITES.map((g) => ["git", g]),
-  ...GIT_GLOBALS.map((g) => ["git", g]),
+  ...GIT_WRITES.map((verb) => ["git", verb]),
+  ...GIT_GLOBALS.map((flag) => ["git", flag]),
   ["curl"],
   ["wget"],
   ["sh", "-c"],
@@ -34,7 +34,7 @@ export const BLOCKED: string[][] = [
 ];
 const KIRO_WRAPPERS = ["env", "xargs", "eval", "exec", "nohup", "sudo", "command", "builtin"];
 // `git --no-pager commit` and every other global option hide the verb, so match the verb anywhere after `git`.
-const KIRO_GIT_ANYWHERE = GIT_WRITES.flatMap((g) => [`git * ${g}`, `git * ${g} *`]);
+const KIRO_GIT_ANYWHERE = GIT_WRITES.flatMap((verb) => [`git * ${verb}`, `git * ${verb} *`]);
 export const NO_WRITE = [
   "**/.kiro/**",
   "**/.claude/**",
@@ -73,12 +73,12 @@ function loadPolicy(harness: Harness): Rules {
     const data = obj(stripJsonc(readFileSync(join(POLICY_DIR, "policy", file), "utf8")));
     if (harness === "claude") {
       for (const kind of ["deny", "ask", "allow"] as const) {
-        for (const r of arr(obj(data["permissions"])[kind])) {
-          const m = /^Bash\((.+)\)$/.exec(txt(r));
-          if (!m) {
-            die(`${file}: only Bash(...) rules belong here, got ${JSON.stringify(r)}`);
+        for (const rule of arr(obj(data["permissions"])[kind])) {
+          const match = /^Bash\((.+)\)$/.exec(txt(rule));
+          if (!match) {
+            die(`${file}: only Bash(...) rules belong here, got ${JSON.stringify(rule)}`);
           }
-          out[kind].push(m[1] ?? "");
+          out[kind].push(match[1] ?? "");
         }
       }
     } else if (harness === "opencode") {
@@ -90,41 +90,46 @@ function loadPolicy(harness: Harness): Rules {
       }
     } else {
       for (const rule of arr(obj(data["permissions"])["rules"])) {
-        const r = obj(rule);
-        const effect = r["effect"];
+        const record = obj(rule);
+        const effect = record["effect"];
         if (
-          r["capability"] !== "shell" ||
+          record["capability"] !== "shell" ||
           (effect !== "deny" && effect !== "ask" && effect !== "allow")
         ) {
           die(
             `${file}: only shell rules with deny, ask, or allow belong here, got ${JSON.stringify(rule)}`,
           );
         }
-        out[effect].push(...strs(r["match"]));
+        out[effect].push(...strs(record["match"]));
       }
     }
-  } catch (e) {
-    if (e instanceof Refused) {
-      throw e;
+  } catch (error) {
+    if (error instanceof Refused) {
+      throw error;
     }
-    die(`${file}: cannot read the policy (${String(e)})`);
+    die(`${file}: cannot read the policy (${String(error)})`);
   }
-  if (!Object.values(out).every((v) => v.length && v.every((p) => typeof p === "string" && p))) {
+  if (
+    !Object.values(out).every(
+      (patterns) =>
+        patterns.length && patterns.every((pattern) => typeof pattern === "string" && pattern),
+    )
+  ) {
     die(`${file}: needs at least one deny, ask, and allow pattern, each a non-empty string`);
   }
   return out;
 }
 
-const escapeRe = (c: string) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** True when a deny or ask rule already catches what `allow` names, so listing it would promise a command that never runs. */
 function shadowed(allow: string, rules: string[]): boolean {
   const sample = allow.replaceAll("*", "x");
-  return rules.some((r) =>
+  return rules.some((rule) =>
     new RegExp(
-      `^(?:${r
+      `^(?:${rule
         .split("")
-        .map((c) => (c === "*" ? ".*" : escapeRe(c)))
+        .map((part) => (part === "*" ? ".*" : escapeRe(part)))
         .join("")})$`,
       "s",
     ).test(sample),
@@ -135,12 +140,12 @@ function shadowed(allow: string, rules: string[]): boolean {
 function projectAllow(): string[] {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
   const extra = cfg["allow"] ?? [];
-  if (!(Array.isArray(extra) && extra.every((x) => typeof x === "string" && x.trim()))) {
+  if (!(Array.isArray(extra) && extra.every((item) => typeof item === "string" && item.trim()))) {
     die(`${CONFIG}: \`allow\` must be a list of non-empty strings`);
   }
   const checks = cfg["checks"] ?? "";
   let cmds: string[];
-  if (isObj(checks) && Object.values(checks).every((v) => typeof v === "string")) {
+  if (isObj(checks) && Object.values(checks).every((command) => typeof command === "string")) {
     cmds = Object.values(checks).map(txt);
   } else if (typeof checks === "string") {
     cmds = [checks];
@@ -151,34 +156,38 @@ function projectAllow(): string[] {
   if (isObj(cov) && typeof cov["command"] === "string") {
     cmds.push(cov["command"]);
   }
-  cmds = cmds.map((c) => c.trim()).filter(Boolean);
+  cmds = cmds.map((command) => command.trim()).filter(Boolean);
   const parts = cmds
-    .flatMap((c) => c.split(/&&|;/))
-    .map((p) => p.trim())
+    .flatMap((command) => command.split(/&&|;/))
+    .map((part) => part.trim())
     .filter(Boolean); // harness checks each part
-  return uniq([...strs(extra).map((x) => x.trim()), ...cmds, ...parts]);
+  return uniq([...strs(extra).map((command) => command.trim()), ...cmds, ...parts]);
 }
 
 export function shellPolicy(harness: Harness): Rules {
   const base = loadPolicy(harness);
-  let stricter = BLOCKED.map((b) => `${b.join(" ")} *`);
+  let stricter = BLOCKED.map((blocked) => `${blocked.join(" ")} *`);
   if (harness === "kiro") {
-    stricter = [...stricter, ...KIRO_WRAPPERS.map((w) => `${w} *`), ...KIRO_GIT_ANYWHERE];
+    stricter = [
+      ...stricter,
+      ...KIRO_WRAPPERS.map((wrapper) => `${wrapper} *`),
+      ...KIRO_GIT_ANYWHERE,
+    ];
   }
   const deny = uniq([...base.deny, ...stricter]);
   const ask = uniq(base.ask);
   const allow = [...base.allow, ...SKILL_COMMANDS, ...projectAllow()].filter(
-    (a) => !shadowed(a, [...deny, ...ask]),
+    (rule) => !shadowed(rule, [...deny, ...ask]),
   );
   return { deny, ask, allow: uniq(allow) };
 }
 
 export function claudeRules(kind: keyof Rules): string[] {
-  const rules = shellPolicy("claude")[kind].map((p) => `Bash(${p})`);
+  const rules = shellPolicy("claude")[kind].map((pattern) => `Bash(${pattern})`);
   if (kind === "deny") {
     rules.push(
-      ...GIT_WRITES.flatMap((g) => [`Bash(git * ${g} *)`, `Bash(git * ${g})`]),
-      ...NO_WRITE.map((g) => `Edit(${g})`),
+      ...GIT_WRITES.flatMap((verb) => [`Bash(git * ${verb} *)`, `Bash(git * ${verb})`]),
+      ...NO_WRITE.map((glob) => `Edit(${glob})`),
     );
   }
   if (kind === "allow") {
@@ -191,11 +200,11 @@ export type OpencodeRule = { action: string; resource: string; effect: string };
 export function opencodeRules(): OpencodeRule[] {
   const pol = shellPolicy("opencode");
   return [
-    ...(["allow", "ask", "deny"] as const).flatMap((e) =>
-      pol[e].map((p) => ({ action: "shell", resource: p, effect: e })),
+    ...(["allow", "ask", "deny"] as const).flatMap((decision) =>
+      pol[decision].map((pattern) => ({ action: "shell", resource: pattern, effect: decision })),
     ),
     { action: "edit", resource: "**", effect: "allow" },
-    ...NO_WRITE.map((g) => ({ action: "edit", resource: g, effect: "deny" })),
+    ...NO_WRITE.map((glob) => ({ action: "edit", resource: glob, effect: "deny" })),
   ];
 }
 

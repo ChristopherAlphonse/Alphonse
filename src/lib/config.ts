@@ -2,11 +2,18 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { die, need } from "./errors.ts";
 
+const SECONDS_PER_MINUTE = 60;
+const CHECKS_TIMEOUT_MINUTES = 30;
+const DEFAULT_MAX_ROUNDS = 3;
+const CHECK_NAME_MAX_LENGTH = 24;
+const DEFAULT_CHECK_NAME = "test";
+export const CONFIG_FILE = "config.json";
+
 export const DEFAULTS = {
   concurrency: 1,
-  max_rounds: 3,
+  max_rounds: DEFAULT_MAX_ROUNDS,
   checks: "" as string | Record<string, string>,
-  checks_timeout: 1800,
+  checks_timeout: CHECKS_TIMEOUT_MINUTES * SECONDS_PER_MINUTE,
   test_paths: [] as string[],
   source_paths: [] as string[],
 };
@@ -19,7 +26,7 @@ export const PROTECTED_FLOOR = [
   ".npmrc", "**/.npmrc",
 ]; // oxfmt-ignore
 
-export const CHECK_NAME = /^[a-z][a-z0-9_-]{0,23}$/;
+export const CHECK_NAME = new RegExp(`^[a-z][a-z0-9_-]{0,${CHECK_NAME_MAX_LENGTH - 1}}$`);
 export const RESERVED_CHECKS = new Set([
   "gate",
   "tree",
@@ -32,8 +39,8 @@ export const RESERVED_CHECKS = new Set([
 
 export type Config = typeof DEFAULTS & { protected_paths: string[] } & Record<string, unknown>;
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function readConfigFile(path: string): Record<string, unknown> {
   if (!existsSync(path)) {
@@ -49,39 +56,44 @@ function readConfigFile(path: string): Record<string, unknown> {
   return raw;
 }
 
-const isStrings = (v: unknown, nonEmpty = false): v is string[] =>
-  Array.isArray(v) && v.every((x) => typeof x === "string" && (!nonEmpty || x));
+const isStrings = (value: unknown, nonEmpty = false): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string" && (!nonEmpty || item));
 
 export function loadConfig(stateDir: string): Config {
   const cfg: Record<string, unknown> & Config = {
     ...DEFAULTS,
     protected_paths: [],
-    ...readConfigFile(join(stateDir, "config.json")),
+    ...readConfigFile(join(stateDir, CONFIG_FILE)),
   };
   const extra = cfg.protected_paths;
   need(isStrings(extra), "protected_paths must be a list of strings");
-  cfg.protected_paths = [...PROTECTED_FLOOR, ...extra.filter((x) => !PROTECTED_FLOOR.includes(x))];
+  cfg.protected_paths = [
+    ...PROTECTED_FLOOR,
+    ...extra.filter((path) => !PROTECTED_FLOOR.includes(path)),
+  ];
   need(isStrings(cfg.test_paths, true), "test_paths must be a list of path patterns");
   need(isStrings(cfg.source_paths, true), "source_paths must be a list of path patterns");
   return cfg;
 }
 
 export function checkCommands(cfg: Pick<Config, "checks">): Record<string, string> {
-  const c: unknown = cfg.checks;
-  if (typeof c === "string") {
-    return c.trim() ? { test: c.trim() } : {};
+  const checks: unknown = cfg.checks;
+  if (typeof checks === "string") {
+    return checks.trim() ? { [DEFAULT_CHECK_NAME]: checks.trim() } : {};
   }
-  const entries =
-    c !== null && typeof c === "object" && !Array.isArray(c) ? Object.entries(c) : null;
+  const entries = isRecord(checks) ? Object.entries(checks) : null;
   const ok =
     entries !== null &&
     entries.every(
-      ([k, v]) =>
-        CHECK_NAME.test(k) && !RESERVED_CHECKS.has(k) && typeof v === "string" && v.trim(),
+      ([name, command]) =>
+        CHECK_NAME.test(name) &&
+        !RESERVED_CHECKS.has(name) &&
+        typeof command === "string" &&
+        command.trim(),
     );
   need(
     ok,
     `checks must be a command, or a map of name to command (names: lowercase letters, digits, - or _; not ${[...RESERVED_CHECKS].sort().join(", ")})`,
   );
-  return Object.fromEntries(entries.map(([k, v]) => [k, String(v).trim()]));
+  return Object.fromEntries(entries.map(([name, command]) => [name, String(command).trim()]));
 }

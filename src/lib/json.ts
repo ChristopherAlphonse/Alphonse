@@ -16,21 +16,21 @@ const CLOSES_NEXT = /\s*[}\]]/y;
 function dropTrailingCommas(text: string): string {
   let out = "";
   let inString = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charAt(i);
+  for (let index = 0; index < text.length; index++) {
+    const char = text.charAt(index);
     if (inString) {
-      out += c;
-      if (c === "\\") {
-        out += text.charAt(++i);
-      } else if (c === '"') {
+      out += char;
+      if (char === "\\") {
+        out += text.charAt(++index);
+      } else if (char === '"') {
         inString = false;
       }
-    } else if (c === ",") {
-      CLOSES_NEXT.lastIndex = i + 1;
-      out += CLOSES_NEXT.test(text) ? "" : c;
+    } else if (char === ",") {
+      CLOSES_NEXT.lastIndex = index + 1;
+      out += CLOSES_NEXT.test(text) ? "" : char;
     } else {
-      inString = c === '"';
-      out += c;
+      inString = char === '"';
+      out += char;
     }
   }
   return out;
@@ -61,16 +61,16 @@ export function writePrivate(path: string, text: string, mode = 0o600): void {
     }
     chmodSync(tmp, mode);
     renameSync(tmp, path);
-  } catch (e) {
+  } catch (error) {
     rmSync(tmp, { force: true });
-    throw e;
+    throw error;
   }
 }
 
 function unicodeEscape(ch: string): string {
   let out = "";
-  for (let i = 0; i < ch.length; i++) {
-    out += `\\u${ch.charCodeAt(i).toString(16).padStart(4, "0")}`;
+  for (let index = 0; index < ch.length; index++) {
+    out += `\\u${ch.charCodeAt(index).toString(16).padStart(4, "0")}`;
   }
   return out;
 }
@@ -85,9 +85,9 @@ const SHORT_ESCAPES: Readonly<Record<string, string>> = {
   "\f": "\\f",
 };
 
-function quote(s: string): string {
+function quote(text: string): string {
   let out = '"';
-  for (const ch of s) {
+  for (const ch of text) {
     const code = ch.codePointAt(0) ?? 0;
     if (Object.hasOwn(SHORT_ESCAPES, ch)) {
       out += SHORT_ESCAPES[ch];
@@ -100,14 +100,17 @@ function quote(s: string): string {
   return `${out}"`;
 }
 
-function compareKeys([a]: readonly [string, unknown], [b]: readonly [string, unknown]): number {
-  return Buffer.compare(Buffer.from(a), Buffer.from(b));
+function compareKeys(
+  [left]: readonly [string, unknown],
+  [right]: readonly [string, unknown],
+): number {
+  return Buffer.compare(Buffer.from(left), Buffer.from(right));
 }
 
 const DEPTH_MAX = 256;
 
-function isPlainObject(v: object): boolean {
-  const proto: unknown = Object.getPrototypeOf(v);
+function isPlainObject(value: object): boolean {
+  const proto: unknown = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
 }
 
@@ -116,42 +119,44 @@ export function pyDumps(
   opts: { indent?: number; sortKeys?: boolean } = {},
 ): string {
   const { indent, sortKeys = false } = opts;
-  const walk = (v: unknown, depth: number): string => {
+  const walk = (node: unknown, depth: number): string => {
     if (depth > DEPTH_MAX) {
       throw new RangeError("value is nested too deep, or refers to itself");
     }
-    if (v === null) {
+    if (node === null) {
       return "null";
     }
-    if (typeof v === "string") {
-      return quote(v);
+    if (typeof node === "string") {
+      return quote(node);
     }
-    if (typeof v === "number") {
-      if (!Number.isFinite(v)) {
-        throw new RangeError(`cannot serialise ${v}`);
+    if (typeof node === "number") {
+      if (!Number.isFinite(node)) {
+        throw new RangeError(`cannot serialise ${node}`);
       }
-      return JSON.stringify(v);
+      return JSON.stringify(node);
     }
-    if (typeof v === "boolean") {
-      return JSON.stringify(v);
+    if (typeof node === "boolean") {
+      return JSON.stringify(node);
     }
     const open = indent === undefined ? "" : `\n${" ".repeat(indent * (depth + 1))}`;
     const close = indent === undefined ? "" : `\n${" ".repeat(indent * depth)}`;
     const sep = indent === undefined ? ", " : `,${open}`;
-    if (Array.isArray(v)) {
-      return v.length ? `[${open}${v.map((x) => walk(x, depth + 1)).join(sep)}${close}]` : "[]";
+    if (Array.isArray(node)) {
+      return node.length
+        ? `[${open}${node.map((item) => walk(item, depth + 1)).join(sep)}${close}]`
+        : "[]";
     }
-    if (typeof v === "object" && isPlainObject(v)) {
-      const entries = Object.entries(v);
+    if (typeof node === "object" && isPlainObject(node)) {
+      const entries = Object.entries(node);
       if (sortKeys) {
         entries.sort(compareKeys);
       }
       return entries.length
-        ? `{${open}${entries.map(([k, x]) => `${quote(k)}: ${walk(x, depth + 1)}`).join(sep)}${close}}`
+        ? `{${open}${entries.map(([key, item]) => `${quote(key)}: ${walk(item, depth + 1)}`).join(sep)}${close}}`
         : "{}";
     }
     throw new TypeError(
-      `cannot serialise ${typeof v === "object" ? "a class instance" : typeof v}`,
+      `cannot serialise ${typeof node === "object" ? "a class instance" : typeof node}`,
     );
   };
   return walk(value, 0);

@@ -20,12 +20,14 @@ export function hookDepsMissing(wt: string): boolean {
 export function installHookDeps(wt: string): string | null {
   const env = { ...process.env };
   delete env["ALPHONSE_HUMAN_KEY"];
-  const r = Bun.spawnSync(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], {
+  const result = Bun.spawnSync(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], {
     cwd: wt,
     env,
     stdout: "pipe",
     stderr: "pipe",
     timeout: 300_000,
   });
-  return r.exitCode === 0 ? null : (r.stdout.toString() + r.stderr.toString()).trim().slice(-400);
+  return result.exitCode === 0
+    ? null
+    : (result.stdout.toString() + result.stderr.toString()).trim().slice(-400);
 }

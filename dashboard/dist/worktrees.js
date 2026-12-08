@@ -43,7 +43,7 @@ function parseReport(raw) {
     return null;
   }
   const body = raw;
-  const rows = Array.isArray(body["worktrees"]) ? body["worktrees"].map(parseRow).filter((r) => r !== null) : [];
+  const rows = Array.isArray(body["worktrees"]) ? body["worktrees"].map(parseRow).filter((row) => row !== null) : [];
   return { base: text(body["base"], "(none)"), attention: count(body["attention"]), rows };
 }
 function age(days) {

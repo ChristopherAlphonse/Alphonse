@@ -25,8 +25,8 @@ const PROPOSE_USAGE =
 const WFS = Object.keys(BASE_ORDER);
 const order = (state: State, wf: string): string[] => arr(state.order[wf]).map(String);
 
-const copyState = (s: State): State => structuredClone(s);
-const stateKey = (s: State): string => pyDumps(s, { sortKeys: true });
+const copyState = (snapshot: State): State => structuredClone(snapshot);
+const stateKey = (snapshot: State): string => pyDumps(snapshot, { sortKeys: true });
 
 function writePrivateText(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -37,8 +37,8 @@ function writePrivateText(path: string, text: string): void {
 
 function readProposal(): Obj | null {
   try {
-    const v: unknown = JSON.parse(readFileSync(PROPOSAL_FILE, "utf8"));
-    return isObj(v) ? v : null;
+    const parsed: unknown = JSON.parse(readFileSync(PROPOSAL_FILE, "utf8"));
+    return isObj(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -46,7 +46,7 @@ function readProposal(): Obj | null {
 
 const catalogText = (cat: Record<string, Obj>): string =>
   Object.entries(cat)
-    .map(([i, n]) => `${i} (${txt(n["workflow"])}: ${txt(n["label"])})`)
+    .map(([stageId, node]) => `${stageId} (${txt(node["workflow"])}: ${txt(node["label"])})`)
     .join(", ") || "none";
 
 function place(ord: string[], sid: string, after: string): void {
@@ -63,7 +63,7 @@ function place(ord: string[], sid: string, after: string): void {
 
 function insertStage(state: State, wf: string, stage: Obj, after: string): State {
   need(
-    !state.stages.some((c) => isObj(c) && c["id"] === stage["id"]),
+    !state.stages.some((custom) => isObj(custom) && custom["id"] === stage["id"]),
     `${txt(stage["id"])} already exists`,
   );
   const next = copyState(state);
@@ -78,18 +78,21 @@ function opAdd(state: State, wf = "", cid = "", after = ""): State {
   need(WFS.includes(wf), "workflow must be build, review or prove");
   need(!BUILTIN_IDS.has(cid), `${cid} is a built-in stage name`);
   const cat = loadCatalog();
-  const n = cat[cid];
-  need(n, `${cid} is not in the node catalog. Nodes you can add: ${catalogText(cat)}`);
-  need(n["workflow"] === wf, `${cid} is a ${txt(n["workflow"])} node, not a ${wf} one`);
+  const catalogNode = cat[cid];
+  need(catalogNode, `${cid} is not in the node catalog. Nodes you can add: ${catalogText(cat)}`);
+  need(
+    catalogNode["workflow"] === wf,
+    `${cid} is a ${txt(catalogNode["workflow"])} node, not a ${wf} one`,
+  );
   return insertStage(
     state,
     wf,
     {
       id: cid,
       workflow: wf,
-      label: n["label"] ?? "",
-      brief: n["hint"] ?? "",
-      ...(n["skill"] ? { skill: n["skill"] } : {}),
+      label: catalogNode["label"] ?? "",
+      brief: catalogNode["hint"] ?? "",
+      ...(catalogNode["skill"] ? { skill: catalogNode["skill"] } : {}),
     },
     after,
   );
@@ -98,8 +101,8 @@ function opAdd(state: State, wf = "", cid = "", after = ""): State {
 function opRemove(state: State, wf = "", sid = ""): State {
   need(WFS.includes(wf) && order(state, wf).includes(sid), `${sid} is not a ${wf} stage`);
   const next = copyState(state);
-  next.order[wf] = order(next, wf).filter((x) => x !== sid);
-  next.stages = next.stages.filter((c) => !(isObj(c) && c["id"] === sid));
+  next.order[wf] = order(next, wf).filter((stage) => stage !== sid);
+  next.stages = next.stages.filter((custom) => !(isObj(custom) && custom["id"] === sid));
   return next;
 }
 
@@ -107,7 +110,7 @@ function opMove(state: State, wf = "", sid = "", after = ""): State {
   need(WFS.includes(wf) && order(state, wf).includes(sid), `${sid} is not a ${wf} stage`);
   need(after !== sid, "a stage cannot follow itself");
   const next = copyState(state);
-  const ord = order(next, wf).filter((x) => x !== sid);
+  const ord = order(next, wf).filter((stage) => stage !== sid);
   place(ord, sid, after);
   next.order[wf] = ord;
   return next;
@@ -135,21 +138,22 @@ function validPlaces(state: State, wf: string): string[] {
 }
 
 function orderText(state: State): string {
-  const ids = new Set(state.stages.filter(isObj).map((c) => txt(c["id"])));
+  const ids = new Set(state.stages.filter(isObj).map((custom) => txt(custom["id"])));
   const comp = compileState(state);
   return WFS.map(
-    (wf) => `${wf}: ${(comp[wf]?.order ?? []).map((x) => (ids.has(x) ? `[${x}]` : x)).join(" > ")}`,
+    (wf) =>
+      `${wf}: ${(comp[wf]?.order ?? []).map((stage) => (ids.has(stage) ? `[${stage}]` : stage)).join(" > ")}`,
   ).join("\n");
 }
 
 /** The longest run of stages that kept their relative order, so a move is reported as one move. */
 function stayPut(old: string[], now: string[]): Set<string> {
   let best: string[] = [];
-  for (const [i, x] of old.entries()) {
-    const run = [x];
-    for (const y of old.slice(i + 1)) {
-      if (now.indexOf(y) > now.indexOf(run.at(-1) ?? "")) {
-        run.push(y);
+  for (const [index, stage] of old.entries()) {
+    const run = [stage];
+    for (const later of old.slice(index + 1)) {
+      if (now.indexOf(later) > now.indexOf(run.at(-1) ?? "")) {
+        run.push(later);
       }
     }
     if (run.length > best.length) {
@@ -162,21 +166,27 @@ function stayPut(old: string[], now: string[]): Set<string> {
 function stageOps(old: State, now: State): string[] {
   const ops: string[] = [];
   for (const wf of WFS) {
-    const a = order(old, wf);
-    const b = order(now, wf);
-    const labels = new Map(now.stages.filter(isObj).map((c) => [txt(c["id"]), txt(c["label"])]));
-    const commonA = a.filter((x) => b.includes(x));
-    const commonB = b.filter((x) => a.includes(x));
+    const oldOrder = order(old, wf);
+    const newOrder = order(now, wf);
+    const labels = new Map(
+      now.stages.filter(isObj).map((custom) => [txt(custom["id"]), txt(custom["label"])]),
+    );
+    const commonA = oldOrder.filter((stage) => newOrder.includes(stage));
+    const commonB = newOrder.filter((stage) => oldOrder.includes(stage));
     const keep = commonA.length ? stayPut(commonA, commonB) : new Set<string>();
-    for (const [i, x] of b.entries()) {
-      const before = i ? (b[i - 1] ?? "start") : "start";
-      if (!a.includes(x)) {
-        ops.push(`add ${x} (${labels.get(x) ?? x}) after ${before} in ${wf}`);
-      } else if (!keep.has(x)) {
-        ops.push(`move ${x} after ${before} in ${wf}`);
+    for (const [index, stage] of newOrder.entries()) {
+      const before = index ? (newOrder[index - 1] ?? "start") : "start";
+      if (!oldOrder.includes(stage)) {
+        ops.push(`add ${stage} (${labels.get(stage) ?? stage}) after ${before} in ${wf}`);
+      } else if (!keep.has(stage)) {
+        ops.push(`move ${stage} after ${before} in ${wf}`);
       }
     }
-    ops.push(...a.filter((x) => !b.includes(x)).map((x) => `remove ${x} from ${wf}`));
+    ops.push(
+      ...oldOrder
+        .filter((stage) => !newOrder.includes(stage))
+        .map((stage) => `remove ${stage} from ${wf}`),
+    );
   }
   return ops;
 }
@@ -184,20 +194,20 @@ function stageOps(old: State, now: State): string[] {
 function changedIds(old: State, now: State): string[] {
   const out: string[] = [];
   for (const wf of WFS) {
-    const a = order(old, wf);
-    const b = order(now, wf);
+    const oldOrder = order(old, wf);
+    const newOrder = order(now, wf);
     const keep = stayPut(
-      a.filter((x) => b.includes(x)),
-      b.filter((x) => a.includes(x)),
+      oldOrder.filter((stage) => newOrder.includes(stage)),
+      newOrder.filter((stage) => oldOrder.includes(stage)),
     );
-    out.push(...b.filter((x) => !a.includes(x) || !keep.has(x)));
+    out.push(...newOrder.filter((stage) => !oldOrder.includes(stage) || !keep.has(stage)));
   }
   return out;
 }
 
 const proposalState = (prop: Obj | null): State | null => {
-  const s = asState(prop?.["state"]);
-  return s && !checkState(s).length ? s : null;
+  const proposed = asState(prop?.["state"]);
+  return proposed && !checkState(proposed).length ? proposed : null;
 };
 
 /** The pending change for the board: what it does, and the pipeline it would give. null when nothing waits. */
@@ -215,7 +225,7 @@ export function proposalSummary(): Obj | null {
   const comp = compileState(pending);
   return {
     ops,
-    order: Object.fromEntries(Object.entries(comp).map(([wf, c]) => [wf, c.order])),
+    order: Object.fromEntries(Object.entries(comp).map(([wf, composed]) => [wf, composed.order])),
     changed: changedIds(nowState, pending),
     stale: !same(prop["base"], stateKey(nowState)),
   };
@@ -237,7 +247,7 @@ function show(): void {
   );
 }
 
-function propose(op: string, a: string[]): void {
+function propose(op: string, args: string[]): void {
   const prop = readProposal();
   const nowState = readState(ROOT);
   const base = stateKey(nowState);
@@ -245,22 +255,22 @@ function propose(op: string, a: string[]): void {
   const state = prop && prop["base"] === base && pending ? pending : nowState;
   const arity: Record<string, [number, number]> = { add: [3, 3], remove: [2, 2], move: [3, 3] };
   const range = arity[op];
-  need(range && range[0] <= a.length && a.length <= range[1], PROPOSE_USAGE);
-  const ops: Record<string, (s: State, wf: string, sid: string, after: string) => State> = {
+  need(range && range[0] <= args.length && args.length <= range[1], PROPOSE_USAGE);
+  const ops: Record<string, (snapshot: State, wf: string, sid: string, after: string) => State> = {
     add: opAdd,
     remove: opRemove,
     move: opMove,
   };
   const run = ops[op];
   need(run, PROPOSE_USAGE);
-  const next = run(state, a[0] ?? "", a[1] ?? "", a[2] ?? "");
+  const next = run(state, args[0] ?? "", args[1] ?? "", args[2] ?? "");
   const errs = checkState(next);
   need(!errs.length, errs.join("; "));
   writePrivateText(
     PROPOSAL_FILE,
     `${pyDumps({ base, state: next }, { indent: 2, sortKeys: true })}\n`,
   );
-  audit("pipeline-propose", "", a.join(" ").slice(0, 200));
+  audit("pipeline-propose", "", args.join(" ").slice(0, 200));
   console.log(orderText(next));
   console.log(
     `proposed: ${stageOps(nowState, next).join("; ")}. Nothing changes until the user clicks Apply on the board.`,
@@ -289,17 +299,17 @@ function apply(): void {
   const comp = compileState(pending);
   const parked = new Set(["gate", "ready", "rejected", "needs-human"]);
   const stuck = allJobs()
-    .filter((j) => {
-      const next = comp[workflowOf(j)]?.next ?? {};
+    .filter((job) => {
+      const next = comp[workflowOf(job)]?.next ?? {};
       return (
-        (!(j.stage in next) && !parked.has(j.stage)) ||
-        (j.stage === "needs-human" &&
-          j.parked_from !== undefined &&
-          j.parked_from !== "gate" &&
-          !(j.parked_from in next))
+        (!(job.stage in next) && !parked.has(job.stage)) ||
+        (job.stage === "needs-human" &&
+          job.parked_from !== undefined &&
+          job.parked_from !== "gate" &&
+          !(job.parked_from in next))
       );
     })
-    .map((j) => j.id);
+    .map((job) => job.id);
   need(
     !stuck.length,
     `jobs are at a stage this removes (${stuck.join(", ")}): finish or move them first`,

@@ -77,16 +77,16 @@ function runSetup(): boolean {
   if (process.env["ALPHONSE_NO_SETUP"] === "1") {
     return true;
   }
-  const r = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "tick.ts"), "setup"], {
+  const result = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "tick.ts"), "setup"], {
     cwd: ROOT,
     env: { ...process.env, ALPHONSE_ROOT: ROOT },
     timeout: 60_000,
   });
-  const out = (r.stdout.toString() + r.stderr.toString()).trim();
+  const out = (result.stdout.toString() + result.stderr.toString()).trim();
   if (out) {
     console.error(out);
   }
-  return r.exitCode === 0;
+  return result.exitCode === 0;
 }
 
 export function cmdBoard(): void {
@@ -102,8 +102,11 @@ export function cmdBoard(): void {
 
 /** Run the shared board in the foreground. */
 export function cmdWatch(port: string): never {
-  const r = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "board.ts"), "watch", port], {
-    stdio: ["inherit", "inherit", "inherit"],
-  });
-  process.exit(r.exitCode);
+  const result = Bun.spawnSync(
+    [process.execPath, join(SKILL_DIR, "bin", "board.ts"), "watch", port],
+    {
+      stdio: ["inherit", "inherit", "inherit"],
+    },
+  );
+  process.exit(result.exitCode);
 }

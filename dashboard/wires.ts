@@ -1,4 +1,7 @@
-type Point = [x: number, y: number];
+type Point = [left: number, top: number];
+
+const SVG_PATH_DATA = "d";
+const SVG_RADIUS = "r";
 
 interface Bounds {
   left: number;
@@ -41,11 +44,11 @@ export function drawWires(svg: HTMLElement, lanes: HTMLElement, scale: number): 
     bottom: (rect.bottom - base.top) / scale,
   });
   const wireShapes: SVGElement[] = [];
-  const createSvgElement = <K extends keyof SVGElementTagNameMap>(
-    tag: K,
+  const createSvgElement = <Tag extends keyof SVGElementTagNameMap>(
+    tag: Tag,
     attributes: Record<string, string>,
     className: string,
-  ): SVGElementTagNameMap[K] => {
+  ): SVGElementTagNameMap[Tag] => {
     const element = document.createElementNS(svgNamespace, tag);
     for (const [name, value] of Object.entries(attributes)) {
       element.setAttribute(name, value);
@@ -85,7 +88,11 @@ export function drawWires(svg: HTMLElement, lanes: HTMLElement, scale: number): 
             [toBounds.left, toCenterY],
           ];
       wireShapes.push(
-        createSvgElement("path", { d: routeWithRoundedCorners(wireRoute) }, `wire${isLit}`),
+        createSvgElement(
+          "path",
+          { [SVG_PATH_DATA]: routeWithRoundedCorners(wireRoute) },
+          `wire${isLit}`,
+        ),
       );
       for (const [endpointX, endpointY] of [
         wireRoute[0],
@@ -94,7 +101,7 @@ export function drawWires(svg: HTMLElement, lanes: HTMLElement, scale: number): 
         wireShapes.push(
           createSvgElement(
             "circle",
-            { cx: String(endpointX), cy: String(endpointY), r: "4.5" },
+            { cx: String(endpointX), cy: String(endpointY), [SVG_RADIUS]: "4.5" },
             `port${isLit}`,
           ),
         );

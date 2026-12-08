@@ -106,7 +106,7 @@ function parseStatus(raw: unknown): SyncStatus | null {
   }
   const rawLog = raw["log"];
   const log = Array.isArray(rawLog)
-    ? rawLog.map(parseEntry).filter((e): e is SyncEntry => e !== null)
+    ? rawLog.map(parseEntry).filter((entry): entry is SyncEntry => entry !== null)
     : [];
   return {
     policyCurrent: raw["policy_current"] === true,
@@ -170,8 +170,8 @@ function render(): void {
           .slice()
           .reverse()
           .map(
-            (e) =>
-              `${e.ts}  ${e.ok ? "ok   " : "ERROR"}  ${e.version}${e.output ? `\n${e.output}` : ""}`,
+            (entry) =>
+              `${entry.ts}  ${entry.ok ? "ok   " : "ERROR"}  ${entry.version}${entry.output ? `\n${entry.output}` : ""}`,
           )
           .join("\n\n")
       : "No sync has run yet.",

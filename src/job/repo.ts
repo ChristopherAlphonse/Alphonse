@@ -54,9 +54,9 @@ export function resolveReview(
     need(ref && !ref.startsWith("-"), `bad ref '${ref}'`);
   }
   const rev = (ref: string): string => {
-    const r = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], repo);
-    need(r.code === EXIT.ok, `unknown ref ${ref}`);
-    return r.stdout.trim();
+    const result = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], repo);
+    need(result.code === EXIT.ok, `unknown ref ${ref}`);
+    return result.stdout.trim();
   };
   const head = rev(headRef);
   const base = rev(baseRef);
@@ -99,8 +99,8 @@ export function diffFiles(job: Job): string[] {
 
 /** A build job works on feature/<TICKET>. It must already exist: the alphonse never creates a branch. */
 function ticketBranchName(jid: string): string {
-  const m = /^[a-z]+-\d+(?=-|$)/.exec(jid);
-  return `feature/${(m ? m[0] : jid).toUpperCase()}`;
+  const match = /^[a-z]+-\d+(?=-|$)/.exec(jid);
+  return `feature/${(match ? match[0] : jid).toUpperCase()}`;
 }
 
 const branchExists = (name: string, repo: string): boolean =>
@@ -130,8 +130,8 @@ export function makeWorktree(job: Job): void {
   const cmd = job.review
     ? ["worktree", "add", "--detach", wt, job.review.head]
     : ["worktree", "add", wt, branch ?? ""];
-  const r = git(cmd, repoOf(job));
-  need(r.code === EXIT.ok, `worktree failed: ${r.stderr.trim()}`);
+  const result = git(cmd, repoOf(job));
+  need(result.code === EXIT.ok, `worktree failed: ${result.stderr.trim()}`);
   job.worktree = wt;
   job.branch = branch;
   const head = git(["rev-parse", "HEAD"], wt).stdout.trim();
@@ -145,8 +145,8 @@ export function releaseHooks(job: Job): void {
   const wt = job.worktree;
   const hdir = join(STATE, "hooks", job.id);
   if (wt && existsSync(wt)) {
-    const r = git(["config", "--worktree", "--get", "core.hooksPath"], wt);
-    if (r.code === EXIT.ok && r.stdout.trim() === hdir) {
+    const result = git(["config", "--worktree", "--get", "core.hooksPath"], wt);
+    if (result.code === EXIT.ok && result.stdout.trim() === hdir) {
       git(["config", "--worktree", "--unset", "core.hooksPath"], wt);
     }
   }
@@ -164,9 +164,9 @@ export function releaseWorktree(job: Job): void {
       console.error(`kept ${wt}: it has uncommitted files`);
       return;
     }
-    const r = git(["worktree", "remove", wt], repoOf(job));
-    if (r.code !== EXIT.ok) {
-      console.error(`kept ${wt}: ${r.stderr.trim().slice(-200)}`);
+    const result = git(["worktree", "remove", wt], repoOf(job));
+    if (result.code !== EXIT.ok) {
+      console.error(`kept ${wt}: ${result.stderr.trim().slice(-200)}`);
       return;
     }
   }
@@ -204,13 +204,13 @@ export function branchHasCommit(job: Job): boolean {
 }
 
 export const protectedHits = (cwd: string, base = "HEAD"): string[] =>
-  changedFiles(cwd, base).filter((f) => pathMatches(f, config().protected_paths));
+  changedFiles(cwd, base).filter((file) => pathMatches(file, config().protected_paths));
 
 /** True when the job's work is in main: its tip is an ancestor of main, or every file it changed is identical there. */
 export function branchLanded(job: Job): boolean {
   const repo = repoOf(job);
-  const ref = (r: string): string | null =>
-    git(["rev-parse", "--verify", "--quiet", r], repo).stdout.trim() || null;
+  const ref = (name: string): string | null =>
+    git(["rev-parse", "--verify", "--quiet", name], repo).stdout.trim() || null;
   const main = ref("refs/heads/main") ?? ref("refs/heads/master");
   const tip = (job.branch ? ref(`refs/heads/${job.branch}`) : null) ?? job.tip ?? job.commit;
   if (!main || !tip || !ref(`${tip}^{commit}`)) {
@@ -243,7 +243,11 @@ export function dropMergedBranch(job: Job): void {
   }
   if (
     allJobs().some(
-      (j) => j.id !== job.id && !TERMINAL.has(j.stage) && j.branch === branch && repoOf(j) === repo,
+      (other) =>
+        other.id !== job.id &&
+        !TERMINAL.has(other.stage) &&
+        other.branch === branch &&
+        repoOf(other) === repo,
     )
   ) {
     console.error(`kept branch ${branch}: another job still uses it`);
@@ -281,7 +285,7 @@ export const worktreeDirs = (): string[] => {
   return existsSync(dir)
     ? readdirSync(dir)
         .sort()
-        .map((n) => join(dir, n))
-        .filter((p) => statSync(p).isDirectory())
+        .map((name) => join(dir, name))
+        .filter((path) => statSync(path).isDirectory())
     : [];
 };

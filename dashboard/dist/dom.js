@@ -55,9 +55,9 @@ export function createIcon(paths) {
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
-  for (const d of paths) {
+  for (const pathData of paths) {
     const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", d);
+    path.setAttribute("d", pathData);
     svg.append(path);
   }
   return svg;

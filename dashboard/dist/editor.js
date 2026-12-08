@@ -275,7 +275,7 @@ class EditorSession {
         this.dependencies.persist();
       }
       const el = event.target instanceof HTMLElement ? event.target : null;
-      const clickedText = el?.textContent?.trim().slice(0, 80) ?? "";
+      const clickedText = el?.textContent.trim().slice(0, 80) ?? "";
       if (clickedText) {
         const lines = this.textArea.value.split(`
 `);

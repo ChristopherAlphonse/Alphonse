@@ -15,7 +15,6 @@ export const GIT_WRITES = [
   "merge",
   "cherry-pick",
   "revert",
-  "rebase",
   "am",
   "commit-tree",
   "update-ref",

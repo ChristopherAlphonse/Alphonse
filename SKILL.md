@@ -119,13 +119,13 @@ Harness policies live in `policy/`:
 - `opencode.policy.jsonc`
 - `kiro.json`
 
-They enforce human approval for repository-changing actions, deny force pushes/history rewrites/hook bypasses, `aws s3 rm`, and `curl -X POST`. Plain `git add`, `git commit`, `git push`, and read-only commands are allowed. Deny overrides ask; ask overrides allow. Unrecognized commands require human approval. Alphonse restrictions are stricter.
+They enforce human approval for repository-changing actions, deny force pushes/history rewrites/hook bypasses, `aws s3 rm`, and `curl -X POST`. Plain `git add`, `git commit`, `git push`, `git branch`, `git switch`, `git rebase`, and read-only commands are allowed. Deny overrides ask; ask overrides allow. Unrecognized commands require human approval. Alphonse restrictions are stricter.
 
 Agents may commit locally. Commits must match the tree that passed the gate. `JOB advance <id> ready` refuses uncommitted changes or a different committed tree. The board's Commit locally button runs repository hooks and verifies the gated tree.
 
 Stage agents and unattended passes NEVER run:
 
-- `git merge`, `rebase`, `config`, `-c`, or `-C`
+- `git merge`, `config`, `-c`, or `-C`
 - `curl` or `wget`
 - Network operations beyond plain push
 - Production database/customer data/live secrets

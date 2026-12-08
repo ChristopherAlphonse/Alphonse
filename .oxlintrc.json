@@ -38,6 +38,8 @@
     "typescript/consistent-type-imports": "error",
     "typescript/no-inferrable-types": "error",
     "typescript/no-useless-empty-export": "error",
+    "typescript/no-unnecessary-template-expression": "off",
+    "typescript/consistent-return": "error",
     "unicorn/no-useless-undefined": "warn",
     "unicorn/no-useless-spread": "warn",
     "unicorn/no-useless-promise-resolve-reject": "error",

@@ -44,8 +44,16 @@ import { type Obj, arr, txt } from "../lib/value.ts";
 
 export const QUICK = ["spec", "build", "ship"]; // a quick build keeps the spec approval and the gate, and skips the rest
 
-export const workflowOf = (job: Job): string =>
-  job.review ? "review" : job.prove ? "prove" : "build";
+const LISTED_PATHS = 5;
+const EARLIER_FINDINGS_CHARS = 600;
+const STDERR_TAIL_CHARS = 200;
+
+export const workflowOf = (job: Job): string => {
+  if (job.review) {
+    return "review";
+  }
+  return job.prove ? "prove" : "build";
+};
 
 /** The compiled pipeline this job runs: its workflow's, cut down to QUICK for a quick build, or without shape for a lean one. */
 export function compOf(job: Job): Comp {
@@ -56,8 +64,8 @@ export function compOf(job: Job): Comp {
     return comp;
   }
   const state = readState(ROOT);
-  state.order["build"] = arr(state.order["build"]).filter((x) =>
-    route === "quick" ? QUICK.includes(txt(x)) : x !== "shape",
+  state.order["build"] = arr(state.order["build"]).filter((stage) =>
+    route === "quick" ? QUICK.includes(txt(stage)) : stage !== "shape",
   );
   const build = compileState(state)["build"];
   need(build, "no build workflow");
@@ -78,7 +86,7 @@ export function hintFor(job: Job): string {
   const codes = job.stage === (job.review ? "review" : "build");
   const stack = hint && codes ? stackMap(diffFiles(job), new Set()) : "";
   const forward = [...(transitions(job)[job.stage] ?? [])]
-    .filter((x) => !["build", "needs-human", "rejected"].includes(x))
+    .filter((stage) => !["build", "needs-human", "rejected"].includes(stage))
     .sort();
   let out = hint + (hint && forward.length ? ` | on success advance to: ${forward[0]}` : "");
   if (stack) {
@@ -88,14 +96,17 @@ export function hintFor(job: Job): string {
       " | no stack skill suggested yet: pick by the files you touch (.ts -> typescript-strict-style, .py -> python), then run `job stack <id>`";
   }
   if (hint && job.stage === "review" && !job.reviewers.includes("security")) {
-    const hot = diffFiles(job).filter((f) => SENSITIVE.test(f));
+    const hot = diffFiles(job).filter((file) => SENSITIVE.test(file));
     const names = [
-      ...new Set([...job.reviewers.filter((r) => !BASE_REVIEWERS.includes(r)), "security"]),
+      ...new Set([
+        ...job.reviewers.filter((reviewer) => !BASE_REVIEWERS.includes(reviewer)),
+        "security",
+      ]),
     ]
       .sort()
       .join(",");
     out += hot.length
-      ? ` | sensitive paths in the diff (${hot.slice(0, 5).join(", ")}): run \`job route <id> ${names}\` to add the security reviewer`
+      ? ` | sensitive paths in the diff (${hot.slice(0, LISTED_PATHS).join(", ")}): run \`job route <id> ${names}\` to add the security reviewer`
       : "";
   }
   if (hint && job.stage === "build" && existsSync(join(jobdir(job.id), LESSONS_FILE))) {
@@ -103,9 +114,9 @@ export function hintFor(job: Job): string {
   }
   if (hint && job.stage === "build-review" && job.review_blockers?.length) {
     const earlier = job.review_blockers
-      .map((b) => b.text)
+      .map((blocker) => blocker.text)
       .join("; ")
-      .slice(0, 600);
+      .slice(0, EARLIER_FINDINGS_CHARS);
     out += ` | RE-REVIEW: check only that these earlier blocking findings are fixed. Anything new is a note for the PR body and cannot send the job back: ${earlier}`;
   }
   const note = job.briefs?.[job.stage];
@@ -127,11 +138,11 @@ export function sourceAndTests(job: Job, cwd: string): [string[], string[]] {
   const testsP = cfg.test_paths.length ? cfg.test_paths : TEST_PATHS;
   const srcP = cfg.source_paths;
   const files = changedFiles(cwd, baseOf(job));
-  const tests = files.filter((f) => pathMatches(f, testsP));
+  const tests = files.filter((file) => pathMatches(file, testsP));
   const src = files.filter(
-    (f) =>
-      !tests.includes(f) &&
-      (srcP.length ? pathMatches(f, srcP) : SOURCE_SUFFIXES.has(suffix(f).toLowerCase())),
+    (file) =>
+      !tests.includes(file) &&
+      (srcP.length ? pathMatches(file, srcP) : SOURCE_SUFFIXES.has(suffix(file).toLowerCase())),
   );
   return [src, tests];
 }
@@ -141,22 +152,22 @@ const bumpRound = (job: Job): string => {
   return job.round > job.round_limit ? "needs-human" : "build";
 };
 
-type Justify = (job: Job, d: string, rd: string, to: string) => string;
+type Justify = (job: Job, dir: string, roundDir: string, to: string) => string;
 
-const fromShape: Justify = (_job, d, _rd, to) => {
+const fromShape: Justify = (_job, dir, _roundDir, to) => {
   if (to === "rejected") {
-    need(existsSync(join(d, "rejection.md")), "rejection.md missing");
+    need(existsSync(join(dir, "rejection.md")), "rejection.md missing");
   } else {
-    need(kv(join(d, "shape.md"))["STATUS"] === "READY", "shape.md needs STATUS: READY");
+    need(kv(join(dir, "shape.md"))["STATUS"] === "READY", "shape.md needs STATUS: READY");
   }
   return to;
 };
 
-const fromSpec: Justify = (job, d, _rd, to) => {
-  need(existsSync(join(d, SPEC_FILE)), "spec.md missing");
+const fromSpec: Justify = (job, dir, _roundDir, to) => {
+  need(existsSync(join(dir, SPEC_FILE)), "spec.md missing");
   need(job.approvals.spec, "spec not approved by the user");
   need(
-    job.approvals.spec_sha === fileSha(join(d, SPEC_FILE)),
+    job.approvals.spec_sha === fileSha(join(dir, SPEC_FILE)),
     "spec changed since the user approved it",
   );
   job.round = 1;
@@ -164,14 +175,14 @@ const fromSpec: Justify = (job, d, _rd, to) => {
   return to;
 };
 
-const fromBuild: Justify = (job, d, _rd, to) => {
-  const build = kv(join(d, "build.md"));
+const fromBuild: Justify = (job, dir, _roundDir, to) => {
+  const build = kv(join(dir, "build.md"));
   if (to === "gate") {
     need(build["STATUS"] === "READY", "build.md needs STATUS: READY");
     const [src] = sourceAndTests(job, job.worktree || repoOf(job));
     if (src.length && !build["NO-TESTS"]) {
       need(
-        sectionItems(join(d, "build.md"), "Tests added").length,
+        sectionItems(join(dir, "build.md"), "Tests added").length,
         "build.md needs a `## Tests added` section listing each test and the claim it covers, or `NO-TESTS: <reason>` under the STATUS line",
       );
     }
@@ -182,45 +193,45 @@ const fromBuild: Justify = (job, d, _rd, to) => {
   return to;
 };
 
-const fromGate: Justify = (job, _d, rd, to) => {
-  const g = kv(join(rd, CHECKS_FILE))["GATE"];
-  need(g, "run `job gate` first");
+const fromGate: Justify = (job, _dir, roundDir, to) => {
+  const gate = kv(join(roundDir, CHECKS_FILE))["GATE"];
+  need(gate, "run `job gate` first");
   if (to === "build") {
-    need(g === "FAIL", "gate passed, nothing to rebuild");
+    need(gate === "FAIL", "gate passed, nothing to rebuild");
     return bumpRound(job);
   }
-  need(g === "PASS", "the gate has not passed");
+  need(gate === "PASS", "the gate has not passed");
   return to;
 };
 
-const fromPolish: Justify = (job, d, rd, to) => {
-  const s = kv(join(d, "polish.md"))["STATUS"];
+const fromPolish: Justify = (job, dir, roundDir, to) => {
+  const status = kv(join(dir, "polish.md"))["STATUS"];
   if (to === "gate") {
-    need(s === "DONE", "polish.md needs STATUS: DONE");
+    need(status === "DONE", "polish.md needs STATUS: DONE");
     job.polished = true;
     job.gate_for = "polish";
     try {
-      rmFile(join(rd, CHECKS_FILE));
+      rmFile(join(roundDir, CHECKS_FILE));
     } catch (err) {
       console.log("logic: cannot remove checks file", err);
     }
   } else if (to === "build") {
-    need(s === "REWORK", "polish.md needs STATUS: REWORK");
+    need(status === "REWORK", "polish.md needs STATUS: REWORK");
     return bumpRound(job);
   }
   return to;
 };
 
-const rmFile = (p: string) => rmSync(p, { force: true });
+const rmFile = (path: string) => rmSync(path, { force: true });
 
-const fromShip: Justify = (job, d, rd, to) => {
+const fromShip: Justify = (job, dir, roundDir, to) => {
   if (to === "ready") {
-    need(existsSync(join(d, "pr-body.md")), "pr-body.md missing");
+    need(existsSync(join(dir, "pr-body.md")), "pr-body.md missing");
     let tip = job.commit;
     if (!tip && branchHasCommit(job)) {
       // An agent's commit gets the same check as the Commit locally button: what ships is what the gate passed.
       const wt = job.worktree ?? "";
-      const checks = kv(join(rd, CHECKS_FILE));
+      const checks = kv(join(roundDir, CHECKS_FILE));
       need(checks["GATE"] === "PASS", "no passing gate in this round: run `job gate` first");
       const tree = fingerprint(wt);
       need(tree === checks["TREE"], "the worktree changed since the gate passed: rerun `job gate`");
@@ -239,9 +250,12 @@ const fromShip: Justify = (job, d, rd, to) => {
 };
 
 const revParse = (ref: string, cwd: string): string => {
-  const r = git(["rev-parse", ref], cwd);
-  need(r.code === EXIT.ok, `git rev-parse failed: ${r.stderr.trim().slice(-200)}`);
-  return r.stdout.trim();
+  const res = git(["rev-parse", ref], cwd);
+  need(
+    res.code === EXIT.ok,
+    `git rev-parse failed: ${res.stderr.trim().slice(-STDERR_TAIL_CHARS)}`,
+  );
+  return res.stdout.trim();
 };
 
 const FINDING = /^\s*[-*]\s+\[(blocker|major|minor|nit)\]\s+`?([^\s`:]+):(\d+)/i;
@@ -252,13 +266,13 @@ function reviewFindings(
 ): { severity: string; file: string; text: string; blocks: boolean }[] {
   const out = [];
   for (const line of existsSync(path) ? readFileSync(path, "utf8").split(/\r?\n/) : []) {
-    const m = FINDING.exec(line);
-    if (m) {
-      const sev = (m[1] ?? "").toLowerCase();
+    const match = FINDING.exec(line);
+    if (match) {
+      const sev = (match[1] ?? "").toLowerCase();
       const verified = /VERIFIED \((read|ran)\)/.test(line) && !line.includes("[ASSUMPTION]");
       out.push({
         severity: sev,
-        file: m[2] ?? "",
+        file: match[2] ?? "",
         text: line.trim().slice(2).trim(),
         blocks: (sev === "blocker" || sev === "major") && verified,
       });
@@ -268,13 +282,13 @@ function reviewFindings(
 }
 
 /** One reviewer, no reconcile or verify: only a verified blocker or major finding can send the job back. */
-const fromBuildReview: Justify = (job, d, rd, to) => {
-  const verdict = kv(join(d, BUILD_REVIEW_FILE))["VERDICT"];
+const fromBuildReview: Justify = (job, dir, roundDir, to) => {
+  const verdict = kv(join(dir, BUILD_REVIEW_FILE))["VERDICT"];
   if (to === "needs-human") {
     need(verdict === "BLOCKED", `${BUILD_REVIEW_FILE} needs VERDICT: BLOCKED`);
     return to;
   }
-  const gated = kv(join(rd, CHECKS_FILE))["TREE"];
+  const gated = kv(join(roundDir, CHECKS_FILE))["TREE"];
   const wt = job.worktree;
   if (wt && gated && fingerprint(wt) !== gated) {
     job.note = "build-review changed the worktree, and a reviewer never edits code";
@@ -282,11 +296,13 @@ const fromBuildReview: Justify = (job, d, rd, to) => {
   }
   if (to === "build") {
     need(verdict === "CHANGES", `${BUILD_REVIEW_FILE} needs VERDICT: CHANGES`);
-    let blocking = reviewFindings(join(d, BUILD_REVIEW_FILE)).filter((f) => f.blocks);
+    let blocking = reviewFindings(join(dir, BUILD_REVIEW_FILE)).filter(
+      (finding) => finding.blocks,
+    );
     const earlier = job.review_blockers ?? [];
     if (earlier.length) {
-      const seen = new Set(earlier.map((e) => e.file));
-      blocking = blocking.filter((f) => seen.has(f.file));
+      const seen = new Set(earlier.map((blocker) => blocker.file));
+      blocking = blocking.filter((finding) => seen.has(finding.file));
       need(
         blocking.length,
         "this is a re-review: only an earlier blocking finding that is still not fixed can send the job back. New findings are notes for the PR body, so write VERDICT: PASS",
@@ -296,11 +312,14 @@ const fromBuildReview: Justify = (job, d, rd, to) => {
       blocking.length,
       "VERDICT: CHANGES needs a finding like `- [blocker] path:line ... VERIFIED (read)` (or VERIFIED (ran)). Minor and [ASSUMPTION] findings are notes: write VERDICT: PASS",
     );
-    job.review_blockers = [...earlier, ...blocking.map((f) => ({ file: f.file, text: f.text }))];
+    job.review_blockers = [
+      ...earlier,
+      ...blocking.map((finding) => ({ file: finding.file, text: finding.text })),
+    ];
     addLesson(
       job.id,
       `Round ${job.round}: build-review sent it back`,
-      blocking.map((f) => f.text),
+      blocking.map((finding) => finding.text),
     );
     return bumpRound(job);
   }
@@ -318,27 +337,27 @@ const JUSTIFY_FROM: Record<string, Justify> = {
   ship: fromShip,
 };
 
-export function fromCustom(d: string, cur: string, to: string): string {
-  const s = kv(join(d, `${cur}.md`))["STATUS"];
+export function fromCustom(dir: string, cur: string, to: string): string {
+  const status = kv(join(dir, `${cur}.md`))["STATUS"];
   if (to === "needs-human") {
-    need(s === "BLOCKED", `${cur}.md needs STATUS: BLOCKED`);
+    need(status === "BLOCKED", `${cur}.md needs STATUS: BLOCKED`);
   } else {
-    need(s === "READY", `${cur}.md needs STATUS: READY`);
+    need(status === "READY", `${cur}.md needs STATUS: READY`);
   }
   return to;
 }
 
 /** Check the files that justify cur -> to. Returns the real target and mutates job. */
 export function justify(job: Job, cur: string, to: string): string {
-  const d = jobdir(job.id);
-  const rd = join(d, `round-${job.round}`);
+  const dir = jobdir(job.id);
+  const roundDir = join(dir, `round-${job.round}`);
   let real = to;
   if (cur in compOf(job).custom) {
-    real = fromCustom(d, cur, to);
+    real = fromCustom(dir, cur, to);
   } else {
     const fn = JUSTIFY_FROM[cur];
     if (fn) {
-      real = fn(job, d, rd, to);
+      real = fn(job, dir, roundDir, to);
     }
   }
   if (real === "build") {
@@ -348,35 +367,36 @@ export function justify(job: Job, cur: string, to: string): string {
 }
 
 export function justifyReview(job: Job, cur: string, to: string): string {
-  const d = jobdir(job.id);
-  const rd = join(d, "round-1");
+  const dir = jobdir(job.id);
+  const roundDir = join(dir, "round-1");
   if (cur in compOf(job).custom) {
-    return fromCustom(d, cur, to);
+    return fromCustom(dir, cur, to);
   }
   if (to === "needs-human") {
-    need(kv(join(d, "blocked.md"))["STATUS"] === "BLOCKED", "blocked.md needs STATUS: BLOCKED");
+    need(kv(join(dir, "blocked.md"))["STATUS"] === "BLOCKED", "blocked.md needs STATUS: BLOCKED");
   } else if (cur === "scope" && to === "rejected") {
-    need(existsSync(join(d, "rejection.md")), "rejection.md missing");
+    need(existsSync(join(dir, "rejection.md")), "rejection.md missing");
   } else if (cur === "scope") {
-    need(kv(join(d, "scope.md"))["STATUS"] === "READY", "scope.md needs STATUS: READY");
+    need(kv(join(dir, "scope.md"))["STATUS"] === "READY", "scope.md needs STATUS: READY");
   } else if (cur === "review") {
     const missing = job.reviewers.filter(
-      (r) => !["PASS", "CHANGES"].includes(kv(join(rd, `review-${r}.md`))["VERDICT"] ?? ""),
+      (reviewer) =>
+        !["PASS", "CHANGES"].includes(kv(join(roundDir, `review-${reviewer}.md`))["VERDICT"] ?? ""),
     );
     need(!missing.length, `missing reviews: ${missing.join(", ")}`);
   } else if (cur === "reconcile") {
-    need(kv(join(d, "reconcile.md"))["STATUS"] === "READY", "reconcile.md needs STATUS: READY");
+    need(kv(join(dir, "reconcile.md"))["STATUS"] === "READY", "reconcile.md needs STATUS: READY");
   } else if (cur === "verify") {
-    need(kv(join(d, "verified.md"))["STATUS"] === "READY", "verified.md needs STATUS: READY");
+    need(kv(join(dir, "verified.md"))["STATUS"] === "READY", "verified.md needs STATUS: READY");
   } else if (cur === "prove") {
     need(
-      ["PASS", "FAIL"].includes(kv(join(d, "uat.md"))["STATUS"] ?? ""),
+      ["PASS", "FAIL"].includes(kv(join(dir, "uat.md"))["STATUS"] ?? ""),
       "uat.md needs STATUS: PASS or STATUS: FAIL",
     );
   } else if (cur === "report") {
-    const r = kv(join(d, "report.md"));
+    const report = kv(join(dir, "report.md"));
     need(
-      r["STATUS"] === "READY" && /^\d+$/.test(r["FINDINGS"] ?? ""),
+      report["STATUS"] === "READY" && /^\d+$/.test(report["FINDINGS"] ?? ""),
       "report.md needs STATUS: READY and FINDINGS: <n>",
     );
   }
@@ -401,24 +421,24 @@ export function auditedState(
     spec: false,
     commit: null,
   };
-  for (const e of lines) {
-    if (e["job"] !== jid) {
+  for (const entry of lines) {
+    if (entry["job"] !== jid) {
       continue;
     }
-    const a = txt(e["action"]);
-    const human = e["actor"] === "human";
-    const detail = txt(e["detail"]);
-    if (a === "start") {
+    const action = txt(entry["action"]);
+    const human = entry["actor"] === "human";
+    const detail = txt(entry["detail"]);
+    if (action === "start") {
       st.stage = detail;
-    } else if (a in AUDIT_STAGE) {
-      st.stage = AUDIT_STAGE[a] ?? null;
-    } else if (a === "advance") {
+    } else if (action in AUDIT_STAGE) {
+      st.stage = AUDIT_STAGE[action] ?? null;
+    } else if (action === "advance") {
       st.stage = detail.split(" -> ")[1] ?? null;
-    } else if (a === "unblock") {
+    } else if (action === "unblock") {
       st.stage = /-> (\S+?);/.exec(detail)?.[1] ?? "build";
-    } else if (a === "approve" && human) {
+    } else if (action === "approve" && human) {
       st.spec = true;
-    } else if (a === "commit" && human) {
+    } else if (action === "commit" && human) {
       st.commit = detail;
     }
   }
@@ -435,7 +455,7 @@ function worktreeProblems(job: Job, wt: string): string[] {
     // Compare to the reviewed commit, so a commit cannot hide an edit to tracked files.
     const edited = gitFiles(["diff", "--name-only", "-z", job.review.head], wt);
     if (edited.length) {
-      probs.push(`a reviewer edited tracked files: ${edited.slice(0, 5).join(", ")}`);
+      probs.push(`a reviewer edited tracked files: ${edited.slice(0, LISTED_PATHS).join(", ")}`);
     }
   }
   return probs;
@@ -444,14 +464,14 @@ function worktreeProblems(job: Job, wt: string): string[] {
 /** Detect tampering the OS cannot prevent when the agent shares the user's file permissions. */
 export function integrityProblems(job: Job, lines?: Obj[]): string[] {
   const probs: string[] = [];
-  const a = auditedState(job.id, lines);
-  if (a.stage !== job.stage) {
-    probs.push(`job.json says ${job.stage} but the audit log says ${a.stage}`);
+  const audited = auditedState(job.id, lines);
+  if (audited.stage !== job.stage) {
+    probs.push(`job.json says ${job.stage} but the audit log says ${audited.stage}`);
   }
-  if (Boolean(job.approvals.spec) !== a.spec) {
+  if (Boolean(job.approvals.spec) !== audited.spec) {
     probs.push("spec approval in job.json does not match a human approval in the audit log");
   }
-  if ((job.commit || null) !== a.commit) {
+  if ((job.commit || null) !== audited.commit) {
     probs.push("commit in job.json does not match a human commit in the audit log");
   }
   if (job.worktree && existsSync(job.worktree)) {
@@ -463,7 +483,7 @@ export function integrityProblems(job: Job, lines?: Obj[]): string[] {
 /** The one stage spec advances to (build in the compiled pipeline). */
 export function specForward(job: Job): string {
   const tos = [...(transitions(job)["spec"] ?? [])]
-    .filter((x) => x !== "needs-human" && x !== "rejected")
+    .filter((stage) => stage !== "needs-human" && stage !== "rejected")
     .sort();
   need(
     tos.length === 1,
@@ -477,7 +497,7 @@ export function enforce(job: Job): void {
   if (TERMINAL.has(job.stage) || HUMAN_STAGES.has(job.stage)) {
     return;
   }
-  // Legacy/inconsistent state: spec was approved but the stage never moved. Complete the transition deterministically.
+  // An approved spec whose stage never moved is advanced here, not parked as an integrity failure below.
   if (job.stage === "spec" && workflowOf(job) === "build") {
     const spec = join(jobdir(job.id), SPEC_FILE);
     if (existsSync(spec) && job.approvals.spec && job.approvals.spec_sha === fileSha(spec)) {
@@ -485,13 +505,13 @@ export function enforce(job: Job): void {
       let real: string;
       try {
         real = justify(job, cur, specForward(job));
-      } catch (e) {
-        if (!(e instanceof Refused)) {
-          throw e;
+      } catch (err) {
+        if (!(err instanceof Refused)) {
+          throw err;
         }
         job.parked_from = cur;
         job.stage = "needs-human";
-        job.note = `spec approved but could not start build: ${e.message}`;
+        job.note = `spec approved but could not start build: ${err.message}`;
         saveJob(job);
         audit("violation", job.id, job.note);
         return die(`${job.id} parked on the user: ${job.note}`);
@@ -523,19 +543,19 @@ export const specApproved = (job: Job): boolean => {
 };
 
 export function waitingOnHuman(job: Job): boolean {
-  const d = jobdir(job.id);
-  const s = job.stage;
-  if (HUMAN_STAGES.has(s)) {
+  const dir = jobdir(job.id);
+  const stage = job.stage;
+  if (HUMAN_STAGES.has(stage)) {
     return true;
   }
-  if (s === "spec") {
+  if (stage === "spec") {
     // An edited spec.md needs a new approval, so it waits on the user again.
-    return existsSync(join(d, SPEC_FILE)) && !specApproved(job);
+    return existsSync(join(dir, SPEC_FILE)) && !specApproved(job);
   }
-  if (s === "ship") {
+  if (stage === "ship") {
     return (
-      existsSync(join(d, "pr-body.md")) &&
-      existsSync(join(d, "commit.md")) &&
+      existsSync(join(dir, "pr-body.md")) &&
+      existsSync(join(dir, "commit.md")) &&
       !job.commit &&
       !branchHasCommit(job)
     );
@@ -582,20 +602,23 @@ export function stageSkill(job: Job): string {
 }
 
 export function snapshot(job: Job): Obj {
-  const d = jobdir(job.id);
-  const rd = join(d, `round-${job.round}`);
+  const dir = jobdir(job.id);
+  const roundDir = join(dir, `round-${job.round}`);
   const reviews = job.review
     ? Object.fromEntries(
-        job.reviewers.map((r) => [r, kv(join(rd, `review-${r}.md`))["VERDICT"] ?? null]),
+        job.reviewers.map((reviewer) => [
+          reviewer,
+          kv(join(roundDir, `review-${reviewer}.md`))["VERDICT"] ?? null,
+        ]),
       )
     : {};
-  const files = existsSync(d) ? walkMd(d) : [];
+  const files = existsSync(dir) ? walkMd(dir) : [];
   const waiting = waitingOnHuman(job);
   return {
     ...Object.fromEntries(Object.entries(job)),
     kind: workflowOf(job),
-    report: kv(join(d, job.prove ? "uat.md" : "report.md")),
-    gate: kv(join(rd, CHECKS_FILE))["GATE"] ?? null,
+    report: kv(join(dir, job.prove ? "uat.md" : "report.md")),
+    gate: kv(join(roundDir, CHECKS_FILE))["GATE"] ?? null,
     reviews,
     files,
     needs_human: waiting,
@@ -613,13 +636,13 @@ export function snapshot(job: Job): Obj {
 }
 const walkMd = (dir: string): string[] => {
   const out: string[] = [];
-  const go = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) {
-        go(p);
-      } else if (n.endsWith(".md")) {
-        out.push(relative(dir, p));
+  const go = (cur: string) => {
+    for (const name of readdirSync(cur)) {
+      const path = join(cur, name);
+      if (statSync(path).isDirectory()) {
+        go(path);
+      } else if (name.endsWith(".md")) {
+        out.push(relative(dir, path));
       }
     }
   };

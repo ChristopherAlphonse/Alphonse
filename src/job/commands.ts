@@ -64,7 +64,29 @@ import {
   standingRules,
 } from "./state.ts";
 
-export const serialized = <T>(fn: () => T): T => locked(STATE, fn);
+const MS_PER_SECOND = 1000;
+const MS_PER_MINUTE = 60_000;
+const WATCHER_TIMEOUT_MS = 20_000;
+const WAIT_POLL_MS = 2000;
+const MAX_WAIT_SECONDS = 3600;
+const REVIEW_OPTS = ["--review", "BASE", "HEAD"].length;
+const AUDIT_TEXT_CHARS = 200;
+const ACTIVITY_KEPT = 30;
+const BRIEF_CHARS = 1000;
+const BRIEF_AUDIT_CHARS = 100;
+const EDIT_AUDIT_CHARS = 60;
+const STANDING_RULE_CHARS = 300;
+const RESET_ERROR_CHARS = 300;
+const COMMIT_ERROR_CHARS = 600;
+const FIRST_PRINTABLE = 0x20;
+const ASCII_DEL = 0x7f;
+const HEX = 16;
+const BASE36 = 36;
+const OWNER_ONLY = 0o600;
+// Tried last to first: a forward move wins, needs-human is the last resort.
+const AUTO_LAST = ["build", "rejected", "needs-human"];
+
+export const serialized = <Result>(fn: () => Result): Result => locked(STATE, fn);
 const humanOnly = (): void => need(isHuman(), "this is a human action, use the board");
 
 /** True only when ALPHONSE_CHAT_KEY, which the board hands to its own chat turns, hashes to the file the board wrote. */
@@ -90,16 +112,16 @@ export function ensureWatcher(): string | null {
     return null;
   }
   registerOwner(ROOT);
-  const r = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "board.ts"), "ensure"], {
+  const res = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "board.ts"), "ensure"], {
     cwd: ROOT,
     env: { ...process.env, ALPHONSE_ROOT: ROOT },
-    timeout: 20_000,
+    timeout: WATCHER_TIMEOUT_MS,
   });
-  const err = r.stderr.toString().trimEnd();
+  const err = res.stderr.toString().trimEnd();
   if (err) {
     console.error(err);
   }
-  return r.stdout.toString().trim() || null;
+  return res.stdout.toString().trim() || null;
 }
 
 function stopHint(): string {
@@ -145,21 +167,23 @@ export function cmdCreate(jid: string, title: string, ...given: string[]): void 
     need(
       investigate ||
         prove ||
-        ((opts.length === 0 || opts.length === 3) && (!opts.length || opts[0] === "--review")),
+        ((opts.length === 0 || opts.length === REVIEW_OPTS) &&
+          (!opts.length || opts[0] === "--review")),
       usage,
     );
     need(
       !(quick || full) || !opts.length,
       "--quick and --full are for a build job, not a review or prove job",
     );
-    const review: Job["review"] | null = investigate
-      ? { mode: "investigate", base_ref: "", head_ref: "", base: "", head: "" }
-      : prove || !opts.length
-        ? null
-        : resolveReview(opts[1] ?? "", opts[2] ?? "", repo ?? ROOT);
-    const d = jobdir(jid);
-    need(!existsSync(d), `${jid} exists`);
-    mkdirSync(d, { recursive: true });
+    let review: Job["review"] | null = null;
+    if (investigate) {
+      review = { mode: "investigate", base_ref: "", head_ref: "", base: "", head: "" };
+    } else if (!prove && opts.length) {
+      review = resolveReview(opts[1] ?? "", opts[2] ?? "", repo ?? ROOT);
+    }
+    const dir = jobdir(jid);
+    need(!existsSync(dir), `${jid} exists`);
+    mkdirSync(dir, { recursive: true });
     const job: Job = {
       id: jid,
       title,
@@ -200,17 +224,19 @@ export function cmdCreate(jid: string, title: string, ...given: string[]): void 
         if (!investigate) {
           makeWorktree(job);
         }
-      } catch (e) {
-        rmSync(d, { recursive: true, force: true });
-        throw e;
+      } catch (err) {
+        rmSync(dir, { recursive: true, force: true });
+        throw err;
       }
     }
     saveJob(job);
-    audit(
-      review ? "create-review" : prove ? "create-prove" : "create",
-      jid,
-      investigate ? "investigation" : review ? `${review.base_ref}..${review.head_ref}` : title,
-    );
+    let action = prove ? "create-prove" : "create";
+    let detail = title;
+    if (review) {
+      action = "create-review";
+      detail = investigate ? "investigation" : `${review.base_ref}..${review.head_ref}`;
+    }
+    audit(action, jid, detail);
     audit("start", jid, job.stage);
     console.log(jid);
     const missing = review || prove ? null : missingTicketBranch(jid, repo ?? ROOT);
@@ -259,31 +285,23 @@ function applyMove(jid: string, to: string): void {
   }
 }
 
-const autoRank = (to: string): number => {
-  if (to === "needs-human") {
-    return 3;
-  }
-  if (to === "rejected") {
-    return 2;
-  }
-  return to === "build" ? 1 : 0;
-};
+const autoRank = (to: string): number => AUTO_LAST.indexOf(to) + 1;
 
 function autoMove(jid: string): void {
   const cur = loadJob(jid).stage;
   const legal = [...(transitions(loadJob(jid))[cur] ?? [])].sort(
-    (a, b) => autoRank(a) - autoRank(b),
+    (left, right) => autoRank(left) - autoRank(right),
   );
   let first: Refused | null = null;
   for (const to of legal) {
     try {
       applyMove(jid, to);
       return;
-    } catch (e) {
-      if (!(e instanceof Refused)) {
-        throw e;
+    } catch (err) {
+      if (!(err instanceof Refused)) {
+        throw err;
       }
-      first ??= e;
+      first ??= err;
     }
   }
   die(first?.message ?? `${cur} has no legal move`);
@@ -303,12 +321,12 @@ export function cmdRoute(jid: string, extras: string): void {
   serialized(() => {
     const job = loadJob(jid);
     const names = extras.split(",").filter(Boolean);
-    const bad = names.filter((n) => !EXTRA_REVIEWERS.has(n));
+    const bad = names.filter((name) => !EXTRA_REVIEWERS.has(name));
     need(
       !bad.length,
       `unknown reviewers [${bad
         .sort()
-        .map((b) => `'${b}'`)
+        .map((name) => `'${name}'`)
         .join(", ")}]`,
     );
     job.reviewers = [...BASE_REVIEWERS, ...names.sort()];
@@ -333,11 +351,12 @@ export function cmdNote(jid: string, text: string): void {
   serialized(() => {
     need(text.trim(), "note text is empty");
     const job = loadJob(jid);
-    job.activity = [...(job.activity ?? []), { ts: now(), text: text.trim().slice(0, 200) }].slice(
-      -30,
-    );
+    job.activity = [
+      ...(job.activity ?? []),
+      { ts: now(), text: text.trim().slice(0, AUDIT_TEXT_CHARS) },
+    ].slice(-ACTIVITY_KEPT);
     saveJob(job);
-    audit("note", jid, text.trim().slice(0, 200));
+    audit("note", jid, text.trim().slice(0, AUDIT_TEXT_CHARS));
   });
 }
 
@@ -347,40 +366,40 @@ export function cmdBrief(jid: string, stage: string, text: string): void {
     const job = loadJob(jid);
     need(stage in transitions(job), `no stage ${pyRepr(stage)}`);
     const briefs = (job.briefs ??= {});
-    const t = text.trim().slice(0, 1000);
-    if (t) {
-      briefs[stage] = t;
+    const brief = text.trim().slice(0, BRIEF_CHARS);
+    if (brief) {
+      briefs[stage] = brief;
     } else {
       delete briefs[stage];
     }
     saveJob(job);
-    audit("brief", jid, `${stage}: ${t.slice(0, 100)}`);
+    audit("brief", jid, `${stage}: ${brief.slice(0, BRIEF_AUDIT_CHARS)}`);
   });
 }
 
 /** Python repr() of a str, for messages and audit lines that quote text. */
-export function pyRepr(s: string): string {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
+export function pyRepr(text: string): string {
+  const quote = text.includes("'") && !text.includes('"') ? '"' : "'";
   let out = "";
-  for (const ch of s) {
+  for (const ch of text) {
     const code = ch.codePointAt(0) ?? 0;
     if (ch === "\\") {
       out += "\\\\";
-    } else if (ch === q) {
-      out += `\\${q}`;
+    } else if (ch === quote) {
+      out += `\\${quote}`;
     } else if (ch === "\n") {
       out += "\\n";
     } else if (ch === "\r") {
       out += "\\r";
     } else if (ch === "\t") {
       out += "\\t";
-    } else if (code < 0x20 || code === 0x7f) {
-      out += `\\x${code.toString(16).padStart(2, "0")}`;
+    } else if (code < FIRST_PRINTABLE || code === ASCII_DEL) {
+      out += `\\x${code.toString(HEX).padStart(2, "0")}`;
     } else {
       out += ch;
     }
   }
-  return `${q}${out}${q}`;
+  return `${quote}${out}${quote}`;
 }
 
 const GUARDED_LINE = /^[A-Z]{3,}:.*$/gm;
@@ -395,29 +414,29 @@ export function cmdEdit(jid: string, name: string, oldText: string, newText: str
     need(oldText && oldText !== newText, "edit needs the exact old text, and a different new text");
     const job = loadJob(jid);
     const dir = resolve(jobdir(jid));
-    const p = resolve(dir, name);
+    const path = resolve(dir, name);
     need(
-      p.startsWith(`${dir}/`) && p.endsWith(".md") && existsSync(p),
+      path.startsWith(`${dir}/`) && path.endsWith(".md") && existsSync(path),
       `no job file ${pyRepr(name)}`,
     );
-    const text = readFileSync(p, "utf8");
+    const text = readFileSync(path, "utf8");
     const count = text.split(oldText).length - 1;
     need(count === 1, `old text must appear exactly once in ${name}, found ${count}`);
     const out = text.split(oldText).join(newText);
     need(editAllowed(text, out), "that edit changes a STATUS:-style line, which steers the stages");
     const tmp = join(
-      resolve(p, ".."),
-      `.edit-${process.pid}-${Math.random().toString(36).slice(2)}`,
+      resolve(path, ".."),
+      `.edit-${process.pid}-${Math.random().toString(BASE36).slice(2)}`,
     );
     writeFileSync(tmp, out);
-    renameSync(tmp, p);
+    renameSync(tmp, path);
     audit(
       "edit",
       jid,
-      `${name}: ${pyRepr(oldText.slice(0, 60))} -> ${pyRepr(newText.slice(0, 60))}`,
+      `${name}: ${pyRepr(oldText.slice(0, EDIT_AUDIT_CHARS))} -> ${pyRepr(newText.slice(0, EDIT_AUDIT_CHARS))}`,
     );
     if (name === SPEC_FILE && job.approvals.spec) {
-      job.approvals.spec_sha = fileSha(p);
+      job.approvals.spec_sha = fileSha(path);
       saveJob(job);
     }
   });
@@ -427,12 +446,14 @@ export function cmdStanding(...args: string[]): void {
   serialized(() => {
     const rules = standingRules();
     if (!args.length) {
-      console.log(rules.map((r, i) => `${i + 1}. ${r}`).join("\n") || "no standing rules");
+      console.log(
+        rules.map((rule, idx) => `${idx + 1}. ${rule}`).join("\n") || "no standing rules",
+      );
       return;
     }
     need(fromChatBar(), "standing rules change only from the board's chat bar");
     const [op, ...rest] = args;
-    let text = rest.join(" ").split(/\s+/).filter(Boolean).join(" ").slice(0, 300);
+    let text = rest.join(" ").split(/\s+/).filter(Boolean).join(" ").slice(0, STANDING_RULE_CHARS);
     if (op === "add" && text) {
       rules.push(text);
     } else if (
@@ -446,8 +467,8 @@ export function cmdStanding(...args: string[]): void {
       die("usage: standing | standing add <text> | standing rm <number>");
     }
     mkdirSync(STATE, { recursive: true });
-    writeFileSync(join(STATE, "standing.md"), rules.map((r) => `- ${r}\n`).join(""));
-    audit(`standing-${op}`, "", text.slice(0, 200));
+    writeFileSync(join(STATE, "standing.md"), rules.map((rule) => `- ${rule}\n`).join(""));
+    audit(`standing-${op}`, "", text.slice(0, AUDIT_TEXT_CHARS));
     console.log(`standing rules now: ${rules.length}`);
   });
 }
@@ -469,11 +490,11 @@ export function cmdAct(state: string): void {
   need(state === "on" || state === "off", "usage: act on|off");
   need(fromChatBar() || isHuman(), "act changes only from the board's chat bar or the board");
   if (state === "on") {
-    const until = new Date(Date.now() + ACT_MINUTES * 60_000)
+    const until = new Date(Date.now() + ACT_MINUTES * MS_PER_MINUTE)
       .toISOString()
       .replace(/\.\d{3}Z$/, "Z");
     mkdirSync(STATE, { recursive: true });
-    writeFileSync(ACT_FILE, `${until}\n`, { mode: 0o600 });
+    writeFileSync(ACT_FILE, `${until}\n`, { mode: OWNER_ONLY });
   } else {
     rmSync(ACT_FILE, { force: true });
   }
@@ -509,12 +530,12 @@ export function cmdCommit(jid: string): void {
     humanOnly();
     const job = loadJob(jid);
     enforce(job);
-    const d = jobdir(jid);
+    const dir = jobdir(jid);
     need(job.stage === "ship", `${jid} is at ${job.stage}`);
     need(!job.commit, "already committed");
     need(!branchHasCommit(job), "the branch already holds a commit");
-    need(existsSync(join(d, "pr-body.md")), "pr-body.md missing");
-    const msg = join(d, "commit.md");
+    need(existsSync(join(dir, "pr-body.md")), "pr-body.md missing");
+    const msg = join(dir, "commit.md");
     need(existsSync(msg), "commit.md missing or empty");
     const message = cleanCommitMessage(readFileSync(msg, "utf8"));
     need(message.trim(), "commit.md missing or empty");
@@ -525,7 +546,7 @@ export function cmdCommit(jid: string): void {
       const failed = installHookDeps(cwd);
       need(!failed, `the commit hook needs node_modules and bun install failed: ${failed}`);
     }
-    const checks = kv(join(d, `round-${job.round}`, CHECKS_FILE));
+    const checks = kv(join(dir, `round-${job.round}`, CHECKS_FILE));
     need(checks["GATE"] === "PASS", "no passing gate in this round");
     need(
       checks["TREE"] === fingerprint(cwd),
@@ -534,8 +555,11 @@ export function cmdCommit(jid: string): void {
     const hits = protectedHits(cwd, baseOf(job));
     need(!hits.length, `protected paths touched: ${hits.join(", ")}`);
     need(git(["add", "-A"], cwd).code === EXIT.ok, "git add failed");
-    const r = git(["commit", "-F", msg], cwd);
-    need(r.code === EXIT.ok, `git commit refused: ${(r.stdout + r.stderr).trim().slice(-600)}`);
+    const res = git(["commit", "-F", msg], cwd);
+    need(
+      res.code === EXIT.ok,
+      `git commit refused: ${(res.stdout + res.stderr).trim().slice(-COMMIT_ERROR_CHARS)}`,
+    );
     job.commit = job.tip = git(["rev-parse", "HEAD"], cwd).stdout.trim();
     saveJob(job);
     audit("commit", jid, job.commit);
@@ -557,8 +581,8 @@ export function cmdReviewBranch(jid: string): void {
     const tip = job.tip || job.commit;
     need(base && tip && base !== tip, `${jid} has no commit to review`);
     let rid = `${jid}-review`;
-    for (let n = 2; existsSync(jobdir(rid)); n++) {
-      rid = `${jid}-review-${n}`;
+    for (let num = 2; existsSync(jobdir(rid)); num++) {
+      rid = `${jid}-review-${num}`;
     }
     cmdCreate(
       rid,
@@ -624,14 +648,15 @@ export function cmdPrune(): void {
         }
       }
     }
-    for (const repo of new Set(allJobs().map((j) => j.repo ?? ROOT))) {
+    for (const repo of new Set(allJobs().map((other) => other.repo ?? ROOT))) {
       git(["worktree", "prune"], repo);
     }
-    const real = (p: string) => Bun.spawnSync(["realpath", p]).stdout.toString().trim() || p;
+    const real = (path: string) =>
+      Bun.spawnSync(["realpath", path]).stdout.toString().trim() || path;
     const owners = new Map(
       allJobs()
-        .filter((j) => j.worktree)
-        .map((j) => [real(j.worktree ?? ""), j]),
+        .filter((other) => other.worktree)
+        .map((other) => [real(other.worktree ?? ""), other]),
     );
     for (const wt of worktreeDirs()) {
       const job = owners.get(real(wt));
@@ -662,24 +687,33 @@ export function cmdRetire(jid: string): void {
   });
 }
 
+function resumeStage(job: Job): string {
+  const parked = job.parked_from || "";
+  if (parked in compOf(job).custom) {
+    return parked;
+  }
+  if (job.review) {
+    return parked || "scope";
+  }
+  return job.prove ? parked || "prove" : "build";
+}
+
 export function cmdUnblock(jid: string): void {
   serialized(() => {
     humanOnly();
     const job = loadJob(jid);
     need(job.stage === "needs-human", `${jid} is at ${job.stage}`);
     const review = job.review;
-    const parked = job.parked_from || "";
-    const retry = parked in compOf(job).custom ? parked : "";
-    job.stage = retry || (review ? parked || "scope" : job.prove ? parked || "prove" : "build");
+    job.stage = resumeStage(job);
     job.polished = false;
     job.round_limit = job.round + config().max_rounds;
     job.note = "";
     if (job.worktree) {
       if (review) {
-        const r = git(["reset", "--hard", review.head], job.worktree);
+        const res = git(["reset", "--hard", review.head], job.worktree);
         need(
-          r.code === EXIT.ok,
-          `could not restore the reviewed commit: ${r.stderr.trim().slice(-300)}`,
+          res.code === EXIT.ok,
+          `could not restore the reviewed commit: ${res.stderr.trim().slice(-RESET_ERROR_CHARS)}`,
         );
       }
       releaseHooks(job);
@@ -702,16 +736,16 @@ export function cmdQueue(): void {
     ) {
       try {
         serialized(() => enforce(loadJob(job.id)));
-      } catch (e) {
-        if (!(e instanceof Refused)) {
-          throw e;
+      } catch (err) {
+        if (!(err instanceof Refused)) {
+          throw err;
         }
         job = loadJob(job.id);
       }
     }
-    const s = job.stage;
+    const stage = job.stage;
     let action: string;
-    if (TERMINAL.has(s)) {
+    if (TERMINAL.has(stage)) {
       action = "done";
     } else if (waitingOnHuman(job)) {
       action = "hold";
@@ -721,28 +755,28 @@ export function cmdQueue(): void {
     } else {
       action = "wait";
     }
-    console.log(`${action}\t${job.id}\t${s}\t${hintFor(job)}`);
+    console.log(`${action}\t${job.id}\t${stage}\t${hintFor(job)}`);
   }
 }
 
 /** Block until a job that waits on the user no longer does, so an agent can resume without being told. */
 export function cmdWait(seconds: string): void {
   need(
-    /^\d+$/.test(seconds) && Number(seconds) > 0 && Number(seconds) <= 3600,
-    "wait takes a number of seconds, 1 to 3600",
+    /^\d+$/.test(seconds) && Number(seconds) > 0 && Number(seconds) <= MAX_WAIT_SECONDS,
+    `wait takes a number of seconds, 1 to ${MAX_WAIT_SECONDS}`,
   );
   const held = allJobs()
     .filter(waitingOnHuman)
-    .map((j) => j.id)
+    .map((job) => job.id)
     .sort();
   if (!held.length) {
     console.log("nothing waits on you. Run `JOB queue`.");
     return;
   }
-  const deadline = Date.now() + Number(seconds) * 1000;
+  const deadline = Date.now() + Number(seconds) * MS_PER_SECOND;
   while (Date.now() < deadline) {
-    Bun.sleepSync(Math.min(2000, Math.max(0, deadline - Date.now())));
-    const freed = held.filter((i) => !waitingOnHuman(loadJob(i)));
+    Bun.sleepSync(Math.min(WAIT_POLL_MS, Math.max(0, deadline - Date.now())));
+    const freed = held.filter((id) => !waitingOnHuman(loadJob(id)));
     if (freed.length) {
       console.log(
         `RESUME: ${freed.join(", ")} no longer wait on the user. Run \`JOB queue\` and continue.`,

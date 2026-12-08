@@ -29,13 +29,13 @@ if (arg === "--all" && !extra.length) {
   }
   Bun.sleepSync(SETTLE_MS);
   const left = targets.flatMap(pids);
-  console.log(
-    left.length
-      ? `alphonse: ${left.length} process(es) still running: ${left.join(" ")}`
-      : found.length
-        ? `alphonse: stopped ${found.length} board/loop process(es)`
-        : "alphonse: nothing was running",
-  );
+  let summary = "alphonse: nothing was running";
+  if (left.length) {
+    summary = `alphonse: ${left.length} process(es) still running: ${left.join(" ")}`;
+  } else if (found.length) {
+    summary = `alphonse: stopped ${found.length} board/loop process(es)`;
+  }
+  console.log(summary);
   process.exit(left.length ? EXIT.fail : EXIT.ok);
 } else if (arg !== undefined) {
   console.error(USAGE);

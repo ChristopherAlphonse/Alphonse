@@ -26,7 +26,13 @@ async function main(): Promise<void> {
     (cmd === "install" || cmd === "check" || cmd === "print")
   ) {
     const harness = harnessFor(arg);
-    (cmd === "install" ? cmdInstall : cmd === "check" ? cmdCheck : cmdPrint)(harness);
+    if (cmd === "install") {
+      cmdInstall(harness);
+    } else if (cmd === "check") {
+      cmdCheck(harness);
+    } else {
+      cmdPrint(harness);
+    }
   } else if (cmd === "alias" && args.length === 1) {
     cmdAlias();
   } else if (cmd === "stop" && args.length === 1) {

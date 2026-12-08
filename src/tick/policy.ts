@@ -1,4 +1,3 @@
-// Policy builders: the shell, edit and write rules every harness gets. Ported from bin/tick (Phase 4, step 1).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Refused } from "../lib/errors.ts";
@@ -65,6 +64,14 @@ const SKILL_COMMANDS = [
 
 type Rules = { deny: string[]; ask: string[]; allow: string[] };
 
+function bashPattern(rule: unknown, file: string): string {
+  const match = /^Bash\((.+)\)$/.exec(txt(rule));
+  if (!match) {
+    die(`${file}: only Bash(...) rules belong here, got ${JSON.stringify(rule)}`);
+  }
+  return match[1] ?? "";
+}
+
 /** The harness's shell rules from policy/, written in that harness's own config format, as plain patterns. */
 function loadPolicy(harness: Harness): Rules {
   const file = POLICY_FILES[harness];
@@ -74,11 +81,7 @@ function loadPolicy(harness: Harness): Rules {
     if (harness === "claude") {
       for (const kind of ["deny", "ask", "allow"] as const) {
         for (const rule of arr(obj(data["permissions"])[kind])) {
-          const match = /^Bash\((.+)\)$/.exec(txt(rule));
-          if (!match) {
-            die(`${file}: only Bash(...) rules belong here, got ${JSON.stringify(rule)}`);
-          }
-          out[kind].push(match[1] ?? "");
+          out[kind].push(bashPattern(rule, file));
         }
       }
     } else if (harness === "opencode") {

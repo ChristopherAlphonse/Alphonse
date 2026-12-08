@@ -351,7 +351,10 @@ export function opencodeStageAgents(): Obj {
 }
 
 export function stageFiles(harness: Harness): Files {
-  return harness === "kiro" ? kiroStageFiles() : harness === "claude" ? claudeStageFiles() : {};
+  if (harness === "kiro") {
+    return kiroStageFiles();
+  }
+  return harness === "claude" ? claudeStageFiles() : {};
 }
 
 export function policyFiles(harness: Harness): Files {

@@ -154,9 +154,8 @@ function kiroGaps(pol: Rules): string[] {
 
 export function policyGaps(harness: Harness): string[] {
   const pol = shellPolicy(harness);
-  return harness === "claude"
-    ? claudeGaps(pol)
-    : harness === "opencode"
-      ? opencodeGaps(pol)
-      : kiroGaps(pol);
+  if (harness === "claude") {
+    return claudeGaps(pol);
+  }
+  return harness === "opencode" ? opencodeGaps(pol) : kiroGaps(pol);
 }

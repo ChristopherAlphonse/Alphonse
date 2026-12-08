@@ -151,11 +151,11 @@ export function rebuildDashboard(): void {
           : latest,
       NEVER_FAILED,
     );
-    const stale_ = srcs.some((file) => {
+    const distStale = srcs.some((file) => {
       const out = join(DIST_DIR, file.replace(/\.ts$/, ".js"));
       return !existsSync(out) || statSync(join(DASH_DIR, file)).mtimeMs > statSync(out).mtimeMs;
     });
-    if (!stale_ || failedAt === newest) {
+    if (!distStale || failedAt === newest) {
       return;
     }
     failedAt = newest;

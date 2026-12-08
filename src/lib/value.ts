@@ -16,13 +16,11 @@ export const arr = (value: unknown): Json[] => (isArr(value) ? value : []);
 export const strs = (value: unknown): string[] =>
   arr(value).filter((item): item is string => typeof item === "string");
 
-/** Structural equality, key order ignored. */
 export const same = (left: unknown, right: unknown): boolean =>
   pyDumps(left, { sortKeys: true }) === pyDumps(right, { sortKeys: true });
 
 export const uniq = <Item>(items: Item[]): Item[] => [...new Set(items)];
 
-/** Python shlex.quote. */
 export function shquote(text: string): string {
   if (text === "") {
     return "''";
@@ -33,14 +31,12 @@ export function shquote(text: string): string {
   return `'${text.replaceAll("'", `'"'"'`)}'`;
 }
 
-/** A JSON value as text: strings as they are, nothing as "", anything else as JSON. */
 export function txt(value: unknown): string {
   if (typeof value === "string") {
     return value;
   }
   return value == null ? "" : JSON.stringify(value);
 }
-/** The JSON text of a line, or null when it is not an object. */
 export const parseObj = (line: string): Obj | null => {
   try {
     const parsed: unknown = JSON.parse(line);

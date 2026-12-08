@@ -100,7 +100,6 @@ function favicon(board: string, dot: boolean): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#161616"/><g ${stroke}>${glyph}</g>${badge}</svg>`;
 }
 
-/** The mermaid.min.js named by ALPHONSE_MERMAID, or null. Diagrams stay plain code until one is set. */
 function mermaidLibrary(): string | null {
   const mermaidPath = process.env["ALPHONSE_MERMAID"] ?? "";
   try {
@@ -116,7 +115,6 @@ function mermaidLibrary(): string | null {
   }
 }
 
-/** Changes whenever a file the page loads changes, so an open tab knows to reload. */
 function distStamp(): string {
   try {
     const files = [...new Bun.Glob("*.js").scanSync(DIST_DIR)]

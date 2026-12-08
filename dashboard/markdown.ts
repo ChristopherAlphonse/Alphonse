@@ -170,7 +170,7 @@ function readParagraphBlock(lines: string[], lineIndex: number): [HTMLParagraphE
     buffer.push(lineAt(lines, lineIndex++));
   }
   if (!buffer.length) {
-    buffer.push(lineAt(lines, lineIndex++)); // a line that starts a block but no block reader took
+    buffer.push(lineAt(lines, lineIndex++));
   }
   const paragraph = createElement("p");
   appendInline(buffer.join(" "), paragraph);

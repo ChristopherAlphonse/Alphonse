@@ -1,4 +1,3 @@
-// The owner registry: which sessions the board and the tick loop belong to. Ported from bin/job (Phase 6d), early, because the loop needs it.
 import { closeSync, mkdirSync, openSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { alive, procStart } from "../lib/compat.ts";
@@ -26,7 +25,6 @@ export function exeName(command: string): string {
   return basename(first.replaceAll("\\", "/")).replace(/\.(exe|cmd|bat)$/i, "");
 }
 
-/** The session this command runs under: the harness process up the tree, else the top process that still has a terminal. */
 export function findOwner(): Owner | null {
   const named = process.env["ALPHONSE_OWNER_PID"] ?? "";
   if (/^\d+$/.test(named)) {
@@ -74,7 +72,6 @@ export function readOwners(root: string): Owner[] {
   return owners;
 }
 
-/** Add this session to the owners of the board and the loop. They end when every owner is gone. */
 export function registerOwner(root: string): void {
   const owner = findOwner();
   if (!owner || owner.start === null) {
@@ -108,7 +105,6 @@ function envDelayMs(name: string, fallbackSeconds: number): number {
     : fallbackSeconds * MS_PER_SECOND;
 }
 
-/** Call onExit once every recorded owner has been gone for the grace period. With no owner recorded it does nothing. */
 export async function exitWhenOrphaned(root: string, onExit: () => void): Promise<void> {
   const grace = envDelayMs("ALPHONSE_OWNER_GRACE", DEFAULT_GRACE_SECONDS);
   const poll = envDelayMs("ALPHONSE_OWNER_POLL", 2);

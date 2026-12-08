@@ -116,7 +116,6 @@ async function start(): Promise<void> {
       ? savedLayout.active
       : (state.openBoardIds[0] ?? null);
   document.body.classList.add("with-panel");
-  // first visit: both side panels start closed
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
   setEdside(savedLayout?.edside ?? true);
   showComposer();

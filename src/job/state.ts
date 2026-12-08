@@ -1,4 +1,3 @@
-// Job state and the read helpers every job command shares. Ported from bin/job (Phase 6a).
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -98,7 +97,6 @@ const isTextList = (value: unknown): value is string[] =>
 const isNumberList = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((item) => typeof item === "number");
 
-/** Checks every required field of Job. Optional fields are still checked where they are read. */
 export function isJob(value: unknown): value is Job {
   if (!isObj(value)) {
     return false;
@@ -195,7 +193,6 @@ export function allJobs(): Job[] {
   return jobs;
 }
 
-/** KEY: value lines at the top of a file, up to the first blank line. */
 export function kv(path: string): Record<string, string> {
   const out: Record<string, string> = {};
   if (!existsSync(path)) {
@@ -220,7 +217,6 @@ export function kv(path: string): Record<string, string> {
 export const fileSha = (path: string): string =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
 
-/** The bullet items under a `## <title>` heading of a markdown file. */
 export function sectionItems(path: string, title: string): string[] {
   const out: string[] = [];
   let inside = false;
@@ -235,7 +231,6 @@ export function sectionItems(path: string, title: string): string[] {
   return out;
 }
 
-/** The lines of a check's output most likely to say what broke, for lessons.md. */
 export function firstErrors(out: string, keep = DEFAULT_ERROR_LINES): string[] {
   const lines = out
     .split(/\r?\n/)
@@ -245,7 +240,6 @@ export function firstErrors(out: string, keep = DEFAULT_ERROR_LINES): string[] {
   return (hits.length ? hits : lines.slice(-keep)).slice(0, keep);
 }
 
-/** Append what failed to the job's lessons.md, so the next build round does not repeat it. */
 export function addLesson(jid: string, title: string, items: string[]): void {
   const lessonsPath = join(jobdir(jid), LESSONS_FILE);
   const head = existsSync(lessonsPath)
@@ -312,7 +306,6 @@ export function pathMatches(file: string, pats: string[]): boolean {
     );
 }
 
-/** Python Path(f).suffix. */
 export const suffix = (file: string): string => {
   const name = basename(file);
   const dot = name.lastIndexOf(".");
@@ -344,7 +337,6 @@ const STACK_RULES: [string, Set<string>, Set<string>][] = [
   ],
 ];
 
-/** Pick the stack skills from file suffixes and names, so no agent has to judge it. */
 export function detectStack(files: string[]): string[] {
   const sufs = new Set(files.map((file) => suffix(file).toLowerCase()));
   const names = new Set(files.map((file) => basename(file)));
@@ -354,7 +346,6 @@ export function detectStack(files: string[]): string[] {
   ).map(([skill]) => skill);
 }
 
-/** Which stack skill each kind of file in the diff calls for, e.g. *.ts -> typescript-strict-style. */
 // Plain code-unit order, not localeCompare: the same on every machine, so the printed map never varies.
 function byCodeUnit(left: string, right: string): number {
   if (left < right) {

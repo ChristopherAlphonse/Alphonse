@@ -1,10 +1,3 @@
-// Print a one-line summary of the project's alphonse jobs. Read-only, never fails.
-//
-//   status [--root DIR]    summary for the project at DIR (default: ALPHONSE_ROOT, else the current folder)
-//   status --claude        the same, as a Claude Code status line: reads its JSON on stdin to find the project
-//
-// Works under any harness: run it from a shell, `watch -n 5`, or a tmux status-right.
-// `tick install claude` copies this file into the project and wires it into Claude Code's statusLine.
 import {
   closeSync,
   existsSync,
@@ -125,7 +118,6 @@ async function startFolder(argv: string[]): Promise<Start> {
 const TAIL = 262_144;
 const USAGE_KEYS = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"];
 
-/** Size of the last request in a Claude Code transcript (JSONL), read from its tail. Null when it cannot be read. */
 function contextTokens(transcript: string): number | null {
   try {
     const size = statSync(transcript).size;
@@ -157,7 +149,6 @@ function contextTokens(transcript: string): number | null {
   return null;
 }
 
-/** "ctx 62%", plus a nudge past the board's compaction limit. The window and limit are the same config keys the chat bar uses. */
 export function gauge(
   tokens: number,
   config: { compact_window?: unknown; compact_at?: unknown },

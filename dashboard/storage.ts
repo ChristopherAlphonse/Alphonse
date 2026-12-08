@@ -11,7 +11,6 @@ interface StoredLayout {
   openTabs: string[];
   active: string;
   sideCollapsed: boolean;
-  // absent in layouts saved by an older page
   edside?: boolean;
 }
 
@@ -30,7 +29,6 @@ export function saveLayout(): void {
   }
 }
 
-// Open editors survive a reload: which files, which one is showing, and each one's draft comment, threads and scroll.
 const EDITORS_STORAGE_KEY = "alphonse.editors";
 export interface StoredEditor {
   boardId: string;

@@ -1,4 +1,3 @@
-// Chat turns through the agent CLIs: claude, opencode, kiro. Ported from bin/board (Phase 5).
 import { spawn } from "node:child_process";
 import {
   closeSync,
@@ -56,14 +55,13 @@ const SUMMARIZE =
 const estimate = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN);
 const AUTH_FAILURE =
   /not logged in|\/login|log ?in again|sign in again|authentication (failed|error|required)|unauthori[sz]ed|invalid api key|\b401\b|token.{0,20}expired|session expired/i;
-const chatTokens = new Map<string, number>(); // session id -> tokens in that conversation's context
+const chatTokens = new Map<string, number>();
 
 export const chatKey = { value: "" };
 
 class Busy extends Error {}
 class AuthBlocked extends Error {}
 
-/** Engines the project allows, `engines` in config.json. Only the project's own harness by default. */
 export function enabledEngines(): string[] {
   const cfg = config();
   const harness = cfg["harness"];
@@ -217,7 +215,6 @@ function askArgs(
   ];
 }
 
-/** (session id, answer, error) from kiro's stream-json lines: the last runFinished event holds all three. */
 function kiroResult(stdout: string): [string, string, string] {
   for (const line of stdout.split("\n").reverse()) {
     let event: unknown;
@@ -248,7 +245,6 @@ const loadKiroSession = (): string => {
     return "";
   }
 };
-/** One Kiro conversation per project, shared by every board and chat box. */
 function saveKiroSession(session: string): void {
   mkdirSync(STATE, { recursive: true });
   if (session) {
@@ -265,7 +261,6 @@ function countTurn(old: string, now_: string, tokens: number): void {
   }
 }
 
-/** Compaction trigger and window, as token counts. Bad config values fall back to the defaults. */
 function compactLimits(): { at: number; window: number } {
   const cfg = config();
   const pick = (value: unknown, dflt: number): number =>
@@ -277,15 +272,13 @@ function compactLimits(): { at: number; window: number } {
 const compactPct = (value: unknown): number =>
   Math.min(typeof value === "number" && value > 0 ? value : COMPACT_AT, MAX_COMPACT_PCT);
 
-/** The board-wide Auto-compact switch, `auto_compact` in config.json. On unless set to false. */
 export function compactSetting(): { auto_compact: boolean; compact_at: number } {
   const cfg = config();
   return { auto_compact: cfg["auto_compact"] !== false, compact_at: compactPct(cfg["compact_at"]) };
 }
 
-/** Set only `auto_compact`, keeping every other key in config.json as written. */
 export function setAutoCompact(on: boolean): void {
-  config(); // refuses a config.json that is not a JSON object
+  config();
   const path = join(STATE, CONFIG_FILE);
   const raw: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
   mkdirSync(STATE, { recursive: true });
@@ -296,7 +289,6 @@ export function setAutoCompact(on: boolean): void {
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
 
-/** One chat turn through the chosen CLI for one board. */
 export async function ask(
   board: string,
   jid: string,

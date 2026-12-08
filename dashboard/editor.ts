@@ -5,7 +5,6 @@ import { isRecord } from "/static/payloads.js";
 
 export type Snapshot = { text: string; base: string };
 export type SaveResult = { ok: true; base: string } | { ok: false; error: string };
-/** What a page reload must bring back: the draft comment, comment threads, selection, scroll and unsaved edits. */
 export type EditorState = {
   draft: string;
   hidden: boolean;
@@ -23,19 +22,12 @@ export type EditorDependencies = {
   base: string;
   load: () => Promise<Snapshot | null>;
   save: (text: string, base: string) => Promise<SaveResult>;
-  /** Sends a comment to the agent and resolves with its answer. */
   comment: (text: string) => Promise<string>;
-  /** Leave the editor open as a tab and go back to the board. */
   back: () => void;
-  /** The unsaved state changed, so the tab label should too. */
   changed: () => void;
-  /** The editor was closed for good. */
   closed: () => void;
-  /** Something worth remembering across a reload changed. */
   persist: () => void;
-  /** The state saved before the last reload, if any. */
   initial?: EditorState | null;
-  /** The job's pending human action (approve/unblock), or null when none. Read on every refresh. */
   action?: () => { label: string; run: () => Promise<void> } | null;
 };
 
@@ -45,9 +37,7 @@ export type EditorHandle = {
   state: () => EditorState;
   show: () => void;
   hide: () => void;
-  /** Re-read the job's pending action and show or hide its header button. */
   refresh: () => void;
-  /** Close it, asking first when there are unsaved edits. */
   requestClose: () => void;
 };
 
@@ -111,7 +101,6 @@ function formatLineRange(firstLine: number, lastLine: number): string {
   return firstLine === lastLine ? `${firstLine}` : `${firstLine}-${lastLine}`;
 }
 
-/** Offset of the first character of a 1-based line; the end of the text when the line is past the last one. */
 function lineStartOffset(text: string, lineNumber: number): number {
   let offset = 0;
   for (let line = 1; line < lineNumber; line++) {
@@ -124,7 +113,6 @@ function lineStartOffset(text: string, lineNumber: number): number {
   return offset;
 }
 
-/** Offset just past the last character of a line, before its newline. */
 function lineEndOffset(text: string, lineNumber: number): number {
   const newline = text.indexOf("\n", lineStartOffset(text, lineNumber));
   return newline < 0 ? text.length : newline;
@@ -224,7 +212,6 @@ function createThreadCard(
   return card;
 }
 
-/** One editor's state and behavior. Each method stays small; `openEditor` only starts the session. */
 class EditorSession {
   private readonly dependencies: EditorDependencies;
   private readonly elements: EditorElements;
@@ -310,7 +297,6 @@ class EditorSession {
       this.textArea.value = saved.unsaved;
     }
     this.commentInput.value = saved.draft;
-    // The comment pane is hidden by default and opens only when lines are selected.
     this.root.classList.add("edside-off");
     this.selectedLines = saved.lines;
     this.selectionAnchorLine = saved.lines[0];
@@ -343,7 +329,6 @@ class EditorSession {
     };
   }
 
-  // shortcut: matches by scroll fraction, not by line, so a tall image or diagram drifts; upgrade to heading anchors if it bothers.
   private followScroll(source: HTMLElement, target: HTMLElement): void {
     if (this.scrollLeader !== null && this.scrollLeader !== source) {
       return; // this event is the echo of our own write to the other pane
@@ -399,14 +384,11 @@ class EditorSession {
       this.dependencies.persist();
     });
     this.previewPane.addEventListener("click", (event) => {
-      // Close comment pane when clicking outside a selection (no drag).
       const sel = window.getSelection();
       if (sel?.isCollapsed && !this.root.classList.contains("edside-off")) {
         this.root.classList.add("edside-off");
         this.dependencies.persist();
       }
-      // Find the closest text from the clicked element, match it to a markdown line,
-      // position the textarea caret there, and focus it so typing works immediately.
       const el = event.target instanceof HTMLElement ? event.target : null;
       const clickedText = el?.textContent.trim().slice(0, CLICK_TEXT_LENGTH) ?? "";
       if (clickedText) {
@@ -754,7 +736,6 @@ function parseThread(raw: unknown): CommentThread | null {
   return { firstLine, lastLine, quote, note, answer };
 }
 
-/** The saved editor state from localStorage, or null when it is not the shape this page writes. */
 export function parseEditorState(raw: unknown): EditorState | null {
   if (!isRecord(raw)) {
     return null;
@@ -786,7 +767,6 @@ export function parseEditorState(raw: unknown): EditorState | null {
   };
 }
 
-/** A line-numbered text editor for one job file, with the rendered file beside it and comments tied to line ranges. It lives in a tab. */
 export function openEditor(dependencies: EditorDependencies): EditorHandle {
   return new EditorSession(dependencies).handle();
 }

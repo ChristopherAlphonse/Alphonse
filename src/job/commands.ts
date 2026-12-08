@@ -346,7 +346,6 @@ export function cmdProgress(jid: string, done: string, total: string): void {
   });
 }
 
-/** Record what the agent is doing right now, so the board can show it between stage changes. */
 export function cmdNote(jid: string, text: string): void {
   serialized(() => {
     need(text.trim(), "note text is empty");
@@ -360,7 +359,6 @@ export function cmdNote(jid: string, text: string): void {
   });
 }
 
-/** Set (or clear, with empty text) the user's note for one stage of one job. */
 export function cmdBrief(jid: string, stage: string, text: string): void {
   serialized(() => {
     const job = loadJob(jid);
@@ -377,7 +375,6 @@ export function cmdBrief(jid: string, stage: string, text: string): void {
   });
 }
 
-/** Python repr() of a str, for messages and audit lines that quote text. */
 export function pyRepr(text: string): string {
   const quote = text.includes("'") && !text.includes('"') ? '"' : "'";
   let out = "";
@@ -476,7 +473,6 @@ export function cmdStanding(...args: string[]): void {
 export const ACT_MINUTES = 30;
 const ACT_FILE = join(STATE, "act-until");
 
-/** When Act mode, turned on from chat, runs out; empty when it is off or has run out. */
 export function actUntil(): string {
   try {
     const until = readFileSync(ACT_FILE, "utf8").trim();
@@ -567,7 +563,6 @@ export function cmdCommit(jid: string): void {
   });
 }
 
-/** Board only: start a review job of a finished build job's branch, with its base and tip filled in. */
 export function cmdReviewBranch(jid: string): void {
   serialized(() => {
     humanOnly();
@@ -599,7 +594,6 @@ export function cmdReviewBranch(jid: string): void {
   });
 }
 
-/** Finish a job at ship whose work was committed on its branch outside the board. */
 export function cmdClose(jid: string): void {
   serialized(() => {
     const job = loadJob(jid);
@@ -629,7 +623,6 @@ export function cmdClose(jid: string): void {
   });
 }
 
-/** Remove what finished jobs left behind: clean worktrees, branches whose work is in main, and landed ready jobs. */
 export function cmdPrune(): void {
   serialized(() => {
     for (const job of allJobs()) {
@@ -671,7 +664,6 @@ export function cmdPrune(): void {
   });
 }
 
-/** Stop a job the user no longer wants: it moves to rejected, a clean worktree goes, the branch stays. */
 export function cmdRetire(jid: string): void {
   serialized(() => {
     const job = loadJob(jid);
@@ -759,7 +751,6 @@ export function cmdQueue(): void {
   }
 }
 
-/** Block until a job that waits on the user no longer does, so an agent can resume without being told. */
 export function cmdWait(seconds: string): void {
   need(
     /^\d+$/.test(seconds) && Number(seconds) > 0 && Number(seconds) <= MAX_WAIT_SECONDS,

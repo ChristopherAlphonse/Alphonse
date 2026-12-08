@@ -1,4 +1,3 @@
-// The only place server data becomes a domain type. Everything downstream can trust these types.
 import type {
   Activity,
   GateVerdict,
@@ -29,7 +28,6 @@ export function request(path: string, options: RequestOptions = {}): Promise<Res
   });
 }
 
-/** The reason the server gave for refusing a request, or "" when the body carries none. */
 export async function refusalReason(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();

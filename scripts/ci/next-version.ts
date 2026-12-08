@@ -8,7 +8,6 @@ const PATCH_TYPES = new Set(["fix", "perf", "refactor", "revert"]);
 
 type Commit = { subject: string; body?: string };
 
-// Highest bump the commits ask for: "major", "minor", "patch", or null when none is releasable.
 export function bumpFor(commits: Commit[]): "major" | "minor" | "patch" | null {
   let bump: "minor" | "patch" | null = null;
   for (const { subject, body = "" } of commits) {

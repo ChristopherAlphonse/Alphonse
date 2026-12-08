@@ -35,7 +35,6 @@ function showDiagramError(container: HTMLElement, diagramSource: string, message
   container.replaceChildren(createElement("div", "mmd-err", `Diagram error: ${message}`), pre);
 }
 
-/** What the sandboxed frame posted. Anything that is not the expected shape reads as an empty message. */
 function parseFrameMessage(data: unknown): DiagramFrameMessage {
   if (!isRecord(data)) {
     return {};

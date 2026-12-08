@@ -1,4 +1,3 @@
-// Installers and the small commands: install, print, check, setup, alias. Ported from bin/tick (Phase 4, step 3).
 import {
   accessSync,
   chmodSync,
@@ -63,7 +62,6 @@ const isAlphonseCommand = (text: Json | undefined): boolean =>
 const hookIsOurs = (hook: Json): boolean =>
   arr(obj(hook)["hooks"]).some((entry) => isAlphonseCommand(obj(entry)["command"]));
 
-/** Fold the alphonse's rules, guard hook and status line into a settings file that holds other things. */
 function mergeClaudeSettings(existing: Obj, ours: Obj, managed: Obj): [Obj, Obj] {
   const result: Obj = { ...existing };
   const perms: Obj = { ...obj(result["permissions"]) };
@@ -97,7 +95,6 @@ function mergeClaudeSettings(existing: Obj, ours: Obj, managed: Obj): [Obj, Obj]
   return [result, added];
 }
 
-/** Earlier versions merged into the committed .claude/settings.json. Take exactly what the alphonse added back out. */
 function unmergeSharedSettings(side: string): void {
   const shared = join(ROOT, ".claude", "settings.json");
   const before = exists(shared) ? obj(readJson(shared)) : {};
@@ -156,7 +153,6 @@ const realLoose = (path: string): string => {
   }
 };
 
-/** Keep generated files out of `git status` through .git/info/exclude, never the project's own .gitignore. */
 function excludeFromGit(rels: string[]): void {
   const top = git(["rev-parse", "--show-toplevel"]);
   const excludeRel = git(["rev-parse", "--git-path", "info/exclude"]);
@@ -215,7 +211,6 @@ function installClaudeSettings(fragment: Obj): void {
   }
 }
 
-/** The project's own test, lint and type commands when they are plain to see. */
 function detectChecks(): Json {
   let found: Record<string, string> = {};
   const pkgPath = join(ROOT, "package.json");
@@ -292,7 +287,6 @@ function ensureZshenvPath(home: string): void {
   out(`alias: added ${dirs.join(", ")} to PATH in ${zshenv}`);
 }
 
-/** Link bin/alphonse-stop into ~/.local/bin and put that folder on PATH for every zsh shell. */
 export function cmdAlias(): void {
   if (process.platform === "win32") {
     return;
@@ -365,7 +359,6 @@ export function cmdLinkSkills(): void {
   }
 }
 
-/** Make this project ready, whatever state it is in, and ask nothing. */
 export function cmdSetup(given?: string): void {
   makeScriptsExecutable();
   if (!exists(CONFIG)) {
@@ -394,7 +387,6 @@ export function cmdSetup(given?: string): void {
   cmdAlias();
 }
 
-/** Write what is missing and bring every generated file to the latest. */
 export function cmdInstall(harness: Harness): void {
   const files = policyFiles(harness);
   const settings = files[CLAUDE_SETTINGS];

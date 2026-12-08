@@ -93,7 +93,6 @@ function readWatch(): Obj {
   }
 }
 
-/** Start a board that outlives this process. Returns [pid, port, url], or null when it did not come up in time. */
 export async function startBoard(): Promise<[number, number, string] | null> {
   const child = spawn(process.execPath, [OWN[0] ?? "", "watch", "auto"], {
     cwd: ROOT,
@@ -191,7 +190,6 @@ export async function cmdStop(quiet = false): Promise<void> {
   }
 }
 
-/** Stop serving and take down any chat agent this board started. Its records are named <board pid>-<agent pid>.json. */
 function shutDown(): void {
   const run = join(JOB_STATE, "run");
   try {

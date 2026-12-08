@@ -1,5 +1,3 @@
-// alphonse-stop [--all]: stop this project's alphonse board and loop, or every project's with --all.
-// `tick setup` links bin/alphonse-stop into ~/.local/bin. It works from any folder inside a project.
 import { join } from "node:path";
 import { EXIT } from "./lib/errors.ts";
 
@@ -10,7 +8,6 @@ const USAGE =
 const [arg, ...extra] = process.argv.slice(2);
 
 if (process.platform === "win32") {
-  // shortcut: no process table or taskkill port yet, port with src/lib/compat in Phase 2
   console.error("alphonse-stop is not ported to Windows yet");
   process.exit(EXIT.fail);
 }

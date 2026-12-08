@@ -52,7 +52,6 @@ export function splitCommands(command: string): string[] {
   return parts.map((part) => part.trim()).filter(Boolean);
 }
 
-/** The text of a double-quoted run that starts after its opening quote, and the index after the closing one. */
 function readDoubleQuoted(source: string, start: number): [string, number] {
   let text = "";
   let index = start;

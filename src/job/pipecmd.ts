@@ -1,4 +1,3 @@
-// `job pipeline`: show, propose, apply, clear. Ported from bin/job (Phase 6b).
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { need } from "../lib/errors.ts";
@@ -123,7 +122,6 @@ function opMove(state: State, wf = "", sid = "", after = ""): State {
   return next;
 }
 
-/** Every `after` value where a new stage would keep the order sound. */
 function validPlaces(state: State, wf: string): string[] {
   const out: string[] = [];
   for (const after of ["start", ...order(state, wf)]) {
@@ -217,7 +215,6 @@ const proposalState = (prop: Obj | null): State | null => {
   return proposed && !checkState(proposed).length ? proposed : null;
 };
 
-/** The pending change for the board: what it does, and the pipeline it would give. null when nothing waits. */
 export function proposalSummary(): Obj | null {
   const prop = readProposal();
   const nowState = readState(ROOT);

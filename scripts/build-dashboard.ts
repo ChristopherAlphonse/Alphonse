@@ -1,4 +1,3 @@
-// Erases types from each dashboard/<name>.ts into dashboard/dist/<name>.js. `--check` fails on a stale, missing or orphan dist file.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

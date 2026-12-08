@@ -1,12 +1,9 @@
-// Domain types. Server payloads are parsed in payloads.ts; nothing unchecked crosses into these types.
-
 export type GateVerdict = "PASS" | "FAIL";
 export type ReviewVerdict = "PASS" | "CHANGES";
 export type ReportField = "FINDINGS" | "BLOCKERS" | "STATUS";
 
 export interface Needs {
   action: string;
-  // The server sends a short human-readable list such as "pr-body.md and commit.md".
   fileSummary: string;
   why: string;
   todo: string;
@@ -74,7 +71,6 @@ export interface Stage {
   blurb: string;
 }
 
-// A change to the custom stages that waits for the user to click Apply.
 export interface Proposal {
   operations: string[];
   stageOrderByBoard: Record<string, string[]>;
@@ -90,7 +86,6 @@ export interface StagesPayload {
 
 export type Filter = "all" | "needs" | "done";
 
-// One engine's board: its stages and how its jobs read in the panel.
 export interface BoardDefinition {
   id: string;
   label: string;

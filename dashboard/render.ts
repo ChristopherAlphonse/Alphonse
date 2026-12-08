@@ -224,7 +224,6 @@ export function renderTabs(): void {
     ["needs", "Needs you", needsHumanCount(boardView), ""],
     ["done", boardView.definition.doneLabel, finishedJobCount, "ok"],
   ];
-  // Pipeline is always there; the other two exist only while they have something to show.
   const shownFilters = filterDefinitions.filter(([id, , count]) => id === "all" || count > 0);
   requireElement("filters").replaceChildren(
     ...shownFilters.map(([id, label, count, className]) => {
@@ -570,7 +569,6 @@ function createNeedsCallout(needs: Needs, job: Job): HTMLElement {
 }
 
 function renderReviewHandoff(job: Job): HTMLElement {
-  // A finished build can start a full review of its branch; it waits in the queue like any other job.
   if (job.reviewJob) {
     return createSection(
       createHeading("Review"),
@@ -597,7 +595,6 @@ function renderReviewHandoff(job: Job): HTMLElement {
 }
 
 function renderSkillsSection(job: Job): HTMLElement {
-  // Each stage's skill is fixed by its node file, so this only shows it.
   const tags = createElement("div", "tags");
   const names = [job.stageSkill, ...job.stack].filter((name) => name);
   tags.append(...names.map((name) => createElement("span", "tag", name)));
@@ -830,7 +827,6 @@ export function leaveEditorIfOpen(): boolean {
   return true;
 }
 
-// `edside`: the panel slides to the right edge and leaves a handle, like the left sidebar's narrow rail.
 export function setEdside(collapsed: boolean): void {
   document.body.classList.toggle("edside", collapsed);
   const handle = requireElement("edside-toggle");

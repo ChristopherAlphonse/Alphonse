@@ -1,4 +1,3 @@
-// Gap checks for `tick check`: what a project's installed policy does not cover. Ported from bin/tick (Phase 4, step 2).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson } from "../lib/json.ts";
@@ -29,7 +28,6 @@ function differing(files: Record<string, string>, harness: Harness): string[] {
     .map(([rel]) => `${rel} is missing or differs from \`tick print ${harness}\``);
 }
 
-/** Every generated stage file must match `tick print` byte for byte, and no stamped one may be left over. */
 function stageGaps(harness: Harness): string[] {
   return [
     ...differing(stageFiles(harness), harness),

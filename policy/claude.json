@@ -215,6 +215,8 @@
       "Bash(pnpm run check*)",
       "Bash(pnpm run format:check*)",
       "Bash(bun test*)",
+      "Bash(bun run lint*)",
+      "Bash(bun run format:check*)",
       "Bash(bun install --frozen-lockfile)",
       "Bash(bun *browser/scripts/browse.ts*)",
       "Bash(tsc --noEmit*)",

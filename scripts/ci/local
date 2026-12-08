@@ -5,9 +5,9 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-image="${CI_IMAGE:-node:22}" # the node version ci.yml sets up
+image="${CI_IMAGE:-oven/bun:1.4.5}" # the bun version package.json pins
 platform="${CI_PLATFORM:-}"  # set linux/amd64 to match the GitHub runner exactly (slower on Apple silicon)
-npm_cache_volume="alphonse-ci-npm-cache"
+bun_cache_volume="alphonse-ci-bun-cache"
 
 command -v docker >/dev/null || { echo "ci:local needs Docker" >&2; exit 2; }
 docker info >/dev/null 2>&1 || { echo "ci:local: Docker is not running" >&2; exit 2; }
@@ -25,16 +25,15 @@ done | tar --null -T - -cf - | tar -xf - -C "$work/alphonse"
 if [ "$#" -gt 0 ]; then
   steps="$*"
 else
-  steps='npm run check && node scripts/ci/validate-workflow-security.js'
+  steps='bun run check && bun scripts/ci/validate-workflow-security.ts'
 fi
 
 # The same steps as .github/workflows/ci.yml, in the same order.
 docker run --rm ${platform:+--platform "$platform"} \
-  -v "$work:/w" -v "$npm_cache_volume:/root/.npm" -w /w/alphonse "$image" bash -ec "
+  -v "$work:/w" -v "$bun_cache_volume:/root/.bun/install/cache" -w /w/alphonse "$image" bash -ec "
     git config --global user.email ci@example.invalid
     git config --global user.name ci
-    npm ci --ignore-scripts --no-audit --no-fund >/dev/null
-    node node_modules/bun/install.js >/dev/null
+    bun install --frozen-lockfile --ignore-scripts >/dev/null
     bash scripts/ci/stub-skills.sh
     $steps
   "

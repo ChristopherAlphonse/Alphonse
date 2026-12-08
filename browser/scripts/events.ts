@@ -1,4 +1,3 @@
-// Turns raw DevTools events into the console and network lines agents read back. Pure, so it is tested without a browser.
 import { field, record, text, type Params } from "./util.ts";
 import { EVENTS_KEPT, EVENT_LINES_PER_QUERY, REQUESTS_TRACKED_MAX } from "./config.ts";
 
@@ -10,7 +9,6 @@ export const dialogAccepted = (type: string): boolean =>
 
 export type Reaction = { line?: Line; dialogAnswer?: boolean };
 
-/** Remembers the requests of one tab until their response arrives, so a response line can show its method and URL. */
 export class Tracker {
   private readonly requests = new Map<string, { method: string; url: string }>();
 
@@ -96,7 +94,6 @@ export class Tracker {
   }
 }
 
-/** The most recent lines per tab, kept in memory and capped, so a long session cannot grow without limit. */
 export class EventStore {
   private lines: { tab: string; line: Line }[] = [];
 

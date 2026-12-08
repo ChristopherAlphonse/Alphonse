@@ -26,13 +26,10 @@ jobs:
         with:
           persist-credentials: false
           path: alphonse
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: alphonse/package-lock.json
-      - run: npm ci --ignore-scripts
-      - run: node node_modules/bun/install.js && npx --no-install bun --version
+          bun-version-file: alphonse/package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
       - name: Stub the sibling skills the tests look up
         run: bash scripts/ci/stub-skills.sh
-      - run: npm run check
+      - run: bun run check

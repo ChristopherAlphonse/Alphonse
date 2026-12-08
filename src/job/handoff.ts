@@ -33,7 +33,10 @@ export function buildHandoff(): string {
     "",
     "Open jobs:",
   ];
-  const tail = [...(rules.length ? ["", "Standing rules:", ...rules.map((r) => `- ${r}`)] : []), ""];
+  const tail = [
+    ...(rules.length ? ["", "Standing rules:", ...rules.map((r) => `- ${r}`)] : []),
+    "",
+  ];
   const size = (lines: string[]): number => lines.join("\n").length;
   // Room left for jobs, keeping space for the line that names the ones left out.
   const room = HANDOFF_MAX - size([...head, ...tail]) - 200;

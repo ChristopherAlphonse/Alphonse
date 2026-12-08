@@ -4,7 +4,7 @@ Every merge to `main` runs the **Release** workflow (`.github/workflows/release.
 
 ## How the version is chosen
 
-`scripts/ci/next-version.js` reads every commit since the last `v*` tag and takes the highest bump any of them asks for:
+`scripts/ci/next-version.ts` reads every commit since the last `v*` tag and takes the highest bump any of them asks for:
 
 | Commit prefix                                                 | Bump  |
 | ------------------------------------------------------------- | ----- |
@@ -28,5 +28,5 @@ When a bump is due, the workflow builds a source archive, attests its provenance
 ```sh
 gh run list --workflow Release --limit 5   # did it run
 gh release list --limit 5                  # was a release created
-node scripts/ci/next-version.js            # version the current main would get; empty means none
+bun scripts/ci/next-version.ts             # version the current main would get; empty means none
 ```

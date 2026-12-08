@@ -1,4 +1,3 @@
-
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkCommands } from "../lib/config.ts";
@@ -37,7 +36,6 @@ function runCheck(
   }
   return [r.exitCode === EXIT.ok, r.stdout.toString() + r.stderr.toString()];
 }
-
 
 function testsTouched(job: Job, cwd: string): Result {
   const [src, tests] = sourceAndTests(job, cwd);
@@ -159,7 +157,6 @@ export function cmdGate(jid: string): void {
     moveAfterGate(job, passed);
   }
 }
-
 
 function moveAfterGate(job: Job, passed: boolean): void {
   const legal = [...(transitions(job)["gate"] ?? [])];

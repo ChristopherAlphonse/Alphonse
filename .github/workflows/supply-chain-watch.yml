@@ -1,6 +1,6 @@
 name: Supply-Chain Watch
 
-# Audits the npm project (the scanner fixtures and workflow rules run in validate-setup) when a PR is labeled factory. The IOC,
+# Audits the bun project (the scanner fixtures and workflow rules run in validate-setup) when a PR is labeled factory. The IOC,
 # advisory-source and workflow-hardening scripts live at the repo root and run
 # without network calls. Only the label event starts a run: no skipped runs for unlabeled PRs.
 
@@ -28,36 +28,24 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: "20.x"
-
-      - name: Install pinned npm provenance verifier
-        env:
-          npm_config_cache: ${{ runner.temp }}/alphonse-npm-cache
-        run: |
-          npm install --global npm@11.21.2 --ignore-scripts --no-audit --no-fund
-          test "$(npm --version)" = "11.21.2"
+          bun-version-file: package.json
 
       - name: Install dependencies without lifecycle scripts
-        env:
-          npm_config_cache: ${{ runner.temp }}/alphonse-npm-cache
-        run: npm ci --ignore-scripts
+        run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Verify registry signatures
-        env:
-          npm_config_cache: ${{ runner.temp }}/alphonse-npm-cache
-        run: |
-          npm audit signatures
+      - name: Audit dependency advisories
+        run: bun audit
 
       - name: Generate IOC report
         run: |
           mkdir -p artifacts
-          node scripts/ci/scan-supply-chain-iocs.js --json > artifacts/supply-chain-ioc-report.json
+          bun scripts/ci/scan-supply-chain-iocs.ts --json > artifacts/supply-chain-ioc-report.json
 
       - name: Generate advisory source report
-        run: node scripts/ci/supply-chain-advisory-sources.js --refresh --json > artifacts/supply-chain-advisory-sources.json
+        run: bun scripts/ci/supply-chain-advisory-sources.ts --refresh --json > artifacts/supply-chain-advisory-sources.json
 
       - name: Upload IOC report
         if: always()

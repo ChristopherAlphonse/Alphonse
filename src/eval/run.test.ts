@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeBin } from "./fixtures/fake-bin.ts";
@@ -8,7 +8,14 @@ import { runOnce } from "./run.ts";
 import { CLIS, readTask, taskNames } from "./task.ts";
 
 const bin = fakeBin();
-afterAll(() => rmSync(bin, { recursive: true, force: true }));
+const systemTmp = tmpdir();
+const evalTmp = realpathSync(mkdtempSync(join(systemTmp, "eval-run-")));
+process.env["TMPDIR"] = evalTmp;
+afterAll(() => {
+  process.env["TMPDIR"] = systemTmp;
+  rmSync(bin, { recursive: true, force: true });
+  rmSync(evalTmp, { recursive: true, force: true });
+});
 
 const LONG = 60_000;
 const env = (mode: string, task: string) => ({
@@ -81,7 +88,6 @@ test(
 test(
   "the hidden tests are absent while the CLI runs, and the temp folder is deleted after",
   async () => {
-    const before = leftovers();
     const task = readTask(EVALS, "fix-function");
     for (const cli of CLIS) {
       // oxlint-disable-next-line no-await-in-loop -- runs share the tmpdir count, so one at a time
@@ -90,7 +96,7 @@ test(
       expect(run.hiddenExitCode).toBe(0);
       expect(run.hiddenMentioned).toBe(false);
     }
-    expect(leftovers()).toEqual(before);
+    expect(leftovers()).toEqual([]);
   },
   LONG,
 );

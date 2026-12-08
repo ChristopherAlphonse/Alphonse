@@ -37,6 +37,14 @@ test("allows a command on the allow list", () => {
   expect(bash("ls -la")).toBe(0);
 });
 
+test("a `cmd *` rule also covers the bare command, so `| head` and a bare deny both match", () => {
+  const file = writeRules({ ...rules, deny: ["git push *"], allow: [...rules.allow, "head *"] });
+  expect(bash("ls | head", file)).toBe(0);
+  expect(bash("ls | head -5", file)).toBe(0);
+  expect(bash("header", file)).toBe(2);
+  expect(bash("git push", file)).toBe(2);
+});
+
 test("blocks a command that is not on the allow list", () => {
   expect(bash("curl example")).toBe(2);
 });

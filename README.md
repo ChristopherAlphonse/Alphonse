@@ -83,11 +83,12 @@ In a new project `/alphonse` sets itself up on first run. Alphonse Bot can start
 
 ## Where to read more
 
-| You want                            | Read                                      |
-| ----------------------------------- | ----------------------------------------- |
-| The full contract an agent follows  | [SKILL.md](SKILL.md)                      |
-| The safety claim and its evidence   | [Assurance case](ASSURANCE_CASE.md)       |
-| Every command and setting           | [Commands and settings](docs/commands.md) |
-| Claude Code, OpenCode and Kiro      | [Harnesses](docs/harnesses.md)            |
-| How releases and versions work      | [Releases](docs/releases.md)              |
-| What the board chat assistant knows | [board-agent.md](board-agent.md)          |
+| You want                            | Read                                       |
+| ----------------------------------- | ------------------------------------------ |
+| The orchestrator's contract         | [SKILL.md](SKILL.md)                       |
+| The rules each stage agent follows  | [nodes/rules.md](nodes/rules.md), `nodes/` |
+| The safety claim and its evidence   | [Assurance case](ASSURANCE_CASE.md)        |
+| Every command and setting           | [Commands and settings](docs/commands.md)  |
+| Claude Code, OpenCode and Kiro      | [Harnesses](docs/harnesses.md)             |
+| How releases and versions work      | [Releases](docs/releases.md)               |
+| What the board chat assistant knows | [board-agent.md](board-agent.md)           |

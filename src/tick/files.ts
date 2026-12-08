@@ -6,9 +6,11 @@ import {
   BASE_ORDER,
   NODES,
   SKILLS_DIR,
+  STAGE_RULES,
   loadCatalog,
   pipelineBytes,
   readState,
+  stageRules,
 } from "../job/pipeline.ts";
 import { pyDumps } from "../lib/json.ts";
 import { type Json, type Obj, isObj, obj, same, shquote, strs } from "../lib/value.ts";
@@ -158,7 +160,7 @@ function stamp(): string {
         .map(([, skill]) => skillText(skill))
         .join("\0"),
     ),
-    Buffer.from(pyDumps([nodes, catalog()], { sortKeys: true })),
+    Buffer.from(pyDumps([nodes, catalog(), STAGE_RULES], { sortKeys: true })),
   ]);
   const digest = createHash("sha256")
     .update(Buffer.concat([Buffer.from(`${GEN_VERSION}\0`), data]))
@@ -172,6 +174,7 @@ const skillText = (skill: string): string =>
 
 function stagePrompt(sid: string, skill: string, brief: string, area: string): string {
   const parts = [
+    STAGE_RULES,
     `You are the alphonse ${sid} stage agent. The orchestrator's message gives the job id, the job folder, the worktree and branch, and this stage's brief. Do this stage only.`,
   ];
   if (brief) {
@@ -180,9 +183,9 @@ function stagePrompt(sid: string, skill: string, brief: string, area: string): s
   if (skill) {
     parts.push(`Your skill, ${skill}:\n\n${skillText(skill)}\n\n`);
   }
-  const onDemand = text(node(sid)["on_demand"]);
-  if (onDemand) {
-    parts.push(onDemand.replaceAll("{skills}", SKILLS_DIR));
+  const rules = stageRules(sid);
+  if (rules) {
+    parts.push(rules);
   }
   if (area === "code") {
     parts.push(

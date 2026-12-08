@@ -356,6 +356,13 @@ export const pipelineBytes = (root: string): Buffer => {
 export const GATE_HINT = "job gate <id>: it passes the job on, or sends it back to build";
 export const NODES = loadNodes();
 
+export const STAGE_RULES = readFileSync(join(NODES_DIR, "rules.md"), "utf8").trim();
+
+export const stageRules = (sid: string): string =>
+  txt(NODES[sid]?.["on_demand"] ?? "")
+    .replaceAll("{skills}", SKILLS_DIR)
+    .replaceAll("{job}", join(SKILL_ROOT, "bin", "job"));
+
 /** Every skill the pipeline names: built-in nodes, the catalog, and custom stages. */
 export function pipelineSkills(root: string): string[] {
   const stages = readState(root).stages.filter(isObj);

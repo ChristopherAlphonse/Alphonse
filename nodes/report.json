@@ -4,5 +4,6 @@
   "skill": "simplify",
   "model": ["small"],
   "writes": "notes",
-  "hint": "simplify -> report.md (STATUS: READY, FINDINGS: n, BLOCKERS: n) and comments.md to paste by hand; never post"
+  "hint": "simplify -> report.md (STATUS: READY, FINDINGS: n, BLOCKERS: n) and comments.md to paste by hand; never post",
+  "on_demand": "report.md starts with exactly three lines: `STATUS: READY`, `FINDINGS: <n>`, `BLOCKERS: <n>`. Count confirmed findings plus every UNCHECKED and UNVERIFIABLE item. Then a ranked list and a one-paragraph recommendation. comments.md holds one paste-ready comment per finding: `file:line`, then 1 to 3 short sentences."
 }

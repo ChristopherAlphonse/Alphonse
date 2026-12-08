@@ -1,7 +1,5 @@
 import { guard } from "./policy.js";
 
-// Relays DevTools commands from the local bridge to tabs in the "Agent" tab group. Nothing outside the group is readable.
-
 // The CLI side of this number is BRIDGE_PORT in scripts/config.ts. Change both together.
 const BRIDGE_PORT = 9223;
 const GROUP_TITLE = "Agent";
@@ -22,7 +20,6 @@ let socket = null;
 let connecting = false;
 let lastAction = { at: 0, tab: "" };
 
-/** Fire-and-forget cleanup. A tab or download may already be gone, which is the outcome we wanted anyway, so log it and go on. */
 const logFailure = (what) => (error) => {
   console.log(`${what}: ${error?.message ?? error}`);
   return null;

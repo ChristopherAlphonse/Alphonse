@@ -336,6 +336,30 @@ export function harnessFor(given?: string): Harness {
   return chosen;
 }
 
+/** Link this skill and its browser skill into each agent's skills folder that exists. A different link or folder already there is the user's: leave it. */
+export function cmdLinkSkills(): void {
+  const home = process.env["HOME"] || Bun.env["HOME"] || "";
+  const root = resolve(BIN, "..");
+  const links = { alphonse: root, browser: join(root, "browser") };
+  for (const dir of [".claude/skills", ".kiro/skills", ".config/opencode/skills"]) {
+    const base = join(home, dir);
+    if (!exists(base)) {
+      continue;
+    }
+    for (const [name, target] of Object.entries(links)) {
+      const link = join(base, name);
+      if (lstatSync(link, { throwIfNoEntry: false })) {
+        if (realLoose(link) !== realLoose(target)) {
+          out(`skills: ${link} is not this skill's, left alone.`);
+        }
+        continue;
+      }
+      symlinkSync(target, link);
+      out(`skills: linked ${link}`);
+    }
+  }
+}
+
 /** Make this project ready, whatever state it is in, and ask nothing. */
 export function cmdSetup(given?: string): void {
   makeScriptsExecutable();
@@ -361,6 +385,7 @@ export function cmdSetup(given?: string): void {
     out(`warning: skills not found in ${SKILLS_DIR}: ${missing.join(", ")}`);
   }
   out(`setup: ${harness} policy ok`);
+  cmdLinkSkills();
   cmdAlias();
 }
 

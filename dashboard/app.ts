@@ -92,8 +92,8 @@ function saveLayout(): void {
   };
   try {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
-  } catch {
-    // private browsing or a full quota: the layout still works for this session
+  } catch (err) {
+    console.log("layout not saved", err);
   }
 }
 
@@ -128,8 +128,8 @@ function writeEditors(): void {
   };
   try {
     localStorage.setItem(EDITORS_STORAGE_KEY, JSON.stringify(stored));
-  } catch {
-    // private browsing or a full quota: the editor list still works for this session
+  } catch (err) {
+    console.log("open editors not saved", err);
   }
 }
 
@@ -162,8 +162,8 @@ function readEditors(): StoredEditors {
         active: typeof active === "string" ? active : null,
       };
     }
-  } catch {
-    // unreadable or corrupt storage: start with no saved editors
+  } catch (err) {
+    console.log("saved editors unreadable", err);
   }
   return { open: [], active: null };
 }
@@ -387,9 +387,7 @@ function renderEditorTab(key: string, handle: TabbedEditor): HTMLElement {
 
 function renderTabs(): void {
   const strip = requireElement("boardtabs");
-  strip.replaceChildren(
-    ...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)),
-  );
+  strip.replaceChildren(...[...editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)));
   for (const [key, handle] of editorsByKey) {
     if (key === activeEditorKey) {
       continue;

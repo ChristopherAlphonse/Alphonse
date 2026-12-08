@@ -1,4 +1,3 @@
-// The local relay: the extension dials in, the CLI posts commands. A web page must never reach it.
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import {
@@ -52,7 +51,6 @@ function parseRequest(body: unknown): (Request & Params) | null {
   };
 }
 
-/** Malformed text from the extension reads as an empty message and is ignored. */
 function parseMessage(raw: string): ExtensionMessage {
   let body: unknown = null;
   try {
@@ -80,8 +78,7 @@ function parseMessage(raw: string): ExtensionMessage {
 const EXTENSION_ORIGIN_PREFIX = "chrome-extension://";
 const forbid = (why: string) => new Response(why, { status: HTTP_FORBIDDEN });
 
-/** Sends commands to the one connected extension and matches each answer to its question. */
-class Relay {
+export class Relay {
   private socket: Socket | null = null;
   private nextId = 0;
   private readonly pending = new Map<number, Reply>();
@@ -94,8 +91,16 @@ class Relay {
     this.socket = socket;
   }
 
-  detach(): void {
+  /** Ignores a socket that was already replaced, so a late close cannot drop the new connection. */
+  detach(socket: Socket): void {
+    if (this.socket !== socket) {
+      return;
+    }
     this.socket = null;
+    for (const [id, reply] of this.pending) {
+      this.pending.delete(id);
+      reply.reject(new Error("extension disconnected"));
+    }
   }
 
   call(request: object): Promise<unknown> {
@@ -139,7 +144,6 @@ class Relay {
   }
 }
 
-/** Starts the server. Bun keeps the process alive while it listens, until something kills it. */
 export function runBridge(): void {
   mkdirSync(STATE_DIR, { recursive: true });
   writeFileSync(BRIDGE_PIDFILE, String(process.pid));
@@ -224,7 +228,7 @@ export function runBridge(): void {
     },
     websocket: {
       open: (ws) => relay.attach(ws),
-      close: () => relay.detach(),
+      close: (ws) => relay.detach(ws),
       message(_ws, data) {
         const message = parseMessage(String(data));
         if (message.event) {

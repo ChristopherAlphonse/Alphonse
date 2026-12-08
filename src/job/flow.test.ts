@@ -339,7 +339,9 @@ test("handoff stays under 4000 characters with many open jobs and long briefs", 
     expect(line.length).toBeLessThanOrEqual(220);
   }
   // the full brief stays on disk
-  expect(JSON.parse(readFileSync(join(dir("hc-0"), "job.json"), "utf8")).briefs.build).toHaveLength(900);
+  expect(JSON.parse(readFileSync(join(dir("hc-0"), "job.json"), "utf8")).briefs.build).toHaveLength(
+    900,
+  );
 });
 
 test("create tells you to make the ticket branch when it is missing, and stays quiet when it exists", () => {

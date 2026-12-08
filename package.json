@@ -1,8 +1,8 @@
 {
   "name": "alphonse",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "private": true,
-  "description": "Developer commands for the alphonse skill. Run from this folder with npm run <script>.",
+  "description": "Developer commands for the alphonse skill. Run from this folder with bun run <script>.",
   "scripts": {
     "dashboard:build": "bun scripts/build-dashboard.ts",
     "dashboard:check": "bun scripts/build-dashboard.ts --check",
@@ -10,8 +10,8 @@
     "lint:js": "oxlint",
     "test": "bun test src browser",
     "test:ts": "bun test src browser",
-    "verify": "npm run check",
-    "typecheck": "npm run typecheck:tsrs:fast",
+    "verify": "bun run check",
+    "typecheck": "bun run typecheck:tsrs:fast",
     "lint:types": "oxlint bin src dashboard browser --type-aware --type-check",
     "typecheck:tsrs": "tsrs -p dashboard/tsconfig.json --noEmit && tsrs -p bin/tsconfig.json --noEmit && tsrs -p src/tsconfig.json --noEmit && tsrs -p browser/tsconfig.json --noEmit",
     "typecheck:tsrs:fast": "tsrs -p dashboard/tsconfig.json --noEmit --fast && tsrs -p bin/tsconfig.json --noEmit --fast && tsrs -p src/tsconfig.json --noEmit --fast && tsrs -p browser/tsconfig.json --noEmit --fast",
@@ -26,9 +26,8 @@
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
-    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/config-conventional": "21.3.0",
     "@types/bun": "1.4.5",
-    "bun": "1.4.5",
     "oxfmt": "^0.81.0",
     "oxlint": "1.96.0",
     "tsrs": "7.1.0-rc.1",

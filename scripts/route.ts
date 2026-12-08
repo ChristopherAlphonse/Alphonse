@@ -205,14 +205,21 @@ function check(rules?: Rules): number {
 
   const routed = new Set<string>();
   for (const r of rules.intent) {
-    r.skills.forEach((s) => routed.add(s));
+    for (const s of r.skills) {
+      routed.add(s);
+    }
   }
   for (const n of rules.review.named) {
-    n.skills.forEach((s) => routed.add(s));
+    for (const s of n.skills) {
+      routed.add(s);
+    }
   }
-  rules.review.frontend.skills.forEach((s) => routed.add(s));
-  rules.review.default.skills.forEach((s) => routed.add(s));
-  stackRules(rules).forEach(([skill]) => routed.add(skill));
+  for (const s of [...rules.review.frontend.skills, ...rules.review.default.skills]) {
+    routed.add(s);
+  }
+  for (const [skill] of stackRules(rules)) {
+    routed.add(skill);
+  }
   const manual = new Set(Object.keys(rules.manual));
 
   for (const s of [...routed, ...manual].sort()) {

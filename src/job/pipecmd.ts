@@ -145,7 +145,7 @@ function orderText(state: State): string {
 /** The longest run of stages that kept their relative order, so a move is reported as one move. */
 function stayPut(old: string[], now: string[]): Set<string> {
   let best: string[] = [];
-  old.forEach((x, i) => {
+  for (const [i, x] of old.entries()) {
     const run = [x];
     for (const y of old.slice(i + 1)) {
       if (now.indexOf(y) > now.indexOf(run.at(-1) ?? "")) {
@@ -155,7 +155,7 @@ function stayPut(old: string[], now: string[]): Set<string> {
     if (run.length > best.length) {
       best = run;
     }
-  });
+  }
   return new Set(best);
 }
 
@@ -168,14 +168,14 @@ function stageOps(old: State, now: State): string[] {
     const commonA = a.filter((x) => b.includes(x));
     const commonB = b.filter((x) => a.includes(x));
     const keep = commonA.length ? stayPut(commonA, commonB) : new Set<string>();
-    b.forEach((x, i) => {
+    for (const [i, x] of b.entries()) {
       const before = i ? (b[i - 1] ?? "start") : "start";
       if (!a.includes(x)) {
         ops.push(`add ${x} (${labels.get(x) ?? x}) after ${before} in ${wf}`);
       } else if (!keep.has(x)) {
         ops.push(`move ${x} after ${before} in ${wf}`);
       }
-    });
+    }
     ops.push(...a.filter((x) => !b.includes(x)).map((x) => `remove ${x} from ${wf}`));
   }
   return ops;

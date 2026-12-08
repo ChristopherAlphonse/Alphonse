@@ -61,8 +61,12 @@ function claudeGaps(pol: Rules): string[] {
   const ask = new Set<string>();
   for (const f of ["settings.json", "settings.local.json"]) {
     const perms = obj(obj(readJson(join(ROOT, ".claude", f)))["permissions"]);
-    strs(perms["deny"]).forEach((x) => deny.add(x));
-    strs(perms["ask"]).forEach((x) => ask.add(x));
+    for (const x of strs(perms["deny"])) {
+      deny.add(x);
+    }
+    for (const x of strs(perms["ask"])) {
+      ask.add(x);
+    }
   }
   const gaps = [
     ...pol.deny.filter((p) => !deny.has(`Bash(${p})`)),

@@ -50,7 +50,7 @@ stateDiagram-v2
    ```json
    {
      "harness": "claude",
-     "checks": { "test": "npm test", "lint": "npm run lint", "types": "npm run typecheck" }
+     "checks": { "test": "bun test", "lint": "bun run lint", "types": "bun run typecheck" }
    }
    ```
 

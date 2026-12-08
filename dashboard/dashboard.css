@@ -1476,7 +1476,8 @@ body.dragging #canvas {
   color: var(--text);
   background: var(--raise);
 }
-.ed .edcompose {  padding: 12px 14px;
+.ed .edcompose {
+  padding: 12px 14px;
   border-bottom: 1px solid var(--hair);
   display: flex;
   flex-direction: column;
@@ -1637,12 +1638,14 @@ body.dragging #canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
 }
 .ed-fab:hover {
   transform: scale(1.08);
-  box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
 }
 .ed-fab svg {
   width: 22px;

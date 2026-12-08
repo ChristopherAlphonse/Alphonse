@@ -1,5 +1,4 @@
 #!/bin/sh
-# Links the browser skill into each agent's skill folder so Claude Code, Kiro and OpenCode all find it. Safe to re-run.
 src="$(cd "$(dirname "$0")/.." && pwd)"
 for dir in "$HOME/.claude/skills" "$HOME/.kiro/skills" "$HOME/.config/opencode/skills"; do
   [ -d "$dir" ] || continue

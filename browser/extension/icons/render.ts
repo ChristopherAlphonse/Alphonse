@@ -1,12 +1,11 @@
 #!/usr/bin/env bun
-// Draws icon.svg (a disc cut by three curved gaps) into transparent PNGs at the sizes Chrome wants. Run: bun render.ts
 import { deflateSync } from "node:zlib";
 
 const SIZES = [16, 32, 48, 128];
 const VIEWBOX = 100;
 const CENTER = VIEWBOX / 2;
 const CURVE_SAMPLES = 160;
-const SUBSAMPLES = 4; // per axis, so each pixel's edge is smoothed from 16 samples
+const SUBSAMPLES = 4;
 const OPAQUE = 255;
 const DEGREES_PER_HALF_TURN = 180;
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -66,7 +65,6 @@ const insideDisc = (x: number, y: number) => squaredDistance(x, y, [CENTER, CENT
 const insideGap = (x: number, y: number) =>
   gapLine.some((point) => squaredDistance(x, y, point) <= gapRadius ** 2);
 
-/** The share of a pixel covered by the shape, as a byte. */
 function coverage(px: number, py: number, size: number): number {
   let hits = 0;
   for (let sy = 0; sy < SUBSAMPLES; sy++) {

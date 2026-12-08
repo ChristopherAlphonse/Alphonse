@@ -85,7 +85,9 @@ function detectStack(files: string[], rules: Rules): string[] {
   const suffixes = new Set(files.map((f) => extname(f).toLowerCase()));
   const names = new Set(files.map((f) => f.split("/").at(-1) ?? f));
   return stackRules(rules)
-    .filter(([, sufs, ns]) => [...sufs].some((s) => suffixes.has(s)) || [...ns].some((n) => names.has(n)))
+    .filter(
+      ([, sufs, ns]) => [...sufs].some((s) => suffixes.has(s)) || [...ns].some((n) => names.has(n)),
+    )
     .map(([skill]) => skill);
 }
 
@@ -119,19 +121,31 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
   const picked = new Map<string, string>(); // skill -> reason (first wins)
 
   function add(skills: string[], reason: string): void {
-    for (const s of skills) if (!picked.has(s)) picked.set(s, reason);
+    for (const s of skills) {
+      if (!picked.has(s)) {
+        picked.set(s, reason);
+      }
+    }
   }
 
   for (const rule of rules.intent) {
-    if (rule.git === "dirty" && !dirty) continue;
-    if (new RegExp(rule.when).test(t)) add(rule.skills, rule.reason);
+    if (rule.git === "dirty" && !dirty) {
+      continue;
+    }
+    if (new RegExp(rule.when).test(t)) {
+      add(rule.skills, rule.reason);
+    }
   }
 
   const stack = detectStack(files, rules);
   const intentStack = new Set(stack.filter((s) => picked.has(s)));
   const frontendStack = new Set(
     stackRules(rules)
-      .filter(([, sufs, ns]) => [...sufs].some((s) => TS_SUFFIXES.has(s)) || [...ns].some((n) => TS_SUFFIXES.has(extname(n).toLowerCase())))
+      .filter(
+        ([, sufs, ns]) =>
+          [...sufs].some((s) => TS_SUFFIXES.has(s)) ||
+          [...ns].some((n) => TS_SUFFIXES.has(extname(n).toLowerCase())),
+      )
       .map(([skill]) => skill),
   );
   const otherStack = new Set(stack.filter((s) => !frontendStack.has(s)));
@@ -140,22 +154,37 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
   if (new RegExp(rv.trigger).test(t) && !new RegExp(rv.unless).test(t)) {
     const named = rv.named.filter((n) => new RegExp(n.when).test(t));
     if (named.length > 0) {
-      for (const n of named) add(n.skills, n.reason);
+      for (const n of named) {
+        add(n.skills, n.reason);
+      }
     } else {
-      const tsSuffixes = new Set(files.map((f) => extname(f).toLowerCase()).filter((s) => TS_SUFFIXES.has(s)));
+      const tsSuffixes = new Set(
+        files.map((f) => extname(f).toLowerCase()).filter((s) => TS_SUFFIXES.has(s)),
+      );
       const isFrontend =
-        tsSuffixes.size > 0 && otherStack.size === 0 && [...intentStack].every((s) => frontendStack.has(s));
-      add((isFrontend ? rv.frontend : rv.default).skills, (isFrontend ? rv.frontend : rv.default).reason);
+        tsSuffixes.size > 0 &&
+        otherStack.size === 0 &&
+        [...intentStack].every((s) => frontendStack.has(s));
+      add(
+        (isFrontend ? rv.frontend : rv.default).skills,
+        (isFrontend ? rv.frontend : rv.default).reason,
+      );
     }
   }
 
   if (picked.size > 0 || new RegExp(rules.work).test(t)) {
     for (const s of stack) {
-      if (intentStack.size === 0 || intentStack.has(s)) add([s], "stack of the changed files");
+      if (intentStack.size === 0 || intentStack.has(s)) {
+        add([s], "stack of the changed files");
+      }
     }
   }
 
-  return [...picked.entries()].map(([skill, reason]) => ({ skill, path: `${skill}/SKILL.md`, reason }));
+  return [...picked.entries()].map(([skill, reason]) => ({
+    skill,
+    path: `${skill}/SKILL.md`,
+    reason,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -167,25 +196,41 @@ function check(rules?: Rules): number {
   const errors: string[] = [];
 
   const onDisk = existsSync(SKILLS_DIR)
-    ? new Set(readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name))
+    ? new Set(
+        readdirSync(SKILLS_DIR, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .map((d) => d.name),
+      )
     : new Set<string>();
 
   const routed = new Set<string>();
-  for (const r of rules.intent) r.skills.forEach((s) => routed.add(s));
-  for (const n of rules.review.named) n.skills.forEach((s) => routed.add(s));
+  for (const r of rules.intent) {
+    r.skills.forEach((s) => routed.add(s));
+  }
+  for (const n of rules.review.named) {
+    n.skills.forEach((s) => routed.add(s));
+  }
   rules.review.frontend.skills.forEach((s) => routed.add(s));
   rules.review.default.skills.forEach((s) => routed.add(s));
   stackRules(rules).forEach(([skill]) => routed.add(skill));
   const manual = new Set(Object.keys(rules.manual));
 
   for (const s of [...routed, ...manual].sort()) {
-    if (!onDisk.has(s)) errors.push(`names a skill with no entry in ~/.kiro/skills/${s}`);
+    if (!onDisk.has(s)) {
+      errors.push(`names a skill with no entry in ~/.kiro/skills/${s}`);
+    }
   }
   for (const rule of [...rules.intent, ...rules.review.named]) {
-    try { new RegExp(rule.when); } catch (e) { errors.push(`bad regex ${rule.when}: ${e}`); }
+    try {
+      new RegExp(rule.when);
+    } catch (e) {
+      errors.push(`bad regex ${rule.when}: ${e}`);
+    }
   }
 
-  for (const e of errors) process.stderr.write(`route-rules.json: ${e}\n`);
+  for (const e of errors) {
+    process.stderr.write(`route-rules.json: ${e}\n`);
+  }
   return errors.length > 0 ? 1 : 0;
 }
 
@@ -200,7 +245,9 @@ const filesIdx = args.indexOf("--files");
 const manualFiles = filesIdx >= 0 ? args.slice(filesIdx + 1) : null;
 const task = args.find((a) => !a.startsWith("--")) ?? "";
 
-if (checkFlag) process.exit(check());
+if (checkFlag) {
+  process.exit(check());
+}
 
 const [gitFiles, dirty] = gitState();
 const files = manualFiles ?? gitFiles;
@@ -209,5 +256,7 @@ const result = route(task, files, dirty);
 if (jsonFlag) {
   console.log(JSON.stringify(result, null, 2));
 } else {
-  for (const r of result) process.stdout.write(`${r.skill}\t${r.path}\t${r.reason}\n`);
+  for (const r of result) {
+    process.stdout.write(`${r.skill}\t${r.path}\t${r.reason}\n`);
+  }
 }

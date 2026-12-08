@@ -1,4 +1,3 @@
-
 import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -231,7 +230,6 @@ export function cmdStack(jid: string): void {
   });
 }
 
-
 function applyMove(jid: string, to: string): void {
   const job = loadJob(jid);
   enforce(job);
@@ -261,7 +259,6 @@ function applyMove(jid: string, to: string): void {
   }
 }
 
-
 const autoRank = (to: string): number => {
   if (to === "needs-human") {
     return 3;
@@ -271,7 +268,6 @@ const autoRank = (to: string): number => {
   }
   return to === "build" ? 1 : 0;
 };
-
 
 function autoMove(jid: string): void {
   const cur = loadJob(jid).stage;
@@ -527,7 +523,7 @@ export function cmdCommit(jid: string): void {
     need(cwd, "no worktree");
     if (hookDepsMissing(cwd)) {
       const failed = installHookDeps(cwd);
-      need(!failed, `the commit hook needs node_modules and npm ci failed: ${failed}`);
+      need(!failed, `the commit hook needs node_modules and bun install failed: ${failed}`);
     }
     const checks = kv(join(d, `round-${job.round}`, CHECKS_FILE));
     need(checks["GATE"] === "PASS", "no passing gate in this round");

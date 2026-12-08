@@ -74,7 +74,9 @@ function saveLayout() {
   };
   try {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layout));
-  } catch {}
+  } catch (err) {
+    console.log("layout not saved", err);
+  }
 }
 const EDITORS_STORAGE_KEY = "alphonse.editors";
 let persistTimer = 0;
@@ -94,7 +96,9 @@ function writeEditors() {
   };
   try {
     localStorage.setItem(EDITORS_STORAGE_KEY, JSON.stringify(stored));
-  } catch {}
+  } catch (err) {
+    console.log("open editors not saved", err);
+  }
 }
 function parseStoredEditor(item) {
   if (!isRecord(item)) {
@@ -117,7 +121,9 @@ function readEditors() {
         active: typeof active === "string" ? active : null
       };
     }
-  } catch {}
+  } catch (err) {
+    console.log("saved editors unreadable", err);
+  }
   return { open: [], active: null };
 }
 window.addEventListener("pagehide", writeEditors);

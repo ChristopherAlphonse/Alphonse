@@ -10,8 +10,34 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 
+const CLOSES_NEXT = /\s*[}\]]/y;
+
+/** Drop the commas before a closing bracket that JSONC allows (the formatter writes them), never inside a string. */
+function dropTrailingCommas(text: string): string {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (inString) {
+      out += c;
+      if (c === "\\") {
+        out += text.charAt(++i);
+      } else if (c === '"') {
+        inString = false;
+      }
+    } else if (c === ",") {
+      CLOSES_NEXT.lastIndex = i + 1;
+      out += CLOSES_NEXT.test(text) ? "" : c;
+    } else {
+      inString = c === '"';
+      out += c;
+    }
+  }
+  return out;
+}
+
 export function stripJsonc(text: string): unknown {
-  return JSON.parse(text.replace(/^\s*\/\/.*$/gm, ""));
+  return JSON.parse(dropTrailingCommas(text.replace(/^\s*\/\/.*$/gm, "")));
 }
 
 export function readJson(path: string, jsonc = false): unknown {

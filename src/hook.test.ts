@@ -36,10 +36,20 @@ test("the installed hook runs the TypeScript guard and no Python guard is writte
 });
 
 test("agents may create and switch branches and rebase, but not merge, checkout or force-push", () => {
-  for (const ok of ["git branch feature/x", "git switch feature/x", "git switch -c feature/y", "git rebase main"]) {
+  for (const ok of [
+    "git branch feature/x",
+    "git switch feature/x",
+    "git switch -c feature/y",
+    "git rebase main",
+  ]) {
     expect(hook("Bash", { command: ok }).exitCode).toBe(0);
   }
-  for (const no of ["git merge x", "git checkout x", "git push --force origin x", "git -C . rebase main"]) {
+  for (const no of [
+    "git merge x",
+    "git checkout x",
+    "git push --force origin x",
+    "git -C . rebase main",
+  ]) {
     expect(hook("Bash", { command: no }).exitCode).toBe(2);
   }
 });

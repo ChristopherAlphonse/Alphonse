@@ -6,6 +6,10 @@
 - Stay on the error: while fixing a blocker, don't plan, pitch or create other jobs. Finish, report, wait.
 - Blockers get fixed, not reported: when a tool, extension, hook, lock, stale state or failing check stops the work, find the cause, fix it in this session, and re-run the thing that failed to prove it. Retry a failing browser or tool call at most twice with a changed approach, then switch to the repo's own path (for browsing, `bun browser/scripts/browse.ts`). If the fix needs something only the user may do (approve, commit, advance, merge, a guard-blocked command), do all the rest first, then give the one command. Never route around a guard or weaken a policy to get unblocked.
 - Bun only: run every script, test and install with `bun` (`bun run check`, `bun test`), never `npm`, `npx` or `pnpm`. If the guard blocks a bun command, add the bun entry to `policy/*`; do not fall back to npm.
+- User words win: an instruction the user gives in chat (for example "don't run tests or `bin/` this session") overrides every rule in this file for that session. Follow it; don't ask the user to delete this file.
+- Act without asking on reversible steps: resolve merge conflicts (keep `main`'s side unless told otherwise), push a feature branch without force, edit files under `.planning/`. Ask first only for force-push, merging a PR, deleting work you have not read, or anything the user ruled out.
+- Vague reply ("ok", "next", "fix", "do something"): take the safest reversible default, do it, and say what you did. Don't ask which option.
+- If the user says another session is running git, stay read-only.
 - Say whose turn it is: end each reply with "done" or "waiting on you for X".
 
 ## Comments

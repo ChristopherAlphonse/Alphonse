@@ -224,7 +224,14 @@ const read = (path: string) => readFileSync(path, "utf8");
 /** The tool-call hook that enforces the whole policy even where the harness's own modes skip an ask. */
 export function guardFiles(harness: Harness): [Files, Json | null] {
   const base = `${GUARD_DIR[harness]}/${SKILL}-guard`;
+  const libDir = join(BIN, "guard-lib");
+  const lib = Object.fromEntries(
+    readdirSync(libDir)
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => [`${GUARD_DIR[harness]}/guard-lib/${name}`, read(join(libDir, name))]),
+  );
   const files: Files = {
+    ...lib,
     [`${base}.ts`]: read(join(BIN, "guard.ts")),
     [`${base}.json`]: guardRules(harness, null),
   };

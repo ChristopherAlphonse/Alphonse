@@ -3,6 +3,7 @@
 Turn an idea into a short, actionable spec that aligns engineering and design on the problem and success metrics.
 
 Write, in order:
+
 1. **Decisions to approve:** every assumption or choice the reader must say yes to, one plain sentence each, right under the title. `STATUS:` stays on line 1.
 2. **Problem:** a few sentences, independent of any solution.
 3. **Success metrics:** specific and measurable; they filter later requests.

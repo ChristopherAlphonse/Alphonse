@@ -8,7 +8,7 @@
 
 ## Verification
 
-- [ ] `npm run verify` passes locally
+- [ ] `bun run verify` passes locally
 - [ ] Tests added or updated where behavior changed
 
 ## Notes for reviewers

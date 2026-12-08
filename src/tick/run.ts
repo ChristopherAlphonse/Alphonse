@@ -121,7 +121,10 @@ export async function runAgent(
   if (existsSync(CONFIG) && obj(readJson(CONFIG))["auto_compact"] === false) {
     log(harness, "auto-compact off: no compaction setting applied");
   } else {
-    log(harness, "auto-compact on: no compaction setting known for this CLI yet (waits on spike A7)");
+    log(
+      harness,
+      "auto-compact on: no compaction setting known for this CLI yet (waits on spike A7)",
+    );
   }
   const dir = join(STATE, "run");
   mkdirSync(dir, { recursive: true });

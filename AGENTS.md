@@ -1,13 +1,12 @@
 # If it can be automated then it must be
 
-
 - Prove before you report: after changing config, run the check that proves it (`bun bin/job pipeline check`, the test, `job board`) and report its output, not a prediction.
 - Run it yourself: never ask the user to run a command you can run. If a guard truly blocks it, quote the refusal and give the one command.
 - Fix the cause, not the symptom: removing a field to silence a validator is not a fix. Say what the field did and what stops working without it.
 - Stay on the error: while fixing a blocker, don't plan, pitch or create other jobs. Finish, report, wait.
 - Blockers get fixed, not reported: when a tool, extension, hook, lock, stale state or failing check stops the work, find the cause, fix it in this session, and re-run the thing that failed to prove it. Retry a failing browser or tool call at most twice with a changed approach, then switch to the repo's own path (for browsing, `bun browser/scripts/browse.ts`). If the fix needs something only the user may do (approve, commit, advance, merge, a guard-blocked command), do all the rest first, then give the one command. Never route around a guard or weaken a policy to get unblocked.
+- Bun only: run every script, test and install with `bun` (`bun run check`, `bun test`), never `npm`, `npx` or `pnpm`. If the guard blocks a bun command, add the bun entry to `policy/*`; do not fall back to npm.
 - Say whose turn it is: end each reply with "done" or "waiting on you for X".
-
 
 ## Comments
 

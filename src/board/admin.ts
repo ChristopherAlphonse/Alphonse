@@ -15,6 +15,18 @@ import { pyDumps } from "../lib/json.ts";
 import { flock } from "../lib/lock.ts";
 import { type Obj, arr, obj, parseObj, strs, txt } from "../lib/value.ts";
 
+const GIT_TEXT_TIMEOUT_MS = 10_000;
+const GIT_REV_TIMEOUT_MS = 5000;
+const TICK_TIMEOUT_MS = 120_000;
+const TICK_CHECK_TIMEOUT_MS = 30_000;
+const SYNC_LOG_LINES = 10;
+const OUTPUT_TAIL_CHARS = 2000;
+const RETIRE_DELAY_MS = 3000;
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_DAY = 86_400;
+const WORKTREE_CACHE_MS = 5000;
+const WORKTREE_CMD_TIMEOUT_MS = 60_000;
+
 const SYNC_LOG = "sync.log";
 const WORKTREE_LOG = "worktrees.log";
 const STALE_DAYS = 14;
@@ -50,22 +62,29 @@ async function exec(
 }
 
 /** stdout of a git call that must succeed, or null. */
-async function gitText(args: string[], cwd: string, timeoutMs = 10_000): Promise<string | null> {
+async function gitText(
+  args: string[],
+  cwd: string,
+  timeoutMs = GIT_TEXT_TIMEOUT_MS,
+): Promise<string | null> {
   const result = await exec(["git", ...args], cwd, timeoutMs);
   return result && result.code === EXIT.ok ? result.out.trim() : null;
 }
 
 export async function skillVersion(): Promise<string> {
   return (
-    (await gitText(["-C", join(SKILL_DIR), "rev-parse", "--short", "HEAD"], ROOT, 5000)) ||
-    "unknown"
+    (await gitText(
+      ["-C", join(SKILL_DIR), "rev-parse", "--short", "HEAD"],
+      ROOT,
+      GIT_REV_TIMEOUT_MS,
+    )) || "unknown"
   );
 }
 
-const runTick = (arg: string, timeoutMs = 120_000) =>
+const runTick = (arg: string, timeoutMs = TICK_TIMEOUT_MS) =>
   exec([process.execPath, TICK, arg], ROOT, timeoutMs, { ...process.env, ALPHONSE_ROOT: ROOT });
 
-function syncLogTail(count = 10): Obj[] {
+function syncLogTail(count = SYNC_LOG_LINES): Obj[] {
   try {
     const lines = readFileSync(join(STATE, SYNC_LOG), "utf8")
       .split("\n")
@@ -86,7 +105,7 @@ function syncLogTail(count = 10): Obj[] {
 
 /** What is out of date: the project's policy files, the board's own code. */
 export async function syncStatus(boardStale: boolean): Promise<Obj> {
-  const result = await runTick("check", 30_000);
+  const result = await runTick("check", TICK_CHECK_TIMEOUT_MS);
   const log = syncLogTail();
   return {
     policy_current: result?.code === EXIT.ok,
@@ -116,7 +135,7 @@ export async function runSync(
       ts: now(),
       ok,
       code,
-      output: output.slice(-2000),
+      output: output.slice(-OUTPUT_TAIL_CHARS),
       version: await skillVersion(),
     };
     mkdirSync(STATE, { recursive: true });
@@ -136,7 +155,7 @@ export async function runSync(
       }
       if (started) {
         entry["restart_url"] = `http://${started[2]}`;
-        setTimeout(retire, 3000);
+        setTimeout(retire, RETIRE_DELAY_MS);
       } else {
         entry["ok"] = false;
         entry["output"] = `${txt(entry["output"])}\nthe new board did not start`;
@@ -231,7 +250,10 @@ async function inspect(
   if (log) {
     const [stamp = "0", subject = ""] = log.split("\0");
     row["subject"] = subject;
-    row["age_days"] = Math.max(0, Math.floor((Date.now() / 1000 - Number(stamp)) / 86400));
+    row["age_days"] = Math.max(
+      0,
+      Math.floor((Date.now() / MS_PER_SECOND - Number(stamp)) / SECONDS_PER_DAY),
+    );
   }
   const status = await gitText(["status", "--porcelain"], entry.path);
   row["dirty"] = status ? status.split("\n").length : 0;
@@ -270,7 +292,7 @@ async function inspect(
 
 /** Every worktree of this repository, alphonse jobs and others. Read-only; cached for a few seconds because the page polls. */
 export async function worktreeReport(): Promise<Obj> {
-  if (worktreeCache && Date.now() - worktreeCache.at < 5000) {
+  if (worktreeCache && Date.now() - worktreeCache.at < WORKTREE_CACHE_MS) {
     return worktreeCache.report;
   }
   const entries = await worktreeEntries();
@@ -308,7 +330,7 @@ export async function removeWorktree(path: string): Promise<Obj> {
     const result = await exec(
       ["git", ...(missing ? ["worktree", "prune"] : ["worktree", "remove", txt(row["path"])])],
       ROOT,
-      60_000,
+      WORKTREE_CMD_TIMEOUT_MS,
     );
     entry = result
       ? { ok: result.code === EXIT.ok, output: (result.out + result.err).trim() || "removed" }

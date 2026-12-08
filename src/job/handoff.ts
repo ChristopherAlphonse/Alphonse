@@ -4,6 +4,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Job, STATE, TERMINAL, allJobs, standingRules } from "./state.ts";
 
+const OMITTED_NOTE_RESERVE = 200;
+const MAX_IDS_CHARS = 180;
+
 const RECENT = 3;
 // Every new session pays for this text, so it is capped. Full briefs stay in job.json.
 export const HANDOFF_MAX = 4000;
@@ -41,7 +44,7 @@ export function buildHandoff(): string {
   ];
   const size = (lines: string[]): number => lines.join("\n").length;
   // Room left for jobs, keeping space for the line that names the ones left out.
-  const room = HANDOFF_MAX - size([...head, ...tail]) - 200;
+  const room = HANDOFF_MAX - size([...head, ...tail]) - OMITTED_NOTE_RESERVE;
   const body: string[] = [];
   const skipped: string[] = [];
   for (const job of open) {
@@ -54,7 +57,9 @@ export function buildHandoff(): string {
   }
   if (skipped.length) {
     const ids = skipped.join(", ");
-    body.push(`- also open (see job.json): ${ids.length > 180 ? `${ids.slice(0, 179)}…` : ids}`);
+    body.push(
+      `- also open (see job.json): ${ids.length > MAX_IDS_CHARS ? `${ids.slice(0, MAX_IDS_CHARS - 1)}…` : ids}`,
+    );
   }
   return [...head, ...body, ...tail].join("\n").slice(0, HANDOFF_MAX);
 }

@@ -15,10 +15,10 @@ try {
   } else {
     throw new Refused("usage: board watch [port|auto] | board ensure | board stop");
   }
-} catch (e) {
-  if (e instanceof Refused) {
-    console.error(`refused: ${e.message}`);
+} catch (error) {
+  if (error instanceof Refused) {
+    console.error(`refused: ${error.message}`);
     process.exit(EXIT.fail);
   }
-  throw e;
+  throw error;
 }

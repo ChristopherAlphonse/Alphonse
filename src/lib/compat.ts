@@ -22,6 +22,11 @@ export function assertPosix(what: string): void {
   }
 }
 
+// field 22 of /proc/<pid>/stat, counted after the closing paren of the command name
+const STARTTIME_FIELD = 19;
+const PS_TIMEOUT_MS = 5000;
+const PGID_GROUP = 3;
+const COMMAND_GROUP = 4;
 const errCode = (error: unknown) =>
   error instanceof Error && "code" in error ? error.code : undefined;
 
@@ -56,7 +61,7 @@ export function procStart(pid: number): number | string | null {
       stat
         .slice(stat.lastIndexOf(")") + 1)
         .trim()
-        .split(/\s+/)[19],
+        .split(/\s+/)[STARTTIME_FIELD],
     );
     if (Number.isInteger(ticks)) {
       return ticks;
@@ -64,7 +69,7 @@ export function procStart(pid: number): number | string | null {
   }
   const result = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
     encoding: "utf8",
-    timeout: 5000,
+    timeout: PS_TIMEOUT_MS,
   });
   return result.error ? null : result.stdout.trim() || null;
 }
@@ -88,8 +93,8 @@ export function procTable(): Map<number, ProcRow> {
     if (match) {
       rows.set(Number(match[1]), {
         ppid: Number(match[2]),
-        pgid: Number(match[3]),
-        command: match[4] ?? "",
+        pgid: Number(match[PGID_GROUP]),
+        command: match[COMMAND_GROUP] ?? "",
       });
     }
   }

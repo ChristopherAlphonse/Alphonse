@@ -16,6 +16,8 @@ import {
 import { cmdPipeline } from "./pipecmd.ts";
 import { ROOT, SKILL_DIR, standingRules } from "./state.ts";
 
+const SETUP_TIMEOUT_MS = 60_000;
+
 const text = (body: Obj, key: string): string => (typeof body[key] === "string" ? body[key] : "");
 
 /** What the shared board may run for this engine, by button or chat action. */
@@ -80,7 +82,7 @@ function runSetup(): boolean {
   const result = Bun.spawnSync([process.execPath, join(SKILL_DIR, "bin", "tick.ts"), "setup"], {
     cwd: ROOT,
     env: { ...process.env, ALPHONSE_ROOT: ROOT },
-    timeout: 60_000,
+    timeout: SETUP_TIMEOUT_MS,
   });
   const out = (result.stdout.toString() + result.stderr.toString()).trim();
   if (out) {

@@ -75,6 +75,9 @@ interface EditorElements {
 
 const GUARDED_LINE_PATTERN = /^[A-Z]{3,}:.*$/gm;
 const GUARDED_LINE_START_PATTERN = /^[A-Z]{3,}:/;
+const SCROLL_LEADER_MS = 100;
+const CLICK_TEXT_LENGTH = 80;
+const LINE_MATCH_LENGTH = 40;
 const FILE_POLL_INTERVAL_MS = 3000;
 const PREVIEW_DEBOUNCE_MS = 150;
 const MAX_QUOTE_LENGTH = 600;
@@ -347,7 +350,10 @@ class EditorSession {
     }
     this.scrollLeader = source;
     window.clearTimeout(this.scrollLeaderTimeoutId);
-    this.scrollLeaderTimeoutId = window.setTimeout(() => (this.scrollLeader = null), 100);
+    this.scrollLeaderTimeoutId = window.setTimeout(
+      () => (this.scrollLeader = null),
+      SCROLL_LEADER_MS,
+    );
     const sourceRange = source.scrollHeight - source.clientHeight;
     const targetRange = target.scrollHeight - target.clientHeight;
     target.scrollTop = sourceRange > 0 ? (source.scrollTop / sourceRange) * targetRange : 0;
@@ -402,11 +408,13 @@ class EditorSession {
       // Find the closest text from the clicked element, match it to a markdown line,
       // position the textarea caret there, and focus it so typing works immediately.
       const el = event.target instanceof HTMLElement ? event.target : null;
-      const clickedText = el?.textContent.trim().slice(0, 80) ?? "";
+      const clickedText = el?.textContent.trim().slice(0, CLICK_TEXT_LENGTH) ?? "";
       if (clickedText) {
         const lines = this.textArea.value.split("\n");
         const idx = lines.findIndex(
-          (line) => line.includes(clickedText) || clickedText.includes(line.trim().slice(0, 40)),
+          (line) =>
+            line.includes(clickedText) ||
+            clickedText.includes(line.trim().slice(0, LINE_MATCH_LENGTH)),
         );
         if (idx >= 0) {
           const offset = lineStartOffset(this.textArea.value, idx + 1);

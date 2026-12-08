@@ -49,9 +49,16 @@ export function readJson(path: string, jsonc = false): unknown {
   }
 }
 
-export function writePrivate(path: string, text: string, mode = 0o600): void {
+const PRIVATE_FILE_MODE = 0o600;
+const RADIX_36 = 36;
+const RADIX_16 = 16;
+const UNICODE_DIGITS = 4;
+const FIRST_PRINTABLE = 0x20;
+const LAST_PRINTABLE = 0x7e;
+
+export function writePrivate(path: string, text: string, mode = PRIVATE_FILE_MODE): void {
   mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  const tmp = `${path}.${process.pid}.${Math.random().toString(RADIX_36).slice(2)}.tmp`;
   const fd = openSync(tmp, "wx", mode);
   try {
     try {
@@ -70,7 +77,7 @@ export function writePrivate(path: string, text: string, mode = 0o600): void {
 function unicodeEscape(ch: string): string {
   let out = "";
   for (let index = 0; index < ch.length; index++) {
-    out += `\\u${ch.charCodeAt(index).toString(16).padStart(4, "0")}`;
+    out += `\\u${ch.charCodeAt(index).toString(RADIX_16).padStart(UNICODE_DIGITS, "0")}`;
   }
   return out;
 }
@@ -91,7 +98,7 @@ function quote(text: string): string {
     const code = ch.codePointAt(0) ?? 0;
     if (Object.hasOwn(SHORT_ESCAPES, ch)) {
       out += SHORT_ESCAPES[ch];
-    } else if (code < 0x20 || code > 0x7e) {
+    } else if (code < FIRST_PRINTABLE || code > LAST_PRINTABLE) {
       out += unicodeEscape(ch);
     } else {
       out += ch;

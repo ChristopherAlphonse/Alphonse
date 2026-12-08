@@ -27,6 +27,8 @@ import type { EventKind } from "./events.ts";
 import { field, logFailure, record, sleep } from "./util.ts";
 import * as page from "./page.ts";
 
+const MS_PER_SECOND = 1000;
+
 type Command = (args: string[]) => Promise<unknown>;
 type Send = <T = unknown>(method: string, params?: object) => Promise<T>;
 type Tab = { id: string; title: string; url: string };
@@ -44,6 +46,7 @@ const MOUSE_STEPS = [
   { type: "mouseReleased", clickCount: 1 },
 ] as const;
 // Windows virtual-key codes, which is what DevTools expects.
+// oxlint-disable no-magic-numbers -- this table is where the numbers get their names
 const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
   Enter: { code: "Enter", vk: 13, text: "\r" },
   Tab: { code: "Tab", vk: 9 },
@@ -56,6 +59,7 @@ const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
   ArrowLeft: { code: "ArrowLeft", vk: 37 },
   ArrowRight: { code: "ArrowRight", vk: 39 },
 };
+// oxlint-enable no-magic-numbers
 
 const USAGE = `usage: browse.ts <command>
   launch                     start the bridge and report whether the extension in your real Chrome is connected
@@ -141,7 +145,7 @@ async function waitLoaded(tab: string): Promise<void> {
     await sleep(PAGE_LOAD_POLL_MS);
   }
   throw new Error(
-    `page did not finish loading in ${(PAGE_LOAD_POLLS * PAGE_LOAD_POLL_MS) / 1000}s`,
+    `page did not finish loading in ${(PAGE_LOAD_POLLS * PAGE_LOAD_POLL_MS) / MS_PER_SECOND}s`,
   );
 }
 
@@ -340,7 +344,7 @@ const commands: Record<string, Command> = {
       await sleep(ELEMENT_WAIT_POLL_MS);
     }
     throw new Error(
-      `${target} did not appear in ${(ELEMENT_WAIT_POLLS * ELEMENT_WAIT_POLL_MS) / 1000}s`,
+      `${target} did not appear in ${(ELEMENT_WAIT_POLLS * ELEMENT_WAIT_POLL_MS) / MS_PER_SECOND}s`,
     );
   },
   console: (args) => eventsFor(arg(args, 0, "TAB"), ["console"], args[1]),

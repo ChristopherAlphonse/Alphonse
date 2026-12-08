@@ -38,11 +38,8 @@ function processTable(): Map<number, Process> {
   for (const line of stdout.split("\n")) {
     const match = /^\s*(\d+)\s+(\d+)\s+(.+)$/.exec(line);
     if (match) {
-      table.set(Number(match[1]), {
-        pid: Number(match[1]),
-        ppid: Number(match[2]),
-        program: basename(match[3] ?? ""),
-      });
+      const [, pid = "", ppid = "", program = ""] = match;
+      table.set(Number(pid), { pid: Number(pid), ppid: Number(ppid), program: basename(program) });
     }
   }
   return table;

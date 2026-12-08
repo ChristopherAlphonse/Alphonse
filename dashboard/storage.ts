@@ -2,6 +2,7 @@ import { parseEditorState, type EditorState } from "/static/editor.js";
 import { isRecord, isStringArray } from "/static/payloads.js";
 import { state } from "/static/state.js";
 
+const PERSIST_DEBOUNCE_MS = 250;
 const LAYOUT_STORAGE_KEY = "alphonse.board";
 
 // The persisted keys stay terse so a layout saved by an older page still loads.
@@ -45,7 +46,7 @@ let persistTimer = 0;
 
 export function persistEditors(): void {
   window.clearTimeout(persistTimer);
-  persistTimer = window.setTimeout(writeEditors, 250);
+  persistTimer = window.setTimeout(writeEditors, PERSIST_DEBOUNCE_MS);
 }
 
 function writeEditors(): void {

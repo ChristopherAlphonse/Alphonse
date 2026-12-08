@@ -16,6 +16,8 @@ import {
 import { EventStore, Tracker, type EventKind } from "./events.ts";
 import { field, logFailure, record, type Params } from "./util.ts";
 
+const MS_PER_SECOND = 1000;
+
 type Reply = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 type Request = {
   op: string;
@@ -114,7 +116,9 @@ export class Relay {
       const id = ++this.nextId;
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`extension did not answer in ${EXTENSION_REPLY_TIMEOUT_MS / 1000}s`));
+        reject(
+          new Error(`extension did not answer in ${EXTENSION_REPLY_TIMEOUT_MS / MS_PER_SECOND}s`),
+        );
       }, EXTENSION_REPLY_TIMEOUT_MS);
       this.pending.set(id, {
         resolve: (value) => {

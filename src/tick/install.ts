@@ -35,6 +35,8 @@ import {
 import { GUARD_DIR, isStamped, policyFiles, stampedOrphans } from "./files.ts";
 import { policyGaps } from "./gaps.ts";
 
+const EXECUTE_BITS = 0o111;
+
 const out = (line: string) => process.stdout.write(`${line}\n`);
 const exists = (path: string) => existsSync(path);
 const readText = (path: string): string | null => {
@@ -255,7 +257,7 @@ function makeScriptsExecutable(): void {
       accessSync(file, constants.X_OK);
     } catch {
       if (readFileSync(file).subarray(0, 2).toString() === "#!") {
-        chmodSync(file, statSync(file).mode | 0o111);
+        chmodSync(file, statSync(file).mode | EXECUTE_BITS);
         out(`setup: made ${name} executable`);
       }
     }

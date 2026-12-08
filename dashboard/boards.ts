@@ -1,5 +1,9 @@
 import type { BoardDefinition, Job, Stage } from "/static/types.js";
 
+const BUILD_COLUMNS = 4;
+const REVIEW_COLUMNS = 3;
+const SHORT_SHA_LENGTH = 7;
+
 const BUILD_STAGES: Stage[] = [
   { id: "shape", label: "Shape", blurb: "Decide what to build, or reject it." },
   { id: "spec", label: "Spec", blurb: "Write the plan. You approve it here." },
@@ -83,7 +87,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/></svg>',
     stages: BUILD_STAGES,
     lane: "Feature jobs",
-    columns: 4,
+    columns: BUILD_COLUMNS,
     homeStage: "build",
     doneLabel: "Ready to land",
     intro: "Plain commits and pushes are allowed. Board buttons stay yours.",
@@ -101,7 +105,12 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
           ? [{ text: `gate ${job.gate || "pending"}`, cls: job.gate || "" }]
           : []),
         ...(job.commit || job.tip
-          ? [{ text: `commit ${(job.commit || job.tip || "").slice(0, 7)}`, cls: "PASS" }]
+          ? [
+              {
+                text: `commit ${(job.commit || job.tip || "").slice(0, SHORT_SHA_LENGTH)}`,
+                cls: "PASS",
+              },
+            ]
           : []),
       ],
       ...stackChips(job),
@@ -112,7 +121,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
     stages: REVIEW_STAGES,
     lane: "Audit jobs",
-    columns: 3,
+    columns: REVIEW_COLUMNS,
     homeStage: "scope",
     doneLabel: "Reported",
     intro: "Read-only. Nothing is edited, committed, pushed or posted.",

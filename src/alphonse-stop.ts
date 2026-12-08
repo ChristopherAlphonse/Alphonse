@@ -3,6 +3,7 @@
 import { join } from "node:path";
 import { EXIT } from "./lib/errors.ts";
 
+const SETTLE_MS = 500;
 const BIN = join(import.meta.dir, "..", "bin");
 const USAGE =
   "alphonse-stop [--all]: stop this project's alphonse board and loop, or every project's with --all.";
@@ -26,7 +27,7 @@ if (arg === "--all" && !extra.length) {
   for (const name of targets) {
     Bun.spawnSync(["pkill", "-if", `alphonse/bin/${name}`]);
   }
-  Bun.sleepSync(500);
+  Bun.sleepSync(SETTLE_MS);
   const left = targets.flatMap(pids);
   console.log(
     left.length
@@ -43,8 +44,8 @@ if (arg === "--all" && !extra.length) {
   const top = Bun.spawnSync(["git", "rev-parse", "--show-toplevel"]).stdout.toString().trim();
   const env = { ...process.env, ALPHONSE_ROOT: top || process.cwd() };
   const codes = ["board", "tick"].map(
-    (n) =>
-      Bun.spawnSync([process.execPath, join(BIN, `${n}.ts`), "stop"], {
+    (name) =>
+      Bun.spawnSync([process.execPath, join(BIN, `${name}.ts`), "stop"], {
         env,
         stdout: "inherit",
         stderr: "inherit",

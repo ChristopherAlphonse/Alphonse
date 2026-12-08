@@ -1,5 +1,7 @@
 import { homedir } from "node:os";
 
+const BRIDGE_CALL_MARGIN_MS = 5000;
+
 const DEFAULT_BRIDGE_PORT = 9223;
 const PORT_MAX = 65_535;
 
@@ -27,7 +29,7 @@ export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_FORBIDDEN = 403;
 
 export const EXTENSION_REPLY_TIMEOUT_MS = 30_000;
-export const BRIDGE_CALL_TIMEOUT_MS = EXTENSION_REPLY_TIMEOUT_MS + 5000;
+export const BRIDGE_CALL_TIMEOUT_MS = EXTENSION_REPLY_TIMEOUT_MS + BRIDGE_CALL_MARGIN_MS;
 export const BRIDGE_START_POLL_MS = 100;
 export const BRIDGE_START_POLLS = 40;
 export const EXTENSION_CONNECT_POLL_MS = 250;

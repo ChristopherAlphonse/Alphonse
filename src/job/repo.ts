@@ -29,6 +29,8 @@ import {
   isDir,
 } from "./state.ts";
 
+const GIT_ERROR_TAIL_CHARS = 200;
+
 export { git, gitFiles, gitOut };
 export { detectStack as detectStackFiles } from "./state.ts";
 
@@ -166,7 +168,7 @@ export function releaseWorktree(job: Job): void {
     }
     const result = git(["worktree", "remove", wt], repoOf(job));
     if (result.code !== EXIT.ok) {
-      console.error(`kept ${wt}: ${result.stderr.trim().slice(-200)}`);
+      console.error(`kept ${wt}: ${result.stderr.trim().slice(-GIT_ERROR_TAIL_CHARS)}`);
       return;
     }
   }

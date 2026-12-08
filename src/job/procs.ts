@@ -12,6 +12,17 @@ import { auditedState } from "./logic.ts";
 import { exeName } from "./owners.ts";
 import { STATE, TERMINAL, audit, auditLines, config, now } from "./state.ts";
 
+const LABEL_WIDTH = 10;
+const COMMAND_CHARS = 160;
+const VICTIM_COMMAND_CHARS = 80;
+const STOP_SETTLE_MS = 2000;
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_PER_HOUR = 3600;
+const STAGE_WIDTH = 14;
+const VISITS_WIDTH = 7;
+const TIME_WIDTH = 9;
+
 const AGENT_CLIS = new Set(["claude", "opencode", "opencode-pty", "kiro", "kiro-cli"]);
 const runDir = join(STATE, "run");
 const records = (suffix = ".json"): string[] =>
@@ -78,7 +89,7 @@ export function cmdProcs(): void {
         .find((line) => line.startsWith("n"))
         ?.slice(1) ?? "?";
     console.log(
-      `${label.padEnd(10)} pid ${pid}  ppid ${ppid}  since ${String(procStart(pid))}  cwd ${cwd}\n           ${command.slice(0, 160)}`,
+      `${label.padEnd(LABEL_WIDTH)} pid ${pid}  ppid ${ppid}  since ${String(procStart(pid))}  cwd ${cwd}\n           ${command.slice(0, COMMAND_CHARS)}`,
     );
   }
   for (const blockFile of records(".block").filter((file) =>
@@ -86,7 +97,7 @@ export function cmdProcs(): void {
   )) {
     const stem = (blockFile.split("/").pop() ?? "").replace(/\.block$/, "");
     console.log(
-      `BLOCKED    ${stem.slice(5)} refused its login: sign in yourself, then rm ${blockFile}`,
+      `BLOCKED    ${stem.slice("auth-".length)} refused its login: sign in yourself, then rm ${blockFile}`,
     );
   }
   console.log(`${managed.size} managed group(s), ${rows.length} other agent process(es)`);
@@ -126,9 +137,9 @@ export function cmdStopProc(pid: string): void {
   audit(
     "stop-proc",
     "",
-    `SIGTERM [${victims.join(", ")}] (${(table.get(Number(pid))?.command ?? "").slice(0, 80)})`,
+    `SIGTERM [${victims.join(", ")}] (${(table.get(Number(pid))?.command ?? "").slice(0, VICTIM_COMMAND_CHARS)})`,
   );
-  Bun.sleepSync(2000);
+  Bun.sleepSync(STOP_SETTLE_MS);
   const left = victims.filter((victim) => procStart(victim));
   console.log(
     `stopped ${victims.length - left.length} of ${victims.length}${left.length ? `; still running: [${left.join(", ")}]. Stop them yourself.` : ""}`,
@@ -142,7 +153,7 @@ function killGroupHard(pgid: number): void {
     } catch {
       return; // gone, or macOS answering EPERM for a group that is only a zombie now
     }
-    Bun.sleepSync(hard ? 0 : 2000);
+    Bun.sleepSync(hard ? 0 : STOP_SETTLE_MS);
   }
 }
 
@@ -176,7 +187,7 @@ export function cmdCleanup(): void {
   cmdPrune();
 }
 
-const secs = (ts: string): number => Date.parse(ts) / 1000;
+const secs = (ts: string): number => Date.parse(ts) / MS_PER_SECOND;
 
 /** Each job's (stage, seconds spent in it), walked from the audit log. The stage a job is in now runs to now. */
 function stageSpans(lines: ReturnType<typeof auditLines>): [string, string, number][] {
@@ -228,15 +239,17 @@ export function cmdTimes(): void {
     return;
   }
   const fmt = (duration: number): string =>
-    duration >= 3600 ? `${(duration / 3600).toFixed(1)}h` : `${Math.round(duration / 60)}m`;
+    duration >= SECONDS_PER_HOUR
+      ? `${(duration / SECONDS_PER_HOUR).toFixed(1)}h`
+      : `${Math.round(duration / SECONDS_PER_MINUTE)}m`;
   console.log(
-    `${"stage".padEnd(14)}${"visits".padStart(7)}${"median".padStart(9)}${"max".padStart(9)}${"total".padStart(9)}`,
+    `${"stage".padEnd(STAGE_WIDTH)}${"visits".padStart(VISITS_WIDTH)}${"median".padStart(TIME_WIDTH)}${"max".padStart(TIME_WIDTH)}${"total".padStart(TIME_WIDTH)}`,
   );
   const sum = (ts: number[]) => ts.reduce((total, value) => total + value, 0);
   for (const [stage, list] of [...by].sort(([, left], [, right]) => sum(right) - sum(left))) {
     const ts = [...list].sort((left, right) => left - right);
     console.log(
-      `${stage.padEnd(14)}${String(ts.length).padStart(7)}${fmt(ts[Math.floor(ts.length / 2)] ?? 0).padStart(9)}${fmt(ts.at(-1) ?? 0).padStart(9)}${fmt(sum(ts)).padStart(9)}`,
+      `${stage.padEnd(STAGE_WIDTH)}${String(ts.length).padStart(VISITS_WIDTH)}${fmt(ts[Math.floor(ts.length / 2)] ?? 0).padStart(TIME_WIDTH)}${fmt(ts.at(-1) ?? 0).padStart(TIME_WIDTH)}${fmt(sum(ts)).padStart(TIME_WIDTH)}`,
     );
   }
   console.log(

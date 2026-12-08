@@ -12,41 +12,50 @@ import {
   harnessFor,
 } from "../src/tick/install.ts";
 
-const a = process.argv.slice(2);
-const [cmd, arg] = a;
+const args = process.argv.slice(2);
+const [cmd, arg] = args;
+const DEFAULT_LOOP_SECONDS = 15;
 
 const USAGE =
   "usage: tick <harness> [--dry-run] | setup [harness] | alias | stop | check|install|print [harness] | loop [harness] [seconds] [--once] | list";
 
 async function main(): Promise<void> {
-  if (a.length >= 1 && a.length <= 2 && (cmd === "install" || cmd === "check" || cmd === "print")) {
-    const h = harnessFor(arg);
-    (cmd === "install" ? cmdInstall : cmd === "check" ? cmdCheck : cmdPrint)(h);
-  } else if (cmd === "alias" && a.length === 1) {
+  if (
+    args.length >= 1 &&
+    args.length <= 2 &&
+    (cmd === "install" || cmd === "check" || cmd === "print")
+  ) {
+    const harness = harnessFor(arg);
+    (cmd === "install" ? cmdInstall : cmd === "check" ? cmdCheck : cmdPrint)(harness);
+  } else if (cmd === "alias" && args.length === 1) {
     cmdAlias();
-  } else if (cmd === "stop" && a.length === 1) {
+  } else if (cmd === "stop" && args.length === 1) {
     await cmdStop();
-  } else if (cmd === "setup" && a.length <= 2) {
+  } else if (cmd === "setup" && args.length <= 2) {
     cmdSetup(arg);
   } else if (cmd === "loop") {
-    const rest = a.slice(1);
+    const rest = args.slice(1);
     const given =
       rest[0] !== undefined && !/^\d+$/.test(rest[0]) && rest[0] !== "--once"
         ? rest.shift()
         : undefined;
-    const nums = rest.filter((x) => x !== "--once");
+    const nums = rest.filter((word) => word !== "--once");
     if (
       nums.length > 1 ||
-      rest.filter((x) => x === "--once").length > 1 ||
-      !nums.every((n) => /^\d+$/.test(n) && Number(n) > 0)
+      rest.filter((word) => word === "--once").length > 1 ||
+      !nums.every((num) => /^\d+$/.test(num) && Number(num) > 0)
     ) {
       die("usage: tick loop [harness] [seconds] [--once]");
     }
-    await cmdLoop(harnessFor(given), nums[0] ? Number(nums[0]) : 15, rest.includes("--once"));
-  } else if (cmd === "list" && a.length === 1) {
-    console.log(BLOCKED.map((b) => b.join(" ")).join("\n"));
-  } else if (isHarness(cmd) && (a.length === 1 || arg === "--dry-run")) {
-    await cmdRun(harnessFor(cmd), a.length === 2);
+    await cmdLoop(
+      harnessFor(given),
+      nums[0] ? Number(nums[0]) : DEFAULT_LOOP_SECONDS,
+      rest.includes("--once"),
+    );
+  } else if (cmd === "list" && args.length === 1) {
+    console.log(BLOCKED.map((entry) => entry.join(" ")).join("\n"));
+  } else if (isHarness(cmd) && (args.length === 1 || arg === "--dry-run")) {
+    await cmdRun(harnessFor(cmd), args.length === 2);
   } else {
     die(USAGE);
   }
@@ -54,11 +63,11 @@ async function main(): Promise<void> {
 
 try {
   await main();
-} catch (e) {
-  if (e instanceof Refused) {
-    console.error(`refused: ${e.message}`);
+} catch (error) {
+  if (error instanceof Refused) {
+    console.error(`refused: ${error.message}`);
     process.exit(EXIT.blocked); // tick refuses with 2, also for a pipeline that bin/job would refuse with 1
   }
-  throw e;
+  throw error;
 }
 process.exit(EXIT.ok);

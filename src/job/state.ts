@@ -18,6 +18,11 @@ import { type Config, loadConfig } from "../lib/config.ts";
 import { audit as writeAudit, now } from "../lib/time.ts";
 import { type Obj, arr, isObj, obj } from "../lib/value.ts";
 
+const RADIX_36 = 36;
+const DEFAULT_ERROR_LINES = 4;
+const ERROR_LINE_CHARS = 200;
+const GLOB_PREFIX = "**/";
+
 export const ROOT = realpathSync(resolve(process.env["ALPHONSE_ROOT"] || process.cwd()));
 export const STATE = join(ROOT, ".planning", "alphonse");
 export const JOBS = join(STATE, "jobs");
@@ -161,7 +166,7 @@ export function loadJob(jid: string): Job {
 
 export function saveJob(job: Job): void {
   const dir = jobdir(job.id);
-  const tmp = join(dir, `.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+  const tmp = join(dir, `.${process.pid}.${Math.random().toString(RADIX_36).slice(2)}.tmp`);
   writeFileSync(tmp, pyDumps(job, { indent: 2 }));
   renameSync(tmp, join(dir, "job.json"));
 }
@@ -231,10 +236,10 @@ export function sectionItems(path: string, title: string): string[] {
 }
 
 /** The lines of a check's output most likely to say what broke, for lessons.md. */
-export function firstErrors(out: string, keep = 4): string[] {
+export function firstErrors(out: string, keep = DEFAULT_ERROR_LINES): string[] {
   const lines = out
     .split(/\r?\n/)
-    .map((line) => line.trim().slice(0, 200))
+    .map((line) => line.trim().slice(0, ERROR_LINE_CHARS))
     .filter(Boolean);
   const hits = lines.filter((line) => /error|fail|assert|exception|traceback|refused/i.test(line));
   return (hits.length ? hits : lines.slice(-keep)).slice(0, keep);
@@ -300,7 +305,10 @@ export function pathMatches(file: string, pats: string[]): boolean {
     .some(
       (pattern) =>
         fnmatch(lowerFile, pattern) ||
-        fnmatch(lowerFile, pattern.startsWith("**/") ? pattern.slice(3) : pattern),
+        fnmatch(
+          lowerFile,
+          pattern.startsWith(GLOB_PREFIX) ? pattern.slice(GLOB_PREFIX.length) : pattern,
+        ),
     );
 }
 

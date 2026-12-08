@@ -16,6 +16,8 @@ import { spawnSync } from "child_process";
 import { existsSync, readdirSync, readFileSync } from "fs";
 import { extname, join } from "path";
 
+const PORCELAIN_PATH_OFFSET = 3;
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -160,7 +162,9 @@ function gitState(): [string[], boolean] {
   const mb = base ? git("merge-base", "HEAD", base) : "";
   const diffFiles = mb ? git("diff", "--name-only", `${mb}..HEAD`).split("\n").filter(Boolean) : [];
   const statusLines = git("status", "--porcelain").split("\n").filter(Boolean);
-  const statusFiles = statusLines.map((l) => l.slice(3).split(" -> ").at(-1) ?? "");
+  const statusFiles = statusLines.map(
+    (l) => l.slice(PORCELAIN_PATH_OFFSET).split(" -> ").at(-1) ?? "",
+  );
   const files = [...new Set([...diffFiles, ...statusFiles])].filter(Boolean).sort();
   return [files, statusLines.length > 0];
 }

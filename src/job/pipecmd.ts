@@ -19,6 +19,13 @@ import {
 } from "./pipeline.ts";
 import { ROOT, STATE, allJobs, audit, isHuman } from "./state.ts";
 
+const ADD_ARGS = 3;
+const REMOVE_ARGS = 2;
+const MOVE_ARGS = 3;
+const PRIVATE_FILE_MODE = 0o600;
+const AUDIT_DETAIL_CHARS = 200;
+const AUDIT_APPLY_CHARS = 300;
+
 const PROPOSAL_FILE = join(STATE, "pipeline-proposal.json");
 const PROPOSE_USAGE =
   "usage: pipeline propose add WORKFLOW NODE AFTER | remove WORKFLOW ID | move WORKFLOW ID AFTER (WORKFLOW is build, review or prove, NODE is a node from the catalog, AFTER is a stage id or start)";
@@ -31,7 +38,7 @@ const stateKey = (snapshot: State): string => pyDumps(snapshot, { sortKeys: true
 function writePrivateText(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, text, { mode: 0o600 });
+  writeFileSync(tmp, text, { mode: PRIVATE_FILE_MODE });
   renameSync(tmp, path);
 }
 
@@ -253,7 +260,11 @@ function propose(op: string, args: string[]): void {
   const base = stateKey(nowState);
   const pending = proposalState(prop);
   const state = prop && prop["base"] === base && pending ? pending : nowState;
-  const arity: Record<string, [number, number]> = { add: [3, 3], remove: [2, 2], move: [3, 3] };
+  const arity: Record<string, [number, number]> = {
+    add: [ADD_ARGS, ADD_ARGS],
+    remove: [REMOVE_ARGS, REMOVE_ARGS],
+    move: [MOVE_ARGS, MOVE_ARGS],
+  };
   const range = arity[op];
   need(range && range[0] <= args.length && args.length <= range[1], PROPOSE_USAGE);
   const ops: Record<string, (snapshot: State, wf: string, sid: string, after: string) => State> = {
@@ -270,7 +281,7 @@ function propose(op: string, args: string[]): void {
     PROPOSAL_FILE,
     `${pyDumps({ base, state: next }, { indent: 2, sortKeys: true })}\n`,
   );
-  audit("pipeline-propose", "", args.join(" ").slice(0, 200));
+  audit("pipeline-propose", "", args.join(" ").slice(0, AUDIT_DETAIL_CHARS));
   console.log(orderText(next));
   console.log(
     `proposed: ${stageOps(nowState, next).join("; ")}. Nothing changes until the user clicks Apply on the board.`,
@@ -316,7 +327,7 @@ function apply(): void {
   );
   writePrivateText(pipelineFile(ROOT), `${pyDumps(pending, { indent: 2, sortKeys: true })}\n`);
   rmSync(PROPOSAL_FILE, { force: true });
-  audit("pipeline-apply", "", stageOps(nowState, pending).join("; ").slice(0, 300));
+  audit("pipeline-apply", "", stageOps(nowState, pending).join("; ").slice(0, AUDIT_APPLY_CHARS));
   console.log(orderText(pending));
 }
 

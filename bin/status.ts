@@ -20,23 +20,26 @@ import { dirname, join, resolve } from "node:path";
 const TERMINAL = new Set(["ready", "rejected"]); // mirrors bin/job
 const HUMAN = new Set(["needs-human"]);
 const SHOWN = 2;
+const PERCENT = 100;
+const DEFAULT_WINDOW_TOKENS = 200_000;
+const DEFAULT_COMPACT_PERCENT = 50;
 
 type Job = { id?: unknown; stage: string; round?: unknown; progress?: unknown };
 
 function findRoot(start: string): string | null {
-  for (let d = start; ; d = dirname(d)) {
-    if (isDir(join(d, ".planning", "alphonse"))) {
-      return d;
+  for (let dir = start; ; dir = dirname(dir)) {
+    if (isDir(join(dir, ".planning", "alphonse"))) {
+      return dir;
     }
-    if (dirname(d) === d) {
+    if (dirname(dir) === dir) {
       return null;
     }
   }
 }
 
-function isDir(p: string): boolean {
+function isDir(path: string): boolean {
   try {
-    return statSync(p).isDirectory();
+    return statSync(path).isDirectory();
   } catch {
     return false;
   }
@@ -61,12 +64,17 @@ function readJobs(root: string): Job[] {
   return jobs;
 }
 
-function isJob(v: unknown): v is Job {
-  return typeof v === "object" && v !== null && "stage" in v && typeof v.stage === "string";
+function isJob(value: unknown): value is Job {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "stage" in value &&
+    typeof value.stage === "string"
+  );
 }
 
-const truthy = (v: unknown): boolean =>
-  v !== undefined && v !== null && v !== 0 && v !== "" && v !== false;
+const truthy = (value: unknown): boolean =>
+  value !== undefined && value !== null && value !== 0 && value !== "" && value !== false;
 
 function label(job: Job): string {
   let out = `${truthy(job.id) ? String(job.id) : "?"} ${job.stage}`;
@@ -81,8 +89,8 @@ function label(job: Job): string {
 }
 
 export function summary(jobs: Job[]): string {
-  const count = (stage: string) => jobs.filter((j) => j.stage === stage).length;
-  const active = jobs.filter((j) => !TERMINAL.has(j.stage) && !HUMAN.has(j.stage));
+  const count = (stage: string) => jobs.filter((job) => job.stage === stage).length;
+  const active = jobs.filter((job) => !TERMINAL.has(job.stage) && !HUMAN.has(job.stage));
   const parts = active.slice(0, SHOWN).map(label);
   if (active.length > SHOWN) {
     parts.push(`+${active.length - SHOWN} more`);
@@ -133,11 +141,11 @@ function contextTokens(transcript: string): number | null {
       try {
         const usage: unknown = JSON.parse(line)?.message?.usage;
         if (typeof usage === "object" && usage !== null) {
-          const n = (k: string): number => {
-            const v: unknown = Reflect.get(usage, k);
-            return typeof v === "number" ? v : 0;
+          const tokensFor = (key: string): number => {
+            const value: unknown = Reflect.get(usage, key);
+            return typeof value === "number" ? value : 0;
           };
-          return USAGE_KEYS.reduce((sum, k) => sum + n(k), 0);
+          return USAGE_KEYS.reduce((sum, key) => sum + tokensFor(key), 0);
         }
       } catch {
         continue; // a half line at the cut, or a line with no usage
@@ -154,19 +162,20 @@ export function gauge(
   tokens: number,
   config: { compact_window?: unknown; compact_at?: unknown },
 ): string {
-  const pick = (v: unknown, dflt: number): number => (typeof v === "number" && v > 0 ? v : dflt);
-  const pct = Math.round((tokens * 100) / pick(config.compact_window, 200_000));
-  return pct >= pick(config.compact_at, 50)
+  const pick = (value: unknown, fallback: number): number =>
+    typeof value === "number" && value > 0 ? value : fallback;
+  const pct = Math.round((tokens * PERCENT) / pick(config.compact_window, DEFAULT_WINDOW_TOKENS));
+  return pct >= pick(config.compact_at, DEFAULT_COMPACT_PERCENT)
     ? `ctx ${pct}% - /clear to restart; open jobs reload from the handoff`
     : `ctx ${pct}%`;
 }
 
 function readConfig(root: string): { compact_window?: unknown; compact_at?: unknown } {
   try {
-    const v: unknown = JSON.parse(
+    const config: unknown = JSON.parse(
       readFileSync(join(root, ".planning", "alphonse", "config.json"), "utf8"),
     );
-    return typeof v === "object" && v !== null ? v : {};
+    return typeof config === "object" && config !== null ? config : {};
   } catch {
     return {};
   }

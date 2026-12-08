@@ -3,6 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
+// oxlint-disable-next-line no-magic-numbers -- the definition of a mebibyte
+const BYTES_PER_MIB = 1024 * 1024;
+const MAX_GIT_OUTPUT_MIB = 16;
+
 type Severity = "critical" | "high" | "medium";
 
 export const PATTERNS: { id: string; severity: Severity; re: RegExp }[] = [
@@ -38,7 +42,7 @@ const EXTENSIONS = new Set([
   ".py",
 ]);
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "artifacts"]);
-const MAX_BYTES = 1024 * 1024;
+const MAX_BYTES = BYTES_PER_MIB;
 
 function isCandidate(name: string): boolean {
   return (
@@ -53,7 +57,7 @@ function collectFiles(root: string, useGit: boolean): string[] {
       const output = execFileSync("git", ["ls-files", "-z"], {
         cwd: root,
         encoding: "utf8",
-        maxBuffer: 16 * 1024 * 1024,
+        maxBuffer: MAX_GIT_OUTPUT_MIB * BYTES_PER_MIB,
       });
       return output.split("\0").filter(Boolean).filter(isCandidate);
     } catch {

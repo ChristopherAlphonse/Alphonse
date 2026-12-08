@@ -27,7 +27,9 @@ export function rtk(text: string): string {
   if (kept.at(-1)?.line === "") {
     kept.pop();
   }
-  const result = kept.map((k) => (k.count > 1 ? `${k.line} [x${k.count}]` : k.line)).join("\n");
+  const result = kept
+    .map((entry) => (entry.count > 1 ? `${entry.line} [x${entry.count}]` : entry.line))
+    .join("\n");
   return result.length < text.length ? result : text;
 }
 

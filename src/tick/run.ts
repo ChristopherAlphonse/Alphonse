@@ -17,6 +17,7 @@ import { commandOf, killGroup, procStart, spawnDetached, terminate } from "../li
 import { EXIT } from "../lib/errors.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { LockBusy, flock } from "../lib/lock.ts";
+import { compactSetting } from "../board/engines.ts";
 import { audit } from "../lib/time.ts";
 import { obj } from "../lib/value.ts";
 import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL, TICK, die } from "./env.ts";
@@ -27,6 +28,16 @@ const COMMANDS: Record<Harness, (p: string) => string[]> = {
   claude: (p) => ["claude", "-p", p],
   opencode: (p) => ["opencode", "run", p],
   kiro: (p) => ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "alphonse", p],
+};
+
+/**
+ * How each CLI is told to compact at `compact_at` percent. null: the CLI has no threshold setting
+ * (kiro-cli documents none; opencode's `compaction` block takes tokens, not a percentage), so it keeps its own.
+ */
+const COMPACT_ENV: Record<Harness, ((pct: number) => Record<string, string>) | null> = {
+  claude: (pct) => ({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(pct) }),
+  opencode: null,
+  kiro: null,
 };
 
 /**
@@ -117,15 +128,16 @@ export async function runAgent(
   }
   const limit = passTimeout() * 1000;
   log(harness, "start");
-  // No CLI compaction flag is applied until haiku-harness spike A7 names one; guessing a flag could break the run.
-  if (existsSync(CONFIG) && obj(readJson(CONFIG))["auto_compact"] === false) {
-    log(harness, "auto-compact off: no compaction setting applied");
-  } else {
-    log(
-      harness,
-      "auto-compact on: no compaction setting known for this CLI yet (waits on spike A7)",
-    );
+  const { auto_compact: compactOn, compact_at: compactAt } = compactSetting();
+  const compactEnv = compactOn ? COMPACT_ENV[harness]?.(compactAt) : undefined;
+  const applied = Object.entries(compactEnv ?? {}).map(([k, v]) => `${k}=${v}`);
+  let note = "auto-compact on: no compaction setting known for this CLI";
+  if (!compactOn) {
+    note = "auto-compact off: no compaction setting applied";
+  } else if (applied.length) {
+    note = `auto-compact on: ${applied.join(" ")}`;
   }
+  log(harness, note);
   const dir = join(STATE, "run");
   mkdirSync(dir, { recursive: true });
   const rec = join(dir, `${process.pid}.json`);
@@ -139,7 +151,11 @@ export async function runAgent(
   flock(slot, lockPath);
   try {
     // Its own process group, so a timeout also stops every agent the pass started.
-    const child = spawnDetached([argv[0] ?? "", ...argv.slice(1)], { cwd: ROOT, stdio: "inherit" });
+    const child = spawnDetached([argv[0] ?? "", ...argv.slice(1)], {
+      cwd: ROOT,
+      stdio: "inherit",
+      env: { ...process.env, ...compactEnv },
+    });
     const pid = child.pid ?? die(`${argv[0]} did not start`);
     const exited = new Promise<number>((resolve) => {
       child.on("exit", (code, sig) => {

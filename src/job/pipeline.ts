@@ -43,8 +43,10 @@ const MAX_LABEL = 24;
 const MAX_BRIEF = 200;
 const MODELS = ["large", "mid", "small"];
 /** A stage's model: tiers in preference order. The first one the CLI maps wins (see files.ts). */
-const isModels = (v: Json | undefined): boolean =>
-  isArr(v) && v.length > 0 && v.every((m) => typeof m === "string" && MODELS.includes(m));
+const isModels = (value: Json | undefined): boolean =>
+  isArr(value) &&
+  value.length > 0 &&
+  value.every((model) => typeof model === "string" && MODELS.includes(model));
 const MODEL_ERROR = `model must be a non-empty list of ${MODELS.join(", ")}`;
 const WRITES = ["planning", "code", "notes"];
 const NODE_FIELDS = ["id", "workflow", "skill", "model", "writes", "hint", "on_demand"];
@@ -53,26 +55,30 @@ const CATALOG_FIELDS = ["id", "workflow", "label", "skill", "model", "writes", "
 export const pipelineFile = (root: string): string =>
   process.env["ALPHONSE_PIPELINE"] || join(root, ".planning", "alphonse", "pipeline.json");
 const catalogDir = (): string => process.env["ALPHONSE_CATALOG"] || join(NODES_DIR, "catalog");
-const isText = (v: Json | undefined): v is string => typeof v === "string";
+const isText = (value: Json | undefined): value is string => typeof value === "string";
 
-function nodeProblems(n: Json, stem: string): string[] {
-  if (!isObj(n)) {
+function nodeProblems(node: Json, stem: string): string[] {
+  if (!isObj(node)) {
     return ["must hold an object"];
   }
   const errs = [
-    ...Object.keys(n)
-      .filter((k) => !NODE_FIELDS.includes(k))
-      .map((k) => `unknown field '${k}'`),
-    ...NODE_FIELDS.filter((k) => k !== "model" && k in n && !isText(n[k])).map(
-      (k) => `${k} must be text`,
+    ...Object.keys(node)
+      .filter((key) => !NODE_FIELDS.includes(key))
+      .map((key) => `unknown field '${key}'`),
+    ...NODE_FIELDS.filter(
+      (field) => field !== "model" && field in node && !isText(node[field]),
+    ).map((field) => `${field} must be text`),
+    ...NODE_FIELDS.filter((field) => field !== "on_demand" && !(field in node)).map(
+      (field) => `needs ${field}`,
     ),
-    ...NODE_FIELDS.filter((k) => k !== "on_demand" && !(k in n)).map((k) => `needs ${k}`),
-    ...(isModels(n["model"]) ? [] : [MODEL_ERROR]),
+    ...(isModels(node["model"]) ? [] : [MODEL_ERROR]),
   ];
   if (errs.length) {
     return errs;
   }
-  const [id, wf, skill, writes] = ["id", "workflow", "skill", "writes"].map((k) => txt(n[k]));
+  const [id, wf, skill, writes] = ["id", "workflow", "skill", "writes"].map((field) =>
+    txt(node[field]),
+  );
   if (id !== stem) {
     errs.push(`id '${id}' does not match the file name`);
   }
@@ -88,18 +94,18 @@ function nodeProblems(n: Json, stem: string): string[] {
   return errs;
 }
 
-function catalogProblems(n: Json, stem: string): string[] {
-  if (!isObj(n)) {
+function catalogProblems(node: Json, stem: string): string[] {
+  if (!isObj(node)) {
     return ["must hold an object"];
   }
   const errs = [
-    ...Object.keys(n)
-      .filter((k) => !CATALOG_FIELDS.includes(k))
-      .map((k) => `unknown field '${k}'`),
-    ...CATALOG_FIELDS.filter((k) => k !== "model" && !isText(n[k])).map(
-      (k) => `needs ${k} as text`,
+    ...Object.keys(node)
+      .filter((key) => !CATALOG_FIELDS.includes(key))
+      .map((key) => `unknown field '${key}'`),
+    ...CATALOG_FIELDS.filter((field) => field !== "model" && !isText(node[field])).map(
+      (field) => `needs ${field} as text`,
     ),
-    ...(isModels(n["model"]) ? [] : [MODEL_ERROR]),
+    ...(isModels(node["model"]) ? [] : [MODEL_ERROR]),
   ];
   if (errs.length) {
     return errs;
@@ -111,7 +117,7 @@ function catalogProblems(n: Json, stem: string): string[] {
     "skill",
     "writes",
     "hint",
-  ].map((k) => txt(n[k]));
+  ].map((field) => txt(node[field]));
   if (id !== stem || !STAGE_ID.test(stem) || BUILTIN_IDS.has(stem)) {
     errs.push(`id '${id}' must match the file name and not be a built-in stage`);
   }
@@ -130,25 +136,28 @@ function catalogProblems(n: Json, stem: string): string[] {
   return errs;
 }
 
-function loadDir(dir: string, problems: (n: Json, stem: string) => string[]): Record<string, Obj> {
+function loadDir(
+  dir: string,
+  problems: (node: Json, stem: string) => string[],
+): Record<string, Obj> {
   const out: Record<string, Obj> = {};
   const errs: string[] = [];
   const files = existsSync(dir)
     ? readdirSync(dir)
-        .filter((f) => f.endsWith(".json"))
+        .filter((file) => file.endsWith(".json"))
         .sort()
     : [];
-  for (const f of files) {
-    const stem = basename(f, ".json");
-    let n: Json;
+  for (const file of files) {
+    const stem = basename(file, ".json");
+    let node: Json;
     try {
-      n = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      node = JSON.parse(readFileSync(join(dir, file), "utf8"));
     } catch {
-      errs.push(`${f}: not valid JSON`);
+      errs.push(`${file}: not valid JSON`);
       continue;
     }
-    errs.push(...problems(n, stem).map((e) => `${f}: ${e}`));
-    out[stem] = obj(n);
+    errs.push(...problems(node, stem).map((problem) => `${file}: ${problem}`));
+    out[stem] = obj(node);
   }
   need(!errs.length, `${dir} is not valid: ${errs.join("; ")}`);
   return out;
@@ -162,7 +171,7 @@ export function loadNodes(): Record<string, Obj> {
     .filter((sid) => !(sid in nodes));
   need(
     !missing.length,
-    `${NODES_DIR} is not valid: ${missing.map((s) => `no node file for ${s}`).join("; ")}`,
+    `${NODES_DIR} is not valid: ${missing.map((stage) => `no node file for ${stage}`).join("; ")}`,
   );
   return nodes;
 }
@@ -171,14 +180,14 @@ export const loadCatalog = (): Record<string, Obj> => loadDir(catalogDir(), cata
 
 export type State = { order: Record<string, Json>; stages: Json[] };
 /** The shape `checkState` needs, or null. The fields are still checked in full by `checkState`. */
-export function asState(v: unknown): State | null {
-  if (!isObj(v) || !isObj(v["order"]) || !Array.isArray(v["stages"])) {
+export function asState(value: unknown): State | null {
+  if (!isObj(value) || !isObj(value["order"]) || !Array.isArray(value["stages"])) {
     return null;
   }
-  return { order: v["order"], stages: v["stages"] };
+  return { order: value["order"], stages: value["stages"] };
 }
 export const defaultState = (): State => ({
-  order: Object.fromEntries(Object.entries(BASE_ORDER).map(([wf, s]) => [wf, [...s]])),
+  order: Object.fromEntries(Object.entries(BASE_ORDER).map(([wf, stages]) => [wf, [...stages]])),
   stages: [],
 });
 
@@ -191,34 +200,41 @@ function checkCustom(stages: Json): string[] {
   if (stages.length > MAX_CUSTOM) {
     errs.push(`at most ${MAX_CUSTOM} custom stages`);
   }
-  for (const c of stages) {
-    if (!isObj(c) || !["id", "workflow", "label", "brief"].every((k) => isText(c[k]))) {
+  for (const custom of stages) {
+    if (
+      !isObj(custom) ||
+      !["id", "workflow", "label", "brief"].every((field) => isText(custom[field]))
+    ) {
       errs.push("each stage needs text fields id, workflow, label and brief");
       continue;
     }
-    const [i, wf, label, brief] = ["id", "workflow", "label", "brief"].map((k) => txt(c[k]));
-    if (!i || !STAGE_ID.test(i)) {
+    const [stageId, wf, label, brief] = ["id", "workflow", "label", "brief"].map((field) =>
+      txt(custom[field]),
+    );
+    if (!stageId || !STAGE_ID.test(stageId)) {
       errs.push(
-        `'${i}' is not a stage id: use 2 to 24 lowercase letters, digits or dashes, starting with a letter`,
+        `'${stageId}' is not a stage id: use 2 to 24 lowercase letters, digits or dashes, starting with a letter`,
       );
-    } else if (BUILTIN_IDS.has(i)) {
-      errs.push(`${i} is a built-in stage name`);
-    } else if (seen.has(i)) {
-      errs.push(`${i} is used twice`);
+    } else if (BUILTIN_IDS.has(stageId)) {
+      errs.push(`${stageId} is a built-in stage name`);
+    } else if (seen.has(stageId)) {
+      errs.push(`${stageId} is used twice`);
     }
-    seen.add(String(i));
+    seen.add(String(stageId));
     if (!wf || !(wf in BASE_ORDER)) {
-      errs.push(`${i}: workflow must be build, review or prove`);
+      errs.push(`${stageId}: workflow must be build, review or prove`);
     }
     if (!label || label.length > MAX_LABEL) {
-      errs.push(`${i}: label must be 1 to ${MAX_LABEL} characters`);
+      errs.push(`${stageId}: label must be 1 to ${MAX_LABEL} characters`);
     }
     if ((brief ?? "").length > MAX_BRIEF) {
-      errs.push(`${i}: brief must be at most ${MAX_BRIEF} characters`);
+      errs.push(`${stageId}: brief must be at most ${MAX_BRIEF} characters`);
     }
-    const skill = c["skill"] ?? "";
+    const skill = custom["skill"] ?? "";
     if (skill && !(isText(skill) && missingSkills([skill]).length === 0)) {
-      errs.push(`${i}: no skill named '${txt(skill)}' (alphonse ships only the skills in skills/)`);
+      errs.push(
+        `${stageId}: no skill named '${txt(skill)}' (alphonse ships only the skills in skills/)`,
+      );
     }
   }
   return errs;
@@ -236,25 +252,25 @@ function orderProblems(wf: string, order: Json | undefined, customIds: Set<strin
   }
   errs.push(
     ...ids
-      .filter((x) => !known.has(x))
+      .filter((stage) => !known.has(stage))
       .map(
-        (x) =>
-          `${x} is not a ${wf} stage (known: ${[...known].join(", ")}; add it under "stages" or run job pipeline propose add ${wf} ${x} AFTER)`,
+        (stageId) =>
+          `${stageId} is not a ${wf} stage (known: ${[...known].join(", ")}; add it under "stages" or run job pipeline propose add ${wf} ${stageId} AFTER)`,
       ),
   );
   errs.push(
     ...[...customIds]
       .sort()
-      .filter((x) => !ids.includes(x))
-      .map((x) => `${x} is defined but not placed in the ${wf} order`),
+      .filter((stage) => !ids.includes(stage))
+      .map((stage) => `${stage} is defined but not placed in the ${wf} order`),
   );
   errs.push(
     ...(REQUIRED[wf] ?? [])
-      .filter((x) => !ids.includes(x))
-      .map((x) => `${x} cannot be removed: ${WHY_REQUIRED[x]}`),
+      .filter((stage) => !ids.includes(stage))
+      .map((stage) => `${stage} cannot be removed: ${WHY_REQUIRED[stage]}`),
   );
-  const before = (a: string, b: string, why: string) => {
-    const [pa, pb] = [ids.indexOf(a), ids.indexOf(b)];
+  const before = (first: string, second: string, why: string) => {
+    const [pa, pb] = [ids.indexOf(first), ids.indexOf(second)];
     if (pa >= 0 && pb >= 0 && pa > pb) {
       errs.push(why);
     }
@@ -289,22 +305,22 @@ function orderProblems(wf: string, order: Json | undefined, customIds: Set<strin
 export function checkState(state: State): string[] {
   const errs = checkCustom(state.stages);
   const customs = state.stages.filter(isObj);
-  const idOf = (c: Obj) => (isText(c["id"]) ? c["id"] : null);
-  const ids = new Set(customs.map(idOf).filter((x): x is string => x !== null));
+  const idOf = (custom: Obj) => (isText(custom["id"]) ? custom["id"] : null);
+  const ids = new Set(customs.map(idOf).filter((stageId): stageId is string => stageId !== null));
   const mine = (wf: string) =>
     new Set(
       customs
-        .filter((c) => c["workflow"] === wf)
+        .filter((custom) => custom["workflow"] === wf)
         .map(idOf)
-        .filter((x): x is string => x !== null),
+        .filter((stageId): stageId is string => stageId !== null),
     );
   for (const wf of WORKFLOWS) {
     errs.push(...orderProblems(wf, state.order[wf], mine(wf)));
   }
   for (const wf of WORKFLOWS) {
-    for (const x of arr(state.order[wf])) {
-      if (typeof x === "string" && ids.has(x) && !mine(wf).has(x)) {
-        errs.push(`${x} is in the ${wf} order but belongs to another workflow`);
+    for (const stage of arr(state.order[wf])) {
+      if (typeof stage === "string" && ids.has(stage) && !mine(wf).has(stage)) {
+        errs.push(`${stage} is in the ${wf} order but belongs to another workflow`);
       }
     }
   }
@@ -326,18 +342,18 @@ export function readState(root: string): State {
     throw new Refused(`${file} is not valid JSON`);
   }
   need(isObj(data), `${file} must hold an object`);
-  const d = obj(data);
+  const record = obj(data);
   const state = defaultState();
-  state.stages = d["stages"] === undefined ? [] : arr(d["stages"]);
-  if (d["order"] !== undefined && d["order"] !== null) {
-    need(isObj(d["order"]), `${file}: order must be an object`);
-    const given = obj(d["order"]);
+  state.stages = record["stages"] === undefined ? [] : arr(record["stages"]);
+  if (record["order"] !== undefined && record["order"] !== null) {
+    need(isObj(record["order"]), `${file}: order must be an object`);
+    const given = obj(record["order"]);
     state.order = Object.fromEntries(
       WORKFLOWS.map((wf) => [wf, given[wf] ?? state.order[wf] ?? []]),
     );
     const build = state.order["build"];
     if (Array.isArray(build)) {
-      state.order["build"] = build.filter((x) => x !== "review" && x !== "prove");
+      state.order["build"] = build.filter((stage) => stage !== "review" && stage !== "prove");
     }
   }
   const errs = checkState(state);
@@ -367,14 +383,14 @@ export const stageRules = (sid: string): string =>
 export function pipelineSkills(root: string): string[] {
   const stages = readState(root).stages.filter(isObj);
   return [...Object.values(NODES), ...Object.values(loadCatalog()), ...stages]
-    .map((n) => txt(obj(n)["skill"]))
+    .map((node) => txt(obj(node)["skill"]))
     .filter(Boolean);
 }
 
 /** The names that have no SKILL.md under dir, sorted. */
 export function missingSkills(names: string[], dir = SKILLS_DIR): string[] {
   return [...new Set(names)]
-    .filter((n) => !SKILL_NAME.test(n) || !existsSync(join(dir, n, "SKILL.md")))
+    .filter((name) => !SKILL_NAME.test(name) || !existsSync(join(dir, name, "SKILL.md")))
     .sort();
 }
 export { BUILTIN_IDS, MAX_BRIEF, MAX_LABEL, WORKFLOWS };
@@ -394,44 +410,48 @@ export type Comp = {
   next: Record<string, string>;
 };
 
-const customHint = (c: Obj): string => {
-  const skill = c["skill"] ? `${txt(c["skill"])} -> ` : "";
-  return `${c["brief"] ? `${txt(c["brief"])}: ` : ""}${skill}${txt(c["id"])}.md (STATUS: READY, or STATUS: BLOCKED if you cannot go on)`;
+const customHint = (custom: Obj): string => {
+  const skill = custom["skill"] ? `${txt(custom["skill"])} -> ` : "";
+  return `${custom["brief"] ? `${txt(custom["brief"])}: ` : ""}${skill}${txt(custom["id"])}.md (STATUS: READY, or STATUS: BLOCKED if you cannot go on)`;
 };
 
 /** Each workflow's transitions, hints, display order and next-stage map, from the order list. */
 export function compileState(state: State): Record<string, Comp> {
-  const customs = new Map(state.stages.filter(isObj).map((c) => [txt(c["id"]), c]));
+  const customs = new Map(state.stages.filter(isObj).map((custom) => [txt(custom["id"]), custom]));
   const out: Record<string, Comp> = {};
   for (const wf of WORKFLOWS) {
     const hintsBase = stageHints(wf);
     const seq = arr(state.order[wf]).map(String);
     const next: Record<string, string> = Object.fromEntries(
-      seq.map((x, i) => [x, seq[i + 1] ?? "ready"]),
+      seq.map((stage, index) => [stage, seq[index + 1] ?? "ready"]),
     );
     const transitions: Record<string, Set<string>> = {};
     const hints: Record<string, string> = {};
     const mine: Record<string, Obj> = {};
-    for (const x of seq) {
-      const n = next[x] ?? "ready";
-      const custom = customs.get(x);
+    for (const stage of seq) {
+      const following = next[stage] ?? "ready";
+      const custom = customs.get(stage);
       if (custom) {
-        transitions[x] = new Set([n, "needs-human"]);
-        hints[x] = customHint(custom);
-        mine[x] = custom;
+        transitions[stage] = new Set([following, "needs-human"]);
+        hints[stage] = customHint(custom);
+        mine[stage] = custom;
         continue;
       }
-      hints[x] = hintsBase[x] ?? "";
+      hints[stage] = hintsBase[stage] ?? "";
       if (wf !== "build") {
-        transitions[x] = new Set([n, "needs-human", ...(x === "scope" ? ["rejected"] : [])]);
+        transitions[stage] = new Set([
+          following,
+          "needs-human",
+          ...(stage === "scope" ? ["rejected"] : []),
+        ]);
       } else {
         const fixed: Record<string, string[]> = {
-          shape: [n, "rejected"],
-          spec: [n],
+          shape: [following, "rejected"],
+          spec: [following],
           build: ["gate", "needs-human"],
           polish: ["gate", "build", "needs-human"],
         };
-        transitions[x] = new Set(fixed[x] ?? [n, "build", "needs-human"]);
+        transitions[stage] = new Set(fixed[stage] ?? [following, "build", "needs-human"]);
       }
     }
     if (wf === "build") {

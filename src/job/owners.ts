@@ -14,10 +14,10 @@ const stateDir = (root: string) => join(root, ".planning", "alphonse");
 
 /** Program name of a command line: no folder, quotes or .exe, so a quoted claude.exe path reads as `claude`. */
 export function exeName(command: string): string {
-  const c = command.trim();
-  const first = c.startsWith('"')
-    ? (c.replace(/^"+/, "").split('"')[0] ?? "")
-    : (c.split(" ")[0] ?? "");
+  const trimmed = command.trim();
+  const first = trimmed.startsWith('"')
+    ? (trimmed.replace(/^"+/, "").split('"')[0] ?? "")
+    : (trimmed.split(" ")[0] ?? "");
   return basename(first.replaceAll("\\", "/")).replace(/\.(exe|cmd|bat)$/i, "");
 }
 
@@ -29,7 +29,7 @@ export function findOwner(): Owner | null {
   }
   let pid = process.ppid;
   let top: number | null = null;
-  for (let i = 0; i < 40 && pid > 1; i++) {
+  for (let step = 0; step < 40 && pid > 1; step++) {
     const row = Bun.spawnSync(["ps", "-o", "ppid=,tty=,command=", "-p", String(pid)])
       .stdout.toString()
       .trim()
@@ -39,7 +39,7 @@ export function findOwner(): Owner | null {
     }
     const [ppid = "", tty = "", ...rest] = row;
     const exe = exeName(rest.join(" "));
-    const harness = HARNESS_NAMES.find((h) => exe.startsWith(h));
+    const harness = HARNESS_NAMES.find((name) => exe.startsWith(name));
     if (harness) {
       return { pid, start: procStart(pid), harness };
     }
@@ -82,7 +82,9 @@ export function registerOwner(root: string): void {
   try {
     flock(fd, lockPath);
     const owners = [
-      ...readOwners(root).filter((o) => alive(o.pid, o.start) && o.pid !== owner.pid),
+      ...readOwners(root).filter(
+        (other) => alive(other.pid, other.start) && other.pid !== owner.pid,
+      ),
       owner,
     ];
     const tmp = join(dir, "owners.tmp");
@@ -113,7 +115,7 @@ export async function exitWhenOrphaned(root: string, onExit: () => void): Promis
     if (!owners.length) {
       return;
     }
-    if (owners.some((o) => alive(o.pid, o.start))) {
+    if (owners.some((owner) => alive(owner.pid, owner.start))) {
       gone = null;
       continue;
     }
@@ -124,7 +126,7 @@ export async function exitWhenOrphaned(root: string, onExit: () => void): Promis
         "agent",
         "owner-gone",
         "",
-        `owners [${owners.map((o) => o.pid).join(", ")}] ended, shutting down`,
+        `owners [${owners.map((owner) => owner.pid).join(", ")}] ended, shutting down`,
       );
       onExit();
       return;

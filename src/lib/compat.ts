@@ -22,7 +22,8 @@ export function assertPosix(what: string): void {
   }
 }
 
-const errCode = (e: unknown) => (e instanceof Error && "code" in e ? e.code : undefined);
+const errCode = (error: unknown) =>
+  error instanceof Error && "code" in error ? error.code : undefined;
 
 export function pidAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) {
@@ -31,8 +32,8 @@ export function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch (e) {
-    return errCode(e) === "EPERM";
+  } catch (error) {
+    return errCode(error) === "EPERM";
   }
 }
 
@@ -61,11 +62,11 @@ export function procStart(pid: number): number | string | null {
       return ticks;
     }
   }
-  const r = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+  const result = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
     encoding: "utf8",
     timeout: 5000,
   });
-  return r.error ? null : r.stdout.trim() || null;
+  return result.error ? null : result.stdout.trim() || null;
 }
 
 export function alive(pid: number, start: number | string | null): boolean {
@@ -76,16 +77,20 @@ export type ProcRow = { ppid: number; pgid: number; command: string };
 
 export function procTable(): Map<number, ProcRow> {
   assertPosix("procTable");
-  const r = spawnSync("ps", ["-axo", "pid=,ppid=,pgid=,command="], { encoding: "utf8" });
-  if (r.error) {
-    throw r.error;
+  const result = spawnSync("ps", ["-axo", "pid=,ppid=,pgid=,command="], { encoding: "utf8" });
+  if (result.error) {
+    throw result.error;
   }
-  const out = r.stdout;
+  const out = result.stdout;
   const rows = new Map<number, ProcRow>();
   for (const line of out.split("\n")) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s*(.*)$/.exec(line);
-    if (m) {
-      rows.set(Number(m[1]), { ppid: Number(m[2]), pgid: Number(m[3]), command: m[4] ?? "" });
+    const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s*(.*)$/.exec(line);
+    if (match) {
+      rows.set(Number(match[1]), {
+        ppid: Number(match[2]),
+        pgid: Number(match[3]),
+        command: match[4] ?? "",
+      });
     }
   }
   return rows;
@@ -93,18 +98,18 @@ export function procTable(): Map<number, ProcRow> {
 
 export function commandOf(pid: number): string {
   assertPosix("commandOf");
-  const r = spawnSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" });
-  return r.error ? "" : r.stdout.trim();
+  const result = spawnSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" });
+  return result.error ? "" : result.stdout.trim();
 }
 
 function signal(target: number, sig: NodeJS.Signals): void {
   try {
     process.kill(target, sig);
-  } catch (e) {
-    if (errCode(e) === "ESRCH") {
+  } catch (error) {
+    if (errCode(error) === "ESRCH") {
       throw new ProcessGone(Math.abs(target));
     }
-    throw e;
+    throw error;
   }
 }
 

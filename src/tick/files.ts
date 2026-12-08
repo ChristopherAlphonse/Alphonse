@@ -35,7 +35,7 @@ import {
 } from "./policy.ts";
 
 const KIRO_TOOLS = ["read", "write", "shell", "grep", "glob", "subagent"];
-const STAGE_TOOLS = KIRO_TOOLS.filter((t) => t !== "subagent"); // only the orchestrator spawns agents
+const STAGE_TOOLS = KIRO_TOOLS.filter((tool) => tool !== "subagent"); // only the orchestrator spawns agents
 const AREA_TEXT: Record<string, string> = {
   planning: "files under .planning/",
   code: "the job's worktree under .worktrees/ and the job folder under .planning/alphonse/jobs/",
@@ -120,24 +120,31 @@ const state = () => readState(ROOT);
 const nodes = NODES;
 const catalog = () => loadCatalog();
 export const node = (sid: string): Obj => nodes[sid] ?? catalog()[sid] ?? {};
-const text = (v: Json | undefined): string => (typeof v === "string" ? v : "");
+const text = (value: Json | undefined): string => (typeof value === "string" ? value : "");
 
 /** [stage id, skill, brief] for every stage either workflow runs, in order, without the gate. */
 export function pipelineStages(): [string, string, string][] {
   const st = state();
-  const custom = new Map(st.stages.filter(isObj).map((c) => [text(c["id"]), c]));
+  const custom = new Map(st.stages.filter(isObj).map((custom) => [text(custom["id"]), custom]));
   const out = new Map<string, [string, string]>();
   for (const wf of Object.keys(BASE_ORDER)) {
     for (const sid of strs(st.order[wf])) {
       if (sid === "gate" || out.has(sid)) {
         continue;
       }
-      const c = custom.get(sid);
-      out.set(sid, c ? [text(c["skill"]), text(c["brief"])] : [text(node(sid)["skill"]), ""]);
+      const customStage = custom.get(sid);
+      out.set(
+        sid,
+        customStage
+          ? [text(customStage["skill"]), text(customStage["brief"])]
+          : [text(node(sid)["skill"]), ""],
+      );
     }
   }
-  const names = [...out.keys()].map((s) => `${SKILL}-${s}`);
-  const clash = names.filter((n, i) => n === `${SKILL}-guard` || names.indexOf(n) !== i);
+  const names = [...out.keys()].map((stage) => `${SKILL}-${stage}`);
+  const clash = names.filter(
+    (name, index) => name === `${SKILL}-guard` || names.indexOf(name) !== index,
+  );
   if (clash.length) {
     die(`stage id would clash with a generated file: ${[...new Set(clash)].sort().join(", ")}`);
   }
@@ -148,7 +155,7 @@ const areaOf = (sid: string): string => text(node(sid)["writes"]) || "notes";
 /** The stage's tiers in preference order, mapped through one CLI's table: the first tier that CLI has wins. */
 const pickModel = (table: Record<string, string>, sid: string): string =>
   strs(node(sid)["model"])
-    .map((t) => table[t])
+    .map((tool) => table[tool])
     .find(Boolean) ?? "";
 
 /** Hash of pipeline.json, the node files and the generator version. */
@@ -212,7 +219,7 @@ export function guardCommand(harness: Harness, rulesRel: string): string {
 }
 
 type Files = Record<string, string>;
-const read = (p: string) => readFileSync(p, "utf8");
+const read = (path: string) => readFileSync(path, "utf8");
 
 /** The tool-call hook that enforces the whole policy even where the harness's own modes skip an ask. */
 export function guardFiles(harness: Harness): [Files, Json | null] {
@@ -254,8 +261,8 @@ export function kiroHooks(): Obj {
 
 function kiroStageFiles(): Files {
   const files: Files = {};
-  for (const [a, g] of Object.entries(WRITE_AREAS)) {
-    files[`${GUARD_DIR.kiro}/${SKILL}-guard-${a}.json`] = guardRules("kiro", g);
+  for (const [area, globs] of Object.entries(WRITE_AREAS)) {
+    files[`${GUARD_DIR.kiro}/${SKILL}-guard-${area}.json`] = guardRules("kiro", globs);
   }
   const mark = stamp();
   for (const [sid, skill, brief] of pipelineStages()) {
@@ -304,26 +311,26 @@ function claudeStageFiles(): Files {
 export function opencodeStageAgents(): Obj {
   const mark = stamp();
   const shell: Obj = {};
-  for (const r of opencodeRules()) {
-    if (r.action === "shell") {
-      shell[r.resource] = r.effect;
+  for (const rule of opencodeRules()) {
+    if (rule.action === "shell") {
+      shell[rule.resource] = rule.effect;
     }
   }
   const agents: Obj = {};
   for (const [sid, skill, brief] of pipelineStages()) {
     const area = areaOf(sid);
     const edit: Obj = { "*": "deny" };
-    for (const g of WRITE_AREAS[area] ?? []) {
-      edit[g] = "allow";
+    for (const glob of WRITE_AREAS[area] ?? []) {
+      edit[glob] = "allow";
     }
-    for (const g of NO_WRITE) {
-      edit[g] = "deny";
+    for (const glob of NO_WRITE) {
+      edit[glob] = "deny";
     }
     agents[`${SKILL}-${sid}`] = {
       description: `Alphonse ${sid} stage agent. ${mark}`,
       mode: "subagent",
       prompt: stagePrompt(sid, skill, brief, area),
-      tools: Object.fromEntries(OPENCODE_DROPPED.map((t) => [t, false])),
+      tools: Object.fromEntries(OPENCODE_DROPPED.map((tool) => [tool, false])),
       permission: { edit, bash: shell },
     };
   }
@@ -404,14 +411,16 @@ function opencodeIsOurs(src: string): boolean {
   } catch {
     return false;
   }
-  if (!isObj(cfg) || Object.keys(cfg).some((k) => k !== "permissions" && k !== "agent")) {
+  if (!isObj(cfg) || Object.keys(cfg).some((key) => key !== "permissions" && key !== "agent")) {
     return false;
   }
   if (!same(cfg["permissions"], opencodeRules())) {
     return false;
   }
   const agents = cfg["agent"] ?? {};
-  return isObj(agents) && Object.entries(agents).every(([n, a]) => isGeneratedAgent(n, a));
+  return (
+    isObj(agents) && Object.entries(agents).every(([name, agent]) => isGeneratedAgent(name, agent))
+  );
 }
 
 /** A file this tool generated and may replace. */
@@ -424,7 +433,7 @@ export function isStamped(path: string): boolean {
   }
   if (path.endsWith(".md")) {
     const head = src.startsWith("---\n") ? (src.split("\n---\n")[0] ?? "") : "";
-    return head.split("\n").some((l) => l.startsWith("description: ") && STAMP.test(l));
+    return head.split("\n").some((line) => line.startsWith("description: ") && STAMP.test(line));
   }
   if (path.endsWith("/opencode.jsonc")) {
     return opencodeIsOurs(src);
@@ -448,10 +457,10 @@ export function stampedOrphans(harness: Harness, expected?: Files): string[] {
   const folder = join(ROOT, dir);
   const found = existsSync(folder)
     ? readdirSync(folder)
-        .filter((f) => f.startsWith(`${SKILL}-`) && f.endsWith(`.${ext}`))
+        .filter((file) => file.startsWith(`${SKILL}-`) && file.endsWith(`.${ext}`))
         .sort()
     : [];
   return found
-    .map((f) => `${dir}/${f}`)
+    .map((file) => `${dir}/${file}`)
     .filter((rel) => !want.has(rel) && isStamped(join(ROOT, rel)));
 }

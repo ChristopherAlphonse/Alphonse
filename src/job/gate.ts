@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkCommands } from "../lib/config.ts";
+import { CONFIG_FILE, checkCommands } from "../lib/config.ts";
 import { EXIT, need } from "../lib/errors.ts";
 import { enforce, justify, sourceAndTests, transitions } from "./logic.ts";
 import { fingerprint, protectedHits } from "./repo.ts";
@@ -22,6 +22,12 @@ import {
 import { isObj } from "../lib/value.ts";
 import { rtk } from "../rtk.ts";
 
+const MS_PER_SECOND = 1000;
+// A check's log keeps only its tail: the failure is at the end, and the gate file stays readable.
+const LOG_TAIL_CHARS = 4000;
+const SOURCE_FILES_SHOWN = 10;
+const PERCENT_DIGITS = 6;
+
 type Result = [name: string, ok: boolean, why: string, out: string];
 
 function runCheck(
@@ -30,11 +36,15 @@ function runCheck(
   env: Record<string, string | undefined>,
   limit: number,
 ): [boolean, string] {
-  const r = Bun.spawnSync(["/bin/sh", "-c", cmd], { cwd, env, timeout: limit * 1000 });
-  if (r.exitedDueToTimeout) {
+  const result = Bun.spawnSync(["/bin/sh", "-c", cmd], {
+    cwd,
+    env,
+    timeout: limit * MS_PER_SECOND,
+  });
+  if (result.exitedDueToTimeout) {
     return [false, `timed out after ${limit}s`];
   }
-  return [r.exitCode === EXIT.ok, r.stdout.toString() + r.stderr.toString()];
+  return [result.exitCode === EXIT.ok, result.stdout.toString() + result.stderr.toString()];
 }
 
 function testsTouched(job: Job, cwd: string): Result {
@@ -55,11 +65,11 @@ function testsTouched(job: Job, cwd: string): Result {
     "tests-touched",
     false,
     "no tests changed",
-    `source changed but no test did: ${src.slice(0, 10).join(", ")}\nAdd or change a test, or put \`NO-TESTS: <reason>\` under the STATUS line of build.md.`,
+    `source changed but no test did: ${src.slice(0, SOURCE_FILES_SHOWN).join(", ")}\nAdd or change a test, or put \`NO-TESTS: <reason>\` under the STATUS line of build.md.`,
   ];
 }
 
-const pct = (n: number): string => String(Number(n.toPrecision(6)));
+const pct = (percent: number): string => String(Number(percent.toPrecision(PERCENT_DIGITS)));
 
 /** Opt-in: {"command": ..., "min": 80}. The command prints the changed-line coverage; the last percentage counts. */
 function coverageCheck(
@@ -75,10 +85,10 @@ function coverageCheck(
     (cov["min"] === undefined || typeof cov["min"] === "number");
   need(ok0, 'coverage must be {"command": "<cmd>", "min": <percent>}');
   // eslint-disable-next-line typescript/no-unsafe-type-assertion -- shape checked just above
-  const c = cov as { command: string; min?: number };
-  const [ok, out] = runCheck(c.command, cwd, env, limit);
-  const log = `$ ${c.command}\n${rtk(out).slice(-4000)}`;
-  const low = c.min ?? 0;
+  const coverage = cov as { command: string; min?: number };
+  const [ok, out] = runCheck(coverage.command, cwd, env, limit);
+  const log = `$ ${coverage.command}\n${rtk(out).slice(-LOG_TAIL_CHARS)}`;
+  const low = coverage.min ?? 0;
   const nums = [...out.matchAll(/(\d+(?:\.\d+)?)\s*%/g)];
   if (!ok) {
     return ["coverage", false, "coverage command failed", log];
@@ -101,7 +111,7 @@ export function cmdGate(jid: string): void {
   need(job.stage === "gate" || job.stage === "ship", `${jid} is ${job.stage}, not gate or ship`);
   const cfg = config();
   const cmds = checkCommands(cfg);
-  need(Object.keys(cmds).length, `set \`checks\` in ${join(STATE, "config.json")}`);
+  need(Object.keys(cmds).length, `set \`checks\` in ${join(STATE, CONFIG_FILE)}`);
   const cwd = job.worktree || repoOf(job);
   const results: Result[] = [];
   const hits = protectedHits(cwd, baseOf(job));
@@ -112,7 +122,12 @@ export function cmdGate(jid: string): void {
     delete env["ALPHONSE_HUMAN_KEY"];
     for (const [name, cmd] of Object.entries(cmds)) {
       const [ok, out] = runCheck(cmd, cwd, env, cfg.checks_timeout);
-      results.push([name, ok, ok ? "" : `${name} failed`, `$ ${cmd}\n${rtk(out).slice(-4000)}`]);
+      results.push([
+        name,
+        ok,
+        ok ? "" : `${name} failed`,
+        `$ ${cmd}\n${rtk(out).slice(-LOG_TAIL_CHARS)}`,
+      ]);
     }
     results.push(testsTouched(job, cwd));
     if (cfg["coverage"]) {
@@ -120,11 +135,11 @@ export function cmdGate(jid: string): void {
     }
   }
   const tree = fingerprint(cwd);
-  const passed = results.every((r) => r[1]);
+  const passed = results.every(([, ok]) => ok);
   const verdict = passed ? "PASS" : "FAIL";
   const reason = results
-    .filter((r) => !r[1])
-    .map((r) => r[2])
+    .filter(([, ok]) => !ok)
+    .map(([, , why]) => why)
     .join("; ");
   const rd = join(jobdir(jid), `round-${job.round}`);
   if (!existsSync(rd)) {
@@ -133,7 +148,7 @@ export function cmdGate(jid: string): void {
   let head = `GATE: ${verdict}\nTREE: ${tree}\n${reason ? `REASON: ${reason}\n` : ""}`;
   head += results.map(([name, ok]) => `${name.toUpperCase()}: ${ok ? "PASS" : "FAIL"}\n`).join("");
   const body = results
-    .filter((r) => r[3])
+    .filter(([, , , out]) => out)
     .map(([name, , , out]) => `\n## ${name}\n\n${out}\n`)
     .join("");
   writeFileSync(join(rd, CHECKS_FILE), `${head}${body}`);
@@ -144,7 +159,7 @@ export function cmdGate(jid: string): void {
         items.push(
           why,
           ...firstErrors(out.includes("\n") ? out.slice(out.indexOf("\n") + 1) : out).map(
-            (l) => `  ${l}`,
+            (line) => `  ${line}`,
           ),
         );
       }
@@ -160,7 +175,7 @@ export function cmdGate(jid: string): void {
 
 function moveAfterGate(job: Job, passed: boolean): void {
   const legal = [...(transitions(job)["gate"] ?? [])];
-  const forward = legal.find((x) => x !== "build" && x !== "needs-human");
+  const forward = legal.find((stage) => stage !== "build" && stage !== "needs-human");
   const to = passed ? forward : "build";
   if (!to || !legal.includes(to)) {
     return;

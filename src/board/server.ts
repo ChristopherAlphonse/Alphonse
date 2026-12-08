@@ -76,18 +76,19 @@ const GLYPH: Record<string, [string, string]> = {
 export const secrets = { session: "", code: "" };
 export const lastRequest = { at: Date.now() };
 
-const sha = (b: string | Uint8Array): string => createHash("sha256").update(b).digest("hex");
-const eq = (a: string, b: string): boolean =>
-  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const esc = (s: string): string =>
-  s
+const sha = (bytes: string | Uint8Array): string =>
+  createHash("sha256").update(bytes).digest("hex");
+const eq = (left: string, right: string): boolean =>
+  left.length === right.length && timingSafeEqual(Buffer.from(left), Buffer.from(right));
+const esc = (text: string): string =>
+  text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#x27;");
-export const token = (n: number): string => randomBytes(n).toString("base64url");
-const own = <T>(table: Record<string, T>, key: string): T | undefined =>
+export const token = (size: number): string => randomBytes(size).toString("base64url");
+const own = <Value>(table: Record<string, Value>, key: string): Value | undefined =>
   Object.hasOwn(table, key) ? table[key] : undefined;
 
 function favicon(board: string, dot: boolean): string {
@@ -101,10 +102,10 @@ function favicon(board: string, dot: boolean): string {
 
 /** The mermaid.min.js named by ALPHONSE_MERMAID, or null. Diagrams stay plain code until one is set. */
 function mermaidLibrary(): string | null {
-  const p = process.env["ALPHONSE_MERMAID"] ?? "";
+  const mermaidPath = process.env["ALPHONSE_MERMAID"] ?? "";
   try {
-    const full = resolve(p.replace(/^~(?=$|\/)/, process.env["HOME"] ?? "~"));
-    return p &&
+    const full = resolve(mermaidPath.replace(/^~(?=$|\/)/, process.env["HOME"] ?? "~"));
+    return mermaidPath &&
       full.endsWith(".js") &&
       statSync(full).isFile() &&
       statSync(full).size <= MAX_LIBRARY
@@ -119,10 +120,12 @@ function mermaidLibrary(): string | null {
 function distStamp(): string {
   try {
     const files = [...new Bun.Glob("*.js").scanSync(DIST_DIR)]
-      .map((f) => join(DIST_DIR, f))
+      .map((file) => join(DIST_DIR, file))
       .concat(join(DASH_DIR, "dashboard.css"), join(DASH_DIR, "index.html"));
     return String(
-      files.map((f) => statSync(f, { bigint: true }).mtimeNs).reduce((a, b) => (b > a ? b : a)),
+      files
+        .map((file) => statSync(file, { bigint: true }).mtimeNs)
+        .reduce((newest, mtime) => (mtime > newest ? mtime : newest)),
     );
   } catch {
     return "";
@@ -137,36 +140,37 @@ export function rebuildDashboard(): void {
     return;
   }
   rebuilding = true;
-  const warn = (m: string): void => console.error(`dashboard: ${m}; serving the committed dist`);
+  const warn = (message: string): void =>
+    console.error(`dashboard: ${message}; serving the committed dist`);
   try {
     const srcs = [...new Bun.Glob("*.ts").scanSync(DASH_DIR)];
     const newest = srcs.reduce(
-      (m, f) =>
-        statSync(join(DASH_DIR, f), { bigint: true }).mtimeNs > m
-          ? statSync(join(DASH_DIR, f), { bigint: true }).mtimeNs
-          : m,
+      (latest, file) =>
+        statSync(join(DASH_DIR, file), { bigint: true }).mtimeNs > latest
+          ? statSync(join(DASH_DIR, file), { bigint: true }).mtimeNs
+          : latest,
       NEVER_FAILED,
     );
-    const stale_ = srcs.some((f) => {
-      const out = join(DIST_DIR, f.replace(/\.ts$/, ".js"));
-      return !existsSync(out) || statSync(join(DASH_DIR, f)).mtimeMs > statSync(out).mtimeMs;
+    const stale_ = srcs.some((file) => {
+      const out = join(DIST_DIR, file.replace(/\.ts$/, ".js"));
+      return !existsSync(out) || statSync(join(DASH_DIR, file)).mtimeMs > statSync(out).mtimeMs;
     });
     if (!stale_ || failedAt === newest) {
       return;
     }
     failedAt = newest;
-    const r = spawnSync(process.execPath, [join(SKILL_DIR, "scripts", "build-dashboard.ts")], {
+    const result = spawnSync(process.execPath, [join(SKILL_DIR, "scripts", "build-dashboard.ts")], {
       cwd: DASH_DIR,
       encoding: "utf8",
       timeout: BUILD_TIMEOUT_MS,
     });
-    if (r.error || r.status) {
-      warn(`rebuild failed (${(r.stderr.trim().split("\n").at(-1) ?? "") || "no output"})`);
+    if (result.error || result.status) {
+      warn(`rebuild failed (${(result.stderr.trim().split("\n").at(-1) ?? "") || "no output"})`);
       return;
     }
     failedAt = NEVER_FAILED;
-  } catch (e) {
-    warn(`cannot compare sources with dist/ (${String(e)})`);
+  } catch (error) {
+    warn(`cannot compare sources with dist/ (${String(error)})`);
   } finally {
     rebuilding = false;
   }
@@ -182,8 +186,8 @@ function chatAppend(entry: Obj): void {
         `${readFileSync(CHAT_LOG, "utf8").split("\n").filter(Boolean).slice(-CHAT_SHOWN).join("\n")}\n`,
       );
     }
-  } catch (e) {
-    console.error(`chat log not saved: ${String(e)}`);
+  } catch (error) {
+    console.error(`chat log not saved: ${String(error)}`);
   }
 }
 
@@ -193,10 +197,10 @@ function chatTail(): Obj[] {
       .split("\n")
       .filter(Boolean)
       .slice(-CHAT_SHOWN)
-      .flatMap((l) => {
+      .flatMap((line) => {
         try {
-          const o = parseObj(l);
-          return o ? [o] : [];
+          const entry = parseObj(line);
+          return entry ? [entry] : [];
         } catch {
           return [];
         }
@@ -213,14 +217,14 @@ function applyForAct(): string {
   }
   const lines: string[] = [];
   const log = console.log;
-  console.log = (...a: unknown[]) => void lines.push(a.join(" "));
+  console.log = (...parts: unknown[]) => void lines.push(parts.join(" "));
   try {
     asHuman(() => cmdPipeline("apply"));
-  } catch (e) {
-    if (e instanceof Refused) {
-      return `Not applied: ${e.message.replace(/^refused: /, "") || "the board refused it"}. The change is still waiting under Pipeline change.`;
+  } catch (error) {
+    if (error instanceof Refused) {
+      return `Not applied: ${error.message.replace(/^refused: /, "") || "the board refused it"}. The change is still waiting under Pipeline change.`;
     }
-    throw e;
+    throw error;
   } finally {
     console.log = log;
   }
@@ -228,7 +232,7 @@ function applyForAct(): string {
     .join("\n")
     .trim()
     .split("\n")
-    .map((l) => `- ${l}`)
+    .map((line) => `- ${line}`)
     .join("\n")}`;
 }
 
@@ -261,39 +265,41 @@ const jobFile = (board: string, jid: string, name: string): string | null => {
   }
   try {
     const pick = own(BOARD_SPECS, board)?.pick;
-    if (!pick || !allJobs().some((j) => j.id === jid && pick(j))) {
+    if (!pick || !allJobs().some((job) => job.id === jid && pick(job))) {
       return null;
     }
     const dir = resolve(jobdir(jid));
-    const p = resolve(dir, name);
-    return p.startsWith(dir + sep) && p.endsWith(".md") && statSync(p).isFile() ? p : null;
+    const path = resolve(dir, name);
+    return path.startsWith(dir + sep) && path.endsWith(".md") && statSync(path).isFile()
+      ? path
+      : null;
   } catch {
     return null;
   }
 };
 
-const str = (body: Obj, k: string): string => (typeof body[k] === "string" ? body[k] : "");
+const str = (body: Obj, key: string): string => (typeof body[key] === "string" ? body[key] : "");
 
 function postSave(board: string, jid: string, body: Obj): Response {
-  const p = jobFile(board, jid, str(body, "name"));
+  const path = jobFile(board, jid, str(body, "name"));
   const { text, base } = body;
-  if (!p) {
+  if (!path) {
     return jsonRes(HTTP.notFound, EMPTY);
   }
   if (typeof text !== "string" || typeof base !== "string") {
     return jsonRes(HTTP.badRequest, EMPTY);
   }
   try {
-    const old = readFileSync(p);
+    const old = readFileSync(path);
     if (!eq(sha(old), base)) {
       return jsonRes(HTTP.conflict, { error: "changed" });
     }
     if (!editAllowed(old.toString("utf8"), text)) {
       return jsonRes(HTTP.unprocessable, { error: "guarded" });
     }
-    const tmp = join(resolve(p, ".."), `.edit-${token(TMP_SUFFIX_BYTES)}`);
+    const tmp = join(resolve(path, ".."), `.edit-${token(TMP_SUFFIX_BYTES)}`);
     writeFileSync(tmp, text);
-    renameSync(tmp, p);
+    renameSync(tmp, path);
     return jsonRes(HTTP.ok, { base: sha(text) });
   } catch {
     return jsonRes(HTTP.serverError, EMPTY);
@@ -472,12 +478,12 @@ const POST_API: Record<string, (req: PostReq) => Reply> = {
 function runAction(path: string, action: (jid: string, body: Obj) => void, req: PostReq): Response {
   try {
     asHuman(() => action(req.jid, req.body));
-  } catch (e) {
-    if (e instanceof Refused) {
-      console.error(`board request ${path} refused: ${e.message}`);
-      return jsonRes(HTTP.conflict, { error: e.message });
+  } catch (error) {
+    if (error instanceof Refused) {
+      console.error(`board request ${path} refused: ${error.message}`);
+      return jsonRes(HTTP.conflict, { error: error.message });
     }
-    console.error(`board request ${path} failed: ${String(e)}`);
+    console.error(`board request ${path} failed: ${String(error)}`);
     return jsonRes(HTTP.serverError, EMPTY);
   }
   return jsonRes(HTTP.ok, EMPTY);

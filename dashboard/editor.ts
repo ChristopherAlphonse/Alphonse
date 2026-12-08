@@ -406,7 +406,7 @@ class EditorSession {
       if (clickedText) {
         const lines = this.textArea.value.split("\n");
         const idx = lines.findIndex(
-          (l) => l.includes(clickedText) || clickedText.includes(l.trim().slice(0, 40)),
+          (line) => line.includes(clickedText) || clickedText.includes(line.trim().slice(0, 40)),
         );
         if (idx >= 0) {
           const offset = lineStartOffset(this.textArea.value, idx + 1);

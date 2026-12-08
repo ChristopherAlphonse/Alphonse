@@ -79,7 +79,7 @@ function parseStatus(raw) {
     return null;
   }
   const rawLog = raw["log"];
-  const log = Array.isArray(rawLog) ? rawLog.map(parseEntry).filter((e) => e !== null) : [];
+  const log = Array.isArray(rawLog) ? rawLog.map(parseEntry).filter((entry) => entry !== null) : [];
   return {
     policyCurrent: raw["policy_current"] === true,
     boardStale: raw["board_stale"] === true,
@@ -123,8 +123,8 @@ function render() {
   const head = createElement("p", "sync-head", reasons.length ? `Out of date: ${reasons.join("; ")}.` : `Up to date with skill ${status.version}.`);
   const run = createButton(running ? "Updating…" : "Update now", "sync-run", () => void runSync());
   run.disabled = running;
-  const log = createElement("pre", "sync-log", status.log.length ? status.log.slice().reverse().map((e) => `${e.ts}  ${e.ok ? "ok   " : "ERROR"}  ${e.version}${e.output ? `
-${e.output}` : ""}`).join(`
+  const log = createElement("pre", "sync-log", status.log.length ? status.log.slice().reverse().map((entry) => `${entry.ts}  ${entry.ok ? "ok   " : "ERROR"}  ${entry.version}${entry.output ? `
+${entry.output}` : ""}`).join(`
 
 `) : "No sync has run yet.");
   popover.replaceChildren(head, run, log);

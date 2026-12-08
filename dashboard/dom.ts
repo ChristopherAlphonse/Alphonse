@@ -1,8 +1,8 @@
-export function createElement<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
+export function createElement<Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
   className?: string,
   text?: string | null,
-): HTMLElementTagNameMap[K] {
+): HTMLElementTagNameMap[Tag] {
   const element = document.createElement(tag);
   if (className) {
     element.className = className;
@@ -71,9 +71,9 @@ export function createIcon(paths: readonly string[]): SVGSVGElement {
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
-  for (const d of paths) {
+  for (const pathData of paths) {
     const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", d);
+    path.setAttribute("d", pathData);
     svg.append(path);
   }
   return svg;

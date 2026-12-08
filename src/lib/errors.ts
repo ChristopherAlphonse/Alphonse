@@ -36,11 +36,11 @@ export function need(cond: unknown, message: string, code: number = EXIT.fail): 
 export function runMain(main: () => void): void {
   try {
     main();
-  } catch (e) {
-    if (!(e instanceof Refused)) {
-      throw e;
+  } catch (error) {
+    if (!(error instanceof Refused)) {
+      throw error;
     }
-    process.stderr.write(`refused: ${e.message}\n`);
-    process.exit(e.code);
+    process.stderr.write(`refused: ${error.message}\n`);
+    process.exit(error.code);
   }
 }

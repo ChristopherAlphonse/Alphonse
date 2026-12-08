@@ -31,7 +31,7 @@ async function exec(
   env?: Record<string, string | undefined>,
 ): Promise<Run | null> {
   try {
-    const p = Bun.spawn(argv, {
+    const proc = Bun.spawn(argv, {
       cwd,
       env: env ?? process.env,
       stdout: "pipe",
@@ -39,9 +39,9 @@ async function exec(
       timeout: timeoutMs,
     });
     const [out, err, code] = await Promise.all([
-      new Response(p.stdout).text(),
-      new Response(p.stderr).text(),
-      p.exited,
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
     ]);
     return { code, out, err };
   } catch {
@@ -51,8 +51,8 @@ async function exec(
 
 /** stdout of a git call that must succeed, or null. */
 async function gitText(args: string[], cwd: string, timeoutMs = 10_000): Promise<string | null> {
-  const r = await exec(["git", ...args], cwd, timeoutMs);
-  return r && r.code === EXIT.ok ? r.out.trim() : null;
+  const result = await exec(["git", ...args], cwd, timeoutMs);
+  return result && result.code === EXIT.ok ? result.out.trim() : null;
 }
 
 export async function skillVersion(): Promise<string> {
@@ -65,13 +65,16 @@ export async function skillVersion(): Promise<string> {
 const runTick = (arg: string, timeoutMs = 120_000) =>
   exec([process.execPath, TICK, arg], ROOT, timeoutMs, { ...process.env, ALPHONSE_ROOT: ROOT });
 
-function syncLogTail(n = 10): Obj[] {
+function syncLogTail(count = 10): Obj[] {
   try {
-    const lines = readFileSync(join(STATE, SYNC_LOG), "utf8").split("\n").filter(Boolean).slice(-n);
-    return lines.flatMap((l) => {
+    const lines = readFileSync(join(STATE, SYNC_LOG), "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .slice(-count);
+    return lines.flatMap((line) => {
       try {
-        const o = parseObj(l);
-        return o ? [o] : [];
+        const entry = parseObj(line);
+        return entry ? [entry] : [];
       } catch {
         return [];
       }
@@ -83,10 +86,10 @@ function syncLogTail(n = 10): Obj[] {
 
 /** What is out of date: the project's policy files, the board's own code. */
 export async function syncStatus(boardStale: boolean): Promise<Obj> {
-  const r = await runTick("check", 30_000);
+  const result = await runTick("check", 30_000);
   const log = syncLogTail();
   return {
-    policy_current: r?.code === EXIT.ok,
+    policy_current: result?.code === EXIT.ok,
     board_stale: boardStale,
     version: await skillVersion(),
     last: log.at(-1) ?? null,
@@ -105,10 +108,10 @@ export async function runSync(
   }
   syncing = true;
   try {
-    const r = await runTick("setup");
-    const ok = r?.code === EXIT.ok;
-    const code = r ? r.code : -1;
-    const output = r ? (r.out + r.err).trim() : "setup did not finish";
+    const result = await runTick("setup");
+    const ok = result?.code === EXIT.ok;
+    const code = result ? result.code : -1;
+    const output = result ? (result.out + result.err).trim() : "setup did not finish";
     const entry: Obj = {
       ts: now(),
       ok,
@@ -158,21 +161,21 @@ async function worktreeEntries(): Promise<Entry[]> {
   const out = (await gitText(["worktree", "list", "--porcelain"], ROOT)) ?? "";
   const entries: Entry[] = [];
   for (const block of out.split("\n\n")) {
-    const e: Record<string, string | true> = {};
+    const parsed: Record<string, string | true> = {};
     for (const line of block.split("\n")) {
-      const i = line.indexOf(" ");
-      const key = i < 0 ? line : line.slice(0, i);
-      e[key] = (i < 0 ? "" : line.slice(i + 1)) || true;
+      const space = line.indexOf(" ");
+      const key = space < 0 ? line : line.slice(0, space);
+      parsed[key] = (space < 0 ? "" : line.slice(space + 1)) || true;
     }
-    if (typeof e["worktree"] === "string") {
+    if (typeof parsed["worktree"] === "string") {
       const branch =
-        typeof e["branch"] === "string" ? e["branch"].replace(/^refs\/heads\//, "") : "";
+        typeof parsed["branch"] === "string" ? parsed["branch"].replace(/^refs\/heads\//, "") : "";
       entries.push({
-        path: e["worktree"],
-        head: typeof e["HEAD"] === "string" ? e["HEAD"] : "",
+        path: parsed["worktree"],
+        head: typeof parsed["HEAD"] === "string" ? parsed["HEAD"] : "",
         branch: branch || null,
-        locked: "locked" in e,
-        prunable: "prunable" in e,
+        locked: "locked" in parsed,
+        prunable: "prunable" in parsed,
       });
     }
   }
@@ -190,11 +193,11 @@ async function defaultBase(): Promise<string | null> {
   return null;
 }
 
-const real = (p: string): string => {
+const real = (path: string): string => {
   try {
-    return realpathSync(p);
+    return realpathSync(path);
   } catch {
-    return p;
+    return path;
   }
 };
 
@@ -273,16 +276,16 @@ export async function worktreeReport(): Promise<Obj> {
   const entries = await worktreeEntries();
   const jobs = new Map(
     allJobs()
-      .filter((j) => j.worktree)
-      .map((j) => [real(j.worktree ?? ""), { id: j.id, stage: j.stage }]),
+      .filter((job) => job.worktree)
+      .map((job) => [real(job.worktree ?? ""), { id: job.id, stage: job.stage }]),
   );
   const base = await defaultBase();
   const mainPath = entries[0] ? real(entries[0].path) : "";
-  const rows = await Promise.all(entries.map((e) => inspect(e, base, jobs, mainPath)));
+  const rows = await Promise.all(entries.map((entry) => inspect(entry, base, jobs, mainPath)));
   const report: Obj = {
     base,
     worktrees: rows,
-    attention: rows.filter((r) => strs(r["flags"]).length && !r["main"]).length,
+    attention: rows.filter((row) => strs(row["flags"]).length && !row["main"]).length,
   };
   worktreeCache = { at: Date.now(), report };
   return report;
@@ -292,7 +295,7 @@ export async function worktreeReport(): Promise<Obj> {
 export async function removeWorktree(path: string): Promise<Obj> {
   worktreeCache = null;
   const rows = arr((await worktreeReport())["worktrees"]).map(obj);
-  const row = rows.find((r) => real(txt(r["path"])) === real(path)) ?? null;
+  const row = rows.find((row) => real(txt(row["path"])) === real(path)) ?? null;
   let entry: Obj;
   if (!row || !row["removable"]) {
     entry = {
@@ -302,13 +305,13 @@ export async function removeWorktree(path: string): Promise<Obj> {
     };
   } else {
     const missing = strs(row["flags"]).includes("missing");
-    const r = await exec(
+    const result = await exec(
       ["git", ...(missing ? ["worktree", "prune"] : ["worktree", "remove", txt(row["path"])])],
       ROOT,
       60_000,
     );
-    entry = r
-      ? { ok: r.code === EXIT.ok, output: (r.out + r.err).trim() || "removed" }
+    entry = result
+      ? { ok: result.code === EXIT.ok, output: (result.out + result.err).trim() || "removed" }
       : { ok: false, output: "git did not finish" };
   }
   Object.assign(entry, { ts: now(), path, branch: row ? row["branch"] : null });

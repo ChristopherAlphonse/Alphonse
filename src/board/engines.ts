@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { killGroup, procStart } from "../lib/compat.ts";
+import { CONFIG_FILE } from "../lib/config.ts";
 import { LockBusy, flock } from "../lib/lock.ts";
 import { pyDumps } from "../lib/json.ts";
 import { ROOT, STATE, SKILL_DIR, audit, config, now } from "../job/state.ts";
@@ -62,15 +63,15 @@ export function enabledEngines(): string[] {
   const fallback = typeof harness === "string" && harness in ENGINES ? [harness] : ["claude"];
   const allowed = cfg["engines"] ?? fallback;
   return Array.isArray(allowed)
-    ? Object.keys(ENGINES).filter((n) => allowed.includes(n))
+    ? Object.keys(ENGINES).filter((name) => allowed.includes(name))
     : fallback;
 }
 
-const engines = (): string[] => enabledEngines().filter((n) => Bun.which(ENGINES[n] ?? ""));
+const engines = (): string[] => enabledEngines().filter((name) => Bun.which(ENGINES[name] ?? ""));
 
 /** Model names to suggest per installed CLI. It never starts one: a page load must not launch an agent. */
 export const modelChoices = (): Record<string, string[]> =>
-  Object.fromEntries(engines().map((n) => [n, n === "claude" ? CLAUDE_MODELS : []]));
+  Object.fromEntries(engines().map((name) => [name, name === "claude" ? CLAUDE_MODELS : []]));
 
 type Done = { code: number; out: string; err: string };
 
@@ -92,8 +93,8 @@ async function runAgent(
   try {
     try {
       flock(slot, lockPath, true);
-    } catch (e) {
-      throw e instanceof LockBusy ? new Busy() : e;
+    } catch (error) {
+      throw error instanceof LockBusy ? new Busy() : error;
     }
     const [exe = "", ...rest] = args;
     const child = spawn(exe, rest, {
@@ -117,12 +118,12 @@ async function runAgent(
     try {
       let out = "";
       let err = "";
-      child.stdout?.on("data", (d: Buffer) => (out += d.toString()));
-      child.stderr?.on("data", (d: Buffer) => (err += d.toString()));
+      child.stdout?.on("data", (chunk: Buffer) => (out += chunk.toString()));
+      child.stderr?.on("data", (chunk: Buffer) => (err += chunk.toString()));
       if (stdin !== null) {
         // An agent that exits before reading its prompt closes the pipe; without a handler that EPIPE kills the board.
-        child.stdin?.on("error", (e) =>
-          console.log(`${engine} closed its stdin early: ${e.message}`),
+        child.stdin?.on("error", (error) =>
+          console.log(`${engine} closed its stdin early: ${error.message}`),
         );
         child.stdin?.end(stdin);
       }
@@ -135,13 +136,13 @@ async function runAgent(
           }
           reject(new Error(`timed out after ${ASK_TIMEOUT / 1000}s`));
         }, ASK_TIMEOUT);
-        child.on("error", (e) => {
+        child.on("error", (error) => {
           clearTimeout(timer);
-          reject(e);
+          reject(error);
         });
-        child.on("close", (c) => {
+        child.on("close", (code) => {
           clearTimeout(timer);
-          resolve(c ?? -1);
+          resolve(code ?? -1);
         });
       });
       audit("agent", "", `${engine} pgid ${pid} exit ${code}`);
@@ -260,13 +261,14 @@ function countTurn(old: string, now_: string, tokens: number): void {
 /** Compaction trigger and window, as token counts. Bad config values fall back to the defaults. */
 function compactLimits(): { at: number; window: number } {
   const cfg = config();
-  const pick = (v: unknown, dflt: number): number => (typeof v === "number" && v > 0 ? v : dflt);
+  const pick = (value: unknown, dflt: number): number =>
+    typeof value === "number" && value > 0 ? value : dflt;
   const window = pick(cfg["compact_window"], COMPACT_WINDOW);
   return { at: (compactPct(cfg["compact_at"]) * window) / 100, window };
 }
 
-const compactPct = (v: unknown): number =>
-  Math.min(typeof v === "number" && v > 0 ? v : COMPACT_AT, 95);
+const compactPct = (value: unknown): number =>
+  Math.min(typeof value === "number" && value > 0 ? value : COMPACT_AT, 95);
 
 /** The board-wide Auto-compact switch, `auto_compact` in config.json. On unless set to false. */
 export function compactSetting(): { auto_compact: boolean; compact_at: number } {
@@ -277,7 +279,7 @@ export function compactSetting(): { auto_compact: boolean; compact_at: number } 
 /** Set only `auto_compact`, keeping every other key in config.json as written. */
 export function setAutoCompact(on: boolean): void {
   config(); // refuses a config.json that is not a JSON object
-  const path = join(STATE, "config.json");
+  const path = join(STATE, CONFIG_FILE);
   const raw: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
   mkdirSync(STATE, { recursive: true });
   writeFileSync(path, `${JSON.stringify({ ...obj(raw), auto_compact: on }, null, 2)}\n`);
@@ -352,59 +354,61 @@ export async function ask(
     model,
     EFFORTS.includes(effort) ? effort : "",
   );
-  let r: Done;
+  let done: Done;
   try {
-    r = await runAgent(engine, args, stdin, {
+    done = await runAgent(engine, args, stdin, {
       ...process.env,
       ALPHONSE_ROOT: ROOT,
       ALPHONSE_CHAT_KEY: chatKey.value,
     });
-  } catch (e) {
-    if (e instanceof AuthBlocked) {
+  } catch (error) {
+    if (error instanceof AuthBlocked) {
       return {
-        error: `${engine} needs you to sign in again. Alphonse will not log in or retry for you. Sign in yourself, then run: rm ${e.message}`,
+        error: `${engine} needs you to sign in again. Alphonse will not log in or retry for you. Sign in yourself, then run: rm ${error.message}`,
       };
     }
-    if (e instanceof Busy) {
+    if (error instanceof Busy) {
       return {
         error:
           "another agent is running for this project (one at a time). Try again when it finishes.",
       };
     }
-    return { error: `chat failed: ${e instanceof Error ? e.message : String(e)}` };
+    return { error: `chat failed: ${error instanceof Error ? error.message : String(error)}` };
   }
   if (engine === "claude") {
     let out: unknown;
     try {
-      out = JSON.parse(r.out);
+      out = JSON.parse(done.out);
     } catch {
-      return { error: (r.err || r.out).trim().slice(-500) || "claude returned nothing" };
+      return { error: (done.err || done.out).trim().slice(-500) || "claude returned nothing" };
     }
-    const o = obj(out);
-    if (o["is_error"]) {
-      return { error: (txt(o["result"]) || "claude reported an error").slice(0, 500) };
+    const parsed = obj(out);
+    if (parsed["is_error"]) {
+      return { error: (txt(parsed["result"]) || "claude reported an error").slice(0, 500) };
     }
-    const sid = txt(o["session_id"]);
+    const sid = txt(parsed["session_id"]);
     // claude reports the real size of the last request, so use it over the estimate.
-    const u = obj(o["usage"]);
-    const reported = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"].reduce((n, k) => {
-      const v = u[k];
-      return n + (typeof v === "number" ? v : 0);
+    const usageRecord = obj(parsed["usage"]);
+    const reported = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"].reduce((total, key) => {
+      const count = usageRecord[key];
+      return total + (typeof count === "number" ? count : 0);
     }, 0);
-    const tokens = used(txt(o["result"]), reported);
+    const tokens = used(txt(parsed["result"]), reported);
     countTurn(session, sid, tokens);
     // claude reports which model answered; that is how the board can show what "default" means.
-    const model = Object.keys(obj(o["modelUsage"]))[0] ?? "";
-    return { answer: note(txt(o["result"])), session: sid, ...extra(tokens), ...(model ? { model } : {}) };
+    const model = Object.keys(obj(parsed["modelUsage"]))[0] ?? "";
+    return { answer: note(txt(parsed["result"])), session: sid, ...extra(tokens), ...(model ? { model } : {}) };
   } // oxfmt-ignore
   if (engine === "kiro") {
-    const [sid, answer, error] = kiroResult(r.out);
-    if (r.code || error || !answer) {
+    const [sid, answer, error] = kiroResult(done.out);
+    if (done.code || error || !answer) {
       if (session || seed) {
         saveKiroSession("");
       }
       return {
-        error: (error || r.err.trim() || r.out.trim() || `kiro exited ${r.code}`).slice(-500),
+        error: (error || done.err.trim() || done.out.trim() || `kiro exited ${done.code}`).slice(
+          -500,
+        ),
       };
     }
     saveKiroSession(sid);
@@ -412,10 +416,12 @@ export async function ask(
     countTurn(session, sid, tokens);
     return { answer: note(answer.trim()), session: sid, ...extra(tokens) };
   }
-  const text = r.out.replace(ANSI, "").trim();
-  if (r.code || !text) {
+  const text = done.out.replace(ANSI, "").trim();
+  if (done.code || !text) {
     return {
-      error: (r.err.replace(ANSI, "").trim() || text || `${engine} exited ${r.code}`).slice(-500),
+      error: (done.err.replace(ANSI, "").trim() || text || `${engine} exited ${done.code}`).slice(
+        -500,
+      ),
     };
   }
   const tokens = used(text);

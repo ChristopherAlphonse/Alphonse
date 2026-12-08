@@ -35,11 +35,11 @@ import {
 import { GUARD_DIR, isStamped, policyFiles, stampedOrphans } from "./files.ts";
 import { policyGaps } from "./gaps.ts";
 
-const out = (s: string) => process.stdout.write(`${s}\n`);
-const exists = (p: string) => existsSync(p);
-const readText = (p: string): string | null => {
+const out = (line: string) => process.stdout.write(`${line}\n`);
+const exists = (path: string) => existsSync(path);
+const readText = (path: string): string | null => {
   try {
-    return readFileSync(p, "utf8");
+    return readFileSync(path, "utf8");
   } catch {
     return null;
   }
@@ -57,9 +57,9 @@ const isAlphonseCommand = (text: Json | undefined): boolean =>
     `${SKILL}-status.ts`,
     SETUP_HOOK_MARK,
     SETUP_HOOK_MARK.replace("bun ", "python3 "), // an older install
-  ].some((m) => text.includes(m));
-const hookIsOurs = (h: Json): boolean =>
-  arr(obj(h)["hooks"]).some((x) => isAlphonseCommand(obj(x)["command"]));
+  ].some((marker) => text.includes(marker));
+const hookIsOurs = (hook: Json): boolean =>
+  arr(obj(hook)["hooks"]).some((entry) => isAlphonseCommand(obj(entry)["command"]));
 
 /** Fold the alphonse's rules, guard hook and status line into a settings file that holds other things. */
 function mergeClaudeSettings(existing: Obj, ours: Obj, managed: Obj): [Obj, Obj] {
@@ -71,18 +71,18 @@ function mergeClaudeSettings(existing: Obj, ours: Obj, managed: Obj): [Obj, Obj]
     const mine = strs(ourPerms[kind]);
     const had = strs(perms[kind]);
     const managedKind = strs(managed[kind]);
-    const keep = had.filter((r) => !managedKind.includes(r) || mine.includes(r));
-    added[kind] = mine.filter((r) => !had.includes(r) || managedKind.includes(r));
-    perms[kind] = [...keep, ...mine.filter((r) => !keep.includes(r))];
+    const keep = had.filter((rule) => !managedKind.includes(rule) || mine.includes(rule));
+    added[kind] = mine.filter((rule) => !had.includes(rule) || managedKind.includes(rule));
+    perms[kind] = [...keep, ...mine.filter((rule) => !keep.includes(rule))];
   }
   result["permissions"] = perms;
   const hooks: Obj = { ...obj(result["hooks"]) };
   const ourHooks = obj(ours["hooks"]);
   for (const event of uniq([
     ...Object.keys(ourHooks),
-    ...Object.keys(hooks).filter((e) => Array.isArray(hooks[e])),
+    ...Object.keys(hooks).filter((hookEvent) => Array.isArray(hooks[hookEvent])),
   ])) {
-    const foreign = arr(hooks[event]).filter((h) => !hookIsOurs(h));
+    const foreign = arr(hooks[event]).filter((hook) => !hookIsOurs(hook));
     hooks[event] = [...foreign, ...arr(ourHooks[event])];
     if (!arr(hooks[event]).length && !(event in ourHooks)) {
       delete hooks[event];
@@ -142,15 +142,15 @@ function unmergeSharedSettings(side: string): void {
 }
 
 function git(args: string[]): string {
-  const r = Bun.spawnSync(["git", ...args], { cwd: ROOT });
-  return r.exitCode === EXIT.ok ? r.stdout.toString().trim() : "";
+  const result = Bun.spawnSync(["git", ...args], { cwd: ROOT });
+  return result.exitCode === EXIT.ok ? result.stdout.toString().trim() : "";
 }
 
-const realLoose = (p: string): string => {
+const realLoose = (path: string): string => {
   try {
-    return realpathSync(p);
+    return realpathSync(path);
   } catch {
-    return join(realLoose(dirname(p)), p.slice(dirname(p).length + 1));
+    return join(realLoose(dirname(path)), path.slice(dirname(path).length + 1));
   }
 };
 
@@ -164,10 +164,10 @@ function excludeFromGit(rels: string[]): void {
   const path = resolve(ROOT, rel);
   const have = (readText(path) ?? "")
     .split("\n")
-    .filter((_, i, a) => i < a.length - (a.at(-1) === "" ? 1 : 0));
+    .filter((_, index, all) => index < all.length - (all.at(-1) === "" ? 1 : 0));
   const add = rels
-    .map((r) => `/${relative(realLoose(top), realLoose(resolve(ROOT, r)))}`)
-    .filter((p) => !have.includes(p));
+    .map((rel) => `/${relative(realLoose(top), realLoose(resolve(ROOT, rel)))}`)
+    .filter((path) => !have.includes(path));
   if (add.length) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, `${[...have, ...add].join("\n")}\n`);
@@ -225,7 +225,7 @@ function detectChecks(): Json {
     if (scripts["lint"]) {
       found["lint"] = "npm run lint";
     }
-    const typecheck = ["typecheck", "type-check", "types"].find((s) => scripts[s]);
+    const typecheck = ["typecheck", "type-check", "types"].find((name) => scripts[name]);
     if (typecheck) {
       found["types"] = `npm run ${typecheck}`;
     }
@@ -247,15 +247,15 @@ function detectChecks(): Json {
 /** A fresh checkout or a new script can lack the executable bit, and agents may not run chmod themselves. */
 function makeScriptsExecutable(): void {
   for (const name of readdirSync(BIN)) {
-    const f = join(BIN, name);
-    if (!statSync(f).isFile()) {
+    const file = join(BIN, name);
+    if (!statSync(file).isFile()) {
       continue;
     }
     try {
-      accessSync(f, constants.X_OK);
+      accessSync(file, constants.X_OK);
     } catch {
-      if (readFileSync(f).subarray(0, 2).toString() === "#!") {
-        chmodSync(f, statSync(f).mode | 0o111);
+      if (readFileSync(file).subarray(0, 2).toString() === "#!") {
+        chmodSync(file, statSync(file).mode | 0o111);
         out(`setup: made ${name} executable`);
       }
     }
@@ -277,8 +277,8 @@ function ensureZshenvPath(home: string): void {
       ["$HOME/.cargo/bin", join(home, ".cargo", "bin")],
       ["/opt/homebrew/bin", "/opt/homebrew/bin"],
     ]
-      .filter(([, p]) => p && exists(p))
-      .map(([d]) => d),
+      .filter(([, path]) => path && exists(path))
+      .map(([dir]) => dir),
   ];
   writeFileSync(
     zshenv,
@@ -400,15 +400,18 @@ export function cmdInstall(harness: Harness): void {
     Object.keys(files).filter(
       (rel) =>
         /^alphonse-(guard|status)/.test(rel.split("/").pop() ?? "") &&
-        LEGACY_MARKS.some((m) => (current(rel) ?? "").includes(m)),
+        LEGACY_MARKS.some((marker) => (current(rel) ?? "").includes(marker)),
     ),
   );
   const clashes = Object.entries(files)
     .filter(
-      ([f, text]) =>
-        exists(join(ROOT, f)) && current(f) !== text && !isStamped(join(ROOT, f)) && !owned.has(f),
+      ([file, text]) =>
+        exists(join(ROOT, file)) &&
+        current(file) !== text &&
+        !isStamped(join(ROOT, file)) &&
+        !owned.has(file),
     )
-    .map(([f]) => f);
+    .map(([file]) => file);
   for (const rel of clashes) {
     const backup = join(ROOT, `${rel}.alphonse-backup`);
     writeFileSync(backup, current(rel) ?? "");
@@ -433,7 +436,7 @@ export function cmdInstall(harness: Harness): void {
     join(ROOT, ".claude", "hooks", `${SKILL}-status.py`),
   ]) {
     // the Python guard and status line an older install wrote
-    if (LEGACY_MARKS.some((m) => (readText(old) ?? "").includes(m))) {
+    if (LEGACY_MARKS.some((marker) => (readText(old) ?? "").includes(marker))) {
       unlinkSync(old);
       out(`removed ${relative(ROOT, old)}`);
     }

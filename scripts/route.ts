@@ -292,7 +292,7 @@ function check(rules?: Rules): number {
   }
   for (const rule of [...rules.intent, ...rules.review.named]) {
     try {
-      new RegExp(rule.when);
+      RegExp(rule.when); // compiling it is the whole check
     } catch (err) {
       errors.push(`bad regex ${rule.when}: ${String(err)}`);
     }

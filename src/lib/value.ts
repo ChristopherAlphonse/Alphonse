@@ -24,16 +24,22 @@ export const uniq = <Item>(items: Item[]): Item[] => [...new Set(items)];
 
 /** Python shlex.quote. */
 export function shquote(text: string): string {
-  return text === ""
-    ? "''"
-    : /^[\p{L}\p{N}_@%+=:,./-]+$/u.test(text)
-      ? text
-      : `'${text.replaceAll("'", `'"'"'`)}'`;
+  if (text === "") {
+    return "''";
+  }
+  if (/^[\p{L}\p{N}_@%+=:,./-]+$/u.test(text)) {
+    return text;
+  }
+  return `'${text.replaceAll("'", `'"'"'`)}'`;
 }
 
 /** A JSON value as text: strings as they are, nothing as "", anything else as JSON. */
-export const txt = (value: unknown): string =>
-  typeof value === "string" ? value : value == null ? "" : JSON.stringify(value);
+export function txt(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  return value == null ? "" : JSON.stringify(value);
+}
 /** The JSON text of a line, or null when it is not an object. */
 export const parseObj = (line: string): Obj | null => {
   try {

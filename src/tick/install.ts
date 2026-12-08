@@ -243,7 +243,10 @@ function detectChecks(): Json {
     }
   }
   const keys = Object.keys(found);
-  return keys.length === 1 && keys[0] === "test" ? (found["test"] ?? "") : keys.length ? found : "";
+  if (keys.length === 1 && keys[0] === "test") {
+    return found["test"] ?? "";
+  }
+  return keys.length ? found : "";
 }
 
 /** A fresh checkout or a new script can lack the executable bit, and agents may not run chmod themselves. */

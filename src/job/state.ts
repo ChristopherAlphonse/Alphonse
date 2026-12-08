@@ -283,11 +283,11 @@ function fnmatch(name: string, pat: string): boolean {
         re += "\\[";
       } else {
         let stuff = pat.slice(index + 1, end).replaceAll("\\", "\\\\");
-        stuff = stuff.startsWith("!")
-          ? `^${stuff.slice(1)}`
-          : stuff.startsWith("^")
-            ? `\\${stuff}`
-            : stuff;
+        if (stuff.startsWith("!")) {
+          stuff = `^${stuff.slice(1)}`;
+        } else if (stuff.startsWith("^")) {
+          stuff = `\\${stuff}`;
+        }
         re += `[${stuff}]`;
         index = end;
       }
@@ -355,13 +355,26 @@ export function detectStack(files: string[]): string[] {
 }
 
 /** Which stack skill each kind of file in the diff calls for, e.g. *.ts -> typescript-strict-style. */
+// Plain code-unit order, not localeCompare: the same on every machine, so the printed map never varies.
+function byCodeUnit(left: string, right: string): number {
+  if (left < right) {
+    return -1;
+  }
+  return left > right ? 1 : 0;
+}
+
 export function stackMap(files: string[], off: Set<string>): string {
   const out = new Map<string, string[]>();
   for (const file of files) {
     const name = basename(file);
     const suf = suffix(file).toLowerCase();
     for (const [skill, sufs, ns] of STACK_RULES) {
-      const key = ns.has(name) ? name : sufs.has(suf) ? `*${suf}` : null;
+      let key: string | null = null;
+      if (ns.has(name)) {
+        key = name;
+      } else if (sufs.has(suf)) {
+        key = `*${suf}`;
+      }
       if (!key || off.has(skill)) {
         continue;
       }
@@ -374,7 +387,7 @@ export function stackMap(files: string[], off: Set<string>): string {
   }
   return [...out]
     .filter(([, skills]) => skills.length)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .sort(([left], [right]) => byCodeUnit(left, right))
     .map(([pattern, skills]) => `${pattern} -> ${skills.join(", ")}`)
     .join("; ");
 }

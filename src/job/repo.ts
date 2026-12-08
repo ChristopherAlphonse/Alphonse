@@ -93,7 +93,10 @@ export function reviewFiles(job: Job): string[] {
 /** The job's own diff so far, or nothing when there is no worktree to read it from. */
 export function diffFiles(job: Job): string[] {
   try {
-    return job.review ? reviewFiles(job) : job.worktree ? buildFiles(job) : [];
+    if (job.review) {
+      return reviewFiles(job);
+    }
+    return job.worktree ? buildFiles(job) : [];
   } catch {
     return [];
   }

@@ -296,9 +296,7 @@ const fromBuildReview: Justify = (job, dir, roundDir, to) => {
   }
   if (to === "build") {
     need(verdict === "CHANGES", `${BUILD_REVIEW_FILE} needs VERDICT: CHANGES`);
-    let blocking = reviewFindings(join(dir, BUILD_REVIEW_FILE)).filter(
-      (finding) => finding.blocks,
-    );
+    let blocking = reviewFindings(join(dir, BUILD_REVIEW_FILE)).filter((finding) => finding.blocks);
     const earlier = job.review_blockers ?? [];
     if (earlier.length) {
       const seen = new Set(earlier.map((blocker) => blocker.file));
@@ -497,7 +495,6 @@ export function enforce(job: Job): void {
   if (TERMINAL.has(job.stage) || HUMAN_STAGES.has(job.stage)) {
     return;
   }
-  // An approved spec whose stage never moved is advanced here, not parked as an integrity failure below.
   if (job.stage === "spec" && workflowOf(job) === "build") {
     const spec = join(jobdir(job.id), SPEC_FILE);
     if (existsSync(spec) && job.approvals.spec && job.approvals.spec_sha === fileSha(spec)) {
@@ -514,7 +511,7 @@ export function enforce(job: Job): void {
         job.note = `spec approved but could not start build: ${err.message}`;
         saveJob(job);
         audit("violation", job.id, job.note);
-        return die(`${job.id} parked on the user: ${job.note}`);
+        die(`${job.id} parked on the user: ${job.note}`);
       }
       job.stage = real;
       saveJob(job);

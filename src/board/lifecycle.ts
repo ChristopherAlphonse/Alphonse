@@ -1,4 +1,3 @@
-// Starting, finding and stopping the board process. Ported from bin/board (Phase 5).
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -152,13 +151,20 @@ export async function cmdEnsure(): Promise<void> {
 export async function cmdStop(quiet = false): Promise<void> {
   const info = readWatch();
   const pid = Number(info["pid"]);
+  const noBoard = (): void => {
+    if (!quiet) {
+      console.log("no board running");
+    }
+  };
   if (!Object.keys(info).length) {
-    return quiet ? undefined : console.log("no board running");
+    noBoard();
+    return;
   }
   const command = pidAlive(pid) ? commandOf(pid) : "";
   if (!((await listening(Number(info["port"] ?? 0))) && command.includes(BOARD_BIN))) {
     rmSync(join(state, WATCH_FILE), { force: true });
-    return quiet ? undefined : console.log("no board running");
+    noBoard();
+    return;
   }
   terminate(pid);
   for (let i = 0; i < 30 && pidAlive(pid); i++) {

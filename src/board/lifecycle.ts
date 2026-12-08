@@ -181,12 +181,12 @@ function shutDown(): void {
         if (isObj(info) && alive(Number(info["pgid"]), Number(info["start"]))) {
           killGroup(Number(info["pgid"]));
         }
-      } catch {
-        // a run file that is gone or half-written has no group to kill
+      } catch (err) {
+        console.log(`lifecycle: cannot stop agent from ${f}`, err);
       }
     }
-  } catch {
-    // no run directory means nothing was left running
+  } catch (err) {
+    console.log("lifecycle: cannot read run directory", err);
   }
   process.exit(EXIT.ok);
 }
@@ -208,8 +208,8 @@ export async function cmdWatch(port: string): Promise<void> {
     for (let p = FIRST_PORT; p < FIRST_PORT + PORT_TRIES && !srv; p++) {
       try {
         srv = serve(p);
-      } catch {
-        // the port is taken, so try the next one
+      } catch (err) {
+        console.log(`lifecycle: port ${p} unavailable`, err);
       }
     }
   } else {

@@ -143,8 +143,8 @@ function contextTokens(transcript: string): number | null {
         continue; // a half line at the cut, or a line with no usage
       }
     }
-  } catch {
-    // a log with no usage lines has nothing to total
+  } catch (err) {
+    console.error("status: cannot read transcript usage", err);
   }
   return null;
 }

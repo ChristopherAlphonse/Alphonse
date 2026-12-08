@@ -130,8 +130,8 @@ async function runAgent(
         const timer = setTimeout(() => {
           try {
             killGroup(pid, true);
-          } catch {
-            // the timeout is the failure worth reporting, not a failed cleanup
+          } catch (err) {
+            console.log("engines: cannot kill agent group", err);
           }
           reject(new Error(`timed out after ${ASK_TIMEOUT / 1000}s`));
         }, ASK_TIMEOUT);

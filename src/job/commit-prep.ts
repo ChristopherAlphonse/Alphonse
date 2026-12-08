@@ -12,7 +12,7 @@ export function cleanCommitMessage(text: string): string {
 export function hookDepsMissing(wt: string): boolean {
   return (
     existsSync(join(wt, ".githooks", "commit-msg")) &&
-    existsSync(join(wt, "package-lock.json")) &&
+    existsSync(join(wt, "bun.lock")) &&
     !existsSync(join(wt, "node_modules", ".bin", "commitlint"))
   );
 }
@@ -20,14 +20,12 @@ export function hookDepsMissing(wt: string): boolean {
 export function installHookDeps(wt: string): string | null {
   const env = { ...process.env };
   delete env["ALPHONSE_HUMAN_KEY"];
-  const r = Bun.spawnSync(["npm", "ci", "--ignore-scripts"], {
+  const r = Bun.spawnSync(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], {
     cwd: wt,
     env,
     stdout: "pipe",
     stderr: "pipe",
     timeout: 300_000,
   });
-  return r.exitCode === 0
-    ? null
-    : (r.stdout.toString() + r.stderr.toString()).trim().slice(-400);
+  return r.exitCode === 0 ? null : (r.stdout.toString() + r.stderr.toString()).trim().slice(-400);
 }

@@ -1,14 +1,11 @@
-#!/usr/bin/env node
-"use strict";
-
-const SOURCES = [
-  { id: "npm-audit", purpose: "npm dependency advisories" },
+#!/usr/bin/env bun
+export const SOURCES = [
+  { id: "bun-audit", purpose: "dependency advisories" },
   { id: "github-advisories", purpose: "published vulnerability advisories" },
   { id: "osv", purpose: "open-source vulnerability database" },
-  { id: "npm-signatures", purpose: "registry signature verification" },
 ];
 
-function buildReport({ refresh = false, now = new Date().toISOString() } = {}) {
+export function buildReport({ refresh = false, now = new Date().toISOString() } = {}) {
   // shortcut: --refresh timestamps the catalog without network calls; add polling when live checks are required.
   return {
     generatedAt: now,
@@ -18,7 +15,7 @@ function buildReport({ refresh = false, now = new Date().toISOString() } = {}) {
   };
 }
 
-function main() {
+function main(): void {
   const report = buildReport({ refresh: process.argv.includes("--refresh") });
   if (process.argv.includes("--json")) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
@@ -27,6 +24,6 @@ function main() {
   }
 }
 
-if (require.main === module) main();
-
-module.exports = { SOURCES, buildReport };
+if (import.meta.main) {
+  main();
+}

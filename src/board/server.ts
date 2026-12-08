@@ -32,7 +32,8 @@ const CHAT_MAX_BYTES = 1_000_000;
 const MAX_BODY = 64 * 1024;
 const MAX_LIBRARY = 20_000_000;
 const COOKIE = "alphonse-board";
-const TO_ROOT = '<!doctype html><meta http-equiv="refresh" content="0;url=/"><a href="/">Open the board</a>';
+const TO_ROOT =
+  '<!doctype html><meta http-equiv="refresh" content="0;url=/"><a href="/">Open the board</a>';
 const SCRIPT_NAME = /^[a-z0-9][a-z0-9-]*\.js$/;
 const STATIC_CSS: Record<string, string> = { "dashboard.css": "text/css" };
 const CSP =

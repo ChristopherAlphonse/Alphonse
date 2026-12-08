@@ -85,7 +85,9 @@ function detectStack(files: string[], rules: Rules): string[] {
   const suffixes = new Set(files.map((f) => extname(f).toLowerCase()));
   const names = new Set(files.map((f) => f.split("/").at(-1) ?? f));
   return stackRules(rules)
-    .filter(([, sufs, ns]) => [...sufs].some((s) => suffixes.has(s)) || [...ns].some((n) => names.has(n)))
+    .filter(
+      ([, sufs, ns]) => [...sufs].some((s) => suffixes.has(s)) || [...ns].some((n) => names.has(n)),
+    )
     .map(([skill]) => skill);
 }
 
@@ -139,7 +141,11 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
   const intentStack = new Set(stack.filter((s) => picked.has(s)));
   const frontendStack = new Set(
     stackRules(rules)
-      .filter(([, sufs, ns]) => [...sufs].some((s) => TS_SUFFIXES.has(s)) || [...ns].some((n) => TS_SUFFIXES.has(extname(n).toLowerCase())))
+      .filter(
+        ([, sufs, ns]) =>
+          [...sufs].some((s) => TS_SUFFIXES.has(s)) ||
+          [...ns].some((n) => TS_SUFFIXES.has(extname(n).toLowerCase())),
+      )
       .map(([skill]) => skill),
   );
   const otherStack = new Set(stack.filter((s) => !frontendStack.has(s)));
@@ -152,10 +158,17 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
         add(n.skills, n.reason);
       }
     } else {
-      const tsSuffixes = new Set(files.map((f) => extname(f).toLowerCase()).filter((s) => TS_SUFFIXES.has(s)));
+      const tsSuffixes = new Set(
+        files.map((f) => extname(f).toLowerCase()).filter((s) => TS_SUFFIXES.has(s)),
+      );
       const isFrontend =
-        tsSuffixes.size > 0 && otherStack.size === 0 && [...intentStack].every((s) => frontendStack.has(s));
-      add((isFrontend ? rv.frontend : rv.default).skills, (isFrontend ? rv.frontend : rv.default).reason);
+        tsSuffixes.size > 0 &&
+        otherStack.size === 0 &&
+        [...intentStack].every((s) => frontendStack.has(s));
+      add(
+        (isFrontend ? rv.frontend : rv.default).skills,
+        (isFrontend ? rv.frontend : rv.default).reason,
+      );
     }
   }
 
@@ -167,7 +180,11 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
     }
   }
 
-  return [...picked.entries()].map(([skill, reason]) => ({ skill, path: `${skill}/SKILL.md`, reason }));
+  return [...picked.entries()].map(([skill, reason]) => ({
+    skill,
+    path: `${skill}/SKILL.md`,
+    reason,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -179,7 +196,11 @@ function check(rules?: Rules): number {
   const errors: string[] = [];
 
   const onDisk = existsSync(SKILLS_DIR)
-    ? new Set(readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name))
+    ? new Set(
+        readdirSync(SKILLS_DIR, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .map((d) => d.name),
+      )
     : new Set<string>();
 
   const routed = new Set<string>();
@@ -200,7 +221,11 @@ function check(rules?: Rules): number {
     }
   }
   for (const rule of [...rules.intent, ...rules.review.named]) {
-    try { new RegExp(rule.when); } catch (e) { errors.push(`bad regex ${rule.when}: ${e}`); }
+    try {
+      new RegExp(rule.when);
+    } catch (e) {
+      errors.push(`bad regex ${rule.when}: ${e}`);
+    }
   }
 
   for (const e of errors) {

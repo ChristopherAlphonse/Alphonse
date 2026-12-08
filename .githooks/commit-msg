@@ -5,7 +5,7 @@ hook_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
 commitlint="$hook_dir/../node_modules/.bin/commitlint"
 if [ ! -x "$commitlint" ]; then
-    echo "commit blocked: commitlint is not installed; run 'npm ci'" >&2
+    echo "commit blocked: commitlint is not installed; run 'bun install'" >&2
     exit 1
 fi
-NODE_PATH="$hook_dir/../node_modules" "$commitlint" --config "$hook_dir/../commitlint.config.js" --edit "$1" || exit $?
+bun --bun "$commitlint" --config "$hook_dir/../commitlint.config.ts" --edit "$1" || exit $?

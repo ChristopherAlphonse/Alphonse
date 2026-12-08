@@ -201,8 +201,8 @@ const fromPolish: Justify = (job, d, rd, to) => {
     job.gate_for = "polish";
     try {
       rmFile(join(rd, CHECKS_FILE));
-    } catch {
-      // no checks file to clear
+    } catch (err) {
+      console.log("logic: cannot remove checks file", err);
     }
   } else if (to === "build") {
     need(s === "REWORK", "polish.md needs STATUS: REWORK");

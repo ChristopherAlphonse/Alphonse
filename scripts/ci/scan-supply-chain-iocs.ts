@@ -1,11 +1,11 @@
-#!/usr/bin/env node
-"use strict";
+#!/usr/bin/env bun
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
 
-const fs = require("node:fs");
-const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+type Severity = "critical" | "high" | "medium";
 
-const PATTERNS = [
+export const PATTERNS: { id: string; severity: Severity; re: RegExp }[] = [
   { id: "curl-pipe-shell", severity: "high", re: /\bcurl\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba)?sh\b/i },
   { id: "wget-pipe-shell", severity: "high", re: /\bwget\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba)?sh\b/i },
   {
@@ -40,14 +40,14 @@ const EXTENSIONS = new Set([
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "artifacts"]);
 const MAX_BYTES = 1024 * 1024;
 
-function isCandidate(name) {
+function isCandidate(name: string): boolean {
   return (
     EXTENSIONS.has(path.extname(name).toLowerCase()) ||
     /^(?:Dockerfile|Makefile)$/.test(path.basename(name))
   );
 }
 
-function collectFiles(root, useGit) {
+function collectFiles(root: string, useGit: boolean): string[] {
   if (useGit) {
     try {
       const output = execFileSync("git", ["ls-files", "-z"], {
@@ -61,12 +61,14 @@ function collectFiles(root, useGit) {
     }
   }
 
-  const found = [];
-  function walk(dir) {
+  const found: string[] = [];
+  function walk(dir: string): void {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) walk(full);
+        if (!SKIP_DIRS.has(entry.name)) {
+          walk(full);
+        }
       } else if (isCandidate(entry.name)) {
         found.push(path.relative(root, full));
       }
@@ -76,21 +78,29 @@ function collectFiles(root, useGit) {
   return found;
 }
 
-function scan({ root = process.cwd(), useGit = true } = {}) {
+export function scan({ root = process.cwd(), useGit = true } = {}) {
   const files = collectFiles(root, useGit);
-  const findings = [];
+  const findings: {
+    file: string;
+    line: number;
+    pattern: string;
+    severity: Severity;
+    match: string;
+  }[] = [];
 
   for (const relative of files) {
     const absolute = path.join(root, relative);
-    let stat;
+    let stat: fs.Stats;
     try {
       stat = fs.statSync(absolute);
     } catch {
       continue;
     }
-    if (!stat.isFile() || stat.size > MAX_BYTES) continue;
+    if (!stat.isFile() || stat.size > MAX_BYTES) {
+      continue;
+    }
 
-    let text;
+    let text: string;
     try {
       text = fs.readFileSync(absolute, "utf8");
     } catch {
@@ -99,7 +109,9 @@ function scan({ root = process.cwd(), useGit = true } = {}) {
 
     text.split(/\r?\n/).forEach((line, index) => {
       for (const pattern of PATTERNS) {
-        if (!pattern.re.test(line)) continue;
+        if (!pattern.re.test(line)) {
+          continue;
+        }
         findings.push({
           file: relative.split(path.sep).join("/"),
           line: index + 1,
@@ -112,7 +124,9 @@ function scan({ root = process.cwd(), useGit = true } = {}) {
   }
 
   const counts = { critical: 0, high: 0, medium: 0 };
-  for (const finding of findings) counts[finding.severity] += 1;
+  for (const finding of findings) {
+    counts[finding.severity] += 1;
+  }
 
   return {
     generatedAt: new Date().toISOString(),
@@ -123,7 +137,7 @@ function scan({ root = process.cwd(), useGit = true } = {}) {
   };
 }
 
-function main() {
+function main(): void {
   const report = scan();
   if (process.argv.includes("--json")) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
@@ -134,6 +148,6 @@ function main() {
   }
 }
 
-if (require.main === module) main();
-
-module.exports = { PATTERNS, scan };
+if (import.meta.main) {
+  main();
+}

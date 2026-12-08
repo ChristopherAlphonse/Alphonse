@@ -1,6 +1,4 @@
 #!/usr/bin/env bun
-// Zero-dependency browser driver for the user's real, signed-in Chrome: CLI -> local bridge -> extension -> DevTools.
-// Same CLI for any agent that can run bash.
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -88,7 +86,6 @@ function intArg(args: string[], index: number, name: string): number {
   return value;
 }
 
-// The bridge's JSON is trusted: it is our own process, and each caller names the shape it expects.
 async function bridgeCall<T = unknown>(request: object): Promise<T> {
   const response = await fetch(`${"http:"}//${BRIDGE_HOST}:${BRIDGE_PORT}/rpc`, {
     method: "POST",
@@ -96,6 +93,9 @@ async function bridgeCall<T = unknown>(request: object): Promise<T> {
     body: JSON.stringify(request),
     signal: AbortSignal.timeout(BRIDGE_CALL_TIMEOUT_MS),
   });
+  if (!response.ok) {
+    throw new Error(`bridge refused the request (${response.status}): ${await response.text()}`);
+  }
   const body = record(await response.json());
   const error = field(body, "error");
   if (typeof error === "string") {
@@ -145,7 +145,6 @@ async function waitLoaded(tab: string): Promise<void> {
   );
 }
 
-/** Shows the working cue on the page. With a target it also waits for the cursor to arrive. */
 async function show(tab: string, label: string, target?: string): Promise<void> {
   await evaluate(tab, page.overlay(agent(), label, target)).catch(logFailure("overlay not shown"));
   if (target) {
@@ -172,19 +171,19 @@ const startInBackground = (command: string) =>
     env: process.env,
   }).unref();
 
-/** Starts the bridge if it is not running, and replaces one left over from an older version. Waits until the right one answers. */
 async function ensureBridge(): Promise<void> {
   mkdirSync(STATE_DIR, { recursive: true });
-  const running = isAlive(BRIDGE_PIDFILE);
-  if (running && (await bridgeReady())?.version === PROTOCOL_VERSION) {
+  const status = isAlive(BRIDGE_PIDFILE) ? await bridgeReady() : null;
+  if (status?.version === PROTOCOL_VERSION) {
     return;
   }
-  if (running) {
+  // Only a process that answered as a bridge is ours to kill: a stale pidfile may name an unrelated process.
+  if (status) {
     process.kill(Number(readFileSync(BRIDGE_PIDFILE, "utf8")));
   }
   startInBackground("bridge");
   for (let poll = 0; poll < BRIDGE_START_POLLS; poll++) {
-    cachedToken = undefined; // the new bridge writes a fresh token
+    cachedToken = undefined;
     if ((await bridgeReady())?.version === PROTOCOL_VERSION) {
       return;
     }
@@ -193,7 +192,6 @@ async function ensureBridge(): Promise<void> {
   throw new Error("the bridge did not start");
 }
 
-/** Chrome will not let a script load an extension, so setup opens the extensions page and hands over the folder. */
 function offerExtensionSetup(): string {
   const folder = resolve(import.meta.dir, "../extension");
   if (process.platform === "darwin") {
@@ -222,10 +220,10 @@ const commands: Record<string, Command> = {
       .map((t) => `${t.id}\t${t.title}\t${t.url}`)
       .join("\n");
   },
-  async open([url]) {
+  async open(args) {
     // A blank tab first, so event logging is attached before the page's own load traffic.
     const { id } = await bridgeCall<{ id: string }>({ op: "open" });
-    await cdp(id, "Page.navigate", { url: arg([url ?? ""], 0, "URL") });
+    await cdp(id, "Page.navigate", { url: arg(args, 0, "URL") });
     await waitLoaded(id);
     await show(id, "Opening page");
     return id;

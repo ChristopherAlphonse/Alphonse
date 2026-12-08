@@ -153,7 +153,11 @@ const pickModel = (table: Record<string, string>, sid: string): string =>
 function stamp(): string {
   const data = Buffer.concat([
     pipelineBytes(ROOT),
-    Buffer.from(pipelineStages().map(([, skill]) => skillText(skill)).join("\0")),
+    Buffer.from(
+      pipelineStages()
+        .map(([, skill]) => skillText(skill))
+        .join("\0"),
+    ),
     Buffer.from(pyDumps([nodes, catalog()], { sortKeys: true })),
   ]);
   const digest = createHash("sha256")

@@ -1,4 +1,3 @@
-
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { Refused, need } from "../lib/errors.ts";
@@ -64,7 +63,9 @@ function nodeProblems(n: Json, stem: string): string[] {
     ...Object.keys(n)
       .filter((k) => !NODE_FIELDS.includes(k))
       .map((k) => `unknown field '${k}'`),
-    ...NODE_FIELDS.filter((k) => k !== "model" && k in n && !isText(n[k])).map((k) => `${k} must be text`),
+    ...NODE_FIELDS.filter((k) => k !== "model" && k in n && !isText(n[k])).map(
+      (k) => `${k} must be text`,
+    ),
     ...NODE_FIELDS.filter((k) => k !== "on_demand" && !(k in n)).map((k) => `needs ${k}`),
     ...(isModels(n["model"]) ? [] : [MODEL_ERROR]),
   ];
@@ -95,13 +96,22 @@ function catalogProblems(n: Json, stem: string): string[] {
     ...Object.keys(n)
       .filter((k) => !CATALOG_FIELDS.includes(k))
       .map((k) => `unknown field '${k}'`),
-    ...CATALOG_FIELDS.filter((k) => k !== "model" && !isText(n[k])).map((k) => `needs ${k} as text`),
+    ...CATALOG_FIELDS.filter((k) => k !== "model" && !isText(n[k])).map(
+      (k) => `needs ${k} as text`,
+    ),
     ...(isModels(n["model"]) ? [] : [MODEL_ERROR]),
   ];
   if (errs.length) {
     return errs;
   }
-  const [id, wf, label, skill, writes, hint] = ["id", "workflow", "label", "skill", "writes", "hint"].map((k) => txt(n[k]));
+  const [id, wf, label, skill, writes, hint] = [
+    "id",
+    "workflow",
+    "label",
+    "skill",
+    "writes",
+    "hint",
+  ].map((k) => txt(n[k]));
   if (id !== stem || !STAGE_ID.test(stem) || BUILTIN_IDS.has(stem)) {
     errs.push(`id '${id}' must match the file name and not be a built-in stage`);
   }
@@ -433,8 +443,8 @@ export function pipeline(root: string): Record<string, Comp> {
   try {
     const st = statSync(pipelineFile(root));
     key = `${st.mtimeMs}:${st.size}`;
-  } catch {
-    // no pipeline.json yet, so the cache key stays empty
+  } catch (err) {
+    console.log("pipeline: cannot stat pipeline.json", err);
   }
   if (cache?.key !== key) {
     cache = { key, comp: compileState(readState(root)) };

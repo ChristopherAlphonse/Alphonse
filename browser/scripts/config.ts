@@ -1,4 +1,3 @@
-// Every limit, path and timing the browser tool uses, named once. Milliseconds end in Ms.
 import { homedir } from "node:os";
 
 const DEFAULT_BRIDGE_PORT = 9223;

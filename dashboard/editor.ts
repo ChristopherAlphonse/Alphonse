@@ -178,7 +178,7 @@ function buildEditorElements(
   dismissBtn.setAttribute("aria-label", "Close");
   sidebar.append(dismissBtn, composer, threadList);
   main.append(sidebar);
-  const fab = createElement("button", "ed-fab") as HTMLButtonElement;
+  const fab = createElement("button", "ed-fab");
   fab.type = "button";
   fab.setAttribute("aria-label", "Comment on this file");
   fab.title = "Comment on this file";
@@ -402,7 +402,7 @@ class EditorSession {
       // Find the closest text from the clicked element, match it to a markdown line,
       // position the textarea caret there, and focus it so typing works immediately.
       const el = event.target instanceof HTMLElement ? event.target : null;
-      const clickedText = el?.textContent?.trim().slice(0, 80) ?? "";
+      const clickedText = el?.textContent.trim().slice(0, 80) ?? "";
       if (clickedText) {
         const lines = this.textArea.value.split("\n");
         const idx = lines.findIndex(

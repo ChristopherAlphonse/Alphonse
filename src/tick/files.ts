@@ -191,7 +191,7 @@ function stagePrompt(sid: string, skill: string, brief: string, area: string): s
   }
   parts.push(
     `You may write only ${AREA_TEXT[area]}. Everything else is read-only.`,
-    "Plain git commit and git push are allowed; never force-push, merge, rebase, or open a PR or MR, and never use the network beyond a plain push.",
+    "Plain git commit, git push, git branch, git switch and git rebase are allowed; never force-push, merge, or open a PR or MR, and never use the network beyond a plain push.",
     "Write the stage's file with its status line first, then reply with one line.",
   );
   return parts.join(" ");

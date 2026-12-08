@@ -58,8 +58,6 @@
       "git -C * prune*": "ask",
       "git pull*": "ask",
       "git -C * pull*": "ask",
-      "git rebase*": "ask",
-      "git -C * rebase*": "ask",
       "git remote add*": "ask",
       "git -C * remote add*": "ask",
       "git remote remove*": "ask",
@@ -82,8 +80,6 @@
       "git -C * stash*": "ask",
       "git submodule*": "ask",
       "git -C * submodule*": "ask",
-      "git switch*": "ask",
-      "git -C * switch*": "ask",
       "git update-ref*": "ask",
       "git -C * update-ref*": "ask",
       "git worktree*": "ask",
@@ -144,6 +140,8 @@
       "whoami": "allow",
       "git branch": "allow",
       "git branch *": "allow",
+      "git switch*": "allow",
+      "git rebase*": "allow",
       // Plain staging, commit and push run unattended. Deny rules above stop force pushes and hook bypasses.
       // `git -C` is a global option and stays blocked, so it has no allow form here.
       "git add*": "allow",

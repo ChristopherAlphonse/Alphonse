@@ -1,0 +1,6 @@
+{
+  "models": [
+    { "id": "claude:sonnet", "reps": 1, "reference": true },
+    { "id": "claude:haiku", "reps": 3 }
+  ]
+}

@@ -138,8 +138,8 @@ async function runAgent(
         const timer = setTimeout(() => {
           try {
             killGroup(pid, true);
-          } catch (err) {
-            console.log("engines: cannot kill agent group", err);
+          } catch (killError) {
+            console.log("engines: cannot kill agent group", killError);
           }
           reject(new Error(`timed out after ${ASK_TIMEOUT / MS_PER_SECOND}s`));
         }, ASK_TIMEOUT);
@@ -147,9 +147,9 @@ async function runAgent(
           clearTimeout(timer);
           reject(error);
         });
-        child.on("close", (code) => {
+        child.on("close", (exitCode) => {
           clearTimeout(timer);
-          resolve(code ?? -1);
+          resolve(exitCode ?? -1);
         });
       });
       audit("agent", "", `${engine} pgid ${pid} exit ${code}`);
@@ -403,8 +403,8 @@ export async function ask(
     const tokens = used(txt(parsed["result"]), reported);
     countTurn(session, sid, tokens);
     // claude reports which model answered; that is how the board can show what "default" means.
-    const model = Object.keys(obj(parsed["modelUsage"]))[0] ?? "";
-    return { answer: note(txt(parsed["result"])), session: sid, ...extra(tokens), ...(model ? { model } : {}) };
+    const answeredModel = Object.keys(obj(parsed["modelUsage"]))[0] ?? "";
+    return { answer: note(txt(parsed["result"])), session: sid, ...extra(tokens), ...(answeredModel ? { model: answeredModel } : {}) };
   } // oxfmt-ignore
   if (engine === "kiro") {
     const [sid, answer, error] = kiroResult(done.out);

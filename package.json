@@ -6,7 +6,6 @@
   "scripts": {
     "dashboard:build": "bun scripts/build-dashboard.ts",
     "dashboard:check": "bun scripts/build-dashboard.ts --check",
-    "eval": "bun src/eval/main.ts",
     "lint:js": "oxlint",
     "test": "bun test src browser",
     "test:ts": "bun test src browser",

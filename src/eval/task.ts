@@ -6,7 +6,7 @@ import { isObj, strs } from "../lib/value.ts";
 
 export const CLIS = ["claude", "opencode", "kiro-cli"] as const;
 export type Cli = (typeof CLIS)[number];
-const isCli = (v: unknown): v is Cli => CLIS.some((c) => c === v);
+const isCli = (value: unknown): value is Cli => CLIS.some((cli) => cli === value);
 
 export type Task = {
   name: string;
@@ -36,8 +36,10 @@ function readObject(path: string): Record<string, unknown> {
 /** The task names under `evalsDir`: every folder that holds an eval.json. */
 export function taskNames(evalsDir: string): string[] {
   return readdirSync(evalsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(evalsDir, d.name, "eval.json")))
-    .map((d) => d.name)
+    .filter(
+      (dirent) => dirent.isDirectory() && existsSync(join(evalsDir, dirent.name, "eval.json")),
+    )
+    .map((dirent) => dirent.name)
     .sort();
 }
 
@@ -84,8 +86,8 @@ export function readModels(path: string): ModelEntry[] {
   if (!Array.isArray(raw) || !raw.length) {
     return broken(`${path}: "models" must be a non-empty list`);
   }
-  const entries = raw.map((item: unknown, i): ModelEntry => {
-    const where = `${path}: models[${i}]`;
+  const entries = raw.map((item: unknown, index): ModelEntry => {
+    const where = `${path}: models[${index}]`;
     if (!isObj(item) || typeof item["id"] !== "string") {
       return broken(`${where} needs an "id" of the form cli:model`);
     }
@@ -99,7 +101,7 @@ export function readModels(path: string): ModelEntry[] {
     }
     return { id: item["id"], ...parseModelId(item["id"]), reps, reference };
   });
-  if (entries.filter((e) => e.reference).length !== 1) {
+  if (entries.filter((entry) => entry.reference).length !== 1) {
     return broken(`${path}: exactly one model must have "reference": true`);
   }
   return entries;

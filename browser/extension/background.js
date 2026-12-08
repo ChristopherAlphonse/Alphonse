@@ -111,29 +111,32 @@ chrome.debugger.onDetach.addListener((source) => attached.delete(source.tabId));
 
 // Only these events leave the browser, and only the fields the bridge reads. Keys double as the allowlist.
 const FORWARD = {
-  "Runtime.consoleAPICalled": (p) => ({
-    type: p.type,
-    args: p.args.map(({ type, value, description }) => ({ type, value, description })),
+  "Runtime.consoleAPICalled": (params) => ({
+    type: params.type,
+    args: params.args.map(({ type, value, description }) => ({ type, value, description })),
   }),
-  "Runtime.exceptionThrown": (p) => ({
+  "Runtime.exceptionThrown": (params) => ({
     exceptionDetails: {
-      text: p.exceptionDetails.text,
-      exception: { description: p.exceptionDetails.exception?.description },
+      text: params.exceptionDetails.text,
+      exception: { description: params.exceptionDetails.exception?.description },
     },
   }),
-  "Log.entryAdded": (p) => ({
-    entry: { level: p.entry.level, text: p.entry.text, url: p.entry.url },
+  "Log.entryAdded": (params) => ({
+    entry: { level: params.entry.level, text: params.entry.text, url: params.entry.url },
   }),
-  "Network.requestWillBeSent": (p) => ({
-    requestId: p.requestId,
-    request: { method: p.request.method, url: p.request.url },
+  "Network.requestWillBeSent": (params) => ({
+    requestId: params.requestId,
+    request: { method: params.request.method, url: params.request.url },
   }),
-  "Network.responseReceived": (p) => ({
-    requestId: p.requestId,
-    response: { status: p.response.status },
+  "Network.responseReceived": (params) => ({
+    requestId: params.requestId,
+    response: { status: params.response.status },
   }),
-  "Network.loadingFailed": (p) => ({ requestId: p.requestId, errorText: p.errorText }),
-  "Page.javascriptDialogOpening": (p) => ({ type: p.type, message: p.message }),
+  "Network.loadingFailed": (params) => ({
+    requestId: params.requestId,
+    errorText: params.errorText,
+  }),
+  "Page.javascriptDialogOpening": (params) => ({ type: params.type, message: params.message }),
 };
 
 chrome.debugger.onEvent.addListener((source, method, params) => {

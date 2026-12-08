@@ -16,15 +16,17 @@ import {
   setSidebarCollapsed
 } from "/static/render.js";
 import { readEditors, restoreLayout } from "/static/storage.js";
-import { currentView, state } from "/static/state.js";
+import { currentView, MIN_ZOOM, state } from "/static/state.js";
 import { initSync } from "/static/sync.js";
 import { initWorktrees } from "/static/worktrees.js";
+const MAX_ZOOM = 2;
+const ZOOM_STEP = 1.2;
 requireElement("zoom-in").onclick = () => {
-  currentView().zoomOverride = Math.min(2, state.currentScale * 1.2);
+  currentView().zoomOverride = Math.min(MAX_ZOOM, state.currentScale * ZOOM_STEP);
   applyScale();
 };
 requireElement("zoom-out").onclick = () => {
-  currentView().zoomOverride = Math.max(0.3, state.currentScale / 1.2);
+  currentView().zoomOverride = Math.max(MIN_ZOOM, state.currentScale / ZOOM_STEP);
   applyScale();
 };
 requireElement("zoom-fit").onclick = () => {

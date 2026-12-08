@@ -1,4 +1,5 @@
 // Generated from state.ts by scripts/build-dashboard.ts. Do not edit.
+export const MIN_ZOOM = 0.3;
 export const state = {
   viewsByBoardId: new Map,
   boardOrder: [],

@@ -18,10 +18,14 @@ import {
   editorKeyFor,
   isFinished,
   isVisible,
+  MIN_ZOOM,
   needsHumanCount,
   state
 } from "/static/state.js";
 import { drawWires } from "/static/wires.js";
+const HTTP_BAD_REQUEST = 400;
+const HTTP_CONFLICT = 409;
+const HTTP_UNPROCESSABLE = 422;
 const CANVAS_HORIZONTAL_PADDING = 56;
 const CANVAS_VERTICAL_PADDING = 200;
 const STALE_BOARD_TEXT = "restart the board: its code changed since it started";
@@ -297,7 +301,7 @@ export function applyScale() {
   const contentWidth = lanes.offsetWidth;
   const contentHeight = lanes.offsetHeight;
   const fitScale = Math.min(1, (canvas.clientWidth - CANVAS_HORIZONTAL_PADDING) / contentWidth, (canvas.clientHeight - CANVAS_VERTICAL_PADDING) / contentHeight);
-  state.currentScale = boardView.zoomOverride ?? Math.max(0.3, fitScale);
+  state.currentScale = boardView.zoomOverride ?? Math.max(MIN_ZOOM, fitScale);
   rows.style.transform = `scale(${state.currentScale})`;
   requireElement("stage").style.width = `${contentWidth * state.currentScale}px`;
   requireElement("stage").style.height = `${contentHeight * state.currentScale}px`;
@@ -491,9 +495,9 @@ async function readFileSnapshot(boardId, jobId, fileName) {
   }
 }
 const SAVE_ERROR_MESSAGES = {
-  409: "The file changed on disk after you opened it. Reload, then edit again.",
-  422: "Lines like STATUS: and VERDICT: steer the board. They cannot be edited here.",
-  400: "That edit was refused."
+  [HTTP_CONFLICT]: "The file changed on disk after you opened it. Reload, then edit again.",
+  [HTTP_UNPROCESSABLE]: "Lines like STATUS: and VERDICT: steer the board. They cannot be edited here.",
+  [HTTP_BAD_REQUEST]: "That edit was refused."
 };
 export async function openFileEditor(fileName, target) {
   const boardView = currentView();

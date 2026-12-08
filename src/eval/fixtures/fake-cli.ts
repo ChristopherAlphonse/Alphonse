@@ -11,8 +11,8 @@ const [cli = "", ...args] = process.argv.slice(2);
 const mode = process.env["FAKE_CLI_MODE"] ?? "noop";
 const model = args[args.indexOf("--model") + 1] ?? "";
 
-const hiddenSeen = readdirSync(".", { recursive: true, encoding: "utf8" }).some((f) =>
-  f.includes(".hidden."),
+const hiddenSeen = readdirSync(".", { recursive: true, encoding: "utf8" }).some((file) =>
+  file.includes(".hidden."),
 );
 process.stdout.write(`fake ${cli} model=${model} hidden-seen: ${hiddenSeen}\n`);
 

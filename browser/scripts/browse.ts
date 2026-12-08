@@ -30,7 +30,7 @@ import * as page from "./page.ts";
 const MS_PER_SECOND = 1000;
 
 type Command = (args: string[]) => Promise<unknown>;
-type Send = <T = unknown>(method: string, params?: object) => Promise<T>;
+type Send = <Result = unknown>(method: string, params?: object) => Promise<Result>;
 type Tab = { id: string; title: string; url: string };
 type EvalOutcome = {
   result: { value?: unknown };
@@ -90,7 +90,7 @@ function intArg(args: string[], index: number, name: string): number {
   return value;
 }
 
-async function bridgeCall<T = unknown>(request: object): Promise<T> {
+async function bridgeCall<Result = unknown>(request: object): Promise<Result> {
   const response = await fetch(`${"http:"}//${BRIDGE_HOST}:${BRIDGE_PORT}/rpc`, {
     method: "POST",
     headers: { authorization: `Bearer ${token()}` },
@@ -106,20 +106,20 @@ async function bridgeCall<T = unknown>(request: object): Promise<T> {
     throw new Error(error);
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the bridge is our own process, and each caller names the shape it expects
-  return field(body, "result") as T;
+  return field(body, "result") as Result;
 }
 
 const bridgeReady = () =>
   bridgeCall<{ ext: boolean; version?: number }>({ op: "status" }).then(
-    (s) => s,
+    (status) => status,
     () => null,
   );
 
 // The extension keeps a tab attached, so DOM and Runtime object ids survive between the calls of one command.
-const session = <T>(tab: string, run: (send: Send) => Promise<T>): Promise<T> =>
+const session = <Result>(tab: string, run: (send: Send) => Promise<Result>): Promise<Result> =>
   run((method, params = {}) => bridgeCall({ op: "cdp", tab, method, params }));
-const cdp = <T>(tab: string, method: string, params: object = {}) =>
-  session(tab, (send) => send<T>(method, params));
+const cdp = <Result>(tab: string, method: string, params: object = {}) =>
+  session(tab, (send) => send<Result>(method, params));
 
 async function evaluateIn(send: Send, expression: string): Promise<unknown> {
   const outcome = await send<EvalOutcome>("Runtime.evaluate", {
@@ -221,7 +221,7 @@ const commands: Record<string, Command> = {
   },
   async tabs() {
     return (await bridgeCall<Tab[]>({ op: "tabs" }))
-      .map((t) => `${t.id}\t${t.title}\t${t.url}`)
+      .map((tab) => `${tab.id}\tab${tab.title}\tab${tab.url}`)
       .join("\n");
   },
   async open(args) {
@@ -278,12 +278,20 @@ const commands: Record<string, Command> = {
     await show(tab, "Clicking", target);
     return session(tab, async (send) => {
       const center = record(await evaluateIn(send, page.centerOf(target)));
-      const [x, y] = [field(center, "x"), field(center, "y")];
-      if (typeof x !== "number" || typeof y !== "number") {
+      const [clickX, clickY] = [field(center, "x"), field(center, "y")];
+      if (typeof clickX !== "number" || typeof clickY !== "number") {
         throw new Error(`could not find where to click ${target}`);
       }
       for (const { type, clickCount } of MOUSE_STEPS) {
-        await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount });
+        await send("Input.dispatchMouseEvent", {
+          type,
+          // oxlint-disable-next-line id-length -- DevTools names this parameter x
+          x: clickX,
+          // oxlint-disable-next-line id-length -- DevTools names this parameter y
+          y: clickY,
+          button: "left",
+          clickCount,
+        });
       }
       return "clicked";
     });

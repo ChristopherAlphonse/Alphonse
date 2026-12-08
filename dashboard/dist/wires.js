@@ -1,4 +1,6 @@
 // Generated from wires.ts by scripts/build-dashboard.ts. Do not edit.
+const DEFAULT_CORNER_RADIUS = 12;
+const ELBOW_OFFSET = 28;
 const SVG_PATH_DATA = "d";
 const SVG_RADIUS = "r";
 function pointAt(points, index) {
@@ -8,7 +10,7 @@ function pointAt(points, index) {
   }
   return point;
 }
-function routeWithRoundedCorners(points, radius = 12) {
+function routeWithRoundedCorners(points, radius = DEFAULT_CORNER_RADIUS) {
   let pathData = `M${points[0][0]},${points[0][1]}`;
   for (let pointIndex = 1;pointIndex < points.length - 1; pointIndex++) {
     const [previousX, previousY] = pointAt(points, pointIndex - 1);
@@ -56,10 +58,10 @@ export function drawWires(svg, lanes, scale) {
       const wrapsBelow = toBounds.top > fromBounds.bottom;
       const wireRoute = wrapsBelow ? [
         [fromBounds.right, fromCenterY],
-        [fromBounds.right + 28, fromCenterY],
-        [fromBounds.right + 28, (fromBounds.bottom + toBounds.top) / 2],
-        [toBounds.left - 28, (fromBounds.bottom + toBounds.top) / 2],
-        [toBounds.left - 28, toCenterY],
+        [fromBounds.right + ELBOW_OFFSET, fromCenterY],
+        [fromBounds.right + ELBOW_OFFSET, (fromBounds.bottom + toBounds.top) / 2],
+        [toBounds.left - ELBOW_OFFSET, (fromBounds.bottom + toBounds.top) / 2],
+        [toBounds.left - ELBOW_OFFSET, toCenterY],
         [toBounds.left, toCenterY]
       ] : [
         [fromBounds.right, fromCenterY],

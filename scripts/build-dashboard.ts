@@ -6,7 +6,7 @@ const dir = join(import.meta.dir, "..", "dashboard");
 const dist = join(dir, "dist");
 const check = process.argv.includes("--check");
 const sources = readdirSync(dir)
-  .filter((f) => f.endsWith(".ts"))
+  .filter((file) => file.endsWith(".ts"))
   .toSorted();
 const transpiler = new Bun.Transpiler({ loader: "ts", trimUnusedImports: false });
 const outputs = new Map<string, string>();
@@ -46,10 +46,10 @@ if (!failed) {
   }
 }
 
-const built = new Set(sources.map((f) => f.replace(/\.ts$/, ".js")));
+const built = new Set(sources.map((file) => file.replace(/\.ts$/, ".js")));
 for (const name of existsSync(dist)
   ? readdirSync(dist)
-      .filter((f) => f.endsWith(".js"))
+      .filter((file) => file.endsWith(".js"))
       .toSorted()
   : []) {
   if (!built.has(name)) {

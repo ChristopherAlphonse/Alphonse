@@ -47,7 +47,7 @@ function parseRequest(body: unknown): (Request & Params) | null {
     ...fields,
     op,
     kinds: Array.isArray(kinds)
-      ? kinds.filter((k): k is EventKind => KINDS.includes(k))
+      ? kinds.filter((kind): kind is EventKind => KINDS.includes(kind))
       : undefined,
     pattern: typeof pattern === "string" ? pattern : undefined,
   };

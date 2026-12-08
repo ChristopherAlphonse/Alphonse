@@ -2,6 +2,7 @@
 import { parseEditorState } from "/static/editor.js";
 import { isRecord, isStringArray } from "/static/payloads.js";
 import { state } from "/static/state.js";
+const PERSIST_DEBOUNCE_MS = 250;
 const LAYOUT_STORAGE_KEY = "alphonse.board";
 export function saveLayout() {
   const layout = {
@@ -21,7 +22,7 @@ const EDITORS_STORAGE_KEY = "alphonse.editors";
 let persistTimer = 0;
 export function persistEditors() {
   window.clearTimeout(persistTimer);
-  persistTimer = window.setTimeout(writeEditors, 250);
+  persistTimer = window.setTimeout(writeEditors, PERSIST_DEBOUNCE_MS);
 }
 function writeEditors() {
   const stored = {

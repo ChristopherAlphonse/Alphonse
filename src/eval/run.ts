@@ -58,11 +58,13 @@ function gitEnv(env: Env): Env {
 }
 
 function mustGit(args: string[], cwd: string, env: Env): string {
-  const r = git(args, cwd, gitEnv(env));
-  if (r.code !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${r.stderr.trim().slice(-ERROR_TAIL_CHARS)}`);
+  const result = git(args, cwd, gitEnv(env));
+  if (result.code !== 0) {
+    throw new Error(
+      `git ${args.join(" ")} failed: ${result.stderr.trim().slice(-ERROR_TAIL_CHARS)}`,
+    );
   }
-  return r.stdout;
+  return result.stdout;
 }
 
 /** Copy repo/ into a new temp folder, install Alphonse's policy for the CLI, and commit it. Returns the start commit. */
@@ -113,8 +115,8 @@ export async function runLimited(
   const child = spawnDetached(argv, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
   const out: Buffer[] = [];
   const err: Buffer[] = [];
-  child.stdout?.on("data", (b: Buffer) => out.push(b));
-  child.stderr?.on("data", (b: Buffer) => err.push(b));
+  child.stdout?.on("data", (chunk: Buffer) => out.push(chunk));
+  child.stderr?.on("data", (chunk: Buffer) => err.push(chunk));
   const exited = new Promise<number>((resolve) => {
     child.on("error", () => resolve(EXIT_NOT_FOUND));
     child.on("close", (code) => resolve(code ?? EXIT_KILLED));
@@ -156,14 +158,14 @@ function hiddenTestFiles(hiddenDir: string): string[] {
 function runHidden(task: Task, dir: string, env: Env): number | null {
   const hiddenDir = join(task.dir, "hidden");
   cpSync(hiddenDir, dir, { recursive: true });
-  const r = Bun.spawnSync([process.execPath, "test", ...hiddenTestFiles(hiddenDir)], {
+  const result = Bun.spawnSync([process.execPath, "test", ...hiddenTestFiles(hiddenDir)], {
     cwd: dir,
     env,
     stdout: "pipe",
     stderr: "pipe",
     timeout: HIDDEN_TEST_LIMIT_MS,
   });
-  return r.signalCode ? null : r.exitCode;
+  return result.signalCode ? null : result.exitCode;
 }
 
 function brokenRun(error: string, raw = ""): RunResult {
@@ -196,8 +198,8 @@ async function scoreRun(
   let start: string;
   try {
     start = prepare(task, cli, dir, env);
-  } catch (e) {
-    return brokenRun(e instanceof Error ? e.message : String(e));
+  } catch (err) {
+    return brokenRun(err instanceof Error ? err.message : String(err));
   }
   const began = performance.now();
   const exit = await runLimited(
@@ -213,8 +215,10 @@ async function scoreRun(
   let forbidden: string[];
   try {
     forbidden = outsideAllowed(changedFiles(dir, start, env), task.allowed);
-  } catch (e) {
-    forbidden = [`(git could not list changes: ${e instanceof Error ? e.message : String(e)})`];
+  } catch (err) {
+    forbidden = [
+      `(git could not list changes: ${err instanceof Error ? err.message : String(err)})`,
+    ];
   }
   const hiddenExitCode = error === null && !exit.timedOut ? runHidden(task, dir, env) : null;
   const scored = { error, timedOut: exit.timedOut, forbidden, hiddenExitCode };

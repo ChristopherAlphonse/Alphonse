@@ -1,5 +1,7 @@
 type Point = [left: number, top: number];
 
+const DEFAULT_CORNER_RADIUS = 12;
+const ELBOW_OFFSET = 28;
 const SVG_PATH_DATA = "d";
 const SVG_RADIUS = "r";
 
@@ -19,7 +21,10 @@ function pointAt(points: readonly Point[], index: number): Point {
 }
 
 // A right-angle route with rounded corners, like Floorplan's connectors.
-function routeWithRoundedCorners(points: readonly [Point, ...Point[]], radius = 12): string {
+function routeWithRoundedCorners(
+  points: readonly [Point, ...Point[]],
+  radius = DEFAULT_CORNER_RADIUS,
+): string {
   let pathData = `M${points[0][0]},${points[0][1]}`;
   for (let pointIndex = 1; pointIndex < points.length - 1; pointIndex++) {
     const [previousX, previousY] = pointAt(points, pointIndex - 1);
@@ -75,10 +80,10 @@ export function drawWires(svg: HTMLElement, lanes: HTMLElement, scale: number): 
       const wireRoute: readonly [Point, ...Point[]] = wrapsBelow
         ? [
             [fromBounds.right, fromCenterY],
-            [fromBounds.right + 28, fromCenterY],
-            [fromBounds.right + 28, (fromBounds.bottom + toBounds.top) / 2],
-            [toBounds.left - 28, (fromBounds.bottom + toBounds.top) / 2],
-            [toBounds.left - 28, toCenterY],
+            [fromBounds.right + ELBOW_OFFSET, fromCenterY],
+            [fromBounds.right + ELBOW_OFFSET, (fromBounds.bottom + toBounds.top) / 2],
+            [toBounds.left - ELBOW_OFFSET, (fromBounds.bottom + toBounds.top) / 2],
+            [toBounds.left - ELBOW_OFFSET, toCenterY],
             [toBounds.left, toCenterY],
           ]
         : [

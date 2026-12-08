@@ -17,6 +17,8 @@ import {
   taskNames,
 } from "./task.ts";
 
+const PERCENT = 100;
+
 export type Options = { models: string[]; reps: number | null; task: string | null };
 type Context = { root: string; evals: string; env: Env; print: (line: string) => void };
 
@@ -130,7 +132,7 @@ export function formatTable(records: Obj[], ids: string[]): string {
       id,
       String(passes),
       String(scored.length),
-      scored.length ? `${Math.round((passes / scored.length) * 100)}%` : "n/a",
+      scored.length ? `${Math.round((passes / scored.length) * PERCENT)}%` : "n/a",
       show(median(seconds), 1),
       show(median(tokens)),
       show(perPass),

@@ -19,6 +19,13 @@ import { ROOT, STATE, SKILL_DIR, audit, config, now } from "../job/state.ts";
 import { askSystem } from "../job/board.ts";
 import { type Obj, isObj, obj, txt } from "../lib/value.ts";
 
+const CHARS_PER_TOKEN = 4;
+const MS_PER_SECOND = 1000;
+const MAX_QUESTION_CHARS = 4000;
+const PERCENT = 100;
+const MAX_COMPACT_PCT = 95;
+const ERROR_TAIL_CHARS = 500;
+
 export const ENGINES: Record<string, string> = {
   claude: "claude",
   opencode: "opencode",
@@ -46,7 +53,7 @@ const SUMMARY_MAX = 6000;
 const COMPACTED = "Compacted the earlier chat to keep it fast. A summary of it carried over.";
 const SUMMARIZE =
   "Summarise this conversation so a new session can continue it: the goal, decisions made, job ids and files involved, and anything still open. Plain text, under 400 words. Do not run any tools.";
-const estimate = (text: string): number => Math.ceil(text.length / 4);
+const estimate = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN);
 const AUTH_FAILURE =
   /not logged in|\/login|log ?in again|sign in again|authentication (failed|error|required)|unauthori[sz]ed|invalid api key|\b401\b|token.{0,20}expired|session expired/i;
 const chatTokens = new Map<string, number>(); // session id -> tokens in that conversation's context
@@ -134,7 +141,7 @@ async function runAgent(
           } catch (err) {
             console.log("engines: cannot kill agent group", err);
           }
-          reject(new Error(`timed out after ${ASK_TIMEOUT / 1000}s`));
+          reject(new Error(`timed out after ${ASK_TIMEOUT / MS_PER_SECOND}s`));
         }, ASK_TIMEOUT);
         child.on("error", (error) => {
           clearTimeout(timer);
@@ -176,9 +183,9 @@ function askArgs(
       `Bash(${me} pipeline show)`, `Bash(${me} pipeline propose:*)`, `Bash(${me} pipeline clear)`, "Bash(git add*)", "Bash(git commit*)", "Bash(git push*)", "Read", "Grep", "Glob",
       ...(model ? ["--model", model] : []), ...(effort ? ["--effort", effort] : []), ...(session ? ["--resume", session] : []),
     ]; // oxfmt-ignore
-    return [args, question.slice(0, 4000)];
+    return [args, question.slice(0, MAX_QUESTION_CHARS)];
   }
-  const prompt = `${system}\n\nUser: ${question.slice(0, 4000)}`;
+  const prompt = `${system}\n\nUser: ${question.slice(0, MAX_QUESTION_CHARS)}`;
   if (engine === "opencode") {
     const pick = model && effort && !model.includes("#") ? `${model}#${effort}` : model;
     return [
@@ -264,11 +271,11 @@ function compactLimits(): { at: number; window: number } {
   const pick = (value: unknown, dflt: number): number =>
     typeof value === "number" && value > 0 ? value : dflt;
   const window = pick(cfg["compact_window"], COMPACT_WINDOW);
-  return { at: (compactPct(cfg["compact_at"]) * window) / 100, window };
+  return { at: (compactPct(cfg["compact_at"]) * window) / PERCENT, window };
 }
 
 const compactPct = (value: unknown): number =>
-  Math.min(typeof value === "number" && value > 0 ? value : COMPACT_AT, 95);
+  Math.min(typeof value === "number" && value > 0 ? value : COMPACT_AT, MAX_COMPACT_PCT);
 
 /** The board-wide Auto-compact switch, `auto_compact` in config.json. On unless set to false. */
 export function compactSetting(): { auto_compact: boolean; compact_at: number } {
@@ -342,7 +349,7 @@ export async function ask(
   const used = (answer: string, reported = 0): number =>
     reported ||
     (chatTokens.get(session) ?? estimate(system)) + estimate(question) + estimate(answer);
-  const extra = (tokens: number): Obj => ({ context_pct: Math.round((tokens * 100) / window) });
+  const extra = (tokens: number): Obj => ({ context_pct: Math.round((tokens * PERCENT) / window) });
   const note = (answer: string): string => (seed ? `${COMPACTED}\n\n${answer}` : answer);
   const [args, stdin] = askArgs(
     engine,
@@ -380,11 +387,11 @@ export async function ask(
     try {
       out = JSON.parse(done.out);
     } catch {
-      return { error: (done.err || done.out).trim().slice(-500) || "claude returned nothing" };
+      return { error: (done.err || done.out).trim().slice(-ERROR_TAIL_CHARS) || "claude returned nothing" };
     }
     const parsed = obj(out);
     if (parsed["is_error"]) {
-      return { error: (txt(parsed["result"]) || "claude reported an error").slice(0, 500) };
+      return { error: (txt(parsed["result"]) || "claude reported an error").slice(0, ERROR_TAIL_CHARS) };
     }
     const sid = txt(parsed["session_id"]);
     // claude reports the real size of the last request, so use it over the estimate.
@@ -407,7 +414,7 @@ export async function ask(
       }
       return {
         error: (error || done.err.trim() || done.out.trim() || `kiro exited ${done.code}`).slice(
-          -500,
+          -ERROR_TAIL_CHARS,
         ),
       };
     }
@@ -420,7 +427,7 @@ export async function ask(
   if (done.code || !text) {
     return {
       error: (done.err.replace(ANSI, "").trim() || text || `${engine} exited ${done.code}`).slice(
-        -500,
+        -ERROR_TAIL_CHARS,
       ),
     };
   }

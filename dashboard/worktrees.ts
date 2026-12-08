@@ -22,6 +22,7 @@ interface WorktreeReport {
   rows: WorktreeRow[];
 }
 
+const SHORT_SHA_LENGTH = 7;
 const REFRESH_MS = 30_000;
 const BRANCH_ICON = [
   "M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
@@ -50,7 +51,7 @@ function parseRow(raw: unknown): WorktreeRow | null {
   return {
     path: text(row["path"]),
     branch: text(row["branch"], "(detached)"),
-    head: text(row["head"]).slice(0, 7),
+    head: text(row["head"]).slice(0, SHORT_SHA_LENGTH),
     subject: text(row["subject"]),
     ageDays: typeof row["age_days"] === "number" ? row["age_days"] : null,
     dirty: count(row["dirty"]),

@@ -25,6 +25,15 @@ import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL, TICK, die } from "./env.
 import { policyGaps } from "./gaps.ts";
 import { cmdCheck, cmdInstall } from "./install.ts";
 
+const DEFAULT_PASS_TIMEOUT_SECONDS = 7200;
+const STOP_GRACE_MS = 5000;
+const MS_PER_SECOND = 1000;
+const EXIT_TIMED_OUT = 124;
+const QUEUE_ERROR_CHARS = 200;
+const HELD_ERROR_CHARS = 160;
+const MAX_PID_WAITS = 100;
+const PID_POLL_MS = 100;
+
 const COMMANDS: Record<Harness, (prompt: string) => string[]> = {
   claude: (prompt) => ["claude", "-p", prompt],
   opencode: (prompt) => ["opencode", "run", prompt],
@@ -85,7 +94,7 @@ const log = (harness: string, detail: string) =>
 /** Seconds one agent pass may run before it is killed: `pass_timeout` in the project config, default 7200. */
 function passTimeout(): number {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
-  const value = cfg["pass_timeout"] ?? 7200;
+  const value = cfg["pass_timeout"] ?? DEFAULT_PASS_TIMEOUT_SECONDS;
   if (typeof value === "number" && Number.isInteger(value) && value > 0) {
     return value;
   }
@@ -107,7 +116,7 @@ const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
 
 async function stopGroup(pid: number, exited: Promise<unknown>): Promise<void> {
   for (const [hard, grace] of [
-    [false, 5000],
+    [false, STOP_GRACE_MS],
     [true, 0],
   ] as const) {
     try {
@@ -131,7 +140,7 @@ export async function runAgent(
   if (!Bun.which(argv[0] ?? "")) {
     die(`${argv[0]} is not on PATH`);
   }
-  const limit = passTimeout() * 1000;
+  const limit = passTimeout() * MS_PER_SECOND;
   log(harness, "start");
   const { auto_compact: compactOn, compact_at: compactAt } = compactSetting();
   const compactEnv = compactOn ? COMPACT_ENV[harness]?.(compactAt) : undefined;
@@ -200,7 +209,7 @@ export async function runAgent(
       if (flags.interrupted) {
         throw new Interrupted();
       }
-      const result = flags.timedOut ? 124 : code;
+      const result = flags.timedOut ? EXIT_TIMED_OUT : code;
       log(harness, `exit ${result}`);
       return result;
     } finally {
@@ -238,7 +247,7 @@ function jobCommand(...args: string[]): { code: number; out: string; err: string
 function queueRows(): string[][] {
   const result = jobCommand("queue");
   if (result.code) {
-    die(`job queue failed: ${result.err.trim().slice(-200)}`);
+    die(`job queue failed: ${result.err.trim().slice(-QUEUE_ERROR_CHARS)}`);
   }
   return result.out
     .split("\n")
@@ -287,7 +296,8 @@ async function driveRows(
     }
     const code = await runAgent(harness, stagePrompt(id, stage, hint), signal);
     const moved = jobCommand("advance", id, "auto");
-    const outcome = moved.code === 0 ? moved.out.trim() : `held (${moved.err.trim().slice(-160)})`;
+    const outcome =
+      moved.code === 0 ? moved.out.trim() : `held (${moved.err.trim().slice(-HELD_ERROR_CHARS)})`;
     done.push(`${id} ${stage} exit ${code}: ${outcome}`);
   }
   jobCommand("cleanup");
@@ -358,7 +368,7 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
       if (once) {
         return;
       }
-      await sleep(seconds * 1000, ctl.signal);
+      await sleep(seconds * MS_PER_SECOND, ctl.signal);
     }
   } catch (error) {
     if (!(error instanceof Interrupted)) {
@@ -394,8 +404,8 @@ export async function cmdStop(): Promise<void> {
     return;
   }
   terminate(pid);
-  for (let attempt = 0; attempt < 100 && procStart(pid) === start; attempt++) {
-    await sleep(100);
+  for (let attempt = 0; attempt < MAX_PID_WAITS && procStart(pid) === start; attempt++) {
+    await sleep(PID_POLL_MS);
   }
   console.log(`stopped loop ${pid}`);
 }

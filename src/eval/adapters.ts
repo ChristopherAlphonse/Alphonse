@@ -4,6 +4,8 @@ import type { Harness } from "../tick/env.ts";
 import { isObj, obj, parseObj, txt } from "../lib/value.ts";
 import type { Cli } from "./task.ts";
 
+const PROVIDER_ERROR_CHARS = 500;
+
 export type Usage = {
   reportedModel: string | null;
   inputTokens: number | null;
@@ -22,7 +24,7 @@ export type Adapter = {
 const NO_USAGE = { reportedModel: null, inputTokens: null, outputTokens: null, costUsd: null };
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const tail = (stdout: string, stderr: string): string =>
-  (stderr.trim() || stdout.trim()).slice(-500) || "no output";
+  (stderr.trim() || stdout.trim()).slice(-PROVIDER_ERROR_CHARS) || "no output";
 /** A non-zero exit that was not our timeout means the CLI could not run the model. Spike A checks this per CLI. */
 const exitError = (stdout: string, stderr: string, exitCode: number): string | null =>
   exitCode === 0 ? null : `exit ${exitCode}: ${tail(stdout, stderr)}`;
@@ -54,7 +56,7 @@ function parseClaude(stdout: string, stderr: string, exitCode: number): Usage {
     outputTokens: sum(["outputTokens"]),
     costUsd: num(result["total_cost_usd"]),
     providerError: result["is_error"]
-      ? txt(result["result"]).slice(0, 500) || "claude reported an error"
+      ? txt(result["result"]).slice(0, PROVIDER_ERROR_CHARS) || "claude reported an error"
       : exitError(stdout, stderr, exitCode),
   };
 }
@@ -71,7 +73,7 @@ function parseKiro(stdout: string, stderr: string, exitCode: number): Usage {
   return {
     ...NO_USAGE,
     providerError: failed
-      ? txt(data["finalText"] || data["status"]).slice(0, 500) || "kiro failed"
+      ? txt(data["finalText"] || data["status"]).slice(0, PROVIDER_ERROR_CHARS) || "kiro failed"
       : exitError(stdout, stderr, exitCode),
   };
 }

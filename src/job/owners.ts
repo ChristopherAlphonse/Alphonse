@@ -7,6 +7,11 @@ import { pyDumps, readJson } from "../lib/json.ts";
 import { audit } from "../lib/time.ts";
 import { arr, isObj } from "../lib/value.ts";
 
+const MAX_ANCESTOR_STEPS = 40;
+const PS_COLUMNS = 3;
+const MS_PER_SECOND = 1000;
+const DEFAULT_GRACE_SECONDS = 5;
+
 export const HARNESS_NAMES = ["claude", "opencode", "kiro"];
 export type Owner = { pid: number; start: number | string | null; harness?: string };
 
@@ -29,12 +34,12 @@ export function findOwner(): Owner | null {
   }
   let pid = process.ppid;
   let top: number | null = null;
-  for (let step = 0; step < 40 && pid > 1; step++) {
+  for (let step = 0; step < MAX_ANCESTOR_STEPS && pid > 1; step++) {
     const row = Bun.spawnSync(["ps", "-o", "ppid=,tty=,command=", "-p", String(pid)])
       .stdout.toString()
       .trim()
       .split(/\s+/);
-    if (row.length < 3) {
+    if (row.length < PS_COLUMNS) {
       break;
     }
     const [ppid = "", tty = "", ...rest] = row;
@@ -98,12 +103,14 @@ export function registerOwner(root: string): void {
 function envDelayMs(name: string, fallbackSeconds: number): number {
   const raw = process.env[name];
   const seconds = raw === undefined ? fallbackSeconds : Number(raw);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : fallbackSeconds * 1000;
+  return Number.isFinite(seconds) && seconds >= 0
+    ? seconds * MS_PER_SECOND
+    : fallbackSeconds * MS_PER_SECOND;
 }
 
 /** Call onExit once every recorded owner has been gone for the grace period. With no owner recorded it does nothing. */
 export async function exitWhenOrphaned(root: string, onExit: () => void): Promise<void> {
-  const grace = envDelayMs("ALPHONSE_OWNER_GRACE", 5);
+  const grace = envDelayMs("ALPHONSE_OWNER_GRACE", DEFAULT_GRACE_SECONDS);
   const poll = envDelayMs("ALPHONSE_OWNER_POLL", 2);
   let gone: number | null = null;
   for (;;) {

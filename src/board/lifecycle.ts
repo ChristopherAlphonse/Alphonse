@@ -28,6 +28,17 @@ import { type Obj, isObj, txt } from "../lib/value.ts";
 import { chatKey } from "./engines.ts";
 import { handler, lastRequest, rebuildDashboard, secrets, token } from "./server.ts";
 
+const PORT_PROBE_TIMEOUT_MS = 300;
+const TOKEN_WAIT_MS = 10_000;
+const STOP_ATTEMPTS = 30;
+const STOP_POLL_MS = 100;
+const TOKEN_BYTES = 32;
+const CODE_BYTES = 24;
+const MAX_IDLE_TIMEOUT_SECONDS = 255;
+const MS_PER_SECOND = 1000;
+const IDLE_CHECKS_PER_LIMIT = 4;
+const MAX_IDLE_CHECK_MS = 5000;
+
 export const state = join(ROOT, ".planning", "alphonse-board");
 const WATCH_FILE = "watch.json";
 const FIRST_PORT = 8766;
@@ -60,7 +71,7 @@ const sha = (text: string): string => createHash("sha256").update(text).digest("
 
 function listening(port: number): Promise<boolean> {
   return new Promise((done) => {
-    const socket = connect({ host: "127.0.0.1", port, timeout: 300 });
+    const socket = connect({ host: "127.0.0.1", port, timeout: PORT_PROBE_TIMEOUT_MS });
     socket.on("connect", () => {
       socket.destroy();
       done(true);
@@ -92,7 +103,7 @@ export async function startBoard(): Promise<[number, number, string] | null> {
   });
   const line = await new Promise<string>((done) => {
     let buf = "";
-    const timer = setTimeout(() => done(""), 10_000);
+    const timer = setTimeout(() => done(""), TOKEN_WAIT_MS);
     child.stdout.on("data", (chunk: Buffer) => {
       buf += chunk.toString();
       if (buf.includes("\n")) {
@@ -172,8 +183,8 @@ export async function cmdStop(quiet = false): Promise<void> {
     return;
   }
   terminate(pid);
-  for (let attempt = 0; attempt < 30 && pidAlive(pid); attempt++) {
-    await Bun.sleep(100);
+  for (let attempt = 0; attempt < STOP_ATTEMPTS && pidAlive(pid); attempt++) {
+    await Bun.sleep(STOP_POLL_MS);
   }
   if (!quiet) {
     console.log(`stopped board ${pid}`);
@@ -205,15 +216,20 @@ function shutDown(): void {
 /** Run the board in the foreground. The chat key is the one secret that authorises the chat's board buttons. */
 export async function cmdWatch(port: string): Promise<void> {
   rebuildDashboard();
-  secrets.session = token(32);
-  secrets.code = token(24);
-  chatKey.value = token(32);
+  secrets.session = token(TOKEN_BYTES);
+  secrets.code = token(CODE_BYTES);
+  chatKey.value = token(TOKEN_BYTES);
   mkdirSync(JOB_STATE, { recursive: true });
-  writePrivate(join(JOB_STATE, HASH_FILE), `${sha(token(32))}\n`);
+  writePrivate(join(JOB_STATE, HASH_FILE), `${sha(token(TOKEN_BYTES))}\n`);
   writePrivate(join(JOB_STATE, CHAT_HASH_FILE), `${sha(chatKey.value)}\n`);
   const ctx = { port: 0, shutdown: shutDown, stale, startBoard };
   const serve = (candidate: number) =>
-    Bun.serve({ hostname: "127.0.0.1", port: candidate, idleTimeout: 255, fetch: handler(ctx) });
+    Bun.serve({
+      hostname: "127.0.0.1",
+      port: candidate,
+      idleTimeout: MAX_IDLE_TIMEOUT_SECONDS,
+      fetch: handler(ctx),
+    });
   let srv: ReturnType<typeof serve> | undefined;
   if (port === "auto") {
     for (let candidate = FIRST_PORT; candidate < FIRST_PORT + PORT_TRIES && !srv; candidate++) {
@@ -238,12 +254,12 @@ export async function cmdWatch(port: string): Promise<void> {
   if (!(limit <= 0)) {
     setInterval(
       () => {
-        if (Date.now() - lastRequest.at >= limit * 1000) {
+        if (Date.now() - lastRequest.at >= limit * MS_PER_SECOND) {
           audit("watch", "", `stopped: no request for ${limit} seconds`);
           shutDown();
         }
       },
-      Math.min((limit / 4) * 1000, 5000),
+      Math.min((limit / IDLE_CHECKS_PER_LIMIT) * MS_PER_SECOND, MAX_IDLE_CHECK_MS),
     );
   }
   void exitWhenOrphaned(ROOT, shutDown);

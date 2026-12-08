@@ -17,6 +17,13 @@ import { REPO, TICK_SCRIPT } from "./paths.ts";
 import { type Outcome, guardBlocks, mentionsHidden, outcome, outsideAllowed } from "./score.ts";
 import type { Cli, Task } from "./task.ts";
 
+const ERROR_TAIL_CHARS = 300;
+const EXIT_NOT_FOUND = 127;
+const EXIT_KILLED = 137;
+const MS_PER_SECOND = 1000;
+const MS_PER_TENTH_SECOND = 100;
+const TENTHS_PER_SECOND = 10;
+
 export type Env = Record<string, string | undefined>;
 
 export type RunResult = Omit<Usage, "providerError"> & {
@@ -53,7 +60,7 @@ function gitEnv(env: Env): Env {
 function mustGit(args: string[], cwd: string, env: Env): string {
   const r = git(args, cwd, gitEnv(env));
   if (r.code !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${r.stderr.trim().slice(-300)}`);
+    throw new Error(`git ${args.join(" ")} failed: ${r.stderr.trim().slice(-ERROR_TAIL_CHARS)}`);
   }
   return r.stdout;
 }
@@ -72,7 +79,9 @@ export function prepare(task: Task, cli: Cli, dir: string, env: Env): string {
     stderr: "pipe",
   });
   if (install.exitCode !== 0) {
-    throw new Error(`tick install ${cli} failed: ${install.stderr.toString().trim().slice(-300)}`);
+    throw new Error(
+      `tick install ${cli} failed: ${install.stderr.toString().trim().slice(-ERROR_TAIL_CHARS)}`,
+    );
   }
   mustGit(["add", "-A"], dir, env);
   mustGit(["commit", "-q", "-m", "eval start"], dir, env);
@@ -107,8 +116,8 @@ export async function runLimited(
   child.stdout?.on("data", (b: Buffer) => out.push(b));
   child.stderr?.on("data", (b: Buffer) => err.push(b));
   const exited = new Promise<number>((resolve) => {
-    child.on("error", () => resolve(127));
-    child.on("close", (code) => resolve(code ?? 137));
+    child.on("error", () => resolve(EXIT_NOT_FOUND));
+    child.on("close", (code) => resolve(code ?? EXIT_KILLED));
   });
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -195,9 +204,9 @@ async function scoreRun(
     [path, ...args],
     dir,
     { ...env, ALPHONSE_ROOT: dir },
-    task.timeLimitSeconds * 1000,
+    task.timeLimitSeconds * MS_PER_SECOND,
   );
-  const seconds = Math.round((performance.now() - began) / 100) / 10;
+  const seconds = Math.round((performance.now() - began) / MS_PER_TENTH_SECOND) / TENTHS_PER_SECOND;
   const raw = `${exit.stdout}${exit.stderr ? `\n--- stderr ---\n${exit.stderr}` : ""}`;
   const { providerError, ...usage } = ADAPTERS[cli].parse(exit.stdout, exit.stderr, exit.code);
   const error = exit.timedOut ? null : providerError;

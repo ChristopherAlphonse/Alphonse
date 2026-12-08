@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 import { execFileSync } from "node:child_process";
 
+const SHOWN_TAGS = 3;
+
 const FIRST_RELEASE = "1.0.0";
 const PATCH_TYPES = new Set(["fix", "perf", "refactor", "revert"]);
 
@@ -49,7 +51,7 @@ export function nextVersion(lastTag: string, commits: Commit[]): string | null {
 export function assertTagsReachable(lastTag: string, allTags: string[]): void {
   if (!lastTag && allTags.length > 0) {
     throw new Error(
-      `release tags exist (${allTags.slice(0, 3).join(", ")}...) but none is reachable from HEAD; re-point them onto the rewritten history`,
+      `release tags exist (${allTags.slice(0, SHOWN_TAGS).join(", ")}...) but none is reachable from HEAD; re-point them onto the rewritten history`,
     );
   }
 }

@@ -1,6 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+const COMMIT_HOOK_TIMEOUT_MS = 300_000;
+const FAILURE_TAIL_CHARS = 400;
+
 export function cleanCommitMessage(text: string): string {
   const lines = text.split("\n");
   while (lines.length && /^\s*(STATUS:.*)?$/.test(lines[0] ?? "")) {
@@ -25,9 +28,9 @@ export function installHookDeps(wt: string): string | null {
     env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 300_000,
+    timeout: COMMIT_HOOK_TIMEOUT_MS,
   });
   return result.exitCode === 0
     ? null
-    : (result.stdout.toString() + result.stderr.toString()).trim().slice(-400);
+    : (result.stdout.toString() + result.stderr.toString()).trim().slice(-FAILURE_TAIL_CHARS);
 }

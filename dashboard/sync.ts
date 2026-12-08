@@ -22,6 +22,8 @@ interface SyncStatus {
   log: SyncEntry[];
 }
 
+const RESTART_REDIRECT_MS = 1500;
+const UPDATED_NOTICE_MS = 3000;
 const REFRESH_MS = 30_000;
 type IconKey = "ok" | "warn" | "bad";
 const ICONS: Record<IconKey, readonly string[]> = {
@@ -205,7 +207,7 @@ async function runSync(): Promise<void> {
       requireElement("meta").textContent = "board updated, moving to the new one";
       window.setTimeout(() => {
         window.location.href = entry.restartUrl;
-      }, 1500);
+      }, RESTART_REDIRECT_MS);
       return;
     }
   } catch {
@@ -223,7 +225,7 @@ async function runSync(): Promise<void> {
   window.setTimeout(() => {
     justUpdated = false;
     render();
-  }, 3000);
+  }, UPDATED_NOTICE_MS);
 }
 
 function closePopovers(): void {

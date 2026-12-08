@@ -6,7 +6,7 @@ import { anyMatch, pathGlob } from "./glob.ts";
 import type { Args, Rules } from "./rules.ts";
 
 const PATH_KEYS = ["path", "file_path", "filePath", "notebook_path"];
-const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm; // a move writes its destination too
+const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (?<file>.+)$/gm; // a move writes its destination too
 
 /** os.path.realpath: resolve symlinks as far as the path exists, keep the rest as written. */
 function realpath(path: string): string {
@@ -38,7 +38,10 @@ export function checkWrites(rules: Rules, cwd: string, args: Args) {
   const patch = args["patchText"];
   if (typeof patch === "string") {
     for (const match of patch.matchAll(PATCH_FILE)) {
-      paths.push(match[1] ?? "");
+      const file = match.groups?.["file"];
+      if (file !== undefined) {
+        paths.push(file);
+      }
     }
   }
   if (!paths.length) {

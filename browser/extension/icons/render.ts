@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { deflateSync } from "node:zlib";
 
+// oxlint-disable no-magic-numbers -- icon pixel geometry, PNG header bytes and the CRC-32 polynomial are the data of this generator
 const SIZES = [16, 32, 48, 128];
 const VIEWBOX = 100;
 const CENTER = VIEWBOX / 2;

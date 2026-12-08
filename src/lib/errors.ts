@@ -1,7 +1,9 @@
 /** Every process exit code, defined once. */
+// oxlint-disable-next-line no-magic-numbers -- this table is where the numbers get their names
 export const EXIT = { ok: 0, fail: 1, blocked: 2, interrupted: 130 } as const;
 
 /** HTTP status codes the board server answers with. */
+// oxlint-disable no-magic-numbers -- this table is where the numbers get their names
 export const HTTP = {
   ok: 200,
   seeOther: 303,
@@ -13,6 +15,7 @@ export const HTTP = {
   unprocessable: 422,
   serverError: 500,
 } as const;
+// oxlint-enable no-magic-numbers
 
 export class Refused extends Error {
   readonly code: number;

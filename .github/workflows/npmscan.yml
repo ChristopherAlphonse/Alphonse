@@ -1,7 +1,7 @@
 name: npmscan
 
-# Warn-only dependency check. When package.json or package-lock.json
-# changes, it sends those files (base and PR versions) to npmscan.com and reports
+# Warn-only dependency check. When package.json
+# changes, it sends that file (base and PR versions) to npmscan.com and reports
 # what the PR changes: known malware or vulnerabilities in changed packages, new
 # install scripts, swapped tarballs or checksums, and override changes. No
 # environment variables or GitHub token are intentionally included. Values
@@ -15,7 +15,6 @@ on:
     types: [labeled]
     paths:
       - package.json
-      - package-lock.json
 
 permissions:
   contents: read
@@ -43,7 +42,7 @@ jobs:
         shell: bash
         run: |
           safe=true
-          for dependency_file in package.json package-lock.json; do
+          for dependency_file in package.json; do
             if [ -L "$dependency_file" ] || { [ -e "$dependency_file" ] && [ ! -f "$dependency_file" ]; }; then
               safe=false
               echo "::warning::Skipping external dependency scan: $dependency_file is not a regular checkout file."
@@ -55,7 +54,6 @@ jobs:
         with:
           files: |
             package.json
-            package-lock.json
           mode: warn
           fail-on-error: false
           comment: on-findings

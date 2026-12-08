@@ -225,6 +225,8 @@
           "pnpm run check*",
           "pnpm run format:check*",
           "bun test*",
+          "bun run lint*",
+          "bun run format:check*",
           "bun install --frozen-lockfile",
           "bun *browser/scripts/browse.ts*",
           "tsc --noEmit*",

@@ -219,6 +219,8 @@
       "pnpm run check*": "allow",
       "pnpm run format:check*": "allow",
       "bun test*": "allow",
+      "bun run lint*": "allow",
+      "bun run format:check*": "allow",
       "bun install --frozen-lockfile": "allow",
       "bun *browser/scripts/browse.ts*": "allow",
       "tsc --noEmit*": "allow",

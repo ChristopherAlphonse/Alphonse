@@ -1,15 +1,17 @@
 # Security Assurance Case
 
-This case describes the current `calphonse-skills` checkout only. Claims from `alphonse/SKILL.md` and `alphonse/AGENTS.md` are not used as evidence here because both files are absent from this working tree. The case relies on the engine, policy, guard, docs and tests that are present.
+This case argues that Alphonse, a TypeScript job engine that runs on Bun, keeps agents from advancing, approving or committing work without evidence. It rests on the engine in `src/job/`, the board in `src/board/`, the guard in `bin/guard`, the policy in `policy/` and `src/tick/`, the continuous integration (CI) workflows and the tests in this tree.
 
-## Threat Model
+## Threat model
 
-### System Description
+This section lists what Alphonse is, who acts on it, and where untrusted input crosses into trusted code.
+
+### System description
 
 `alphonse` is a local job engine plus stage skills that:
 
 1. Create a job from a request and keep stage state in `.planning/alphonse/jobs/<id>/job.json`.
-2. Move a job only when a stage artifact or command output proves readiness; an agent saying "done" changes nothing.
+2. Move a job only when a stage artifact or command output proves readiness; an agent saying “done” changes nothing.
 3. Run stage agents in a private git worktree on the job's branch, leaving the user's own checkout untouched.
 4. Run the project's own `checks` command at gate and record a tree fingerprint with the result.
 5. Let the user approve the spec, commit locally and unblock from a loopback-only board; an agent may make plain commits and pushes.
@@ -18,7 +20,9 @@ This case describes the current `calphonse-skills` checkout only. Claims from `a
 
 ### Actors
 
-| Actor                         | Trust Level                                                                                                                     |
+Seven parties touch a job, and each gets a different level of trust.
+
+| Actor                         | Trust level                                                                                                                     |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Local user                    | Trusted; chooses the repository, harness, config, board buttons and remote rules                                                |
 | Alphonse engine (`bin/job`)   | Trusted as the only state writer; cross-checked against its own audit log                                                       |
@@ -28,59 +32,74 @@ This case describes the current `calphonse-skills` checkout only. Claims from `a
 | Job repository and its checks | Untrusted input and code execution; may come from a branch under review                                                         |
 | Git remote                    | Semi-trusted; Alphonse does not force push, and branch protection is outside Alphonse                                           |
 
-### Trust Boundaries
+### Trust boundaries
 
-1. **Agent to `bin/job`**: stage files and CLI calls are untrusted input. `cmd_advance` checks legal transitions, `justify` checks the stage artifact, and `enforce` parks a job when state disagrees with the audit log (`alphonse/bin/job`).
-2. **Harness tool call to the machine**: shell text and edit targets are checked by the harness policy and `alphonse/bin/guard`. Deny beats ask, ask beats allow, an unnamed command is blocked, and the guard fails closed on anything it cannot parse.
-3. **User checkout to job worktree**: the job works in its own worktree. `worktree_problems` detects a detached HEAD, the wrong branch or a reviewer editing tracked files, and parks the job.
-4. **Board to engine**: `is_human` is true only in a board request. `host_ok`, `session_ok` and `trusted` require a loopback host, session cookie and custom header; the approval key lives only in memory (`alphonse/bin/job`, `alphonse/bin/board`).
+Each boundary below is a place where input must be checked before it changes state.
+
+1. **Agent to `bin/job`**: stage files and CLI calls are untrusted input. `cmdAdvance` checks legal transitions, `justify` checks the stage artifact, and `enforce` parks a job when state disagrees with the audit log (`src/job/`).
+2. **Harness tool call to the machine**: shell text and edit targets are checked by the harness policy and `bin/guard`. Deny beats ask, ask beats allow, an unnamed command is blocked, and the guard fails closed on anything it cannot parse.
+3. **User checkout to job worktree**: the job works in its own worktree. `worktreeProblems` detects a detached HEAD, the wrong branch or a reviewer editing tracked files, and parks the job.
+4. **Board to engine**: `isHuman` is true only in a board request. `hostOk`, `sessionOk` and `trusted` require a loopback host, session cookie and custom header; the approval key lives only in memory (`src/job/`, `src/board/server.ts`).
 5. **Worktree to remote**: plain `git add`, `git commit` and `git push` are allowed. Force pushes, `+ref`, `:ref`, `--delete`, `--mirror` and hook bypass flags are denied in `policy/` and checked again by `bin/guard`.
 6. **Gate to project checks**: the user's `checks` command runs repository code on the host with no sandbox. The gate records `GATE`, `TREE` and a reason so a later commit must match the checked tree.
 
-## Threat Summary
+## Threat summary
+
+Nine threats (T1 to T9) cover state forgery, destructive commands, drift, board abuse and untrusted code. Each row names the code that mitigates it.
 
 | ID  | Threat                                            | Mitigation                                                                                                                                                                                                               |
 | --- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| T1  | Agent advances a stage without evidence           | `cmd_advance`, `justify` and the `from_*` checks need the stage's status line or file; `from_spec` also needs a human approval and a matching spec hash (`alphonse/bin/job`)                                             |
-| T2  | Agent forges approval or commit                   | `is_human` is board-only; `audited_state` and `integrity_problems` cross-check approval, commit and stage; a forged approval parks the job instead of opening a worktree (`alphonse/bin/job`, `tests/test_integrity.py`) |
-| T3  | Destructive git command or hook bypass            | `policy/` denies force pushes, ref deletion, history rewrites and hook bypass flags; `bin/guard` reads push words itself; `bin/tick cmd_run` refuses an unattended pass until policy is installed                        |
-| T4  | Worktree drift or reviewer edits                  | `make_worktree` isolates the stage; `worktree_problems` compares the branch and reviewed commit; `enforce` parks the job and logs a violation (`alphonse/bin/job`)                                                       |
-| T5  | Protected path or unchecked code reaches a commit | `protected_hits` fails the gate; `cmd_gate` records `GATE` and `TREE`; `cmd_commit` needs `GATE: PASS`, the same fingerprint, no protected hits and non-empty `commit.md` (`alphonse/bin/job`)                           |
-| T6  | Board session or button abuse                     | CLI refuses `approve`, `commit` and `unblock`; the board needs a loopback host, cookie and custom header; keys are random and in memory (`alphonse/bin/board`)                                                           |
+| T1  | Agent advances a stage without evidence           | `cmdAdvance`, `justify` and the `from_*` checks need the stage's status line or file; `from_spec` also needs a human approval and a matching spec hash (`src/job/`)                                                      |
+| T2  | Agent forges approval or commit                   | `isHuman` is board-only; `auditedState` and `integrityProblems` cross-check approval, commit and stage; a forged approval parks the job instead of opening a worktree (`src/job/`, `src/job/job.test.ts`)                |
+| T3  | Destructive git command or hook bypass            | `policy/` denies force pushes, ref deletion, history rewrites and hook bypass flags; `bin/guard` reads push words itself; `bin/tick` installs missing policy before an unattended pass (`policyGaps`, `src/tick/run.ts`) |
+| T4  | Worktree drift or reviewer edits                  | `makeWorktree` isolates the stage; `worktreeProblems` compares the branch and reviewed commit; `enforce` parks the job and logs a violation (`src/job/`)                                                                 |
+| T5  | Protected path or unchecked code reaches a commit | `protectedHits` fails the gate; `cmdGate` records `GATE` and `TREE`; `cmdCommit` needs `GATE: PASS`, the same fingerprint, no protected hits and non-empty `commit.md` (`src/job/`)                                      |
+| T6  | Board session or button abuse                     | CLI refuses `approve`, `commit` and `unblock`; the board needs a loopback host, cookie and custom header; keys are random and in memory (`src/board/server.ts`)                                                          |
 | T7  | Review edits code or posts without consent        | Reviews read the exact reviewed commit; drift parks the job; `SKILL.md` states the read-only and never-post rules                                                                                                        |
-| T8  | Audit log or state is rewritten                   | `audit` records actor, action, job and detail; `audited_state` rebuilds state from the log; mismatches park the job (`alphonse/bin/job`)                                                                                 |
+| T8  | Audit log or state is rewritten                   | `audit` records actor, action, job and detail; `auditedState` rebuilds state from the log; mismatches park the job (`src/job/`)                                                                                          |
 | T9  | Untrusted repository code runs during checks      | No sandbox is provided. This is a documented limit; `checks` is user-owned and the gate binds its result to a tree fingerprint                                                                                           |
 
-## Secure Design Principles
+## Secure design principles
 
-| Principle                       | How Applied                                                                                                                                                                              |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Least privilege**             | The allow list admits plain git add, commit and push plus checks and quality tools. Spec approval, board commit and unblock are human-only. Kiro stages get per-stage write scopes.      |
-| **Fail-safe defaults**          | An unnamed command is blocked; deny beats ask; the guard blocks what it cannot parse; integrity mismatches park the job; an unattended pass refuses to start before policy is installed. |
-| **Complete mediation**          | Every advance, gate and commit calls `enforce`; every harness tool call passes the guard; protected paths are checked at both gate and commit.                                           |
-| **Economy of mechanism**        | `bin/job` is the only writer of `job.json`; one append-only audit log is the cross-check; the fingerprint uses a scratch index so the real index is untouched.                           |
-| **Separation of privilege**     | The engine owns state, the user owns approvals, commit buttons, unblock and merging pull requests, the harness owns tool enforcement, and the remote owns branch protection.             |
-| **Least common mechanism**      | Each job gets its own worktree; the board key lives only in memory; stage agents do not share a writable session.                                                                        |
-| **Psychological acceptability** | The board shows stage cards and reasons; a parked job names the mismatch in its note; `audit.log` answers what happened and who did it.                                                  |
+The table maps seven security design principles to the choices Alphonse makes.
 
-## Countermeasures Against Common Weaknesses
+| Principle                   | How applied                                                                                                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Least privilege             | The allow list admits plain git add, commit and push plus checks and quality tools. Spec approval, board commit and unblock are human-only. Kiro stages get per-stage write scopes.       |
+| Fail-safe defaults          | An unnamed command is blocked; deny beats ask; the guard blocks what it cannot parse; integrity mismatches park the job; an unattended pass installs any missing policy before it starts. |
+| Complete mediation          | Every advance, gate and commit calls `enforce`; every harness tool call passes the guard; protected paths are checked at both gate and commit.                                            |
+| Economy of mechanism        | `bin/job` is the only writer of `job.json`; one append-only audit log is the cross-check; the fingerprint uses a scratch index so the real index is untouched.                            |
+| Separation of privilege     | The engine owns state, the user owns approvals, commit buttons, unblock and merging pull requests, the harness owns tool enforcement, and the remote owns branch protection.              |
+| Least common mechanism      | Each job gets its own worktree; the board key lives only in memory; stage agents do not share a writable session.                                                                         |
+| Psychological acceptability | The board shows stage cards and reasons; a parked job names the mismatch in its note; `audit.log` answers what happened and who did it.                                                   |
 
-| Weakness                                                                | Applicability                                                                                     | Countermeasure                                                                                                                                                                                                                                |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **CWE-78 OS Command Injection**                                         | Shell commands from agents are text, and patterns cannot see what a permitted script does inside. | Partial. `policy/` denies destructive forms, `bin/guard` splits operators and substitutions and reads push words, and `bin/tick` checks policy before a pass. Shell redirection and inner script behaviour remain outside the pattern's view. |
-| **CWE-22 Path Traversal**                                               | Edit tools and reviewers can target paths outside the intended worktree.                          | Partial. The guard's `no_write` and `write_only` rules check real paths for harness edit tools; worktrees and integrity checks catch tracked-file drift. An agent running as the user and shell redirection are not confined by these checks. |
-| **CWE-287 Improper Authentication**                                     | Board buttons are powerful and must not be reachable from the CLI or a cross-site page.           | Mitigated for the board. `is_human` is set only by a board request; the board needs a loopback host, session cookie and custom header; the approval key is in memory. A process already running as the user is outside this boundary.         |
-| **CWE-863 Incorrect Authorization**                                     | An agent must not approve its own spec, unblock itself or merge a pull request.                   | Mitigated for alphonse state. `human_only` guards approval, commit and unblock, and the audit log cross-checks them. Opening a pull request is allowed; merging is outside alphonse and stays user-owned.                                     |
-| **CWE-494 Download of Code Without Integrity Check**                    | Some allowed build tools restore packages, and the guard sees only the outer command.             | Partial. Network-writing commands such as `curl -X POST` and `aws s3 rm` are denied, but allowed build and test tools may restore dependencies. Dependency pinning is the project's responsibility.                                           |
-| **CWE-829 Inclusion of Functionality from an Untrusted Control Sphere** | Running a project's `checks` or reviewing an untrusted branch executes code on the host.          | Not mitigated by design. There is no sandbox. The user owns `checks` and chooses which branches to review.                                                                                                                                    |
-| **CWE-1104 Vulnerable Components**                                      | Alphonse has JavaScript dependencies pinned in `package-lock.json`.                               | Partial. No vulnerability scanner target or dependency update config is tracked in this checkout; do not infer one from other repositories.                                                                                                   |
+## Countermeasures against common weaknesses
 
-`alphonse/bin/guard` checks command text, not the behaviour inside a permitted script. A lint script that runs `--fix`, `bundle exec rubocop -A`, and build tools that use the network are visible only as the outer command.
+The table maps seven Common Weakness Enumeration (CWE) entries to what Alphonse does about each. Two are mitigated, four are partial and one is not mitigated by design.
 
-## Automated Verification
+| Weakness                                                            | Applicability                                                                                     | Countermeasure                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CWE-78 OS Command Injection                                         | Shell commands from agents are text, and patterns cannot see what a permitted script does inside. | Partial. `policy/` denies destructive forms, `bin/guard` splits operators and substitutions and reads push words, and `bin/tick` checks policy before a pass. Shell redirection and inner script behaviour remain outside the pattern's view. |
+| CWE-22 Path Traversal                                               | Edit tools and reviewers can target paths outside the intended worktree.                          | Partial. The guard's `no_write` and `write_only` rules check real paths for harness edit tools; worktrees and integrity checks catch tracked-file drift. An agent running as the user and shell redirection are not confined by these checks. |
+| CWE-287 Improper Authentication                                     | Board buttons are powerful and must not be reachable from the CLI or a cross-site page.           | Mitigated for the board. `isHuman` is set only by a board request; the board needs a loopback host, session cookie and custom header; the approval key is in memory. A process already running as the user is outside this boundary.          |
+| CWE-863 Incorrect Authorization                                     | An agent must not approve its own spec, unblock itself or merge a pull request.                   | Mitigated for alphonse state. `humanOnly` guards approval, commit and unblock, and the audit log cross-checks them. Opening a pull request is allowed; merging is outside alphonse and stays user-owned.                                      |
+| CWE-494 Download of Code Without Integrity Check                    | Some allowed build tools restore packages, and the guard sees only the outer command.             | Partial. Network-writing commands such as `curl -X POST` and `aws s3 rm` are denied, but allowed build and test tools may restore dependencies. Dependency pinning is the project's responsibility.                                           |
+| CWE-829 Inclusion of Functionality from an Untrusted Control Sphere | Running a project's `checks` or reviewing an untrusted branch executes code on the host.          | Not mitigated by design. There is no sandbox. The user owns `checks` and chooses which branches to review.                                                                                                                                    |
+| CWE-1104 Vulnerable Components                                      | Alphonse has JavaScript dependencies pinned in `bun.lock`.                                        | Partial. `bun.lock` pins dependencies, CI installs with `--frozen-lockfile --ignore-scripts`, Dependabot opens weekly updates, and `bun audit` plus an indicator of compromise (IOC) scan run in `supply-chain-watch.yml`.                    |
 
-| Check      | Tool           | When                                                                                                                    |
-| ---------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Unit suite | `bun test src` | Local and CI. The Python suites were removed in the TypeScript port and not all were rewritten; not run in this change. |
+`bin/guard` checks command text, not the behaviour inside a permitted script. A lint script that runs `--fix`, `bundle exec rubocop -A`, and build tools that use the network are visible only as the outer command.
 
-This checkout currently has no `alphonse/SKILL.md` or `alphonse/AGENTS.md`. The guard and repo-index checks that read those files fail here, so treat those controls as unvalidated until the files are restored. Do not infer stage rules from older documentation; use the engine, policy, guard and tests that are present.
+## Automated verification
+
+Continuous integration (CI) runs every check below. The local `bun run check` runs the first.
+
+| Check                 | Tool                                                                                                            | When                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Full check            | `bun run check` (dashboard build, `oxfmt`, `oxlint`, type-aware lint, `tsrs` typecheck, `bun test src browser`) | Local and CI (`ci.yml`) |
+| Workflow security     | `scripts/ci/validate-workflow-security.ts`                                                                      | CI                      |
+| Static analysis       | CodeQL (`codeql.yml`)                                                                                           | CI                      |
+| Dependency advisories | `bun audit`, IOC scan and advisory-source report (`supply-chain-watch.yml`, `npmscan.yml`)                      | CI, on label            |
+| Dependency updates    | Dependabot for `bun` and `github-actions` (`.github/dependabot.yml`), weekly                                    | Scheduled               |
+| Install safety        | `bun install --frozen-lockfile --ignore-scripts`                                                                | CI                      |
+
+This case was updated by reading the code and workflows, not by running `bun run check`; the table above says what CI runs.

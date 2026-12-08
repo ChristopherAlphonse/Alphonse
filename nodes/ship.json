@@ -5,5 +5,5 @@
   "model": ["small"],
   "writes": "notes",
   "hint": "pr-body-style (+ demo-script) -> pr-body.md (with a `Review notes` section listing the non-blocking findings from build-review.md, if any) and commit.md, then a commit on the branch (yours or the user's click); commit only the tree the gate passed",
-  "on_demand": "Load demo-script only if the brief asks for a demo."
+  "on_demand": "Load demo-script only if the brief asks for a demo. commit.md holds only the commit message, `type(scope): subject`, never a STATUS line. The PR body covers customer impact, rollout and rollback, migration, flags, ticket and tests. Push only the job's branch, never the default or a protected branch; if the push is rejected (GH013, protected branch, PR required), stop. Never force or bypass."
 }

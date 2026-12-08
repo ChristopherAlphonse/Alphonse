@@ -62,7 +62,12 @@ function shellGlob(pattern: string): RegExp {
       Array.from(s)
         .map((c) => (c === "*" ? ".*" : escapeRe(c)))
         .join("");
-    return new RegExp(`^${pattern.split("*/").map(star).join("\\S*/")}$`, "s");
+    const bare = pattern.endsWith(" *");
+    const body = bare ? pattern.slice(0, -2) : pattern;
+    return new RegExp(
+      `^${body.split("*/").map(star).join("\\S*/")}${bare ? "(?: .*)?" : ""}$`,
+      "s",
+    );
   });
 }
 

@@ -4,5 +4,6 @@
   "skill": "",
   "model": ["small"],
   "writes": "notes",
-  "hint": "find the repo's own lint, type, and test tooling (CI config, Makefile, pyproject, package scripts, whatever it uses) -> scope.md (STATUS: READY, or reject with rejection.md); add an architecture reviewer with `job route`"
+  "hint": "find the repo's own lint, type, and test tooling (CI config, Makefile, pyproject, package scripts, whatever it uses) -> scope.md (STATUS: READY, or reject with rejection.md); add an architecture reviewer with `job route`",
+  "on_demand": "scope.md holds a Boundary map: every external system read or written (tables, columns, views, infra, libraries, queues, shared files) with its definition path or UNREACHABLE; tenant-scoped resources and where the tenant filter sits; changed public contracts and compatibility references; migrations and the oldest supported release; feature flags and permissions; quoted behavior-preservation requirements; pinned years, versions and names with expiry dates. For an investigate job it also holds the questions and folders."
 }

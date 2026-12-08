@@ -18,6 +18,7 @@ import { EXIT } from "../lib/errors.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { LockBusy, flock } from "../lib/lock.ts";
 import { compactSetting } from "../board/engines.ts";
+import { STAGE_RULES, stageRules } from "../job/pipeline.ts";
 import { audit } from "../lib/time.ts";
 import { obj } from "../lib/value.ts";
 import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL, TICK, die } from "./env.ts";
@@ -60,12 +61,16 @@ function customStageCommand(): unknown {
  * Fixed text first, then the stage, then the job: a provider's prompt cache can reuse the shared start.
  */
 export function stagePrompt(id: string, stage: string, hint: string): string {
-  return (
-    "Write the stage's files in the job folder with the STATUS line first. " +
-    "Do not move the job, approve it, or use the board: the runner moves it after you finish. " +
-    `Stage ${stage}: ${hint} ` +
-    `Alphonse job ${id}.`
-  );
+  return [
+    "Write the stage's files in the job folder with the STATUS line first.",
+    "Do not move the job, approve it, or use the board: the runner moves it after you finish.",
+    STAGE_RULES,
+    `Stage ${stage}: ${hint}`,
+    stageRules(stage),
+    `Alphonse job ${id}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 const STALL_LIMIT = 2; // passes in a row with no job-file change
 const JOB = join(POLICY_DIR, "bin", "job.ts");

@@ -1,7 +1,11 @@
 import type { EditorHandle } from "/static/editor.js";
 import type { BoardView, Job } from "/static/types.js";
 
-export type TabbedEditor = EditorHandle & { fileName: string; boardId: string; jobId: string };
+export type TabbedEditor = EditorHandle & {
+  fileName: string;
+  boardId: string;
+  jobId: string;
+};
 
 interface AppState {
   viewsByBoardId: Map<string, BoardView>;
@@ -63,5 +67,8 @@ export function needsHumanCount(boardView: BoardView): number {
   return boardView.jobs.filter((job) => job.needs !== null).length;
 }
 
-export const editorKeyFor = (boardId: string, jobId: string, fileName: string): string =>
-  `${boardId}/${jobId}/${fileName}`;
+export const editorKeyFor = (
+  boardId: string,
+  jobId: string,
+  fileName: string,
+): string => `${boardId}/${jobId}/${fileName}`;

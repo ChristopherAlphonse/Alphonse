@@ -1,4 +1,9 @@
-import { initializeAsk, restoreChat, setAvailableEngines, showComposer } from "/static/ask.js";
+import {
+  initializeAsk,
+  restoreChat,
+  setAvailableEngines,
+  showComposer,
+} from "/static/ask.js";
 import { BOARD_DEFINITIONS } from "/static/boards.js";
 import { requireElement } from "/static/dom.js";
 import { parseBoards, parseEngines, request } from "/static/payloads.js";
@@ -66,7 +71,12 @@ for (const zone of [requireElement("boardtabs"), requireElement("canvas")]) {
 window.addEventListener("resize", applyScale);
 
 async function start(): Promise<void> {
-  initializeAsk({ request, getView: currentView, viewsByBoardId: state.viewsByBoardId, pollBoard });
+  initializeAsk({
+    request,
+    getView: currentView,
+    viewsByBoardId: state.viewsByBoardId,
+    pollBoard,
+  });
   try {
     const response = await request("/api/boards");
     if (!response.ok) {
@@ -96,9 +106,13 @@ async function start(): Promise<void> {
   const savedLayout = restoreLayout();
   state.boardOrder = [
     ...(savedLayout?.order ?? []).filter((id) => state.viewsByBoardId.has(id)),
-    ...[...state.viewsByBoardId.keys()].filter((id) => !savedLayout?.order.includes(id)),
+    ...[...state.viewsByBoardId.keys()].filter(
+      (id) => !savedLayout?.order.includes(id),
+    ),
   ];
-  state.openBoardIds = (savedLayout?.openTabs ?? []).filter((id) => state.viewsByBoardId.has(id));
+  state.openBoardIds = (savedLayout?.openTabs ?? []).filter((id) =>
+    state.viewsByBoardId.has(id),
+  );
   const firstBoardId = state.boardOrder[0];
   if (!state.openBoardIds.length && firstBoardId !== undefined) {
     state.openBoardIds = [firstBoardId];

@@ -70,21 +70,23 @@ function parseStoredEditor(item: unknown): StoredEditor | null {
     return null;
   }
   const { boardId, jobId, fileName } = item;
-  const state = parseEditorState(item["state"]);
+  const editorState = parseEditorState(item["state"]);
   if (
     typeof boardId !== "string" ||
     typeof jobId !== "string" ||
     typeof fileName !== "string" ||
-    state === null
+    editorState === null
   ) {
     return null;
   }
-  return { boardId, jobId, fileName, state };
+  return { boardId, jobId, fileName, state: editorState };
 }
 
 export function readEditors(): StoredEditors {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(EDITORS_STORAGE_KEY) ?? "null");
+    const raw: unknown = JSON.parse(
+      localStorage.getItem(EDITORS_STORAGE_KEY) ?? "null",
+    );
     if (isRecord(raw) && Array.isArray(raw["open"])) {
       const active = raw["active"];
       return {
@@ -104,7 +106,9 @@ window.addEventListener("pagehide", writeEditors);
 
 export function restoreLayout(): StoredLayout | null {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY) ?? "null");
+    const raw: unknown = JSON.parse(
+      localStorage.getItem(LAYOUT_STORAGE_KEY) ?? "null",
+    );
     if (
       !isRecord(raw) ||
       !isStringArray(raw["order"]) ||

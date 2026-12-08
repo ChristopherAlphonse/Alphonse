@@ -1,0 +1,67 @@
+import type { EditorHandle } from "/static/editor.js";
+import type { BoardView, Job } from "/static/types.js";
+
+export type TabbedEditor = EditorHandle & { fileName: string; boardId: string; jobId: string };
+
+interface AppState {
+  viewsByBoardId: Map<string, BoardView>;
+  boardOrder: string[];
+  openBoardIds: string[];
+  activeBoardId: string | null;
+  editorsByKey: Map<string, TabbedEditor>;
+  activeEditorKey: string | null;
+  currentScale: number;
+  sidebarCollapsed: boolean;
+  boardIsStale: boolean;
+  pageChanged: boolean;
+}
+
+export const state: AppState = {
+  viewsByBoardId: new Map(),
+  boardOrder: [],
+  openBoardIds: [],
+  activeBoardId: null,
+  editorsByKey: new Map(),
+  activeEditorKey: null,
+  currentScale: 1,
+  sidebarCollapsed: false,
+  boardIsStale: false,
+  pageChanged: false,
+};
+
+export function currentView(): BoardView {
+  if (!state.activeBoardId) {
+    throw new Error("no active board");
+  }
+  const boardView = state.viewsByBoardId.get(state.activeBoardId);
+  if (!boardView) {
+    throw new Error(`unknown active board: ${state.activeBoardId}`);
+  }
+  return boardView;
+}
+
+export function currentJob(): Job | undefined {
+  const boardView = currentView();
+  return boardView.jobs.find((job) => job.id === boardView.openId);
+}
+
+export function isFinished(job: Job): boolean {
+  return job.stage === "ready" || job.stage === "rejected";
+}
+
+export function isVisible(boardView: BoardView, job: Job): boolean {
+  if (boardView.filter === "needs") {
+    return job.needs !== null;
+  }
+  if (boardView.filter === "done") {
+    return isFinished(job);
+  }
+  return true;
+}
+
+export function needsHumanCount(boardView: BoardView): number {
+  return boardView.jobs.filter((job) => job.needs !== null).length;
+}
+
+export const editorKeyFor = (boardId: string, jobId: string, fileName: string): string =>
+  `${boardId}/${jobId}/${fileName}`;

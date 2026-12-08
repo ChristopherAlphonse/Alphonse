@@ -131,7 +131,7 @@ const text = (value: Json | undefined): string => (typeof value === "string" ? v
 /** [stage id, skill, brief] for every stage either workflow runs, in order, without the gate. */
 export function pipelineStages(): [string, string, string][] {
   const st = state();
-  const custom = new Map(st.stages.filter(isObj).map((custom) => [text(custom["id"]), custom]));
+  const custom = new Map(st.stages.filter(isObj).map((stage) => [text(stage["id"]), stage]));
   const out = new Map<string, [string, string]>();
   for (const wf of Object.keys(BASE_ORDER)) {
     for (const sid of strs(st.order[wf])) {

@@ -159,20 +159,20 @@ const realLoose = (path: string): string => {
 /** Keep generated files out of `git status` through .git/info/exclude, never the project's own .gitignore. */
 function excludeFromGit(rels: string[]): void {
   const top = git(["rev-parse", "--show-toplevel"]);
-  const rel = git(["rev-parse", "--git-path", "info/exclude"]);
-  if (!(top && rel)) {
+  const excludeRel = git(["rev-parse", "--git-path", "info/exclude"]);
+  if (!(top && excludeRel)) {
     return;
   }
-  const path = resolve(ROOT, rel);
-  const have = (readText(path) ?? "")
+  const excludePath = resolve(ROOT, excludeRel);
+  const have = (readText(excludePath) ?? "")
     .split("\n")
     .filter((_, index, all) => index < all.length - (all.at(-1) === "" ? 1 : 0));
   const add = rels
     .map((rel) => `/${relative(realLoose(top), realLoose(resolve(ROOT, rel)))}`)
     .filter((path) => !have.includes(path));
   if (add.length) {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, `${[...have, ...add].join("\n")}\n`);
+    mkdirSync(dirname(excludePath), { recursive: true });
+    writeFileSync(excludePath, `${[...have, ...add].join("\n")}\n`);
   }
 }
 

@@ -317,7 +317,7 @@ export async function worktreeReport(): Promise<Obj> {
 export async function removeWorktree(path: string): Promise<Obj> {
   worktreeCache = null;
   const rows = arr((await worktreeReport())["worktrees"]).map(obj);
-  const row = rows.find((row) => real(txt(row["path"])) === real(path)) ?? null;
+  const row = rows.find((candidate) => real(txt(candidate["path"])) === real(path)) ?? null;
   let entry: Obj;
   if (!row || !row["removable"]) {
     entry = {

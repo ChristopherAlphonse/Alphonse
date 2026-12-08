@@ -10,7 +10,11 @@ import {
 import { openEditor } from "/static/editor.js";
 import { refusalReason, request } from "/static/payloads.js";
 import { pollBoard } from "/static/poll.js";
-import { persistEditors, saveLayout, type StoredEditor } from "/static/storage.js";
+import {
+  persistEditors,
+  saveLayout,
+  type StoredEditor,
+} from "/static/storage.js";
 import {
   currentJob,
   currentView,
@@ -29,7 +33,10 @@ const CANVAS_VERTICAL_PADDING = 200;
 const STALE_BOARD_TEXT = "restart the board: its code changed since it started";
 const PAGE_CHANGED_TEXT = "page code changed: save your edits, then reload";
 
-export async function postAction(action: string, body: Record<string, unknown>): Promise<void> {
+export async function postAction(
+  action: string,
+  body: Record<string, unknown>,
+): Promise<void> {
   const boardId = state.activeBoardId;
   if (!boardId) {
     return;
@@ -93,7 +100,9 @@ export function renderSidebar(): void {
       rowButton.append(boardIcon(boardId), labelBox);
       const waitingJobCount = needsHumanCount(boardView);
       if (waitingJobCount) {
-        rowButton.append(createElement("span", "badge", String(waitingJobCount)));
+        rowButton.append(
+          createElement("span", "badge", String(waitingJobCount)),
+        );
       }
       rowButton.onclick = () => openBoard(boardId);
       rowButton.ondragstart = (event) => dragStart(event, boardId);
@@ -102,9 +111,19 @@ export function renderSidebar(): void {
       rowButton.ondrop = (event) => {
         event.preventDefault();
         const fromBoardId = event.dataTransfer?.getData("text/plain") ?? "";
-        if (fromBoardId && fromBoardId !== boardId && state.viewsByBoardId.has(fromBoardId)) {
-          state.boardOrder = state.boardOrder.filter((id) => id !== fromBoardId);
-          state.boardOrder.splice(state.boardOrder.indexOf(boardId), 0, fromBoardId);
+        if (
+          fromBoardId &&
+          fromBoardId !== boardId &&
+          state.viewsByBoardId.has(fromBoardId)
+        ) {
+          state.boardOrder = state.boardOrder.filter(
+            (id) => id !== fromBoardId,
+          );
+          state.boardOrder.splice(
+            state.boardOrder.indexOf(boardId),
+            0,
+            fromBoardId,
+          );
           saveLayout();
           renderSidebar();
         }
@@ -117,7 +136,10 @@ export function renderSidebar(): void {
 export function setSidebarCollapsed(collapsed: boolean): void {
   state.sidebarCollapsed = collapsed;
   document.body.classList.toggle("side-collapsed", collapsed);
-  requireElement("side-toggle").setAttribute("aria-expanded", String(!collapsed));
+  requireElement("side-toggle").setAttribute(
+    "aria-expanded",
+    String(!collapsed),
+  );
   saveLayout();
   applyScale();
 }
@@ -142,7 +164,9 @@ export function dragEnd(event: DragEvent): void {
 }
 
 function dropTabIndex(clientX: number): number {
-  const tabs = [...requireElement("boardtabs").querySelectorAll<HTMLElement>(".btab")];
+  const tabs = [
+    ...requireElement("boardtabs").querySelectorAll<HTMLElement>(".btab"),
+  ];
   const index = tabs.findIndex(
     (tab) => clientX < tab.getBoundingClientRect().left + tab.offsetWidth / 2,
   );
@@ -160,7 +184,9 @@ export function dropOnTabs(event: DragEvent): void {
   const previousIndex = state.openBoardIds.indexOf(boardId);
   state.openBoardIds = state.openBoardIds.filter((id) => id !== boardId);
   state.openBoardIds.splice(
-    previousIndex >= 0 && previousIndex < targetIndex ? targetIndex - 1 : targetIndex,
+    previousIndex >= 0 && previousIndex < targetIndex
+      ? targetIndex - 1
+      : targetIndex,
     0,
     boardId,
   );
@@ -184,7 +210,10 @@ export function openBoard(boardId: string): void {
 }
 
 function renderEditorTab(key: string, handle: TabbedEditor): HTMLElement {
-  const tab = createElement("div", `btab etab${key === state.activeEditorKey ? " on" : ""}`);
+  const tab = createElement(
+    "div",
+    `btab etab${key === state.activeEditorKey ? " on" : ""}`,
+  );
   tab.title = `Editing ${handle.fileName}`;
   tab.append(createElement("span", "ename", handle.fileName));
   if (handle.dirty()) {
@@ -204,7 +233,11 @@ function renderEditorTab(key: string, handle: TabbedEditor): HTMLElement {
 
 export function renderTabs(): void {
   const strip = requireElement("boardtabs");
-  strip.replaceChildren(...[...state.editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)));
+  strip.replaceChildren(
+    ...[...state.editorsByKey].map(([key, handle]) =>
+      renderEditorTab(key, handle),
+    ),
+  );
   for (const [key, handle] of state.editorsByKey) {
     if (key === state.activeEditorKey) {
       continue;
@@ -219,16 +252,24 @@ export function renderTabs(): void {
     ["done", boardView.definition.doneLabel, finishedJobCount, "ok"],
   ];
   // Pipeline is always there; the other two exist only while they have something to show.
-  const shownFilters = filterDefinitions.filter(([id, , count]) => id === "all" || count > 0);
+  const shownFilters = filterDefinitions.filter(
+    ([id, , count]) => id === "all" || count > 0,
+  );
   requireElement("filters").replaceChildren(
     ...shownFilters.map(([id, label, count, className]) => {
-      const filterButton = createButton(label, `tab${boardView.filter === id ? " on" : ""}`, () => {
-        state.activeEditorKey = null;
-        boardView.filter = id;
-        renderAll();
-      });
+      const filterButton = createButton(
+        label,
+        `tab${boardView.filter === id ? " on" : ""}`,
+        () => {
+          state.activeEditorKey = null;
+          boardView.filter = id;
+          renderAll();
+        },
+      );
       if (count) {
-        filterButton.append(createElement("span", `badge ${className}`, String(count)));
+        filterButton.append(
+          createElement("span", `badge ${className}`, String(count)),
+        );
       }
       return filterButton;
     }),
@@ -255,7 +296,8 @@ export function focusEditor(key: string): void {
 }
 
 // The server puts the repo name in the brand, so the tab title can reuse it.
-const projectName = document.querySelector(".brand b")?.textContent || "Alphonse";
+const projectName =
+  document.querySelector(".brand b")?.textContent || "Alphonse";
 
 function updateFaviconAndTitle(): void {
   const waitingJobCount = [...state.viewsByBoardId.values()].reduce(
@@ -270,7 +312,11 @@ function updateFaviconAndTitle(): void {
   document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}${projectName}${state.activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
 }
 
-function renderStageNode(boardView: BoardView, stage: Stage, jobs: Job[]): HTMLElement {
+function renderStageNode(
+  boardView: BoardView,
+  stage: Stage,
+  jobs: Job[],
+): HTMLElement {
   const hasWaitingJob = jobs.some((job) => job.needs !== null);
   const node = createElement(
     "section",
@@ -278,7 +324,9 @@ function renderStageNode(boardView: BoardView, stage: Stage, jobs: Job[]): HTMLE
   );
   node.dataset["stage"] = stage.id;
   const heading = createElement("h3", "", stage.label);
-  heading.append(createElement("span", "", jobs.length ? String(jobs.length) : ""));
+  heading.append(
+    createElement("span", "", jobs.length ? String(jobs.length) : ""),
+  );
   const jobList = createElement("div", "jobs");
   for (const job of jobs) {
     const hasFailure = Number(job.report.BLOCKERS) > 0 || job.gate === "FAIL";
@@ -317,7 +365,9 @@ function renderCanvas(): void {
     );
     const stageRow = createElement(
       "div",
-      showRepoLabels ? "nodes compact" : `nodes cols${boardView.definition.columns}`,
+      showRepoLabels
+        ? "nodes compact"
+        : `nodes cols${boardView.definition.columns}`,
     );
     if (showRepoLabels) {
       stageRow.style.gridTemplateColumns = `repeat(${boardView.definition.stages.length}, 180px)`;
@@ -375,14 +425,18 @@ export function applyScale(): void {
   );
   state.currentScale = boardView.zoomOverride ?? Math.max(0.3, fitScale);
   rows.style.transform = `scale(${state.currentScale})`;
-  requireElement("stage").style.width = `${contentWidth * state.currentScale}px`;
-  requireElement("stage").style.height = `${contentHeight * state.currentScale}px`;
+  requireElement("stage").style.width =
+    `${contentWidth * state.currentScale}px`;
+  requireElement("stage").style.height =
+    `${contentHeight * state.currentScale}px`;
   drawWires(requireElement("wires"), lanes, state.currentScale);
 }
 
 function createSection(...children: (HTMLElement | null)[]): HTMLElement {
   const section = createElement("div", "sec");
-  section.append(...children.filter((child): child is HTMLElement => child !== null));
+  section.append(
+    ...children.filter((child): child is HTMLElement => child !== null),
+  );
   return section;
 }
 
@@ -398,7 +452,10 @@ function createStats(...pairs: [string | number, string][]): HTMLElement {
   const box = createElement("div", "stats");
   for (const [value, label] of pairs) {
     const stat = createElement("div");
-    stat.append(createElement("b", "", String(value)), createElement("span", "", label));
+    stat.append(
+      createElement("b", "", String(value)),
+      createElement("span", "", label),
+    );
     box.append(stat);
   }
   return box;
@@ -444,8 +501,11 @@ function createProposalBox(
 ): HTMLElement {
   const box = createElement("div", "callout");
   const orderStrip = createElement("div", "porder");
-  for (const stageId of proposal.stageOrderByBoard[boardView.definition.id] ?? []) {
-    const label = boardView.builtInStages.find((stage) => stage.id === stageId)?.label ?? stageId;
+  for (const stageId of proposal.stageOrderByBoard[boardView.definition.id] ??
+    []) {
+    const label =
+      boardView.builtInStages.find((stage) => stage.id === stageId)?.label ??
+      stageId;
     orderStrip.append(
       createElement(
         "span",
@@ -461,12 +521,17 @@ function createProposalBox(
       ? "The pipeline changed after this was prepared. Discard it and ask again."
       : "Nothing changes until you click Apply.",
   );
-  const runAction = async (action: "applypipe" | "discardpipe"): Promise<void> => {
+  const runAction = async (
+    action: "applypipe" | "discardpipe",
+  ): Promise<void> => {
     try {
-      const response = await request(`/api/${boardView.definition.id}/${action}`, {
-        method: "POST",
-        body: JSON.stringify({ id: "" }),
-      });
+      const response = await request(
+        `/api/${boardView.definition.id}/${action}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ id: "" }),
+        },
+      );
       message.textContent = response.ok
         ? ""
         : "Refused: the pipeline changed, or a job sits in a stage this removes.";
@@ -475,11 +540,17 @@ function createProposalBox(
     }
     await pollBoard(boardView.definition.id);
   };
-  const applyButton = createButton("Apply", "btn go", () => void runAction("applypipe"));
+  const applyButton = createButton(
+    "Apply",
+    "btn go",
+    () => void runAction("applypipe"),
+  );
   applyButton.disabled = proposal.isStale;
   box.append(
     createElement("b", "", "Waiting for you"),
-    ...proposal.operations.map((operation) => createElement("p", "", operation)),
+    ...proposal.operations.map((operation) =>
+      createElement("p", "", operation),
+    ),
     orderStrip,
     message,
     createChipRow(
@@ -494,7 +565,10 @@ function renderOverview(): HTMLElement[] {
   const boardView = currentView();
   const waitingJobs = boardView.jobs.filter((job) => job.needs !== null);
   const header = createElement("div", "ph");
-  header.append(boardIcon(boardView.definition.id), createElement("span", "kindlabel", "Board"));
+  header.append(
+    boardIcon(boardView.definition.id),
+    createElement("span", "kindlabel", "Board"),
+  );
   const jobList = createElement("div", "list");
   const visibleJobs = boardView.jobs.filter((job) => isVisible(boardView, job));
   jobList.append(...visibleJobs.map(createListRow));
@@ -538,7 +612,11 @@ function renderOverview(): HTMLElement[] {
       createHeading("Jobs"),
       visibleJobs.length
         ? jobList
-        : createElement("p", "pd empty", "No jobs yet. Ask an agent to run it, or type below."),
+        : createElement(
+            "p",
+            "pd empty",
+            "No jobs yet. Ask an agent to run it, or type below.",
+          ),
     ),
   ];
 }
@@ -554,7 +632,10 @@ function createNeedsCallout(needs: Needs, job: Job): HTMLElement {
     createButton(
       needs.action,
       "btn",
-      () => void postAction(currentView().definition.humanActionPath(job), { id: job.id }),
+      () =>
+        void postAction(currentView().definition.humanActionPath(job), {
+          id: job.id,
+        }),
     ),
   );
   return box;
@@ -608,7 +689,12 @@ function renderStageNote(job: Job): HTMLElement {
     createButton(
       "Save note",
       "btn ghost",
-      () => void postAction("brief", { id: job.id, stage: job.stage, text: noteInput.value }),
+      () =>
+        void postAction("brief", {
+          id: job.id,
+          stage: job.stage,
+          text: noteInput.value,
+        }),
     ),
   );
   return createSection(createHeading("Stage note"), noteInput, actionRow);
@@ -634,7 +720,9 @@ function renderJobView(job: Job): HTMLElement[] {
   );
   const latestActivity = job.activity?.at(-1);
   const placeText = boardView.definition.place(job);
-  const statusRows = boardView.definition.statusBits(job).filter((bits) => bits.length);
+  const statusRows = boardView.definition
+    .statusBits(job)
+    .filter((bits) => bits.length);
   const fileButtons = job.files.map((fileName) => {
     const fileButton = createElement(
       "button",
@@ -670,7 +758,9 @@ function renderJobView(job: Job): HTMLElement[] {
           createSection(
             createHeading("Status"),
             ...statusRows.map((bits) =>
-              createChipRow(...bits.map((bit) => createChip(bit.text, bit.cls ?? ""))),
+              createChipRow(
+                ...bits.map((bit) => createChip(bit.text, bit.cls ?? "")),
+              ),
             ),
           ),
         ]
@@ -686,7 +776,9 @@ function renderPanel(): void {
     return;
   }
   const job = currentJob();
-  requireElement("panel").replaceChildren(...(job ? renderJobView(job) : renderOverview()));
+  requireElement("panel").replaceChildren(
+    ...(job ? renderJobView(job) : renderOverview()),
+  );
 }
 
 type FileRead = { text: string; base: string };
@@ -701,7 +793,10 @@ async function readFileSnapshot(
       `/api/${boardId}/file?job=${encodeURIComponent(jobId)}&name=${encodeURIComponent(fileName)}`,
     );
     return response.ok
-      ? { text: await response.text(), base: response.headers.get("X-Base") ?? "" }
+      ? {
+          text: await response.text(),
+          base: response.headers.get("X-Base") ?? "",
+        }
       : null;
   } catch {
     return null;
@@ -714,7 +809,10 @@ const SAVE_ERROR_MESSAGES: Record<number, string> = {
   400: "That edit was refused.",
 };
 
-export async function openFileEditor(fileName: string, target?: StoredEditor): Promise<void> {
+export async function openFileEditor(
+  fileName: string,
+  target?: StoredEditor,
+): Promise<void> {
   const boardView = currentView();
   if (!target && !boardView.openId) {
     return;
@@ -746,7 +844,9 @@ export async function openFileEditor(fileName: string, target?: StoredEditor): P
         if (!response.ok) {
           return {
             ok: false,
-            error: SAVE_ERROR_MESSAGES[response.status] ?? `Refused (${response.status}).`,
+            error:
+              SAVE_ERROR_MESSAGES[response.status] ??
+              `Refused (${response.status}).`,
           };
         }
         const reloaded = await readFileSnapshot(boardId, jobId, fileName);
@@ -764,7 +864,8 @@ export async function openFileEditor(fileName: string, target?: StoredEditor): P
       }
       return {
         label: job.needs.action,
-        run: () => postAction(view.definition.humanActionPath(job), { id: job.id }),
+        run: () =>
+          postAction(view.definition.humanActionPath(job), { id: job.id }),
       };
     },
     back: () => {

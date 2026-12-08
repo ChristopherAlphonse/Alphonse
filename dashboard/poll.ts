@@ -1,5 +1,10 @@
 import { requireElement } from "/static/dom.js";
-import { parseJobs, parseJson, parseStages, request } from "/static/payloads.js";
+import {
+  parseJobs,
+  parseJson,
+  parseStages,
+  request,
+} from "/static/payloads.js";
 import { renderAll, renderSidebar, renderTabs } from "/static/render.js";
 import { isFinished, needsHumanCount, state } from "/static/state.js";
 import type { BoardView, StagesPayload } from "/static/types.js";
@@ -21,18 +26,24 @@ export function pollBoard(boardId: string | null): Promise<void> {
   if (existing) {
     return existing;
   }
-  const pending = fetchJobs(boardView).finally(() => inflightByBoardId.delete(boardId));
+  const pending = fetchJobs(boardView).finally(() =>
+    inflightByBoardId.delete(boardId),
+  );
   inflightByBoardId.set(boardId, pending);
   return pending;
 }
 
 function applyStages(boardView: BoardView, payload: StagesPayload): void {
-  const builtInById = new Map(boardView.builtInStages.map((stage) => [stage.id, stage]));
+  const builtInById = new Map(
+    boardView.builtInStages.map((stage) => [stage.id, stage]),
+  );
   boardView.definition.stages = payload.stageOrder.flatMap((stageId) => {
     const custom = payload.customStages[stageId];
     const stage =
       builtInById.get(stageId) ??
-      (custom ? { id: stageId, label: custom.label, blurb: custom.blurb } : null);
+      (custom
+        ? { id: stageId, label: custom.label, blurb: custom.blurb }
+        : null);
     return stage ? [stage] : [];
   });
   boardView.proposal = payload.proposal;
@@ -53,11 +64,17 @@ async function fetchJobs(boardView: BoardView): Promise<void> {
       pageStamp = stamp;
     }
     state.pageChanged = Boolean(stamp && pageStamp !== stamp);
-    if (state.pageChanged && ![...state.editorsByKey.values()].some((handle) => handle.dirty())) {
+    if (
+      state.pageChanged &&
+      ![...state.editorsByKey.values()].some((handle) => handle.dirty())
+    ) {
       window.location.reload();
       return;
     }
-    const [jobsText, stagesText] = await Promise.all([jobsResponse.text(), stagesResponse.text()]);
+    const [jobsText, stagesText] = await Promise.all([
+      jobsResponse.text(),
+      stagesResponse.text(),
+    ]);
     const payloadSignature = `${jobsText}\n${stagesText}`;
     if (payloadSignature === boardView.payloadSignature) {
       if (boardView.definition.id === state.activeBoardId) {

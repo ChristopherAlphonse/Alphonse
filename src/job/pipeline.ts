@@ -6,7 +6,6 @@ import { type Json, type Obj, arr, isArr, isObj, obj, txt } from "../lib/value.t
 const SKILL_ROOT = resolve(import.meta.dir, "..", "..");
 export const NODES_DIR = join(SKILL_ROOT, "nodes");
 
-/** The skill texts alphonse ships (skills/<name>/SKILL.md). Stage agents get them in their prompt. */
 export const SKILLS_DIR = join(SKILL_ROOT, "skills");
 
 export const BASE_ORDER: Record<string, string[]> = {
@@ -42,7 +41,6 @@ const MAX_CUSTOM = 12;
 const MAX_LABEL = 24;
 const MAX_BRIEF = 200;
 const MODELS = ["large", "mid", "small"];
-/** A stage's model: tiers in preference order. The first one the CLI maps wins (see files.ts). */
 const isModels = (value: Json | undefined): boolean =>
   isArr(value) &&
   value.length > 0 &&
@@ -163,7 +161,6 @@ function loadDir(
   return out;
 }
 
-/** Every built-in stage's contract from nodes/<id>.json. Fails closed. */
 export function loadNodes(): Record<string, Obj> {
   const nodes = loadDir(NODES_DIR, nodeProblems);
   const missing = Object.values(BASE_ORDER)
@@ -379,7 +376,6 @@ export const stageRules = (sid: string): string =>
     .replaceAll("{skills}", SKILLS_DIR)
     .replaceAll("{job}", join(SKILL_ROOT, "bin", "job"));
 
-/** Every skill the pipeline names: built-in nodes, the catalog, and custom stages. */
 export function pipelineSkills(root: string): string[] {
   const stages = readState(root).stages.filter(isObj);
   return [...Object.values(NODES), ...Object.values(loadCatalog()), ...stages]
@@ -387,7 +383,6 @@ export function pipelineSkills(root: string): string[] {
     .filter(Boolean);
 }
 
-/** The names that have no SKILL.md under dir, sorted. */
 export function missingSkills(names: string[], dir = SKILLS_DIR): string[] {
   return [...new Set(names)]
     .filter((name) => !SKILL_NAME.test(name) || !existsSync(join(dir, name, "SKILL.md")))
@@ -415,7 +410,6 @@ const customHint = (custom: Obj): string => {
   return `${custom["brief"] ? `${txt(custom["brief"])}: ` : ""}${skill}${txt(custom["id"])}.md (STATUS: READY, or STATUS: BLOCKED if you cannot go on)`;
 };
 
-/** Each workflow's transitions, hints, display order and next-stage map, from the order list. */
 export function compileState(state: State): Record<string, Comp> {
   const customs = new Map(state.stages.filter(isObj).map((custom) => [txt(custom["id"]), custom]));
   const out: Record<string, Comp> = {};

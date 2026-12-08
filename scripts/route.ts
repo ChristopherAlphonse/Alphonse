@@ -1,26 +1,9 @@
 #!/usr/bin/env bun
-/**
- * Pick the skills for a task from the prompt, the changed files and git state.
- * Same answer in every CLI.
- *
- *   bun scripts/route.ts "review this PR"           skills for the task, files read from git
- *   bun scripts/route.ts "fix the bug" --files a.py name the files yourself
- *   bun scripts/route.ts "..." --json               machine-readable
- *   bun scripts/route.ts --check                    rules vs. the skills on disk and AGENTS.md
- *
- * Output, one line per skill:  name<TAB>path/to/SKILL.md<TAB>reason
- * No match prints nothing and exits 0. Rules and stack table: scripts/route-rules.json.
- */
-
 import { spawnSync } from "child_process";
 import { existsSync, readdirSync, readFileSync } from "fs";
 import { extname, join } from "path";
 
 const PORCELAIN_PATH_OFFSET = 3;
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 interface StackRule {
   skill: string;
@@ -61,19 +44,11 @@ interface RouteResult {
   reason: string;
 }
 
-// ---------------------------------------------------------------------------
-// Paths — skills live in ~/.kiro/skills, rules sit next to this script
-// ---------------------------------------------------------------------------
-
 const SCRIPTS_DIR = import.meta.dir;
 const RULES_PATH = join(SCRIPTS_DIR, "route-rules.json");
 const SKILLS_DIR = join(process.env["HOME"] ?? "~", ".kiro", "skills");
 
 const TS_SUFFIXES = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
-
-// ---------------------------------------------------------------------------
-// Rules
-// ---------------------------------------------------------------------------
 
 type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields =>
@@ -148,10 +123,6 @@ function detectStack(files: string[], rules: Rules): string[] {
     .map(([skill]) => skill);
 }
 
-// ---------------------------------------------------------------------------
-// Git
-// ---------------------------------------------------------------------------
-
 function git(...args: string[]): string {
   const result = spawnSync("git", args, { encoding: "utf8" });
   return result.status === 0 ? result.stdout.trim() : "";
@@ -170,10 +141,6 @@ function gitState(): [string[], boolean] {
   const files = [...new Set([...diffFiles, ...statusFiles])].filter(Boolean).sort();
   return [files, statusLines.length > 0];
 }
-
-// ---------------------------------------------------------------------------
-// Route
-// ---------------------------------------------------------------------------
 
 function route(text: string, files: string[], dirty: boolean, rules?: Rules): RouteResult[] {
   rules ??= loadRules();
@@ -249,10 +216,6 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
   }));
 }
 
-// ---------------------------------------------------------------------------
-// Check — validates rules against skills installed in ~/.kiro/skills
-// ---------------------------------------------------------------------------
-
 function check(rules?: Rules): number {
   rules ??= loadRules();
   const errors: string[] = [];
@@ -303,10 +266,6 @@ function check(rules?: Rules): number {
   }
   return errors.length > 0 ? 1 : 0;
 }
-
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
 
 const args = process.argv.slice(2);
 const checkFlag = args.includes("--check");

@@ -72,7 +72,6 @@ function bashPattern(rule: unknown, file: string): string {
   return match[1] ?? "";
 }
 
-/** The harness's shell rules from policy/, written in that harness's own config format, as plain patterns. */
 function loadPolicy(harness: Harness): Rules {
   const file = POLICY_FILES[harness];
   const out: Rules = { deny: [], ask: [], allow: [] };
@@ -125,7 +124,6 @@ function loadPolicy(harness: Harness): Rules {
 
 const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** True when a deny or ask rule already catches what `allow` names, so listing it would promise a command that never runs. */
 function shadowed(allow: string, rules: string[]): boolean {
   const sample = allow.replaceAll("*", "x");
   return rules.some((rule) =>
@@ -139,7 +137,6 @@ function shadowed(allow: string, rules: string[]): boolean {
   );
 }
 
-/** Commands this project allowed on top of policy/: `allow` patterns and the `checks` command. */
 function projectAllow(): string[] {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
   const extra = cfg["allow"] ?? [];

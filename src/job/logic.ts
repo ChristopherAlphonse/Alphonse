@@ -55,7 +55,6 @@ export const workflowOf = (job: Job): string => {
   return job.prove ? "prove" : "build";
 };
 
-/** The compiled pipeline this job runs: its workflow's, cut down to QUICK for a quick build, or without shape for a lean one. */
 export function compOf(job: Job): Comp {
   const route = job.route;
   if (route !== "quick" && route !== "lean") {
@@ -409,7 +408,6 @@ const AUDIT_STAGE: Record<string, string> = {
   retire: "rejected",
 };
 
-/** What the audit log says happened to a job, to cross-check job.json against. */
 export function auditedState(
   jid: string,
   lines: Obj[] = auditLines(),
@@ -459,7 +457,6 @@ function worktreeProblems(job: Job, wt: string): string[] {
   return probs;
 }
 
-/** Detect tampering the OS cannot prevent when the agent shares the user's file permissions. */
 export function integrityProblems(job: Job, lines?: Obj[]): string[] {
   const probs: string[] = [];
   const audited = auditedState(job.id, lines);
@@ -478,7 +475,6 @@ export function integrityProblems(job: Job, lines?: Obj[]): string[] {
   return probs;
 }
 
-/** The one stage spec advances to (build in the compiled pipeline). */
 export function specForward(job: Job): string {
   const tos = [...(transitions(job)["spec"] ?? [])]
     .filter((stage) => stage !== "needs-human" && stage !== "rejected")
@@ -560,7 +556,6 @@ export function waitingOnHuman(job: Job): boolean {
   return false;
 }
 
-/** What the user must do, and why, for a job that waits on them. null when it does not. */
 export function needsYou(job: Job): Obj | null {
   if (!waitingOnHuman(job)) {
     return null;
@@ -589,7 +584,6 @@ export function needsYou(job: Job): Obj | null {
   };
 }
 
-/** The skill the job's current stage is fixed to, from its node. */
 export function stageSkill(job: Job): string {
   const node = NODES[job.stage];
   if (node) {

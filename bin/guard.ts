@@ -13,15 +13,15 @@ const WRITE_TOOLS = new Set([
   "fs_write",
   "fs_append",
   "str_replace",
-  "delete_file", // Kiro
+  "delete_file",
   "Write",
   "Edit",
   "MultiEdit",
-  "NotebookEdit", // Claude Code
+  "NotebookEdit",
   "write",
   "edit",
   "multiedit",
-  "patch", // OpenCode
+  "patch",
 ]);
 const FD_DUP = /\d*>&\d+-?/g; // `2>&1` is not a second command
 const REDIRECT = />>?\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g;

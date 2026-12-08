@@ -1,4 +1,3 @@
-// Agent process scans, orphan cleanup, and the stage-time report. Ported from bin/job (Phase 6d).
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ProcessGone, alive, killGroup, procStart, procTable, terminate } from "../lib/compat.ts";
@@ -35,7 +34,6 @@ const records = (suffix = ".json"): string[] =>
 
 type Row = [label: string, pid: number, ppid: number, command: string];
 
-/** Managed groups, the ps table, and a row for each agent CLI that is not in a recorded group. */
 function scanAgents(): { managed: Set<number>; table: ReturnType<typeof procTable>; rows: Row[] } {
   const managed = new Set<number>();
   for (const rec of records()) {
@@ -70,7 +68,6 @@ function scanAgents(): { managed: Set<number>; table: ReturnType<typeof procTabl
   return { managed, table, rows };
 }
 
-/** Every agent CLI running on this machine and who owns it. Read-only: it never signals anything. */
 export function cmdProcs(): void {
   const { managed, rows } = scanAgents();
   for (const [label, pid, ppid, command] of rows) {
@@ -157,7 +154,6 @@ function killGroupHard(pgid: number): void {
   }
 }
 
-/** Stop agent groups whose tick is gone, then prune finished jobs' worktrees. */
 export function cmdCleanup(): void {
   for (const rec of records()) {
     let pgid: number;
@@ -189,7 +185,6 @@ export function cmdCleanup(): void {
 
 const secs = (ts: string): number => Date.parse(ts) / MS_PER_SECOND;
 
-/** Each job's (stage, seconds spent in it), walked from the audit log. The stage a job is in now runs to now. */
 function stageSpans(lines: ReturnType<typeof auditLines>): [string, string, number][] {
   const entered = new Map<string, [string, number]>();
   const spans: [string, string, number][] = [];
@@ -228,7 +223,6 @@ function stageSpans(lines: ReturnType<typeof auditLines>): [string, string, numb
   return spans;
 }
 
-/** Where the time goes: per stage, how many jobs passed through it and how long they stayed. */
 export function cmdTimes(): void {
   const by = new Map<string, number[]>();
   for (const [, stage, duration] of stageSpans(auditLines())) {

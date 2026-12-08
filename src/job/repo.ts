@@ -1,4 +1,3 @@
-// Git, worktrees and branches for a job. Ported from bin/job (Phase 6d, the parts the transitions need).
 import {
   existsSync,
   mkdirSync,
@@ -34,7 +33,6 @@ const GIT_ERROR_TAIL_CHARS = 200;
 export { git, gitFiles, gitOut };
 export { detectStack as detectStackFiles } from "./state.ts";
 
-/** Validate --repo: it must be the top of a git repo. */
 export function resolveRepo(path: string): string {
   const repo = resolve(ROOT, path);
   const ok =
@@ -90,7 +88,6 @@ export function reviewFiles(job: Job): string[] {
   return gitFiles(["diff", "--name-only", "-z", review.base, review.head], repoOf(job));
 }
 
-/** The job's own diff so far, or nothing when there is no worktree to read it from. */
 export function diffFiles(job: Job): string[] {
   try {
     if (job.review) {
@@ -111,7 +108,6 @@ function ticketBranchName(jid: string): string {
 const branchExists = (name: string, repo: string): boolean =>
   git(["rev-parse", "--verify", "--quiet", `refs/heads/${name}`], repo).code === EXIT.ok;
 
-/** The branch a build job needs that does not exist yet, or null when it is there. */
 export function missingTicketBranch(jid: string, repo: string): string | null {
   const name = ticketBranchName(jid);
   return branchExists(name, repo) ? null : name;
@@ -145,7 +141,6 @@ export function makeWorktree(job: Job): void {
   job.tip = head;
 }
 
-/** Remove the guard hooks an earlier version installed, so only the repo's own hooks run. */
 export function releaseHooks(job: Job): void {
   const wt = job.worktree;
   const hdir = join(STATE, "hooks", job.id);
@@ -198,7 +193,6 @@ export function fingerprint(cwd: string): string {
   }
 }
 
-/** True when an agent or the user committed on the job's worktree branch. */
 export function branchHasCommit(job: Job): boolean {
   const wt = job.worktree;
   if (!wt || !existsSync(wt)) {
@@ -211,7 +205,6 @@ export function branchHasCommit(job: Job): boolean {
 export const protectedHits = (cwd: string, base = "HEAD"): string[] =>
   changedFiles(cwd, base).filter((file) => pathMatches(file, config().protected_paths));
 
-/** True when the job's work is in main: its tip is an ancestor of main, or every file it changed is identical there. */
 export function branchLanded(job: Job): boolean {
   const repo = repoOf(job);
   const ref = (name: string): string | null =>
@@ -271,7 +264,6 @@ export function dropMergedBranch(job: Job): void {
   console.log(`deleted ${what} branch ${branch}`);
 }
 
-/** A ready job whose work is in main leaves the board. Its folder moves to archive/; the audit log stays. */
 export function archiveJob(job: Job): void {
   const src = jobdir(job.id);
   const dest = join(ARCHIVE, job.id);

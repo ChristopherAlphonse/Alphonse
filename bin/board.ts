@@ -1,4 +1,3 @@
-// The TypeScript `board`.
 import { EXIT, Refused } from "../src/lib/errors.ts";
 import { cmdEnsure, cmdStop, cmdWatch } from "../src/board/lifecycle.ts";
 

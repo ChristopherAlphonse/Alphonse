@@ -1,4 +1,3 @@
-// Running a pass, the loop, and stop. Ported from bin/tick (Phase 4, step 4).
 import { createHash } from "node:crypto";
 import {
   closeSync,
@@ -81,7 +80,7 @@ export function stagePrompt(id: string, stage: string, hint: string): string {
     .filter(Boolean)
     .join(" ");
 }
-const STALL_LIMIT = 2; // passes in a row with no job-file change
+const STALL_LIMIT = 2;
 const JOB = join(POLICY_DIR, "bin", "job.ts");
 const STATE = join(ROOT, ".planning", SKILL);
 const jobEnv = { ...process.env, ALPHONSE_ROOT: ROOT, ALPHONSE_NO_WATCH: "1" };
@@ -91,7 +90,6 @@ export class Interrupted extends Error {}
 const log = (harness: string, detail: string) =>
   audit(STATE, "tick", "tick", "", `${harness}: ${detail}`);
 
-/** Seconds one agent pass may run before it is killed: `pass_timeout` in the project config, default 7200. */
 function passTimeout(): number {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
   const value = cfg["pass_timeout"] ?? DEFAULT_PASS_TIMEOUT_SECONDS;
@@ -130,7 +128,6 @@ async function stopGroup(pid: number, exited: Promise<unknown>): Promise<void> {
   }
 }
 
-/** Run one stage agent to its end, with its timeout and lock. Returns its exit code. */
 export async function runAgent(
   harness: Harness,
   prompt: string,
@@ -307,7 +304,6 @@ async function driveRows(
   return done.join("; ");
 }
 
-/** Print a line when an agent process Alphonse did not start appears. */
 function alertUnmanaged(seen: Set<string>): Set<string> {
   const now = new Set(
     jobCommand("procs")
@@ -377,7 +373,6 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
   }
 }
 
-/** Stop this project's loop. It signals only the process tick-loop.pid recorded, and only while that process is still this loop. */
 export async function cmdStop(): Promise<void> {
   let pid: number;
   let start: unknown;

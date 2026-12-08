@@ -15,9 +15,7 @@ type MenuOption = { value: string; label: string };
 interface AskMenu {
   value: string;
   options: MenuOption[];
-  /** What the button says when nothing is picked. */
   placeholder: string;
-  /** What the first row of the open menu says. */
   defaultLabel: string;
   render: () => void;
 }
@@ -26,10 +24,8 @@ interface AskState {
   availableEngines: string[];
   modelsByEngine: Record<string, string[]>;
   selectedEngine: string;
-  /** The board-wide switch saved in config.json; it governs the ask bar and every stage run. */
   autoCompact: boolean;
   compactAt: number;
-  /** How full the chat's context was after the last answer, in percent of the window. */
   contextPct: number | null;
 }
 
@@ -103,7 +99,6 @@ function requireDependencies(): AskDependencies {
   return dependencies;
 }
 
-// Who is talking, so a short message is not mistaken for the agent's, or the other way round.
 const SPEAKER: Partial<Record<Bubble, string>> = { [BUBBLE.me]: "You", [BUBBLE.bot]: "Agent" };
 
 function appendChatBubble(className: Bubble, text: string, revealSheet = true, author = ""): void {
@@ -116,7 +111,6 @@ function appendChatBubble(className: Bubble, text: string, revealSheet = true, a
   if (name) {
     line.append(createElement("div", "botname", name));
   }
-  // The agent writes markdown. What you typed, and errors, stay as text.
   if (className === BUBBLE.bot) {
     line.append(renderMarkdown(text));
   } else {
@@ -126,7 +120,6 @@ function appendChatBubble(className: Bubble, text: string, revealSheet = true, a
   sheet.scrollTop = sheet.scrollHeight;
 }
 
-// Bring back the saved chat after a reload. The log stays closed until you open it.
 export async function restoreChat(): Promise<void> {
   try {
     const response = await requireDependencies().request(API.chat);

@@ -1,4 +1,3 @@
-// What the shared board runs through `job`: its buttons (ACTIONS), the chat bar's instructions, `board` and `watch`. Ported from bin/job.
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { need } from "../lib/errors.ts";
@@ -20,7 +19,6 @@ const SETUP_TIMEOUT_MS = 60_000;
 
 const text = (body: Obj, key: string): string => (typeof body[key] === "string" ? body[key] : "");
 
-/** What the shared board may run for this engine, by button or chat action. */
 export const ACTIONS: Record<string, (jid: string, body: Obj) => void> = {
   approve: (jid) => cmdApprove(jid, "spec"),
   actoff: () => cmdAct("off"),
@@ -43,7 +41,6 @@ const boardAgentGuide = (): string => {
   }
 };
 
-/** The chat bar's instructions for one board. */
 export function askSystem(jid: string, board = "build", act = false): string {
   const me = realpathSync(join(SKILL_DIR, "bin", "job"));
   const review = board === "review";
@@ -102,7 +99,6 @@ export function cmdBoard(): void {
   console.error(`stop it: ${linked ? "alphonse-stop" : script}`);
 }
 
-/** Run the shared board in the foreground. */
 export function cmdWatch(port: string): never {
   const result = Bun.spawnSync(
     [process.execPath, join(SKILL_DIR, "bin", "board.ts"), "watch", port],

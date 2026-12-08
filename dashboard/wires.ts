@@ -20,7 +20,6 @@ function pointAt(points: readonly Point[], index: number): Point {
   return point;
 }
 
-// A right-angle route with rounded corners, like Floorplan's connectors.
 function routeWithRoundedCorners(
   points: readonly [Point, ...Point[]],
   radius = DEFAULT_CORNER_RADIUS,

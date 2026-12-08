@@ -6,7 +6,6 @@ export const SOURCES = [
 ];
 
 export function buildReport({ refresh = false, now = new Date().toISOString() } = {}) {
-  // shortcut: --refresh timestamps the catalog without network calls; add polling when live checks are required.
   return {
     generatedAt: now,
     refresh,

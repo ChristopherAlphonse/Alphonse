@@ -1,4 +1,3 @@
-// The files `tick install` writes: guard hook, stage agents, harness config. Ported from bin/tick (Phase 4, step 3).
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -128,7 +127,6 @@ const catalog = () => loadCatalog();
 export const node = (sid: string): Obj => nodes[sid] ?? catalog()[sid] ?? {};
 const text = (value: Json | undefined): string => (typeof value === "string" ? value : "");
 
-/** [stage id, skill, brief] for every stage either workflow runs, in order, without the gate. */
 export function pipelineStages(): [string, string, string][] {
   const st = state();
   const custom = new Map(st.stages.filter(isObj).map((stage) => [text(stage["id"]), stage]));
@@ -158,13 +156,11 @@ export function pipelineStages(): [string, string, string][] {
 }
 
 const areaOf = (sid: string): string => text(node(sid)["writes"]) || "notes";
-/** The stage's tiers in preference order, mapped through one CLI's table: the first tier that CLI has wins. */
 const pickModel = (table: Record<string, string>, sid: string): string =>
   strs(node(sid)["model"])
     .map((tool) => table[tool])
     .find(Boolean) ?? "";
 
-/** Hash of pipeline.json, the node files and the generator version. */
 function stamp(): string {
   const data = Buffer.concat([
     pipelineBytes(ROOT),
@@ -181,7 +177,6 @@ function stamp(): string {
   return `${GEN_VERSION} sha256:${digest}`;
 }
 
-/** The skill's text, shipped in skills/. It goes straight into the stage prompt, so no outside skill is needed. */
 const skillText = (skill: string): string =>
   skill ? readFileSync(join(SKILLS_DIR, skill, "SKILL.md"), "utf8").trim() : "";
 
@@ -227,7 +222,6 @@ export function guardCommand(harness: Harness, rulesRel: string): string {
 type Files = Record<string, string>;
 const read = (path: string) => readFileSync(path, "utf8");
 
-/** The tool-call hook that enforces the whole policy even where the harness's own modes skip an ask. */
 export function guardFiles(harness: Harness): [Files, Json | null] {
   const base = `${GUARD_DIR[harness]}/${SKILL}-guard`;
   const libDir = join(BIN, "guard-lib");
@@ -302,7 +296,6 @@ function kiroStageFiles(): Files {
   return files;
 }
 
-/** One `.claude/agents/alphonse-<stage>.md` per stage. */
 function claudeStageFiles(): Files {
   const mark = stamp();
   const files: Files = {};
@@ -320,7 +313,6 @@ function claudeStageFiles(): Files {
   return files;
 }
 
-/** `agent.alphonse-<stage>` entries for opencode.jsonc. */
 export function opencodeStageAgents(): Obj {
   const mark = stamp();
   const shell: Obj = {};
@@ -439,7 +431,6 @@ function opencodeIsOurs(src: string): boolean {
   );
 }
 
-/** A file this tool generated and may replace. */
 export function isStamped(path: string): boolean {
   let src: string;
   try {
@@ -462,7 +453,6 @@ export function isStamped(path: string): boolean {
   }
 }
 
-/** Stage agent files this tool made that no stage produces any more. */
 export function stampedOrphans(harness: Harness, expected?: Files): string[] {
   const glob = AGENT_GLOB[harness];
   if (!glob) {

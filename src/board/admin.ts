@@ -1,4 +1,3 @@
-// Sync (the Update button) and the worktree report. Ported from bin/board (Phase 5).
 import {
   appendFileSync,
   closeSync,
@@ -61,7 +60,6 @@ async function exec(
   }
 }
 
-/** stdout of a git call that must succeed, or null. */
 async function gitText(
   args: string[],
   cwd: string,
@@ -103,7 +101,6 @@ function syncLogTail(count = SYNC_LOG_LINES): Obj[] {
   }
 }
 
-/** What is out of date: the project's policy files, the board's own code. */
 export async function syncStatus(boardStale: boolean): Promise<Obj> {
   const result = await runTick("check", TICK_CHECK_TIMEOUT_MS);
   const log = syncLogTail();
@@ -116,7 +113,6 @@ export async function syncStatus(boardStale: boolean): Promise<Obj> {
   };
 }
 
-/** The Update button. Runs `tick setup`, logs the outcome, and, when the board's own code changed, starts a fresh board. */
 export async function runSync(
   boardStale: () => boolean,
   startBoard: () => Promise<[number, number, string] | null>,
@@ -175,7 +171,6 @@ type Entry = {
   prunable: boolean;
 };
 
-/** `git worktree list --porcelain` as objects. */
 async function worktreeEntries(): Promise<Entry[]> {
   const out = (await gitText(["worktree", "list", "--porcelain"], ROOT)) ?? "";
   const entries: Entry[] = [];
@@ -201,7 +196,6 @@ async function worktreeEntries(): Promise<Entry[]> {
   return entries;
 }
 
-/** The branch other work lands on: origin's default when known, else main or master. */
 async function defaultBase(): Promise<string | null> {
   const ref = await gitText(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], ROOT);
   for (const cand of [...(ref ? [ref] : []), "main", "master"]) {

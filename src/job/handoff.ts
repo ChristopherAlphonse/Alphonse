@@ -1,5 +1,3 @@
-// `job handoff`: a plain-text checkpoint of the open work, built only from job state on disk. A session hook prints it,
-// so a fresh session in claude, kiro or any CLI can continue where the last one stopped, with no model involved.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Job, STATE, TERMINAL, allJobs, standingRules } from "./state.ts";
@@ -26,7 +24,6 @@ const jobLines = (job: Job): string[] => [
   ...(job.activity ?? []).slice(-RECENT).map((entry) => `  ${entry.ts} ${entry.text}`),
 ];
 
-/** The handoff text; empty when no job is open. */
 export function buildHandoff(): string {
   const open = allJobs().filter((job) => !job.ended && !TERMINAL.has(job.stage));
   if (!open.length) {
@@ -43,7 +40,6 @@ export function buildHandoff(): string {
     "",
   ];
   const size = (lines: string[]): number => lines.join("\n").length;
-  // Room left for jobs, keeping space for the line that names the ones left out.
   const room = HANDOFF_MAX - size([...head, ...tail]) - OMITTED_NOTE_RESERVE;
   const body: string[] = [];
   const skipped: string[] = [];

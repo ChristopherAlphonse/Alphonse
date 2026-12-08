@@ -1,0 +1,7 @@
+{
+  "name": "fix-function",
+  "private": true,
+  "scripts": {
+    "test": "bun test"
+  }
+}

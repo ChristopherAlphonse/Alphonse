@@ -1,0 +1,4 @@
+{
+  "allowed": ["src/split.ts", "test/**"],
+  "timeLimitSeconds": 600
+}

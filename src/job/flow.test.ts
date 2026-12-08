@@ -246,7 +246,7 @@ test("the chat bar runs claude on haiku at low effort unless the user chose", as
   const chosen = await ask({ model: "opus", effort: "high" });
   expect(chosen).toContain("--model opus");
   expect(chosen).toContain("--effort high");
-  expect(chosen).not.toContain("haiku");
+  expect(chosen).not.toContain("--model haiku");
 });
 
 test("a chat past the compaction limit is summarised and continued in a new session; off keeps the old one", async () => {

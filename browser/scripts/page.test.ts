@@ -7,5 +7,8 @@ test("an @N ref becomes an attribute selector, anything else passes through", ()
 });
 
 test("a selector with quotes and backslashes still builds a valid script", () => {
-  expect(() => new Function(`return ${elementOrThrow('a[title="x\\"]\\')}`)).not.toThrow();
+  const script = `return ${elementOrThrow('a[title="x\\"]\\')}`;
+  expect(() =>
+    new Bun.Transpiler({ loader: "js" }).transformSync(`function f(){${script}}`),
+  ).not.toThrow();
 });

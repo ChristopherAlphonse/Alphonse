@@ -31,5 +31,9 @@ test("losing the extension fails pending calls at once", async () => {
   const call = relay.call({ op: "tabs" });
   relay.detach(socket);
   expect(relay.connected).toBe(false);
-  await expect(call).rejects.toThrow("extension disconnected");
+  const failure = await call.then(
+    () => null,
+    (error: unknown) => error,
+  );
+  expect(String(failure)).toContain("extension disconnected");
 });

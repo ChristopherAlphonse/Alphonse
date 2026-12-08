@@ -33,13 +33,7 @@ const UNSAFE_FLAGS: Record<string, Unsafe> = {
   bat: { long: ["--pager"] },
   date: { short: "s", long: ["--set"] },
   journalctl: {
-    long: [
-      "--vacuum-size",
-      "--vacuum-time",
-      "--vacuum-files",
-      "--rotate",
-      "--flush",
-    ],
+    long: ["--vacuum-size", "--vacuum-time", "--vacuum-files", "--rotate", "--flush"],
   },
   sed: {
     short: "iefs",
@@ -65,9 +59,7 @@ export function checkFlags(segment: string) {
   commandWords[0] = command;
   const git = command === "git";
   const name = git ? commandWords.slice(0, 2).join(" ") : command;
-  const spec = Object.hasOwn(UNSAFE_FLAGS, name)
-    ? UNSAFE_FLAGS[name]
-    : undefined;
+  const spec = Object.hasOwn(UNSAFE_FLAGS, name) ? UNSAFE_FLAGS[name] : undefined;
   const args = git ? commandWords.slice(2) : commandWords.slice(1);
   if (spec) {
     for (const arg of args) {
@@ -78,21 +70,15 @@ export function checkFlags(segment: string) {
           .slice(1)
           .split("")
           .some((letter) => spec.short?.includes(letter));
-      const long = (spec.long ?? []).some(
-        (flag) => arg === flag || arg.startsWith(`${flag}=`),
-      );
+      const long = (spec.long ?? []).some((flag) => arg === flag || arg.startsWith(`${flag}=`));
       if (short || long || spec.words?.includes(arg)) {
-        block(
-          `\`${segment}\` uses ${arg}, which writes, deletes or runs another program`,
-        );
+        block(`\`${segment}\` uses ${arg}, which writes, deletes or runs another program`);
       }
     }
   }
   const plain = args.filter((arg) => !arg.startsWith("-"));
   if (name === "sed" && !SED_PRINT.test(plain[0] ?? "")) {
-    block(
-      `\`${segment}\`: sed may only print a line range, like sed -n '1,20p' FILE`,
-    );
+    block(`\`${segment}\`: sed may only print a line range, like sed -n '1,20p' FILE`);
   }
   if (name === "uniq" && plain.length > 1) {
     block(`\`${segment}\`: a second file for uniq is written`);

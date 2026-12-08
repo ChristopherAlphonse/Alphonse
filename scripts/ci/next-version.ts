@@ -76,7 +76,7 @@ function main(): void {
     .map((entry) => entry.trim())
     .filter(Boolean)
     .map((entry) => {
-      const [subject = "", body] = entry.split("\x1f");
+      const [subject = "", body = ""] = entry.split("\x1f");
       return { subject, body };
     });
   const version = nextVersion(lastTag, commits);

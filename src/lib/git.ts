@@ -1,4 +1,7 @@
-import { EXIT, need } from "./errors.ts";
+import { EXIT, die, need } from "./errors.ts";
+
+// Every call is local (no fetch or push), so two minutes only trips on a hung git, such as one waiting on a lock.
+const GIT_TIMEOUT_MS = 120_000;
 
 export function git(
   args: readonly string[],
@@ -12,7 +15,12 @@ export function git(
     env: clean,
     stdout: "pipe",
     stderr: "pipe",
+    timeout: GIT_TIMEOUT_MS,
   });
+  // A killed git has no real exit code; reporting one would read as "no changes" to `diff --quiet` callers.
+  if (result.exitedDueToTimeout) {
+    die(`git ${args[0]} timed out after ${GIT_TIMEOUT_MS / 1000}s`);
+  }
   return {
     code: result.exitCode,
     stdout: result.stdout.toString(),

@@ -52,7 +52,10 @@ type Reply = {
 };
 const json = async (r: Response): Promise<Reply> => {
   const v: unknown = await r.json();
-  return v as Reply; // eslint-disable-line typescript/no-unsafe-type-assertion -- test helper
+  if (typeof v !== "object" || v === null) {
+    throw new Error("reply is not a JSON object");
+  }
+  return v;
 };
 const post = (path: string, body: object) =>
   fetch(`http://${host}${path}`, {

@@ -78,17 +78,17 @@ function coverageCheck(
   env: Record<string, string | undefined>,
   limit: number,
 ): Result {
-  const ok0 =
-    isObj(cov) &&
-    typeof cov["command"] === "string" &&
-    cov["command"].trim() &&
-    (cov["min"] === undefined || typeof cov["min"] === "number");
-  need(ok0, 'coverage must be {"command": "<cmd>", "min": <percent>}');
-  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- shape checked just above
-  const coverage = cov as { command: string; min?: number };
-  const [ok, out] = runCheck(coverage.command, cwd, env, limit);
-  const log = `$ ${coverage.command}\n${rtk(out).slice(-LOG_TAIL_CHARS)}`;
-  const low = coverage.min ?? 0;
+  const command = isObj(cov) ? cov["command"] : undefined;
+  const min = isObj(cov) ? cov["min"] : undefined;
+  need(
+    typeof command === "string" &&
+      command.trim() !== "" &&
+      (min === undefined || typeof min === "number"),
+    'coverage must be {"command": "<cmd>", "min": <percent>}',
+  );
+  const [ok, out] = runCheck(command, cwd, env, limit);
+  const log = `$ ${command}\n${rtk(out).slice(-LOG_TAIL_CHARS)}`;
+  const low = min ?? 0;
   const nums = [...out.matchAll(/(\d+(?:\.\d+)?)\s*%/g)];
   if (!ok) {
     return ["coverage", false, "coverage command failed", log];

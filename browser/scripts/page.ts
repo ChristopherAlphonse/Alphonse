@@ -67,9 +67,13 @@ export const snapshot = (filter: string): string => `(() => {
   window.__b_n = window.__b_n || 0;
   return [...document.querySelectorAll(sel)].flatMap((e) => {
     const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-    if (!r.width || !r.height || s.visibility === "hidden" || e.type === "hidden") return [];
+    if (!r.width || !r.height || s.visibility === "hidden" || e.type === "hidden") {
+      return [];
+    }
     const label = (e.getAttribute("aria-label") || e.innerText || e.placeholder || e.value || e.title || e.name || "").trim().replace(/\\s+/g, " ").slice(0, ${LABEL_LENGTH_MAX});
-    if (f && !(label + " " + (e.getAttribute("href") || "")).toLowerCase().includes(f)) return [];
+    if (f && !(label + " " + (e.getAttribute("href") || "")).toLowerCase().includes(f)) {
+      return [];
+    }
     if (!e.hasAttribute("${REF_ATTRIBUTE}")) e.setAttribute("${REF_ATTRIBUTE}", ++window.__b_n);
     const n = e.getAttribute("${REF_ATTRIBUTE}");
     const kind = e.tagName.toLowerCase() + (e.type && e.tagName === "INPUT" ? "[" + e.type + "]" : "") + (e.disabled ? "(disabled)" : "");

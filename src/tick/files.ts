@@ -103,14 +103,20 @@ export const AlphonseGuard = async ({ directory }) => {
     "tool.execute.before": async (input, output) => {
       const event = { tool_name: input.tool, tool_input: output.args ?? {}, cwd: directory };
       const run = spawnSync("bun", [GUARD, RULES], { input: JSON.stringify(event), encoding: "utf8" });
-      if (run.status !== EXIT.ok) throw new Error(run.stderr || "blocked by the alphonse policy: the guard did not run");
+      if (run.status !== EXIT.ok) {
+        throw new Error(run.stderr || "blocked by the alphonse policy: the guard did not run");
+      }
     },
     "experimental.chat.system.transform": async (_input, output) => {
-      if (atStart) output.system.push(atStart);
+      if (atStart) {
+        output.system.push(atStart);
+      }
     },
     "experimental.session.compacting": async (_input, output) => {
       const now = handoff(directory);
-      if (now) output.context.push(now);
+      if (now) {
+        output.context.push(now);
+      }
     },
   };
 };

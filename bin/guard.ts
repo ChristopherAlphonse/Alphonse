@@ -39,11 +39,11 @@ function checkShell(rules: Rules, cwd: string, command: string) {
       block(`\`${text}\` needs a human`);
     }
   }
-  for (const s of segments) {
-    checkPush(s, cwd);
-    checkFlags(s);
-    if (!anyMatch(rules.allow, s, shellGlob)) {
-      block(`\`${s}\` is not on the allow list`);
+  for (const segment of segments) {
+    checkPush(segment, cwd);
+    checkFlags(segment);
+    if (!anyMatch(rules.allow, segment, shellGlob)) {
+      block(`\`${segment}\` is not on the allow list`);
     }
   }
   for (const match of command.matchAll(REDIRECT)) {
@@ -58,9 +58,7 @@ function checkShell(rules: Rules, cwd: string, command: string) {
 }
 
 function main() {
-  const rules = parseRules(
-    JSON.parse(readFileSync(process.argv[2] ?? "", "utf8")),
-  );
+  const rules = parseRules(JSON.parse(readFileSync(process.argv[2] ?? "", "utf8")));
   const event: unknown = JSON.parse(readFileSync(0, "utf8"));
   if (!isRecord(event)) {
     throw new TypeError("bad event");
@@ -89,7 +87,5 @@ function main() {
 try {
   main();
 } catch (error) {
-  block(
-    `the guard could not read this call (${error instanceof Error ? error.name : "Error"})`,
-  ); // a crash must not read as "allowed"
+  block(`the guard could not read this call (${error instanceof Error ? error.name : "Error"})`); // a crash must not read as "allowed"
 }

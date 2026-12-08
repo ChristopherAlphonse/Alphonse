@@ -67,8 +67,5 @@ export function needsHumanCount(boardView: BoardView): number {
   return boardView.jobs.filter((job) => job.needs !== null).length;
 }
 
-export const editorKeyFor = (
-  boardId: string,
-  jobId: string,
-  fileName: string,
-): string => `${boardId}/${jobId}/${fileName}`;
+export const editorKeyFor = (boardId: string, jobId: string, fileName: string): string =>
+  `${boardId}/${jobId}/${fileName}`;

@@ -235,7 +235,9 @@ const commands: Record<string, Command> = {
     const inPage = await evaluate(
       tab,
       `(() => { const u = new URL(${JSON.stringify(url)}, location.href);
-        if (!/^https?:$/.test(location.protocol) || u.origin !== location.origin) return false;
+        if (!/^https?:$/.test(location.protocol) || u.origin !== location.origin) {
+          return false;
+        }
         location.href = u.href; return true; })()`,
     ).catch(() => false);
     if (!inPage) {

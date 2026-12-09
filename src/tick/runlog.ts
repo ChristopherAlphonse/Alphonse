@@ -1,0 +1,82 @@
+import {
+  type WriteStream,
+  copyFileSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, join } from "node:path";
+import { pyDumps } from "../lib/json.ts";
+import { now } from "../lib/time.ts";
+import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL } from "./env.ts";
+
+export const RUNS = join(ROOT, ".planning", SKILL, "runs");
+
+// Every CLI has an entry; null means the CLI has no policy file of its own to snapshot.
+const POLICY_FILE: Record<Harness, string | null> = {
+  claude: "claude.json",
+  opencode: "opencode.policy.jsonc",
+  kiro: "kiro.json",
+};
+
+export type RunContext = { job: string; stage: string };
+
+export type RunRecord = {
+  dir: string;
+  output: WriteStream;
+  finish: (exit: number) => void;
+};
+
+const safe = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, "_");
+
+export function runDirName(stamp: string, ctx: RunContext): string {
+  return `${stamp.replace(/[-:]/g, "")}-${safe(ctx.job)}-${safe(ctx.stage)}`;
+}
+
+function snapshotHarness(dir: string, harness: Harness): string[] {
+  const target = join(dir, "harness");
+  mkdirSync(target, { recursive: true });
+  const sources = [
+    POLICY_FILE[harness] && join(POLICY_DIR, "policy", POLICY_FILE[harness]),
+    CONFIG,
+  ];
+  const copied: string[] = [];
+  for (const source of sources) {
+    if (source && existsSync(source)) {
+      copyFileSync(source, join(target, basename(source)));
+      copied.push(basename(source));
+    }
+  }
+  return copied;
+}
+
+/**
+ * Opens the folder for one stage-agent run: the exact argv and brief, the harness files in force, and
+ * a file the caller streams the agent's output into. Raw output is kept on purpose, a summary loses the failures.
+ */
+export function startRun(
+  harness: Harness,
+  argv: string[],
+  prompt: string,
+  ctx: RunContext,
+): RunRecord {
+  const started = now();
+  const dir = join(RUNS, runDirName(started, ctx));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "prompt.txt"), prompt);
+  const snapshot = snapshotHarness(dir, harness);
+  const output = createWriteStream(join(dir, "output.log"));
+  const meta = { harness, job: ctx.job, stage: ctx.stage, started, argv, snapshot };
+  writeFileSync(join(dir, "meta.json"), pyDumps(meta));
+  return {
+    dir,
+    output,
+    finish(exit) {
+      output.end();
+      const ended = now();
+      const result = { ...meta, ended, exit, passed: exit === 0 };
+      writeFileSync(join(dir, "result.json"), pyDumps(result));
+    },
+  };
+}

@@ -1,0 +1,62 @@
+{
+  "name": "alphonse-launcher",
+  "displayName": "Alphonse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open the first installed agent CLI in a terminal with the alphonse skill.",
+  "publisher": "alphonse",
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "alphonse.open",
+        "title": "Open Alphonse",
+        "icon": {
+          "light": "icons/light.svg",
+          "dark": "icons/dark.svg"
+        }
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "alphonse.open",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "alphonse.open",
+        "key": "cmd+alt+a",
+        "mac": "cmd+alt+a"
+      }
+    ],
+    "configuration": {
+      "title": "Alphonse",
+      "properties": {
+        "alphonse.clis": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "claude",
+              "opencode",
+              "kiro"
+            ]
+          },
+          "default": [
+            "claude",
+            "opencode",
+            "kiro"
+          ],
+          "description": "CLIs in order of preference. The first one found on this machine is launched."
+        }
+      }
+    }
+  },
+  "activationEvents": [],
+  "icon": "icons/128.png",
+  "engines": {
+    "vscode": "^1.80.0"
+  }
+}

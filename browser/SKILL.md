@@ -7,12 +7,12 @@ description: Drive the user's own signed-in Chrome from the shell, so Claude Cod
 
 `browse` is `bun <skill folder>/scripts/browse.ts`. Use the row for your CLI, or the repo row inside this repo:
 
-| CLI | Command |
-| --- | --- |
-| claude | `bun ~/.claude/skills/browser/scripts/browse.ts` |
-| kiro | `bun ~/.kiro/skills/browser/scripts/browse.ts` |
-| opencode | `bun ~/.config/opencode/skills/browser/scripts/browse.ts` |
-| repo root | `bun browser/scripts/browse.ts` |
+| CLI       | Command                                                   |
+| --------- | --------------------------------------------------------- |
+| claude    | `bun ~/.claude/skills/browser/scripts/browse.ts`          |
+| kiro      | `bun ~/.kiro/skills/browser/scripts/browse.ts`            |
+| opencode  | `bun ~/.config/opencode/skills/browser/scripts/browse.ts` |
+| repo root | `bun browser/scripts/browse.ts`                           |
 
 It drives the user's own Chrome, never another one: CLI, then a local bridge (starts itself), then the extension, then a granted tab.
 

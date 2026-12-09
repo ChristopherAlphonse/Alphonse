@@ -1,0 +1,9 @@
+{
+  "id": "harness-proposer",
+  "workflow": "build",
+  "label": "Harness proposer",
+  "skill": "harness-proposer",
+  "model": ["large"],
+  "writes": "notes",
+  "hint": "Read .planning/alphonse/runs with rg, find why runs failed, and write proposal.md with one change. Never edit the harness, policy or code."
+}

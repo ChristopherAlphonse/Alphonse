@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- docs: keep READMEs to usage, move internals to docs/ (#80)
+- fix(vscode): use ctrl+alt+a for Open Alphonse on Windows and Linux (#81)
+
 ## 0.1.1
 
 - fix(vscode): link the Marketplace listing to the repo homepage and issues (#77)

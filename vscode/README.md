@@ -13,7 +13,7 @@ Open the first installed agent CLI in a terminal with the alphonse skill.
 
 ## Release
 
-Pushes to `main` publish a patch release through `.github/workflows/publish.yml`. For a manual bump:
+Pushes to `main` publish a patch release through `.github/workflows/vscode-publish.yml` (repo root). For a manual bump:
 
 ```sh
 npm run release        # patch

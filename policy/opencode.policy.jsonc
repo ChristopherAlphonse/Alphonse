@@ -38,6 +38,9 @@
       "git -C * apply*": "ask",
       "git checkout*": "ask",
       "git -C * checkout*": "ask",
+      // Which branch the checkout sits on is the human's call.
+      "git switch*": "ask",
+      "git -C * switch*": "ask",
       "git cherry-pick*": "ask",
       "git -C * cherry-pick*": "ask",
       "git clean*": "ask",
@@ -140,7 +143,6 @@
       "whoami": "allow",
       "git branch": "allow",
       "git branch *": "allow",
-      "git switch*": "allow",
       "git rebase*": "allow",
       // Plain staging, commit and push run unattended. Deny rules above stop force pushes and hook bypasses.
       // `git -C` is a global option and stays blocked, so it has no allow form here.

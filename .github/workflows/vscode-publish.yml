@@ -55,6 +55,16 @@ jobs:
             echo "mode=release" >> "$GITHUB_OUTPUT"
             echo "number=${pkg}" >> "$GITHUB_OUTPUT"
           fi
+      # A release PR left open after its version shipped (or once nothing is due) conflicts with
+      # main and would merge an old bump, so close it whenever this run proposes no version.
+      - name: Close a stale release PR
+        if: steps.version.outputs.mode == 'release' || steps.version.outputs.number == ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN || github.token }}
+        run: |
+          for pr in $(gh pr list --head release/vscode-next --state open --json number --jq '.[].number'); do
+            gh pr close "$pr" --delete-branch --comment "Closed by the release workflow: the VS Code extension has nothing to release on main at ${GITHUB_SHA::7}. The next releasable commit opens a fresh release PR."
+          done
       - name: Open or update the release PR
         if: steps.version.outputs.mode == 'pr' && steps.version.outputs.number != ''
         env:

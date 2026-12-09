@@ -1,6 +1,6 @@
 # Alphonse
 
-Open your agent CLI in a terminal, ready to work with the Alphonse skill.
+Open your agent CLI in an editor tab, ready to work with the Alphonse skill.
 
 ## Requirements
 
@@ -10,7 +10,7 @@ Open your agent CLI in a terminal, ready to work with the Alphonse skill.
 ## Use
 
 - Run **Open Alphonse** from the command palette, press `⌘⌥A` on macOS or `Ctrl+Alt+A` on Windows and Linux, or click the button in the editor title bar.
-- It opens a terminal in your workspace folder and starts the first CLI it finds, in the order set by `alphonse.clis`.
+- It opens a terminal in an editor tab (not the bottom panel) in your workspace folder and starts the first CLI it finds, in the order set by `alphonse.clis`.
 - If none is found, it says so and opens nothing.
 
 ## Settings

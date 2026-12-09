@@ -23,6 +23,7 @@ import { obj } from "../lib/value.ts";
 import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL, TICK, die } from "./env.ts";
 import { policyGaps } from "./gaps.ts";
 import { cmdCheck, cmdInstall } from "./install.ts";
+import { type RunContext, startRun } from "./runlog.ts";
 
 const DEFAULT_PASS_TIMEOUT_SECONDS = 7200;
 const STOP_GRACE_MS = 5000;
@@ -132,6 +133,7 @@ export async function runAgent(
   harness: Harness,
   prompt: string,
   signal?: AbortSignal,
+  ctx: RunContext = { job: "-", stage: "-" },
 ): Promise<number> {
   const argv = stageArgv(customStageCommand(), harness, prompt);
   if (!Bun.which(argv[0] ?? "")) {
@@ -162,12 +164,21 @@ export async function runAgent(
   flock(slot, lockPath);
   try {
     // Its own process group, so a timeout also stops every agent the pass started.
+    const record = startRun(harness, argv, prompt, ctx);
     const child = spawnDetached([argv[0] ?? "", ...argv.slice(1)], {
       cwd: ROOT,
-      stdio: "inherit",
+      stdio: ["inherit", "pipe", "pipe"],
       env: { ...process.env, ...compactEnv },
     });
     const pid = child.pid ?? die(`${argv[0]} did not start`);
+    child.stdout?.on("data", (chunk: Buffer) => {
+      process.stdout.write(chunk);
+      record.output.write(chunk);
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      process.stderr.write(chunk);
+      record.output.write(chunk);
+    });
     const exited = new Promise<number>((resolve) => {
       child.on("exit", (code, sig) => {
         // eslint-disable-next-line typescript/no-unnecessary-condition -- a signalled child reports null at runtime
@@ -204,10 +215,12 @@ export async function runAgent(
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
       if (flags.interrupted) {
+        record.finish(code);
         throw new Interrupted();
       }
       const result = flags.timedOut ? EXIT_TIMED_OUT : code;
       log(harness, `exit ${result}`);
+      record.finish(result);
       return result;
     } finally {
       rmSync(rec, { force: true });
@@ -291,7 +304,7 @@ async function driveRows(
       done.push(`${id} gate ${jobCommand("gate", id).code}`);
       continue;
     }
-    const code = await runAgent(harness, stagePrompt(id, stage, hint), signal);
+    const code = await runAgent(harness, stagePrompt(id, stage, hint), signal, { job: id, stage });
     const moved = jobCommand("advance", id, "auto");
     const outcome =
       moved.code === 0 ? moved.out.trim() : `held (${moved.err.trim().slice(-HELD_ERROR_CHARS)})`;

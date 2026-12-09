@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
 import { block } from "./block.ts";
 import { words } from "./shell.ts";
 
@@ -47,6 +49,104 @@ function checkTrunk(
   }
 }
 
+type ReviewJob = { id: string; head: string; worktree: string };
+type Json = Record<string, unknown>;
+
+function alphonseRoot(cwd: string): string | null {
+  const fromEnv = process.env["ALPHONSE_ROOT"];
+  if (fromEnv && existsSync(join(fromEnv, ".planning", "alphonse"))) {
+    return fromEnv;
+  }
+  for (let dir = cwd; dirname(dir) !== dir; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".planning", "alphonse", "jobs"))) {
+      return dir;
+    }
+  }
+  return null;
+}
+
+const readJob = (path: string): Json => {
+  try {
+    const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
+    return typeof raw === "object" && raw !== null ? (raw as Json) : {};
+  } catch {
+    return {};
+  }
+};
+
+/** Jobs that review a branch Alphonse did not make for the user. A review of a build job's own branch is the user's to push. */
+function foreignReviews(cwd: string): ReviewJob[] {
+  const root = alphonseRoot(cwd);
+  if (!root) {
+    return [];
+  }
+  const dir = join(root, ".planning", "alphonse", "jobs");
+  const jobs = readdirSync(dir).map((id) => ({ id, job: readJob(join(dir, id, "job.json")) }));
+  const own = new Set(
+    jobs.map(({ job }) => job["branch"]).filter((name) => typeof name === "string"),
+  );
+  return jobs.flatMap(({ id, job }) => {
+    const review = job["review"];
+    const ref = typeof review === "object" && review !== null ? (review as Json)["head_ref"] : null;
+    const head = typeof ref === "string" ? ref.replace(/^(origin|upstream)\//, "") : "";
+    const worktree = typeof job["worktree"] === "string" ? job["worktree"] : "";
+    return head && !own.has(head) ? [{ id, head, worktree }] : [];
+  });
+}
+
+const realOrSame = (path: string): string => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
+const REVIEW_HELP =
+  "A review is read-only. Leave your findings as comments on the merge request, never as commits on the reviewed branch. Do not retry here, rename around it, or look for a bypass.";
+
+/** A commit or push must never reach a branch under review that Alphonse did not make for the user. */
+function checkReview(
+  segment: string,
+  commandWords: string[],
+  at: number,
+  verb: string,
+  cwd: string,
+) {
+  const reviews = foreignReviews(cwd);
+  if (!reviews.length) {
+    return;
+  }
+  const here = realOrSame(cwd);
+  const inside = reviews.find((job) => {
+    const tree = job.worktree && realOrSame(job.worktree);
+    return tree && (here === tree || here.startsWith(tree + sep));
+  });
+  if (inside) {
+    block(`\`${segment}\` runs inside the worktree of review job ${inside.id}. ${REVIEW_HELP}`);
+  }
+  if (verb === "commit") {
+    return;
+  }
+  const args = commandWords.slice(at + 1);
+  const refs = args.filter((arg) => !arg.startsWith("-")).slice(1);
+  const current = gitOut(cwd, "rev-parse", "--abbrev-ref", "HEAD");
+  const dest = refs.length
+    ? refs.map((ref) =>
+        (ref.includes(":") ? (ref.split(":").pop() ?? "") : ref).replace(/^\+|^refs\/heads\//g, ""),
+      )
+    : [current];
+  const hit = reviews.find((job) =>
+    dest.some((name) => name === job.head || (name === "HEAD" && current === job.head)),
+  );
+  if (hit || args.includes("--all")) {
+    const job = hit ?? reviews[0];
+    block(
+      `\`${segment}\` pushes to ${hit?.head ?? "every branch"}, which is under review in job ${job?.id} and is not a branch Alphonse made for you. ${REVIEW_HELP}`,
+    );
+  }
+}
+
 /** Read `git push` as git does: `-uf` and `+ref` force, `:ref` and `--prune` delete. A glob cannot see `-uf`. */
 export function checkPush(segment: string, cwd: string) {
   const commandWords = words(segment);
@@ -56,6 +156,7 @@ export function checkPush(segment: string, cwd: string) {
   }
   const verb = commandWords[at] ?? "";
   checkTrunk(segment, commandWords, at, verb, cwd);
+  checkReview(segment, commandWords, at, verb, cwd);
   if (verb === "commit") {
     return;
   }

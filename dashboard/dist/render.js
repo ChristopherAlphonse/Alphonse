@@ -410,6 +410,20 @@ function createNeedsCallout(needs, job) {
   })));
   return box;
 }
+const POST_NOTES = {
+  requested: "Post requested. The agent posts comments.md to the merge request; this shows Posted when posted.md appears.",
+  posted: "Posted. See posted.md under Files for the links."
+};
+function renderPostComments(job) {
+  const phase = job.postState ?? "";
+  const body = createElement("p", "pd", POST_NOTES[phase] ?? "comments.md is written and nothing has been posted yet.");
+  if (!job.canPost) {
+    return createSection(createHeading("Comments"), body);
+  }
+  const actionRow = createElement("div", "actions");
+  actionRow.append(createButton("Post comments", "btn", () => void postAction("postcomments", { id: job.id })));
+  return createSection(createHeading("Comments"), body, actionRow);
+}
 function renderReviewHandoff(job) {
   if (job.reviewJob) {
     return createSection(createHeading("Review"), createElement("p", "pd", `Review job: ${job.reviewJob}`));
@@ -471,6 +485,7 @@ function renderJobView(job) {
     createSection(header, createElement("h2", "pt", job.title), createElement("p", `pd${latestActivity ? "" : " empty"}`, latestActivity ? `now: ${latestActivity.text}` : job.id), placeText ? createPlaceBox(placeText) : null, createElement("div", "gap"), createStats(...boardView.definition.stats(job))),
     ...job.needs ? [createSection(createNeedsCallout(job.needs, job))] : [],
     ...job.canReview || job.reviewJob ? [renderReviewHandoff(job)] : [],
+    ...job.postState ? [renderPostComments(job)] : [],
     ...statusRows.length ? [
       createSection(createHeading("Status"), ...statusRows.map((bits) => createChipRow(...bits.map((bit) => createChip(bit.text, bit.cls ?? "")))))
     ] : [],

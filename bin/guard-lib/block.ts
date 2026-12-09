@@ -1,6 +1,23 @@
-import { writeSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeSync } from "node:fs";
+import { join } from "node:path";
+
+// Self-contained on purpose: tick install copies this folder into each project, so it cannot import from src/.
+function logBlock(why: string): void {
+  try {
+    const dir = join(process.env["ALPHONSE_ROOT"] || process.cwd(), ".planning", "alphonse");
+    mkdirSync(dir, { recursive: true });
+    const ts = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+    appendFileSync(
+      join(dir, "audit.log"),
+      `${JSON.stringify({ ts, actor: "guard", action: "blocked", job: "", detail: why })}\n`,
+    );
+  } catch {
+    // the block must hold even when the log cannot be written
+  }
+}
 
 export function block(why: string): never {
+  logBlock(why);
   writeSync(
     2,
     `blocked by the alphonse policy: ${why}. Run it yourself in a terminal if you mean it.\n`,

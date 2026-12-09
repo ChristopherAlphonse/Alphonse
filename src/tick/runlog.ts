@@ -11,6 +11,7 @@ import { pyDumps, readJson } from "../lib/json.ts";
 import { obj } from "../lib/value.ts";
 import { now } from "../lib/time.ts";
 import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL } from "./env.ts";
+import { auditSize, refusalsSince, tokensFrom } from "./runusage.ts";
 
 export const RUNS = join(ROOT, ".planning", SKILL, "runs");
 // Held-out jobs record here, outside the folder the proposer searches, so it never sees how they went.
@@ -25,9 +26,12 @@ const POLICY_FILE: Record<Harness, string | null> = {
 
 export type RunContext = { job: string; stage: string };
 
+const KEEP_OUTPUT_BYTES = 4_000_000;
+
 export type RunRecord = {
   dir: string;
   output: WriteStream;
+  write: (chunk: Buffer, parse?: boolean) => void;
   finish: (exit: number) => void;
 };
 
@@ -81,13 +85,25 @@ export function startRun(
   const output = createWriteStream(join(dir, "output.log"));
   const meta = { harness, job: ctx.job, stage: ctx.stage, started, argv, snapshot };
   writeFileSync(join(dir, "meta.json"), pyDumps(meta));
+  const auditStart = auditSize();
+  const kept: Buffer[] = [];
+  let keptBytes = 0;
   return {
     dir,
     output,
+    write(chunk, parse = true) {
+      output.write(chunk);
+      if (parse && keptBytes + chunk.length <= KEEP_OUTPUT_BYTES) {
+        kept.push(chunk);
+        keptBytes += chunk.length;
+      }
+    },
     finish(exit) {
       output.end();
       const ended = now();
-      const result = { ...meta, ended, exit, passed: exit === 0 };
+      const tokens = tokensFrom(harness, Buffer.concat(kept).toString("utf8"));
+      const refusals = refusalsSince(auditStart);
+      const result = { ...meta, ended, exit, passed: exit === 0, refusals, tokens };
       writeFileSync(join(dir, "result.json"), pyDumps(result));
     },
   };

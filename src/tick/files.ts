@@ -25,6 +25,7 @@ import {
   die,
 } from "./env.ts";
 import {
+  NO_READ,
   NO_WRITE,
   WRITE_AREAS,
   claudeRules,
@@ -331,12 +332,16 @@ export function opencodeStageAgents(): Obj {
     for (const glob of NO_WRITE) {
       edit[glob] = "deny";
     }
+    const readRules: Obj = { "*": "allow" };
+    for (const glob of NO_READ) {
+      readRules[glob] = "deny";
+    }
     agents[`${SKILL}-${sid}`] = {
       description: `Alphonse ${sid} stage agent. ${mark}`,
       mode: "subagent",
       prompt: stagePrompt(sid, skill, brief, area),
       tools: Object.fromEntries(OPENCODE_DROPPED.map((tool) => [tool, false])),
-      permission: { edit, bash: shell },
+      permission: { edit, read: readRules, bash: shell },
     };
   }
   return agents;

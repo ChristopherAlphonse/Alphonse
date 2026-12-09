@@ -11,7 +11,7 @@ import {
   stageFiles,
   stampedOrphans,
 } from "./files.ts";
-import { NO_WRITE, shellPolicy } from "./policy.ts";
+import { NO_READ, NO_WRITE, shellPolicy } from "./policy.ts";
 
 type Rules = ReturnType<typeof shellPolicy>;
 const fileText = (rel: string): string | null => {
@@ -70,6 +70,7 @@ function claudeGaps(pol: Rules): string[] {
     ...pol.deny.filter((pattern) => !deny.has(`Bash(${pattern})`)),
     ...pol.ask.filter((pattern) => !deny.has(`Bash(${pattern})`) && !ask.has(`Bash(${pattern})`)),
     ...NO_WRITE.filter((glob) => !deny.has(`Edit(${glob})`)).map((glob) => `write ${glob}`),
+    ...NO_READ.filter((glob) => !deny.has(`Read(${glob})`)).map((glob) => `read ${glob}`),
   ];
   const hooksNow = obj(readJson(join(ROOT, CLAUDE_SETTINGS)))["hooks"];
   return [...gaps, ...guardGaps("claude", hooksNow), ...stageGaps("claude")];
@@ -102,6 +103,9 @@ function opencodeGaps(pol: Rules): string[] {
     ...NO_WRITE.filter(
       (glob) => !rules.has(`edit\0${glob}\0deny`) && legacyEdit[glob] !== "deny",
     ).map((glob) => `write ${glob}`),
+    ...NO_READ.filter(
+      (glob) => !rules.has(`read\0${glob}\0deny`) && obj(legacyCfg["read"])[glob] !== "deny",
+    ).map((glob) => `read ${glob}`),
   ];
   const agents = obj(cfg["agent"]);
   const expected = opencodeStageAgents();
@@ -137,6 +141,9 @@ function kiroGaps(pol: Rules): string[] {
     ...pol.ask.filter((pattern) => !deny.has(pattern) && !ask.has(pattern)),
     ...NO_WRITE.filter((glob) => !matched("fs_write", "deny").has(glob)).map(
       (glob) => `write ${glob}`,
+    ),
+    ...NO_READ.filter((glob) => !matched("fs_read", "deny").has(glob)).map(
+      (glob) => `read ${glob}`,
     ),
   ];
   const hooksNow = cfg["hooks"];

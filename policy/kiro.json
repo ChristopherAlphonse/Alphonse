@@ -223,6 +223,7 @@
           "pnpm run check*",
           "pnpm run format:check*",
           "bun test*",
+          "bun bin/tick.ts check*",
           "bun run lint*",
           "bun run format*",
           "bun run fix*",

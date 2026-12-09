@@ -5,7 +5,16 @@ description: Drive the user's own signed-in Chrome from the shell, so Claude Cod
 
 # Browser
 
-`browse` = `bun alphonse/browser/scripts/browse.ts`. It drives the user's own Chrome, never another one: CLI, then a local bridge (starts itself), then the extension, then a granted tab.
+`browse` is `bun <skill folder>/scripts/browse.ts`. Use the row for your CLI, or the repo row inside this repo:
+
+| CLI | Command |
+| --- | --- |
+| claude | `bun ~/.claude/skills/browser/scripts/browse.ts` |
+| kiro | `bun ~/.kiro/skills/browser/scripts/browse.ts` |
+| opencode | `bun ~/.config/opencode/skills/browser/scripts/browse.ts` |
+| repo root | `bun browser/scripts/browse.ts` |
+
+It drives the user's own Chrome, never another one: CLI, then a local bridge (starts itself), then the extension, then a granted tab.
 
 ## Setup (once, by the user)
 
@@ -19,7 +28,7 @@ If `browse launch` says the extension is not connected, give the user these step
 - `open URL` prints a tab id. Every other command takes it as `TAB`.
 - **Read.** `text TAB`, `snapshot TAB` (clickable elements as `@1 button "Save"`), `find TAB TEXT`.
 - **Act.** `click TAB @3`, `type TAB @4 "text"`, `key TAB Enter`, `scroll TAB down|up|top|bottom|SEL`, `wait TAB SEL|MS`, `goto TAB URL`, `eval TAB JS`, `resize TAB W H`. `@N` refs hold until the page reloads. CSS selectors work too.
-- **Debug.** `console TAB [REGEX]` and `network TAB [REGEX]` (last 100 lines), `shot TAB FILE [--overlay]`.
+- **Debug.** `console TAB [REGEX]` and `network TAB [REGEX]` (last 100 lines), `shot TAB FILE [--overlay]`. Read the `shot` file only after the command returns, never in parallel with it.
 - `tabs` lists granted tabs. `close TAB` closes one.
 
 While a command runs, the page shows a glow, a pill naming the agent, and a labelled cursor. `BROWSE_AGENT` overrides the name.

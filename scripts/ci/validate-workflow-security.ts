@@ -20,8 +20,8 @@ export function validateText(text: string, name: string): string[] {
   if (text.includes("actions/checkout@") && !/persist-credentials:\s*false/.test(text)) {
     issues.push(`${name}: checkout keeps the GitHub token`);
   }
-  // Publishing a release needs contents: write; only release.yml may hold it.
-  const writeAllowed = name === "release.yml";
+  // Publishing a release needs contents: write; only these two release workflows may hold it.
+  const writeAllowed = name === "release.yml" || name === "vscode-publish.yml";
   if (/\bwrite-all\b/.test(text) || (!writeAllowed && /^\s*contents:\s*write\s*$/m.test(text))) {
     issues.push(`${name}: grants broad write permissions`);
   }

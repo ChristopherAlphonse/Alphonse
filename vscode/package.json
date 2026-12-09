@@ -69,9 +69,9 @@
   "activationEvents": [],
   "scripts": {
     "package": "vsce package -o alphonse.vsix",
-    "release": "gh workflow run publish.yml --ref main -f bump=patch",
-    "release:minor": "gh workflow run publish.yml --ref main -f bump=minor",
-    "release:major": "gh workflow run publish.yml --ref main -f bump=major"
+    "release": "gh workflow run vscode-publish.yml --ref main -f bump=patch",
+    "release:minor": "gh workflow run vscode-publish.yml --ref main -f bump=minor",
+    "release:major": "gh workflow run vscode-publish.yml --ref main -f bump=major"
   },
   "devDependencies": {
     "@vscode/vsce": "4.1.1"

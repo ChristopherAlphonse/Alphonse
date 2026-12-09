@@ -46,7 +46,7 @@
     "keybindings": [
       {
         "command": "alphonse.open",
-        "key": "cmd+alt+a",
+        "key": "ctrl+alt+a",
         "mac": "cmd+alt+a"
       }
     ],

@@ -30,3 +30,12 @@ gh run list --workflow Release --limit 5   # did it run
 gh release list --limit 5                  # was a release created
 bun scripts/ci/next-version.ts             # version the current main would get; empty means none
 ```
+
+## VS Code extension
+
+The extension in `vscode/` releases on its own, through `.github/workflows/vscode-publish.yml`:
+
+1. Every push to `main` that changes `vscode/` opens or updates a `chore(vscode): release vscode-vX.Y.Z` PR. The version comes from the Conventional Commits since the last `vscode-v*` tag, with the same bump rules as above. The PR bumps `package.json` and adds the section to `CHANGELOG.md`.
+2. Merging that PR publishes to the Marketplace through Trusted Publishing (`vsce publish --oidc`), tags `vscode-vX.Y.Z` and attaches the `.vsix` to a GitHub release.
+
+Build a package locally with `cd vscode && bun install && bun run package`.

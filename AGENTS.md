@@ -14,6 +14,10 @@
 - Every CLI, every time: a change to how Alphonse drives an agent covers claude, opencode and kiro together, in one table or one code path. If a CLI has no equivalent, give it an explicit entry that says so and why. Never ship a change for one CLI alone.
 - Say whose turn it is: end each reply with "done" or "waiting on you for X".
 
+## READMEs
+
+- A README is public-facing: how to use it, never how it works. Keep install, usage, settings and what the user decides. Put architecture, file layouts, stage machines, release mechanics, contributor setup and internal contracts in `docs/` and link nothing internal from the README.
+
 ## Comments
 
 - No comment at the top of a file. Keep a shebang on line 1 and nothing else above the code.

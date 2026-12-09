@@ -13,7 +13,7 @@ Every merge to `main` runs the **Release** workflow (`.github/workflows/release.
 | `fix`, `perf`, `refactor`, `revert`                           | patch |
 | `chore`, `docs`, `ci`, `test`, `style`, `build`, or no prefix | none  |
 
-If no commit since the last tag asks for a bump, the workflow still runs and succeeds, but it creates no tag and no release. That is expected, not a failure.
+If no commit since the last tag asks for a bump, the workflow still runs and succeeds, but it creates no tag and no release. That is expected, not a failure. It also closes any release PR still open, so a PR for a version that already shipped never lingers. The VS Code workflow does the same for `release/vscode-next`.
 
 When a bump is due, the workflow builds a source archive, attests its provenance, then creates the tag and a GitHub release with generated notes.
 

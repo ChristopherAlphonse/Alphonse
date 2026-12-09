@@ -48,6 +48,7 @@ function open() {
   const terminal = vscode.window.createTerminal({
     name: `Alphonse (${name})`,
     cwd: vscode.workspace.workspaceFolders?.[0]?.uri,
+    location: { viewColumn: vscode.ViewColumn.Active },
   });
   terminal.show();
   terminal.sendText(CLIS[name].line(JSON.stringify(PROMPT)));

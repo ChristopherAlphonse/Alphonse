@@ -7,11 +7,12 @@ const state = {
   clis: undefined as unknown,
   handler: undefined as Handler | undefined,
   sent: [] as string[],
-  terminals: [] as { name: string }[],
+  terminals: [] as { name: string; location?: unknown }[],
   errors: [] as string[],
 };
 
 mock.module("vscode", () => ({
+  ViewColumn: { Active: -1 },
   commands: {
     registerCommand: (_id: string, handler: Handler) => {
       state.handler = handler;
@@ -19,7 +20,7 @@ mock.module("vscode", () => ({
     },
   },
   window: {
-    createTerminal: (options: { name: string }) => {
+    createTerminal: (options: { name: string; location?: unknown }) => {
       state.terminals.push(options);
       return { show: noop, sendText: (text: string) => state.sent.push(text) };
     },
@@ -70,6 +71,7 @@ test("skips a CLI that is not installed and takes the next one", () => {
   present("kiro-cli");
   run();
   expect(state.terminals[0]?.name).toBe("Alphonse (kiro)");
+  expect(state.terminals[0]?.location).toEqual({ viewColumn: -1 });
   expect(state.sent).toEqual(['kiro-cli chat "Use the alphonse skill"']);
 });
 

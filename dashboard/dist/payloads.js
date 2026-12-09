@@ -282,6 +282,7 @@ export function parseAskResponse(value) {
   const raw = expectRecord(value, "ask response");
   return {
     contextPct: typeof raw["context_pct"] === "number" ? raw["context_pct"] : undefined,
+    incognito: raw["incognito"] === true ? true : undefined,
     model: optionalString(raw["model"], "ask response.model"),
     actUntil: optionalString(raw["act_until"], "ask response.act_until"),
     answer: optionalString(raw["answer"], "ask response.answer"),

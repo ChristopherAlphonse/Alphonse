@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   closeSync,
   existsSync,
@@ -56,6 +56,14 @@ const estimate = (text: string): number => Math.ceil(text.length / CHARS_PER_TOK
 const AUTH_FAILURE =
   /not logged in|\/login|log ?in again|sign in again|authentication (failed|error|required)|unauthori[sz]ed|invalid api key|\b401\b|token.{0,20}expired|session expired/i;
 const chatTokens = new Map<string, number>();
+// Incognito chats live only in this map: no CLI session is resumed, so each turn carries the earlier ones in its prompt.
+const INCOGNITO_PREFIX = "incognito-";
+const INCOGNITO_KEEP_CHARS = 12_000;
+const INCOGNITO_MAX_CHATS = 20;
+const FORGET_TIMEOUT = 30_000;
+// eslint-disable-next-line no-control-regex
+const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
+const incognitoChats = new Map<string, string[]>();
 
 export const chatKey = { value: "" };
 
@@ -173,13 +181,14 @@ function askArgs(
   session: string,
   model: string,
   effort: string,
+  incognito: boolean,
 ): [string[], string | null] {
   if (engine === "claude") {
     const args = [
       exe, "-p", "--output-format", "json", "--append-system-prompt", system, "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--tools", "Read,Grep,Glob,Bash",
       "--allowedTools", `Bash(${me} standing:*)`, `Bash(${me} times)`, `Bash(${me} act:*)`, `Bash(${me} brief:*)`, `Bash(${me} note:*)`, `Bash(${me} edit:*)`, `Bash(${me} create:*)`,
       `Bash(${me} pipeline show)`, `Bash(${me} pipeline propose:*)`, `Bash(${me} pipeline clear)`, "Bash(git add*)", "Bash(git commit*)", "Bash(git push*)", "Read", "Grep", "Glob",
-      ...(model ? ["--model", model] : []), ...(effort ? ["--effort", effort] : []), ...(session ? ["--resume", session] : []),
+      ...(model ? ["--model", model] : []), ...(effort ? ["--effort", effort] : []), ...(session ? ["--resume", session] : []), ...(incognito ? ["--no-session-persistence"] : []),
     ]; // oxfmt-ignore
     return [args, question.slice(0, MAX_QUESTION_CHARS)];
   }
@@ -191,6 +200,8 @@ function askArgs(
         exe,
         "run",
         "--auto",
+        "--format",
+        "json",
         ...(pick ? ["--model", pick] : []),
         ...(session ? ["--session", session] : []),
         prompt,
@@ -235,6 +246,86 @@ function kiroResult(stdout: string): [string, string, string] {
     }
   }
   return ["", "", ""];
+}
+
+/** `opencode run --format json` prints one event per line, each with the real `ses_` id. */
+function opencodeResult(stdout: string): [string, string, string] {
+  let sid = "";
+  const texts: string[] = [];
+  const errors: string[] = [];
+  for (const line of stdout.split("\n")) {
+    let event: unknown;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!isObj(event)) {
+      continue;
+    }
+    sid ||= txt(event["sessionID"]);
+    if (event["type"] === "text") {
+      texts.push(txt(obj(event["part"])["text"]).trim());
+    }
+    if (event["type"] === "error") {
+      const error = obj(event["error"]);
+      errors.push(txt(obj(error["data"])["message"]) || txt(error["name"]) || "opencode failed");
+    }
+  }
+  return [sid, texts.filter(Boolean).join("\n\n"), errors.join("\n")];
+}
+
+/** claude saved nothing (--no-session-persistence); opencode and kiro save every turn and have no such flag, so delete it. */
+function forgetSession(engine: string, exe: string, sid: string): string {
+  if (engine === "claude" || !sid) {
+    return "";
+  }
+  const args =
+    engine === "opencode" ? ["session", "delete", sid] : ["chat", "--delete-session", sid];
+  const done = spawnSync(exe, args, { cwd: ROOT, encoding: "utf8", timeout: FORGET_TIMEOUT });
+  const out = `${done.stdout}\n${done.stderr}`.replace(ANSI, "").trim();
+  // opencode prints its errors and still exits 0.
+  if (done.status === 0 && !/error/i.test(out)) {
+    return "";
+  }
+  audit("incognito", "", `${engine} kept session ${sid}`);
+  return `${ENGINES[engine]} kept this turn's session ${sid}; delete it with \`${ENGINES[engine]} ${args.join(" ")}\`. ${out.slice(-ERROR_TAIL_CHARS)}`.trim();
+}
+
+function incognitoChat(token: string): { id: string; turns: string[] } {
+  const known = incognitoChats.get(token);
+  if (token.startsWith(INCOGNITO_PREFIX) && known) {
+    return { id: token, turns: known };
+  }
+  const id = `${INCOGNITO_PREFIX}${crypto.randomUUID()}`;
+  incognitoChats.set(id, []);
+  // A Map iterates in insertion order, so the first key is the oldest chat.
+  for (const old of incognitoChats.keys()) {
+    if (incognitoChats.size <= INCOGNITO_MAX_CHATS) {
+      break;
+    }
+    incognitoChats.delete(old);
+  }
+  return { id, turns: incognitoChats.get(id) ?? [] };
+}
+
+export function endIncognito(token: string): boolean {
+  return incognitoChats.delete(token);
+}
+
+function earlierTurns(turns: string[]): string {
+  const kept: string[] = [];
+  let size = 0;
+  for (const turn of turns.toReversed()) {
+    size += turn.length;
+    if (size > INCOGNITO_KEEP_CHARS) {
+      break;
+    }
+    kept.unshift(turn);
+  }
+  return kept.length
+    ? `\n\nEarlier in this incognito chat, newest last:\n${kept.join("\n\n")}`
+    : "";
 }
 
 const kiroSessionFile = () => join(STATE, "kiro-session");
@@ -286,9 +377,6 @@ export function setAutoCompact(on: boolean): void {
   audit("auto-compact", "", on ? "on" : "off");
 }
 
-// eslint-disable-next-line no-control-regex
-const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
-
 export async function ask(
   board: string,
   jid: string,
@@ -299,6 +387,7 @@ export async function ask(
   effort0: string,
   act: boolean,
   boards: string[],
+  incognito = false,
   summarizing = false,
 ): Promise<Obj> {
   if (!boards.includes(board)) {
@@ -321,28 +410,41 @@ export async function ask(
   if (model && !MODEL_NAME.test(model)) {
     return { error: `bad model name '${model}'` };
   }
-  let session = engine === "kiro" ? loadKiroSession() : session0;
+  const chat = incognito ? incognitoChat(session0) : null;
+  let session = "";
+  if (!chat) {
+    session = engine === "kiro" ? loadKiroSession() : session0;
+  }
   const { at, window } = compactLimits();
   let seed = "";
   if (!summarizing && session && compactSetting().auto_compact && (chatTokens.get(session) ?? 0) >= at) {
     // Summarise inside the old session, on the cheap model for claude. If that fails, keep going in the old session.
     const cheapClaude = engine === "claude";
-    const sum = await ask(board, jid, SUMMARIZE, session, engine, cheapClaude ? ACT_MODEL : "", cheapClaude ? ACT_EFFORT : "", false, boards, true);
+    const sum = await ask(board, jid, SUMMARIZE, session, engine, cheapClaude ? ACT_MODEL : "", cheapClaude ? ACT_EFFORT : "", false, boards, false, true);
     seed = txt(sum["answer"]).trim().slice(0, SUMMARY_MAX);
     if (seed) {
       session = "";
     }
   } // oxfmt-ignore
-  if (engine === "opencode" && !session) {
-    session = `alphonse-${crypto.randomUUID()}`; // opencode prints no session id, but `--session` creates the one it is given
-  }
   const system =
-    askSystem(jid, board, act) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
+    askSystem(jid, board, act) +
+    (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "") +
+    (chat ? earlierTurns(chat.turns) : "");
   const used = (answer: string, reported = 0): number =>
     reported ||
     (chatTokens.get(session) ?? estimate(system)) + estimate(question) + estimate(answer);
   const extra = (tokens: number): Obj => ({ context_pct: Math.round((tokens * PERCENT) / window) });
   const note = (answer: string): string => (seed ? `${COMPACTED}\n\n${answer}` : answer);
+  const kept = (sid: string): string => (chat ? forgetSession(engine, exe, sid) : "");
+  const reply = (answer: string, sid: string, tokens: number, more: Obj = {}): Obj => {
+    if (!chat) {
+      countTurn(session, sid, tokens);
+      return { answer: note(answer), session: sid, ...extra(tokens), ...more };
+    }
+    chat.turns.push(`User: ${question.slice(0, MAX_QUESTION_CHARS)}\n\nAgent: ${answer}`);
+    const warning = kept(sid);
+    return { answer: warning ? `${answer}\n\n${warning}` : answer, session: chat.id, incognito: true, ...extra(tokens), ...more };
+  }; // oxfmt-ignore
   const [args, stdin] = askArgs(
     engine,
     exe,
@@ -352,6 +454,7 @@ export async function ask(
     session,
     model,
     EFFORTS.includes(effort) ? effort : "",
+    chat !== null,
   );
   let done: Done;
   try {
@@ -393,37 +496,28 @@ export async function ask(
       return total + (typeof count === "number" ? count : 0);
     }, 0);
     const tokens = used(txt(parsed["result"]), reported);
-    countTurn(session, sid, tokens);
     // claude reports which model answered; that is how the board can show what "default" means.
     const answeredModel = Object.keys(obj(parsed["modelUsage"]))[0] ?? "";
-    return { answer: note(txt(parsed["result"])), session: sid, ...extra(tokens), ...(answeredModel ? { model: answeredModel } : {}) };
+    return reply(txt(parsed["result"]), sid, tokens, answeredModel ? { model: answeredModel } : {});
   } // oxfmt-ignore
   if (engine === "kiro") {
     const [sid, answer, error] = kiroResult(done.out);
     if (done.code || error || !answer) {
-      if (session || seed) {
+      if (!chat && (session || seed)) {
         saveKiroSession("");
       }
-      return {
-        error: (error || done.err.trim() || done.out.trim() || `kiro exited ${done.code}`).slice(
-          -ERROR_TAIL_CHARS,
-        ),
-      };
+      const failed = (error || done.err.trim() || done.out.trim() || `kiro exited ${done.code}`).slice(-ERROR_TAIL_CHARS);
+      return { error: [failed, kept(sid)].filter(Boolean).join("\n\n") };
     }
-    saveKiroSession(sid);
-    const tokens = used(answer);
-    countTurn(session, sid, tokens);
-    return { answer: note(answer.trim()), session: sid, ...extra(tokens) };
+    if (!chat) {
+      saveKiroSession(sid);
+    }
+    return reply(answer.trim(), sid, used(answer));
+  } // oxfmt-ignore
+  const [sid, answer, error] = opencodeResult(done.out);
+  if (done.code || error || !answer) {
+    const failed = (error || done.err.replace(ANSI, "").trim() || done.out.replace(ANSI, "").trim() || `${engine} exited ${done.code}`).slice(-ERROR_TAIL_CHARS);
+    return { error: [failed, kept(sid)].filter(Boolean).join("\n\n") };
   }
-  const text = done.out.replace(ANSI, "").trim();
-  if (done.code || !text) {
-    return {
-      error: (done.err.replace(ANSI, "").trim() || text || `${engine} exited ${done.code}`).slice(
-        -ERROR_TAIL_CHARS,
-      ),
-    };
-  }
-  const tokens = used(text);
-  countTurn(session, session, tokens);
-  return { answer: note(text), session, ...extra(tokens) };
-}
+  return reply(answer, sid, used(answer));
+} // oxfmt-ignore

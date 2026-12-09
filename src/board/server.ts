@@ -19,7 +19,7 @@ import { proposalSummary, cmdPipeline } from "../job/pipecmd.ts";
 import { snapshot } from "../job/logic.ts";
 import { ROOT, SKILL_DIR, allJobs, asHuman, jobdir, type Job } from "../job/state.ts";
 import { removeWorktree, runSync, syncStatus, worktreeReport } from "./admin.ts";
-import { ask, compactSetting, modelChoices, setAutoCompact } from "./engines.ts";
+import { ask, compactSetting, endIncognito, modelChoices, setAutoCompact } from "./engines.ts";
 import { spawnSync } from "node:child_process";
 
 const DASH_DIR = join(SKILL_DIR, "dashboard");
@@ -432,6 +432,7 @@ const BOARD_GET: Record<string, (req: BoardGet) => Response> = {
 };
 
 async function postAsk({ body, jid }: PostReq): Promise<Response> {
+  const incognito = body["incognito"] === true;
   const out = await ask(
     str(body, "board"),
     jid,
@@ -442,9 +443,13 @@ async function postAsk({ body, jid }: PostReq): Promise<Response> {
     str(body, "effort"),
     true, // the board's chat bar only acts; there is no read-only chat mode
     Object.keys(BOARD_SPECS),
+    incognito,
   );
   if (!out["error"]) {
     out["answer"] = `${txt(out["answer"])}\n\n${applyForAct()}`.trim();
+  }
+  if (incognito) {
+    return jsonRes(HTTP.ok, out);
   }
   chatAppend({
     ts: new Date().toISOString().slice(0, ISO_SECONDS),
@@ -471,6 +476,8 @@ const POST_API: Record<string, (req: PostReq) => Reply> = {
     return jsonRes(HTTP.ok, compactSetting());
   },
   "/api/ask": postAsk,
+  "/api/incognito/end": ({ body }) =>
+    jsonRes(HTTP.ok, { ended: endIncognito(str(body, "session")) }),
 };
 
 function runAction(path: string, action: (jid: string, body: Obj) => void, req: PostReq): Response {

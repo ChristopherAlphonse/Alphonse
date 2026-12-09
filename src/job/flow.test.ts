@@ -300,6 +300,26 @@ test("the Auto-compact switch is saved in config.json and every other key is kep
   );
 });
 
+test("the Redaction switch is saved in config.json, defaults on, and every other key is kept", async () => {
+  const cfgPath = join(root, ".planning", "alphonse", "config.json");
+  const before = JSON.parse(readFileSync(cfgPath, "utf8"));
+  const get = () =>
+    fetch(`http://${host}/api/redact`, { headers: { cookie, "x-alphonse": "1" } }).then((r) =>
+      r.json(),
+    );
+  expect(await get()).toEqual({ redact_secrets: true, patterns: 0, error: "" });
+  expect((await post("/api/redact", { on: false })).status).toBe(200);
+  expect(await get()).toEqual({ redact_secrets: false, patterns: 0, error: "" });
+  expect(JSON.parse(readFileSync(cfgPath, "utf8"))).toEqual({ ...before, redact_secrets: false });
+  expect((await post("/api/redact", { on: "yes" })).status).toBe(400);
+  expect((await post("/api/redact", {})).status).toBe(400);
+  expect((await post("/api/redact", { on: true })).status).toBe(200);
+  expect(JSON.parse(readFileSync(cfgPath, "utf8"))).toEqual({ ...before, redact_secrets: true });
+  expect(readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8")).toContain(
+    "redact-secrets",
+  );
+});
+
 test("opencode chats keep one session: the board makes the id and passes it back each turn", async () => {
   const seen = join(fakeBin, "opencode-calls");
   rmSync(seen, { force: true });

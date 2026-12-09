@@ -27,11 +27,19 @@ interface AskState {
   autoCompact: boolean;
   compactAt: number;
   contextPct: number | null;
+  redactSecrets: boolean;
+  redactPatterns: number;
+  redactError: string;
 }
 
 let dependencies: AskDependencies | null = null;
 
-const API = { ask: "/api/ask", chat: "/api/chat", compact: "/api/compact" } as const;
+const API = {
+  ask: "/api/ask",
+  chat: "/api/chat",
+  compact: "/api/compact",
+  redact: "/api/redact",
+} as const;
 
 const ELEMENT = {
   sheet: "ask-sheet",
@@ -42,6 +50,7 @@ const ELEMENT = {
   form: "ask-form",
   question: "ask-q",
   compact: "compact-btn",
+  redact: "redact-btn",
   contextPct: "ctx-pct",
   engines: "engines",
   modelWrap: "model-wrap",
@@ -65,6 +74,9 @@ const state: AskState = {
   autoCompact: true,
   compactAt: DEFAULT_COMPACT_AT,
   contextPct: null,
+  redactSecrets: true,
+  redactPatterns: 0,
+  redactError: "",
 };
 
 const ENGINE_LABELS: Record<string, string> = {
@@ -287,7 +299,63 @@ async function loadCompact(): Promise<void> {
   }
 }
 
+function showRedact(): void {
+  const button = requireElement(ELEMENT.redact);
+  button.textContent = state.redactSecrets ? "Redaction on" : "Redaction off";
+  button.setAttribute("aria-checked", String(state.redactSecrets));
+  const extra = state.redactPatterns ? ` plus ${state.redactPatterns} of your own patterns` : "";
+  if (state.redactError) {
+    button.title = `The redact list in config.json is invalid, so agent runs stop until you fix it: ${state.redactError}`;
+  } else if (state.redactSecrets) {
+    button.title = `On: tokens, keys and passwords are masked in saved run records and the guard log${extra}. Edit the patterns under "redact" in config.json.`;
+  } else {
+    button.title =
+      "Off: run records and the guard log keep agent output exactly as printed, secrets included.";
+  }
+  button.classList.toggle("warn", Boolean(state.redactError) || !state.redactSecrets);
+}
+
+function applyRedact(payload: unknown): void {
+  if (isRecord(payload)) {
+    const { redact_secrets: on, patterns, error } = payload;
+    if (typeof on === "boolean") {
+      state.redactSecrets = on;
+    }
+    if (typeof patterns === "number") {
+      state.redactPatterns = patterns;
+    }
+    state.redactError = typeof error === "string" ? error : "";
+  }
+  showRedact();
+}
+
+async function loadRedact(): Promise<void> {
+  try {
+    const response = await requireDependencies().request(API.redact);
+    if (response.ok) {
+      applyRedact(await response.json());
+    }
+  } catch {
+    // the button keeps its default until the server answers
+  }
+}
+
 function registerAskEvents(): void {
+  requireElement(ELEMENT.redact).onclick = async () => {
+    try {
+      const response = await requireDependencies().request(API.redact, {
+        method: "POST",
+        body: JSON.stringify({ on: !state.redactSecrets }),
+      });
+      if (response.ok) {
+        applyRedact(await response.json());
+      }
+    } catch {
+      // offline: the button keeps showing the saved value
+    }
+  };
+  showRedact();
+  void loadRedact();
   requireElement(ELEMENT.compact).onclick = async () => {
     try {
       const response = await requireDependencies().request(API.compact, {

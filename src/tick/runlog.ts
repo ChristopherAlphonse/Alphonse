@@ -7,11 +7,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
-import { LineRedactor, redact } from "../../bin/guard-lib/redact.ts";
+import { LineRedactor, type Rules, loadRules, redact } from "../../bin/guard-lib/redact.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { obj } from "../lib/value.ts";
 import { now } from "../lib/time.ts";
-import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL } from "./env.ts";
+import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL, die } from "./env.ts";
 import { auditSize, refusalsSince, tokensFrom } from "./runusage.ts";
 
 export const RUNS = join(ROOT, ".planning", SKILL, "runs");
@@ -53,7 +53,7 @@ export function runDirName(stamp: string, ctx: RunContext): string {
   return `${stamp.replace(/[-:]/g, "")}-${safe(ctx.job)}-${safe(ctx.stage)}`;
 }
 
-function snapshotHarness(dir: string, harness: Harness): string[] {
+function snapshotHarness(dir: string, harness: Harness, rules: Rules): string[] {
   const target = join(dir, "harness");
   mkdirSync(target, { recursive: true, mode: PRIVATE_DIR });
   const sources = [
@@ -63,7 +63,7 @@ function snapshotHarness(dir: string, harness: Harness): string[] {
   const copied: string[] = [];
   for (const source of sources) {
     if (source && existsSync(source)) {
-      const text = redact(readFileSync(source, "utf8"));
+      const text = redact(readFileSync(source, "utf8"), rules);
       writeFileSync(join(target, basename(source)), text, { mode: PRIVATE_FILE });
       copied.push(basename(source));
     }
@@ -80,20 +80,25 @@ export function startRun(
   argv: string[],
   prompt: string,
   ctx: RunContext,
+  rules: Rules = loadRules(CONFIG),
 ): RunRecord {
+  // A bad pattern list stops the run: carrying on would write the output unredacted without anyone noticing.
+  if (rules.error) {
+    die(`${CONFIG}: redact: ${rules.error}`);
+  }
   const started = now();
   const root = runRoot(ctx.job, heldOutJobs());
   const dir = join(root, runDirName(started, ctx));
   mkdirSync(dir, { recursive: true, mode: PRIVATE_DIR });
-  writeFileSync(join(dir, "prompt.txt"), redact(prompt), { mode: PRIVATE_FILE });
-  const snapshot = snapshotHarness(dir, harness);
+  writeFileSync(join(dir, "prompt.txt"), redact(prompt, rules), { mode: PRIVATE_FILE });
+  const snapshot = snapshotHarness(dir, harness, rules);
   const output = createWriteStream(join(dir, "output.log"), { mode: PRIVATE_FILE });
   const meta = {
     harness,
     job: ctx.job,
     stage: ctx.stage,
     started,
-    argv: argv.map(redact),
+    argv: argv.map((arg) => redact(arg, rules)),
     snapshot,
   };
   writeFileSync(join(dir, "meta.json"), pyDumps(meta), { mode: PRIVATE_FILE });
@@ -101,7 +106,7 @@ export function startRun(
   const kept: Buffer[] = [];
   let keptBytes = 0;
   // One redactor per stream, so a half-written line on stdout is never joined to one from stderr.
-  const redactors = { out: new LineRedactor(), err: new LineRedactor() };
+  const redactors = { out: new LineRedactor(rules), err: new LineRedactor(rules) };
   return {
     dir,
     output,
@@ -119,7 +124,8 @@ export function startRun(
       const ended = now();
       const tokens = tokensFrom(harness, Buffer.concat(kept).toString("utf8"));
       const refusals = refusalsSince(auditStart);
-      const result = { ...meta, ended, exit, passed: exit === 0, refusals, tokens };
+      const redacted = !rules.off;
+      const result = { ...meta, ended, exit, passed: exit === 0, refusals, tokens, redacted };
       writeFileSync(join(dir, "result.json"), pyDumps(result), { mode: PRIVATE_FILE });
     },
   };

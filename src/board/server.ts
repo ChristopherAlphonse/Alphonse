@@ -19,7 +19,14 @@ import { proposalSummary, cmdPipeline } from "../job/pipecmd.ts";
 import { snapshot } from "../job/logic.ts";
 import { ROOT, SKILL_DIR, allJobs, asHuman, jobdir, type Job } from "../job/state.ts";
 import { removeWorktree, runSync, syncStatus, worktreeReport } from "./admin.ts";
-import { ask, compactSetting, modelChoices, setAutoCompact } from "./engines.ts";
+import {
+  ask,
+  compactSetting,
+  modelChoices,
+  redactSetting,
+  setAutoCompact,
+  setRedact,
+} from "./engines.ts";
 import { spawnSync } from "node:child_process";
 
 const DASH_DIR = join(SKILL_DIR, "dashboard");
@@ -395,6 +402,7 @@ const GET_API: Record<string, (ctx: Ctx) => Reply> = {
   "/api/features": () => jsonRes(HTTP.ok, { mermaid: mermaidLibrary() !== null }),
   "/api/engines": () => jsonRes(HTTP.ok, modelChoices()),
   "/api/compact": () => jsonRes(HTTP.ok, compactSetting()),
+  "/api/redact": () => jsonRes(HTTP.ok, redactSetting()),
 };
 
 const BOARD_GET: Record<string, (req: BoardGet) => Response> = {
@@ -469,6 +477,13 @@ const POST_API: Record<string, (req: PostReq) => Reply> = {
     }
     setAutoCompact(body["on"]);
     return jsonRes(HTTP.ok, compactSetting());
+  },
+  "/api/redact": ({ body }) => {
+    if (typeof body["on"] !== "boolean") {
+      return badRequest();
+    }
+    setRedact(body["on"]);
+    return jsonRes(HTTP.ok, redactSetting());
   },
   "/api/ask": postAsk,
 };

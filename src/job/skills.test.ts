@@ -22,6 +22,7 @@ test("the harness-proposer skill ships, stays read-only and names every CLI", ()
   for (const cli of ["claude", "opencode", "kiro"]) {
     expect(text).toContain(cli);
   }
+  expect(text).toContain("Use `rg` alone");
   expect(text).toContain("Do not edit the harness yourself");
   expect(text).toContain("Do not touch `policy/*`");
 });

@@ -30,17 +30,19 @@ Create the job:
 | Prove                   | `--prove`                                        |
 
 Pass the user's notes on with `JOB brief <id> <stage> <text>`.
-Hand the stages to the loop, then stop:
+Hand the stages to the loop (start it every time, in the target project root), then stop:
 
 ```bash
 pgrep -fl "tick loop" || nohup TICK loop <harness> > .planning/alphonse/loop.log 2>&1 &
 ```
 
-Start the loop without asking only when the user has authorized it (for example in CLAUDE.md); otherwise ask once. Without the loop, run one pass: `JOB prune`, `JOB queue`, then for each `run` row spawn `alphonse-<stage>` (OpenCode: `agent.alphonse-<stage>`; Kiro: `kiro-cli chat --v3 --no-interactive --agent alphonse-<stage>`) with its queue hint and `USER NOTE`, then `JOB advance <id> <stage>` from the queue's `on success advance to:`. If an advance is refused twice, the stage is BLOCKED.
+Naming Alphonse authorizes the loop: start it, never ask. Only if the user has said "no loop" this session, run one pass instead: `JOB prune`, `JOB queue`, then for each `run` row spawn `alphonse-<stage>` (OpenCode: `agent.alphonse-<stage>`; Kiro: `kiro-cli chat --v3 --no-interactive --agent alphonse-<stage>`) with its queue hint and `USER NOTE`, then `JOB advance <id> <stage>` from the queue's `on success advance to:`. If an advance is refused twice, the stage is BLOCKED.
 
 ## Waiting on the user
 
 Approve spec, Commit locally and Unblock are the user's, on the board. Never run their CLI equivalents. When a job waits on one, run `JOB wait` once. On `RESUME: <ids>`, run `JOB queue`. On `STILL WAITING`, end with the board link and the action needed. Never loop on `JOB wait`.
+
+The Post comments button on a finished review job starts a kiro run that posts `comments.md` once through the forge MCP tool and writes `posted.md`. If that run cannot start or fails, the click stays as a `post` row in `JOB queue`. That click is the say-so: post `comments.md` once (check the MR's existing discussions first), then write `posted.md` with the links. The TICK loop skips `post` rows, so the session that sees one does it.
 
 ## Never
 
@@ -48,6 +50,7 @@ Approve spec, Commit locally and Unblock are the user's, on the board. Never run
 - Merge, approve, deploy, force-push, bypass hooks, or touch production, customer data or live secrets.
 - Post reviews or comments without the user's say-so in this session. Then post `comments.md` once through the forge MCP tool and record it in `posted.md`.
 - Push anything but the branch the user named; on a rejected push (`GH013`, protected branch), stop.
+- Commit or push to a branch under review that Alphonse did not make for the user, or from a review job's worktree. The guard blocks it; a review ends in MR comments, never commits.
 
 Policy and its enforcement: `policy/`, `ASSURANCE_CASE.md`. Browser tasks: `browser/SKILL.md`.
 

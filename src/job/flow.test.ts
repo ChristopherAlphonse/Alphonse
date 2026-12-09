@@ -365,3 +365,53 @@ test("approving a spec without its ticket branch is refused with the reason in t
   expect((await json(r)).error).toContain("feature/NB-3 does not exist");
   expect(stage("nb-3")).toBe("spec");
 });
+
+test("Post comments on a finished review job asks the agent once and queue shows it until posted.md exists", async () => {
+  git(root, "switch", "-qc", "feature/FL-9");
+  writeFileSync(join(root, "b.ts"), "export {};\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "b");
+  git(root, "switch", "-q", "main");
+  expect(job("create", "pc-1", "Review", "--review", "main", "feature/FL-9").code).toBe(0);
+  const file = join(dir("pc-1"), "job.json");
+  writeFileSync(
+    file,
+    JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), stage: "ready" }),
+  );
+  expect((await post("/api/review/postcomments", { id: "pc-1" })).status).toBe(409); // no comments.md yet
+  writeFileSync(join(dir("pc-1"), "comments.md"), "`a.ts:1`\nx\n");
+  expect((await post("/api/review/postcomments", { id: "pc-1" })).status).toBe(200);
+  expect((await post("/api/review/postcomments", { id: "pc-1" })).status).toBe(409); // already requested
+  expect(job("queue").out).toMatch(/^post\tpc-1\tready\t/m);
+  writeFileSync(join(dir("pc-1"), "posted.md"), "posted\n");
+  expect(job("queue").out).toMatch(/^done\tpc-1\tready\t/m);
+  expect((await post("/api/review/postcomments", { id: "pc-1" })).status).toBe(409); // already posted
+});
+
+test("the Post comments click hands comments.md to a kiro run that may only use the GitLab review tools, and posted.md ends the request", async () => {
+  writeFileSync(
+    join(fakeBin, "kiro-cli"),
+    '#!/bin/sh\necho "$@" > "$ALPHONSE_ROOT/kiro-args.txt"\nid=$(echo "$@" | sed -n "s/.*alphonse job \\([a-z0-9-]*\\).*/\\1/p")\necho posted > "$ALPHONSE_ROOT/.planning/alphonse/jobs/$id/posted.md"\n',
+  );
+  chmodSync(join(fakeBin, "kiro-cli"), 0o755);
+  const cfg = join(root, ".planning", "alphonse", "config.json");
+  writeFileSync(cfg, JSON.stringify({ harness: "claude", engines: ["kiro"], checks: "true" }));
+  expect(job("create", "pc-2", "Review", "--review", "main", "feature/FL-9").code).toBe(0);
+  const file = join(dir("pc-2"), "job.json");
+  writeFileSync(
+    file,
+    JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), stage: "ready" }),
+  );
+  writeFileSync(join(dir("pc-2"), "comments.md"), "`a.ts:1`\nx\n");
+  expect((await post("/api/review/postcomments", { id: "pc-2" })).status).toBe(200);
+  for (let i = 0; i < 50 && !existsSync(join(dir("pc-2"), "posted.md")); i++) {
+    await Bun.sleep(100);
+  }
+  expect(existsSync(join(dir("pc-2"), "posted.md"))).toBe(true);
+  const args = readFileSync(join(root, "kiro-args.txt"), "utf8");
+  expect(args).toContain(
+    "--trust-tools=execute_bash,fs_read,@gitlab/get_merge_request,@gitlab/list_merge_requests,@gitlab/save_merge_request_review",
+  );
+  expect(args).toContain("alphonse job pc-2");
+  expect(job("queue").out).toMatch(/^done\tpc-2\tready\t/m);
+});

@@ -28,8 +28,8 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-test("approve, commit, unblock and review-branch are board-only", () => {
-  for (const cmd of ["approve", "commit", "unblock", "review-branch"]) {
+test("approve, commit, unblock, review-branch and post-comments are board-only", () => {
+  for (const cmd of ["approve", "commit", "unblock", "review-branch", "post-comments"]) {
     const r = job(cmd, "x");
     expect(r.code).not.toBe(0);
     expect(r.err).toContain("human action");

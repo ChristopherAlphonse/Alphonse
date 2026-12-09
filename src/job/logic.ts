@@ -18,6 +18,7 @@ import {
   HUMAN_STAGES,
   type Job,
   LESSONS_FILE,
+  POST_REQUEST_FILE,
   ROOT,
   SENSITIVE,
   SOURCE_SUFFIXES,
@@ -556,6 +557,18 @@ export function waitingOnHuman(job: Job): boolean {
   return false;
 }
 
+/** A finished review job moves ready -> requested (the user clicked Post comments) -> posted (the agent wrote posted.md). */
+export function postState(job: Job): "ready" | "requested" | "posted" | null {
+  const dir = jobdir(job.id);
+  if (!job.review || job.stage !== "ready" || !existsSync(join(dir, "comments.md"))) {
+    return null;
+  }
+  if (existsSync(join(dir, "posted.md"))) {
+    return "posted";
+  }
+  return existsSync(join(dir, POST_REQUEST_FILE)) ? "requested" : "ready";
+}
+
 export function needsYou(job: Job): Obj | null {
   if (!waitingOnHuman(job)) {
     return null;
@@ -617,6 +630,8 @@ export function snapshot(job: Job): Obj {
     stage_skill: stageSkill(job),
     can_approve: job.stage === "spec" && waiting,
     can_commit: job.stage === "ship" && waiting,
+    can_post: postState(job) === "ready",
+    post_state: postState(job),
     can_review:
       workflowOf(job) === "build" &&
       job.stage === "ready" &&

@@ -1,23 +1,25 @@
 {
   "name": "alphonse-launcher",
   "displayName": "Alphonse",
-  "description": "Open the first installed agent CLI in a terminal with the alphonse skill.",
-  "icon": "icons/128.png",
   "version": "0.1.0",
-  "publisher": "christopheralphonse",
+  "description": "Open the first installed agent CLI in a terminal with the alphonse skill.",
+  "categories": [
+    "AI"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/ChristopherAlphonse/Alphonse",
     "directory": "vscode"
   },
-  "engines": {
-    "vscode": "^1.80.0"
-  },
-  "categories": [
-    "AI"
-  ],
+  "publisher": "christopheralphonse",
   "main": "./extension.js",
+  "scripts": {
+    "package": "vsce package --no-dependencies -o alphonse.vsix"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
+  },
   "contributes": {
     "commands": [
       {
@@ -67,13 +69,11 @@
     }
   },
   "activationEvents": [],
-  "scripts": {
-    "package": "vsce package -o alphonse.vsix",
-    "release": "gh workflow run vscode-publish.yml --ref main -f bump=patch",
-    "release:minor": "gh workflow run vscode-publish.yml --ref main -f bump=minor",
-    "release:major": "gh workflow run vscode-publish.yml --ref main -f bump=major"
+  "icon": "icons/128.png",
+  "engines": {
+    "vscode": "^1.80.0"
   },
-  "devDependencies": {
-    "@vscode/vsce": "4.1.1"
-  }
+  "trustedDependencies": [
+    "@vscode/vsce-sign"
+  ]
 }

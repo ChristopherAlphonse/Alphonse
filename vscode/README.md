@@ -7,18 +7,15 @@ Open the first installed agent CLI in a terminal with the alphonse skill.
 
 ## Settings
 
-| Setting | Default | Description |
-| --- | --- | --- |
+| Setting         | Default                          | Description                                                   |
+| --------------- | -------------------------------- | ------------------------------------------------------------- |
 | `alphonse.clis` | `["claude", "opencode", "kiro"]` | CLIs in order of preference. The first one found is launched. |
 
 ## Release
 
-Pushes to `main` publish a patch release through `.github/workflows/vscode-publish.yml` (repo root). For a manual bump:
+Releases are automatic, through `.github/workflows/vscode-publish.yml` at the repo root:
 
-```sh
-npm run release        # patch
-npm run release:minor
-npm run release:major
-```
+1. Every push to `main` that changes `vscode/` opens or updates a `chore(vscode): release vscode-vX.Y.Z` PR. The version comes from the Conventional Commits since the last `vscode-v*` tag (`feat` = minor, `fix`/`perf`/`refactor`/`revert` = patch, `!` or `BREAKING CHANGE` = major). The PR bumps `package.json` and adds the section to `CHANGELOG.md`.
+2. Merging that PR publishes to the Marketplace through Trusted Publishing (`vsce publish --oidc`), tags `vscode-vX.Y.Z` and attaches the `.vsix` to a GitHub release.
 
-Publishing uses VS Code Marketplace Trusted Publishing (`vsce publish --oidc`).
+Build a package locally with `bun install && bun run package`.

@@ -62,16 +62,18 @@ function git(...args: string[]): string {
   }).trim();
 }
 
+// Usage: next-version.ts [tag prefix, default v] [path whose commits count, default all]
 function main(): void {
+  const [prefix = "v", path] = process.argv.slice(2);
   let lastTag = "";
   try {
-    lastTag = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*");
+    lastTag = git("describe", "--tags", "--abbrev=0", "--match", `${prefix}[0-9]*`);
   } catch {
     lastTag = "";
   }
-  assertTagsReachable(lastTag, git("tag", "--list", "v[0-9]*").split("\n").filter(Boolean));
+  assertTagsReachable(lastTag, git("tag", "--list", `${prefix}[0-9]*`).split("\n").filter(Boolean));
   const range = lastTag ? [`${lastTag}..HEAD`] : [];
-  const log = git("log", "--format=%s%x1f%b%x1e", ...range);
+  const log = git("log", "--format=%s%x1f%b%x1e", ...range, ...(path ? ["--", path] : []));
   const commits = log
     .split("\x1e")
     .map((entry) => entry.trim())
@@ -80,7 +82,7 @@ function main(): void {
       const [subject = "", body = ""] = entry.split("\x1f");
       return { subject, body };
     });
-  const version = nextVersion(lastTag, commits);
+  const version = nextVersion(lastTag.slice(prefix.length), commits);
   process.stdout.write(version ? `${version}\n` : "");
 }
 

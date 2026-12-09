@@ -5,5 +5,5 @@
   "model": ["small"],
   "writes": "notes",
   "hint": "simplify -> report.md (STATUS: READY, FINDINGS: n, BLOCKERS: n) and comments.md to paste by hand; never post",
-  "on_demand": "report.md starts with exactly three lines: `STATUS: READY`, `FINDINGS: <n>`, `BLOCKERS: <n>`. Count confirmed findings plus every UNCHECKED and UNVERIFIABLE item. Then a ranked list that points at reconcile.md for the Enterprise checklist and the unchecked items (do not copy them), and a one-paragraph recommendation. comments.md holds one paste-ready comment per finding: `file:line`, then 1 to 3 short sentences."
+  "on_demand": "report.md starts with exactly three lines: `STATUS: READY`, `FINDINGS: <n>`, `BLOCKERS: <n>`. Count confirmed findings plus every UNCHECKED and UNVERIFIABLE item. Then a ranked list that points at reconcile.md for the Enterprise checklist and the unchecked items (do not copy them), and a one-paragraph recommendation. comments.md holds one paste-ready comment per finding: `file:line`, then 1 to 3 short sentences. Every entry is anchored to a `file:line` in the diff; no summary, verdict or overview entry. Put anything without a diff line in report.md only."
 }

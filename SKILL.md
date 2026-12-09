@@ -48,7 +48,7 @@ The Post comments button on a finished review job starts a kiro run that posts `
 
 - Edit `job.json` or `config.json`, or run `JOB pipeline apply` (propose with `JOB pipeline propose`).
 - Merge, approve, deploy, force-push, bypass hooks, or touch production, customer data or live secrets.
-- Post reviews or comments without the user's say-so in this session. Then post `comments.md` once through the forge MCP tool and record it in `posted.md`.
+- Post reviews or comments without the user's say-so in this session. Then post `comments.md` once through the forge MCP tool and record it in `posted.md`. Post inline comments only, one per `comments.md` entry. Never add a summary note, verdict or overview comment.
 - Push anything but the branch the user named; on a rejected push (`GH013`, protected branch), stop.
 - Commit or push to a branch under review that Alphonse did not make for the user, or from a review job's worktree. The guard blocks it; a review ends in MR comments, never commits.
 

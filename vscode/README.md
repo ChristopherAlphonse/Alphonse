@@ -1,9 +1,17 @@
 # Alphonse
 
-Open the first installed agent CLI in a terminal with the alphonse skill.
+Open your agent CLI in a terminal, ready to work with the Alphonse skill.
 
-- Run **Open Alphonse** from the command palette, press `⌘⌥A`, or click the button in the editor title bar
-- Launches the first CLI found on your machine, in the order set by `alphonse.clis` (default: `claude`, `opencode`, `kiro`)
+## Requirements
+
+- One of these CLIs installed: Claude Code (`claude`), OpenCode (`opencode`) or Kiro (`kiro-cli`).
+- The Alphonse skill set up for that CLI. See the [quick start](https://github.com/ChristopherAlphonse/Alphonse#quick-start).
+
+## Use
+
+- Run **Open Alphonse** from the command palette, press `⌘⌥A` on macOS, or click the button in the editor title bar.
+- It opens a terminal in your workspace folder and starts the first CLI it finds, in the order set by `alphonse.clis`.
+- If none is found, it says so and opens nothing.
 
 ## Settings
 

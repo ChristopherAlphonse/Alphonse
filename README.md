@@ -69,6 +69,11 @@ Other jobs:
 
 In a new project `/alphonse` sets itself up on first run. Alphonse Bot can start a job from the board's chat.
 
+## Editor and browser
+
+- **VS Code extension** (`vscode/`). The command **Open Alphonse** (`cmd+alt+a`, or the button in the editor title bar) opens a terminal and starts the first installed CLI of claude, opencode or kiro with `Use the alphonse skill`. The `alphonse.clis` setting changes which CLIs to try and in what order. To try it, open `vscode/` in VS Code and press F5.
+- **Browser skill** (`browser/`). One tool for Claude Code, Kiro and OpenCode that drives your own signed-in Chrome through an extension. Set it up once with `bun browser/scripts/browse.ts launch`. See [browser/README.md](browser/README.md).
+
 ## Who can do what
 
 | Action                                 | Agent                                  | You, on the board   |
@@ -90,5 +95,6 @@ In a new project `/alphonse` sets itself up on first run. Alphonse Bot can start
 | The safety claim and its evidence   | [Assurance case](ASSURANCE_CASE.md)        |
 | Every command and setting           | [Commands and settings](docs/commands.md)  |
 | Claude Code, OpenCode and Kiro      | [Harnesses](docs/harnesses.md)             |
+| The browser skill and its extension | [browser/README.md](browser/README.md)     |
 | How releases and versions work      | [Releases](docs/releases.md)               |
 | What the board chat assistant knows | [board-agent.md](board-agent.md)           |

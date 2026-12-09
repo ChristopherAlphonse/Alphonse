@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { HARNESSES } from "./env.ts";
-import { runDirName, startRun } from "./runlog.ts";
+import { HELDOUT_RUNS, RUNS, runDirName, runRoot, startRun } from "./runlog.ts";
 
 test("the run folder name carries the time, job and stage and stays path-safe", () => {
   expect(runDirName("2026-12-09T10:20:30Z", { job: "fx-1", stage: "build" })).toBe(
@@ -33,3 +33,10 @@ for (const harness of HARNESSES) {
     }
   });
 }
+
+test("a held-out job records outside the folder the proposer searches, any other job inside it", () => {
+  expect(runRoot("held-1", ["held-1"])).toBe(HELDOUT_RUNS);
+  expect(runRoot("other-1", ["held-1"])).toBe(RUNS);
+  expect(dirname(HELDOUT_RUNS)).toBe(dirname(RUNS));
+  expect(basename(HELDOUT_RUNS)).not.toBe(basename(RUNS));
+});

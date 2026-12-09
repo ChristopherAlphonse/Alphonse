@@ -7,11 +7,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
-import { pyDumps } from "../lib/json.ts";
+import { pyDumps, readJson } from "../lib/json.ts";
+import { obj } from "../lib/value.ts";
 import { now } from "../lib/time.ts";
 import { CONFIG, type Harness, POLICY_DIR, ROOT, SKILL } from "./env.ts";
 
 export const RUNS = join(ROOT, ".planning", SKILL, "runs");
+// Held-out jobs record here, outside the folder the proposer searches, so it never sees how they went.
+export const HELDOUT_RUNS = join(ROOT, ".planning", SKILL, "runs-heldout");
 
 // Every CLI has an entry; null means the CLI has no policy file of its own to snapshot.
 const POLICY_FILE: Record<Harness, string | null> = {
@@ -29,6 +32,14 @@ export type RunRecord = {
 };
 
 const safe = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, "_");
+
+export function heldOutJobs(): string[] {
+  const list = existsSync(CONFIG) ? obj(readJson(CONFIG))["heldout_jobs"] : undefined;
+  return Array.isArray(list) ? list.filter((job): job is string => typeof job === "string") : [];
+}
+
+export const runRoot = (job: string, heldOut: string[]): string =>
+  heldOut.includes(job) ? HELDOUT_RUNS : RUNS;
 
 export function runDirName(stamp: string, ctx: RunContext): string {
   return `${stamp.replace(/[-:]/g, "")}-${safe(ctx.job)}-${safe(ctx.stage)}`;
@@ -62,7 +73,8 @@ export function startRun(
   ctx: RunContext,
 ): RunRecord {
   const started = now();
-  const dir = join(RUNS, runDirName(started, ctx));
+  const root = runRoot(ctx.job, heldOutJobs());
+  const dir = join(root, runDirName(started, ctx));
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "prompt.txt"), prompt);
   const snapshot = snapshotHarness(dir, harness);

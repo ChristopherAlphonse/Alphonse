@@ -6,15 +6,15 @@
   "categories": [
     "AI"
   ],
+  "homepage": "https://github.com/ChristopherAlphonse/Alphonse/tree/main/vscode#readme",
+  "bugs": {
+    "url": "https://github.com/ChristopherAlphonse/Alphonse/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/ChristopherAlphonse/Alphonse",
     "directory": "vscode"
-  },
-  "homepage": "https://github.com/ChristopherAlphonse/Alphonse/tree/main/vscode#readme",
-  "bugs": {
-    "url": "https://github.com/ChristopherAlphonse/Alphonse/issues"
   },
   "publisher": "christopheralphonse",
   "main": "./extension.js",

@@ -24,6 +24,7 @@ const DEFAULT_LABEL = "Default";
 const OFFLINE = "offline";
 const ACT_MODE = "act";
 const DEFAULT_COMPACT_AT = 50;
+const ASK_REQUEST_TIMEOUT_MS = 310000;
 const state = {
   availableEngines: [],
   modelsByEngine: {},
@@ -285,7 +286,8 @@ export async function requestAnswer(question) {
     };
     const response = await askDependencies.request(API.ask, {
       method: "POST",
-      body: JSON.stringify(requestBody)
+      body: JSON.stringify(requestBody),
+      timeoutMs: ASK_REQUEST_TIMEOUT_MS
     });
     const payload = await response.json();
     const reply = parseAskResponse(payload);

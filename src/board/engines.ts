@@ -74,7 +74,6 @@ export function enabledEngines(): string[] {
 
 const engines = (): string[] => enabledEngines().filter((name) => Bun.which(ENGINES[name] ?? ""));
 
-/** Model names to suggest per installed CLI. It never starts one: a page load must not launch an agent. */
 const LIST_TIMEOUT = 5000;
 let kiroModels: string[] | null = null;
 
@@ -103,6 +102,7 @@ function modelsFor(name: string): string[] {
   return name === "kiro" ? kiroModelList() : [];
 }
 
+/** Model names to suggest per installed CLI. It never starts one: a page load must not launch an agent. */
 export const modelChoices = (): Record<string, string[]> =>
   Object.fromEntries(engines().map((name) => [name, modelsFor(name)]));
 

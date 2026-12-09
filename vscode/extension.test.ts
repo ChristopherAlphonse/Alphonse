@@ -105,3 +105,12 @@ test("an unexpected filesystem error is not swallowed", () => {
   }) as typeof fs.accessSync);
   expect(() => run()).toThrow("boom");
 });
+
+test("the shortcut is ctrl+alt+a on Windows and Linux and cmd+alt+a on macOS", async () => {
+  const manifest = await Bun.file(`${import.meta.dir}/package.json`).json();
+  const binding = manifest.contributes.keybindings.find(
+    (entry: { command: string }) => entry.command === "alphonse.open",
+  );
+  expect(binding.key).toBe("ctrl+alt+a");
+  expect(binding.mac).toBe("cmd+alt+a");
+});

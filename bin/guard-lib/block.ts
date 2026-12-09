@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, writeSync } from "node:fs";
 import { join } from "node:path";
+import { redact } from "./redact.ts";
 
 const PRIVATE_DIR = 0o700;
 const PRIVATE_FILE = 0o600;
@@ -12,7 +13,7 @@ function logBlock(why: string): void {
     const ts = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
     appendFileSync(
       join(dir, "audit.log"),
-      `${JSON.stringify({ ts, actor: "guard", action: "blocked", job: "", detail: why })}\n`,
+      `${JSON.stringify({ ts, actor: "guard", action: "blocked", job: "", detail: redact(why) })}\n`,
       { mode: PRIVATE_FILE },
     );
   } catch {

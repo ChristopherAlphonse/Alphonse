@@ -1,13 +1,13 @@
 import {
   type WriteStream,
-  chmodSync,
-  copyFileSync,
   createWriteStream,
   existsSync,
   mkdirSync,
+  readFileSync,
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
+import { LineRedactor, redact } from "../../bin/guard-lib/redact.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { obj } from "../lib/value.ts";
 import { now } from "../lib/time.ts";
@@ -63,9 +63,8 @@ function snapshotHarness(dir: string, harness: Harness): string[] {
   const copied: string[] = [];
   for (const source of sources) {
     if (source && existsSync(source)) {
-      const copy = join(target, basename(source));
-      copyFileSync(source, copy);
-      chmodSync(copy, PRIVATE_FILE);
+      const text = redact(readFileSync(source, "utf8"));
+      writeFileSync(join(target, basename(source)), text, { mode: PRIVATE_FILE });
       copied.push(basename(source));
     }
   }
@@ -86,25 +85,36 @@ export function startRun(
   const root = runRoot(ctx.job, heldOutJobs());
   const dir = join(root, runDirName(started, ctx));
   mkdirSync(dir, { recursive: true, mode: PRIVATE_DIR });
-  writeFileSync(join(dir, "prompt.txt"), prompt, { mode: PRIVATE_FILE });
+  writeFileSync(join(dir, "prompt.txt"), redact(prompt), { mode: PRIVATE_FILE });
   const snapshot = snapshotHarness(dir, harness);
   const output = createWriteStream(join(dir, "output.log"), { mode: PRIVATE_FILE });
-  const meta = { harness, job: ctx.job, stage: ctx.stage, started, argv, snapshot };
+  const meta = {
+    harness,
+    job: ctx.job,
+    stage: ctx.stage,
+    started,
+    argv: argv.map(redact),
+    snapshot,
+  };
   writeFileSync(join(dir, "meta.json"), pyDumps(meta), { mode: PRIVATE_FILE });
   const auditStart = auditSize();
   const kept: Buffer[] = [];
   let keptBytes = 0;
+  // One redactor per stream, so a half-written line on stdout is never joined to one from stderr.
+  const redactors = { out: new LineRedactor(), err: new LineRedactor() };
   return {
     dir,
     output,
     write(chunk, parse = true) {
-      output.write(chunk);
+      output.write((parse ? redactors.out : redactors.err).push(chunk));
       if (parse && keptBytes + chunk.length <= KEEP_OUTPUT_BYTES) {
         kept.push(chunk);
         keptBytes += chunk.length;
       }
     },
     finish(exit) {
+      output.write(redactors.out.flush());
+      output.write(redactors.err.flush());
       output.end();
       const ended = now();
       const tokens = tokensFrom(harness, Buffer.concat(kept).toString("utf8"));

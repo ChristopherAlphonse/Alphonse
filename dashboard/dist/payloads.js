@@ -188,6 +188,8 @@ function parseJob(value) {
     canCommit: optionalBoolean(raw["can_commit"], "job.can_commit"),
     canUnblock: optionalBoolean(raw["can_unblock"], "job.can_unblock"),
     canReview: optionalBoolean(raw["can_review"], "job.can_review"),
+    canPost: optionalBoolean(raw["can_post"], "job.can_post"),
+    postState: optionalString(raw["post_state"], "job.post_state"),
     reviewJob: optionalString(raw["review_job"], "job.review_job")
   };
   if (raw["needs"] === undefined || raw["needs"] === null) {

@@ -5,5 +5,5 @@
   "model": ["small"],
   "writes": "notes",
   "hint": "prove-it-works: rerun every VERIFIED (ran) command and check every cited line -> verified.md (STATUS: READY), drop what does not reproduce",
-  "on_demand": "Open each cited file and line and quote the actual code. Rerun every VERIFIED (ran) claim, with any copies under the job folder's scratch/verify/. Mark each finding CONFIRMED, DROPPED or UNVERIFIABLE with a reason. Recheck claims such as safe, handled or correct against the cited code and its call sites; a reviewer's wrong reading is a MISREAD finding. End verified.md with the counts of CONFIRMED, DROPPED, UNVERIFIABLE and MISREAD."
+  "on_demand": "Open each cited file and line and quote the actual code. Rerun every VERIFIED (ran) claim, with any copies under the job folder's scratch/verify/. Mark each finding CONFIRMED, DROPPED or UNVERIFIABLE with a reason. Recheck claims such as safe, handled or correct against the cited code and its call sites; a reviewer's wrong reading is a MISREAD finding. verified.md holds one line per finding with its status and the quoted code, and no Enterprise checklist or restated findings text. End verified.md with the counts of CONFIRMED, DROPPED, UNVERIFIABLE and MISREAD."
 }

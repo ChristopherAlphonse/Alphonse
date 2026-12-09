@@ -4,5 +4,5 @@
   "skill": "reconcile-reviews",
   "model": ["small"],
   "writes": "notes",
-  "hint": "reconcile-reviews -> reconcile.md (STATUS: READY), one ranked list with file and line"
+  "hint": "reconcile-reviews -> reconcile.md (STATUS: READY), one ranked list with file and line; this is the only file with the Enterprise checklist (one line per item) and the one list of unchecked items. Merge duplicate findings and do not quote the reviews; name the reviews that agree"
 }

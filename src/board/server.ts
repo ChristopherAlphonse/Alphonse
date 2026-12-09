@@ -19,7 +19,7 @@ import { proposalSummary, cmdPipeline } from "../job/pipecmd.ts";
 import { snapshot } from "../job/logic.ts";
 import { ROOT, SKILL_DIR, allJobs, asHuman, jobdir, type Job } from "../job/state.ts";
 import { removeWorktree, runSync, syncStatus, worktreeReport } from "./admin.ts";
-import { ask, compactSetting, modelChoices, setAutoCompact } from "./engines.ts";
+import { ask, compactSetting, modelChoices, postByAgent, setAutoCompact } from "./engines.ts";
 import { spawnSync } from "node:child_process";
 
 const DASH_DIR = join(SKILL_DIR, "dashboard");
@@ -551,7 +551,14 @@ async function handlePost(ctx: Ctx, req: Request, path: string): Promise<Respons
     return postSave(board, jid, body);
   }
   const action = own(ACTIONS, kind);
-  return action ? runAction(path, action, post) : notFound();
+  if (!action) {
+    return notFound();
+  }
+  const reply = runAction(path, action, post);
+  if (kind === "postcomments" && reply.status === HTTP.ok) {
+    void postByAgent(jid);
+  }
+  return reply;
 }
 
 export function handler(ctx: Ctx): (req: Request) => Reply {

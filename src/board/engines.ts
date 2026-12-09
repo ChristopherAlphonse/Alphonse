@@ -163,6 +163,58 @@ async function runAgent(
   }
 }
 
+const POST_TIMEOUT_NOTE = "the posting agent did not finish";
+const POST_TOOLS =
+  "execute_bash,fs_read,@gitlab/get_merge_request,@gitlab/list_merge_requests,@gitlab/save_merge_request_review";
+const posting = new Set<string>();
+
+const postPrompt = (jid: string): string =>
+  `Post the review comments of alphonse job ${jid}. The project is ${ROOT}; the job folder is .planning/alphonse/jobs/${jid}/. ` +
+  "Read comments.md and job.json there (review.head_ref, review.base_ref, title). Find the one open merge request in this repo's GitLab project (see `git remote get-url origin`) whose source branch is review.head_ref, using the gitlab get_merge_request and list_merge_requests tools. " +
+  "If none or more than one matches, post nothing and say why. Read the MR's existing discussions and skip any comment that is already posted. " +
+  "Post the rest once, as one review, with the gitlab save_merge_request_review tool and method submit_review: one inline comment per `file:line` block (new_line), no approval. " +
+  `Then write .planning/alphonse/jobs/${jid}/posted.md with a Markdown link to each posted note. Never approve, merge, push or edit code, and never post twice.`;
+
+/** The Post comments click: a kiro run trusted for the posting tool and nothing else on GitLab. Without kiro, or on failure, the request stays and JOB queue shows it as a post row for a session. */
+export async function postByAgent(jid: string): Promise<void> {
+  const dir = join(STATE, "jobs", jid);
+  const fail = (why: string): void => {
+    audit("post-comments", jid, `left for a session: ${why}`);
+    writeFileSync(
+      join(dir, "post-requested.md"),
+      `${readFileSync(join(dir, "post-requested.md"), "utf8")}${why}\n`,
+    );
+  };
+  if (posting.has(jid)) {
+    return;
+  }
+  posting.add(jid);
+  try {
+    const exe = enabledEngines().includes("kiro") ? Bun.which(ENGINES["kiro"] ?? "") : null;
+    if (!exe) {
+      return fail("posting by agent needs kiro enabled in config.json and on PATH");
+    }
+    const done = await runAgent(
+      "kiro",
+      [exe, "chat", "--v3", "--no-interactive", `--trust-tools=${POST_TOOLS}`, postPrompt(jid)],
+      null,
+      {
+        ...process.env,
+        ALPHONSE_ROOT: ROOT,
+      },
+    );
+    if (existsSync(join(dir, "posted.md"))) {
+      audit("post-comments", jid, "posted");
+    } else {
+      fail(`${POST_TIMEOUT_NOTE}: ${(done.err || done.out).trim().slice(-ERROR_TAIL_CHARS)}`);
+    }
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  } finally {
+    posting.delete(jid);
+  }
+}
+
 /** The command line for one chat turn. Only claude can limit the shell commands; the others run with the user's own tools. */
 function askArgs(
   engine: string,
@@ -173,12 +225,13 @@ function askArgs(
   session: string,
   model: string,
   effort: string,
+  review: boolean,
 ): [string[], string | null] {
   if (engine === "claude") {
     const args = [
       exe, "-p", "--output-format", "json", "--append-system-prompt", system, "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--tools", "Read,Grep,Glob,Bash",
       "--allowedTools", `Bash(${me} standing:*)`, `Bash(${me} times)`, `Bash(${me} act:*)`, `Bash(${me} brief:*)`, `Bash(${me} note:*)`, `Bash(${me} edit:*)`, `Bash(${me} create:*)`,
-      `Bash(${me} pipeline show)`, `Bash(${me} pipeline propose:*)`, `Bash(${me} pipeline clear)`, "Bash(git add*)", "Bash(git commit*)", "Bash(git push*)", "Read", "Grep", "Glob",
+      `Bash(${me} pipeline show)`, `Bash(${me} pipeline propose:*)`, `Bash(${me} pipeline clear)`, ...(review ? [] : ["Bash(git add*)", "Bash(git commit*)", "Bash(git push*)"]), "Read", "Grep", "Glob",
       ...(model ? ["--model", model] : []), ...(effort ? ["--effort", effort] : []), ...(session ? ["--resume", session] : []),
     ]; // oxfmt-ignore
     return [args, question.slice(0, MAX_QUESTION_CHARS)];
@@ -352,6 +405,7 @@ export async function ask(
     session,
     model,
     EFFORTS.includes(effort) ? effort : "",
+    board === "review",
   );
   let done: Done;
   try {

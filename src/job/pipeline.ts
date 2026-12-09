@@ -465,7 +465,10 @@ export function pipeline(root: string): Record<string, Comp> {
     const st = statSync(pipelineFile(root));
     key = `${st.mtimeMs}:${st.size}`;
   } catch (err) {
-    console.log("pipeline: cannot stat pipeline.json", err);
+    // A missing file is the default state; only report other failures.
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+      console.log("pipeline: cannot stat pipeline.json", err);
+    }
   }
   if (cache?.key !== key) {
     cache = { key, comp: compileState(readState(root)) };

@@ -570,6 +570,29 @@ function createNeedsCallout(needs: Needs, job: Job): HTMLElement {
   return box;
 }
 
+const POST_NOTES: Record<string, string> = {
+  requested:
+    "Post requested. The agent posts comments.md to the merge request; this shows Posted when posted.md appears.",
+  posted: "Posted. See posted.md under Files for the links.",
+};
+
+function renderPostComments(job: Job): HTMLElement {
+  const phase = job.postState ?? "";
+  const body = createElement(
+    "p",
+    "pd",
+    POST_NOTES[phase] ?? "comments.md is written and nothing has been posted yet.",
+  );
+  if (!job.canPost) {
+    return createSection(createHeading("Comments"), body);
+  }
+  const actionRow = createElement("div", "actions");
+  actionRow.append(
+    createButton("Post comments", "btn", () => void postAction("postcomments", { id: job.id })),
+  );
+  return createSection(createHeading("Comments"), body, actionRow);
+}
+
 function renderReviewHandoff(job: Job): HTMLElement {
   if (job.reviewJob) {
     return createSection(
@@ -678,6 +701,7 @@ function renderJobView(job: Job): HTMLElement[] {
     ),
     ...(job.needs ? [createSection(createNeedsCallout(job.needs, job))] : []),
     ...(job.canReview || job.reviewJob ? [renderReviewHandoff(job)] : []),
+    ...(job.postState ? [renderPostComments(job)] : []),
     ...(statusRows.length
       ? [
           createSection(

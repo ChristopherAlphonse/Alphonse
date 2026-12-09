@@ -1,7 +1,7 @@
 {
   "name": "alphonse-launcher",
   "displayName": "Alphonse",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Open the first installed agent CLI in a terminal with the alphonse skill.",
   "categories": [
     "AI"

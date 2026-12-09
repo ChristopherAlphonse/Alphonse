@@ -1,0 +1,37 @@
+# How a job moves
+
+A job sits in one stage at a time. Each move needs evidence in a file, except the moves that mention you, which wait for a click on the board.
+
+```mermaid
+stateDiagram-v2
+    [*] --> shape
+    shape --> spec: shape.md says READY
+    shape --> rejected: rejection.md
+    spec --> build: you approve the spec
+    build --> gate: build.md says READY
+    gate --> build_review: GATE PASS
+    gate --> build: GATE FAIL
+    build_review --> polish: VERDICT PASS
+    build_review --> build: CHANGES (a verified blocker)
+    polish --> gate: polish.md says DONE
+    polish --> build: REWORK
+    gate --> ship: GATE PASS after polish
+    ship --> ready: a commit exists (your click or an agent)
+    ready --> [*]
+    rejected --> [*]
+    build --> needs_human: BLOCKED, or rounds used up
+    needs_human --> build: you click Unblock
+```
+
+Each stage agent gets its compact skill text from `skills/` straight in its prompt, so Alphonse needs no other installed skill. `bin/tick setup` merges the harness policy into `.claude/settings.local.json`.
+
+## Further reading
+
+| You want                            | Read                                   |
+| ----------------------------------- | -------------------------------------- |
+| The orchestrator's contract         | [SKILL.md](../SKILL.md)                |
+| The rules each stage agent follows  | [nodes/rules.md](../nodes/rules.md)    |
+| The safety claim and its evidence   | [Assurance case](../ASSURANCE_CASE.md) |
+| What the board chat assistant knows | [board-agent.md](../board-agent.md)    |
+| The browser skill's internals       | [Browser internals](browser.md)        |
+| How releases and versions work      | [Releases](releases.md)                |

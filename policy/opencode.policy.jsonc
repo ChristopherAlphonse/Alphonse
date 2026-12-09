@@ -217,7 +217,6 @@
       "pnpm run check*": "allow",
       "pnpm run format:check*": "allow",
       "bun test*": "allow",
-      "bun bin/tick.ts check*": "allow",
       "bun run lint*": "allow",
       "bun run format*": "allow",
       "bun run fix*": "allow",

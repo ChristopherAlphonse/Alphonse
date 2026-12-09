@@ -10,7 +10,8 @@ export const state = {
   currentScale: 1,
   sidebarCollapsed: false,
   boardIsStale: false,
-  pageChanged: false
+  pageChanged: false,
+  actionRefusal: ""
 };
 export function currentView() {
   if (!state.activeBoardId) {

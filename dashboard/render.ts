@@ -38,6 +38,7 @@ export async function postAction(action: string, body: Record<string, unknown>):
   if (!boardId) {
     return;
   }
+  state.actionRefusal = "";
   try {
     const response = await request(`/api/${boardId}/${action}`, {
       method: "POST",
@@ -45,11 +46,10 @@ export async function postAction(action: string, body: Record<string, unknown>):
     });
     if (!response.ok) {
       const reason = await refusalReason(response);
-      requireElement("meta").textContent =
-        `Refused: ${action} (${response.status})${reason ? `: ${reason}` : ""}`;
+      state.actionRefusal = `Refused: ${action} (${response.status})${reason ? `: ${reason}` : ""}`;
     }
   } catch {
-    requireElement("meta").textContent = "offline";
+    state.actionRefusal = "offline";
   }
   await pollBoard(boardId);
 }
@@ -243,6 +243,8 @@ export function renderTabs(): void {
     metaText = PAGE_CHANGED_TEXT;
   } else if (state.boardIsStale) {
     metaText = STALE_BOARD_TEXT;
+  } else if (state.actionRefusal) {
+    metaText = state.actionRefusal;
   }
   requireElement("meta").textContent = metaText;
   updateFaviconAndTitle();

@@ -58,6 +58,8 @@ const ACT_MODE = "act";
 // Keep in step with COMPACT_AT in src/board/engines.ts; the server's answer replaces it on load.
 const DEFAULT_COMPACT_AT = 50;
 
+const ASK_REQUEST_TIMEOUT_MS = 310_000;
+
 const state: AskState = {
   availableEngines: [],
   modelsByEngine: {},
@@ -383,6 +385,7 @@ export async function requestAnswer(question: string): Promise<string> {
     const response = await askDependencies.request(API.ask, {
       method: "POST",
       body: JSON.stringify(requestBody),
+      timeoutMs: ASK_REQUEST_TIMEOUT_MS,
     });
     const payload: unknown = await response.json();
     const reply = parseAskResponse(payload);

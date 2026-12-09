@@ -1,6 +1,6 @@
 {
   "name": "alphonse",
-  "version": "1.26.2",
+  "version": "1.26.3",
   "private": true,
   "description": "Developer commands for the alphonse skill. Run from this folder with bun run <script>.",
   "scripts": {

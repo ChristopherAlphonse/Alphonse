@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- fix: update README for terminal usage and adjust terminal location in extension
+
 ## 0.1.2
 
 - docs: keep READMEs to usage, move internals to docs/ (#80)

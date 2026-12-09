@@ -35,7 +35,7 @@ const MAX_PID_WAITS = 100;
 const PID_POLL_MS = 100;
 
 const COMMANDS: Record<Harness, (prompt: string) => string[]> = {
-  claude: (prompt) => ["claude", "-p", prompt],
+  claude: (prompt) => ["claude", "-p", "--output-format", "json", prompt],
   opencode: (prompt) => ["opencode", "run", prompt],
   kiro: (prompt) => ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "alphonse", prompt],
 };
@@ -168,16 +168,16 @@ export async function runAgent(
     const child = spawnDetached([argv[0] ?? "", ...argv.slice(1)], {
       cwd: ROOT,
       stdio: ["inherit", "pipe", "pipe"],
-      env: { ...process.env, ...compactEnv },
+      env: { ...process.env, ALPHONSE_ROOT: ROOT, ...compactEnv },
     });
     const pid = child.pid ?? die(`${argv[0]} did not start`);
     child.stdout?.on("data", (chunk: Buffer) => {
       process.stdout.write(chunk);
-      record.output.write(chunk);
+      record.write(chunk);
     });
     child.stderr?.on("data", (chunk: Buffer) => {
       process.stderr.write(chunk);
-      record.output.write(chunk);
+      record.write(chunk, false);
     });
     const exited = new Promise<number>((resolve) => {
       child.on("exit", (code, sig) => {

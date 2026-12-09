@@ -31,9 +31,9 @@ test("pass rates are counted per CLI and variant, and a folder without a result 
   mkdirSync(join(root, "unfinished"));
   const table = tally(loadRuns(root));
   const [claude, kiro] = [...table.values()];
-  expect(claude).toEqual({ runs: 2, passed: 1 });
-  expect(kiro).toEqual({ runs: 1, passed: 1 });
-  expect(formatTally(table)).toContain("1/2\t50%");
+  expect(claude).toEqual({ runs: 2, passed: 1, refusals: 0, tokens: null });
+  expect(kiro).toEqual({ runs: 1, passed: 1, refusals: 0, tokens: null });
+  expect(formatTally(table)).toContain("1/2\t50%\trefusals 0\ttokens n/a");
 });
 
 test("an empty or missing folder reports no runs", () => {

@@ -1,12 +1,12 @@
 // Generated from payloads.ts by scripts/build-dashboard.ts. Do not edit.
 const REQUEST_TIMEOUT_MS = 1e4;
 const REPORT_FIELDS = ["FINDINGS", "BLOCKERS", "STATUS"];
-export function request(path, options = {}) {
+export function request(path, { timeoutMs = REQUEST_TIMEOUT_MS, ...options } = {}) {
   return fetch(path, {
     ...options,
     credentials: "same-origin",
     headers: { "X-Alphonse": "1" },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    signal: AbortSignal.timeout(timeoutMs)
   });
 }
 export async function refusalReason(response) {

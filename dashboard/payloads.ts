@@ -11,7 +11,7 @@ import type {
   WaitingJob,
 } from "/static/types.js";
 
-export type RequestOptions = { method?: string; body?: string };
+export type RequestOptions = { method?: string; body?: string; timeoutMs?: number };
 export type RequestFn = (path: string, options?: RequestOptions) => Promise<Response>;
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -19,12 +19,15 @@ const REPORT_FIELDS: ReportField[] = ["FINDINGS", "BLOCKERS", "STATUS"];
 
 type UnknownRecord = Record<string, unknown>;
 
-export function request(path: string, options: RequestOptions = {}): Promise<Response> {
+export function request(
+  path: string,
+  { timeoutMs = REQUEST_TIMEOUT_MS, ...options }: RequestOptions = {},
+): Promise<Response> {
   return fetch(path, {
     ...options,
     credentials: "same-origin",
     headers: { "X-Alphonse": "1" },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 }
 

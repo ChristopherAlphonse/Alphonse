@@ -20,6 +20,7 @@ interface AppState {
   sidebarCollapsed: boolean;
   boardIsStale: boolean;
   pageChanged: boolean;
+  actionRefusal: string;
 }
 
 export const state: AppState = {
@@ -33,6 +34,7 @@ export const state: AppState = {
   sidebarCollapsed: false,
   boardIsStale: false,
   pageChanged: false,
+  actionRefusal: "",
 };
 
 export function currentView(): BoardView {

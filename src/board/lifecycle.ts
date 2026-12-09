@@ -234,7 +234,7 @@ export async function cmdWatch(port: string): Promise<void> {
       try {
         srv = serve(candidate);
       } catch (err) {
-        console.log(`lifecycle: port ${candidate} unavailable`, err);
+        console.error(`lifecycle: port ${candidate} unavailable`, err);
       }
     }
   } else {

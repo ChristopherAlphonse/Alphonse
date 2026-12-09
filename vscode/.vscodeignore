@@ -1,0 +1,4 @@
+*.vsix
+.github/**
+*.test.ts
+node_modules/**

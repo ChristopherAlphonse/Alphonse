@@ -1,0 +1,96 @@
+name: Publish VS Code extension
+
+# Publishes vscode/ to the VS Code Marketplace and tags it vscode-vX.Y.Z, so it never touches
+# the v* tags that release.yml owns. With no vscode-v* tag yet, the first release uses the
+# version in vscode/package.json; after that the version comes from the last tag plus a bump.
+
+on:
+  push:
+    branches: [main]
+    paths: ["vscode/**", "!vscode/**.md", ".github/workflows/vscode-publish.yml"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
+
+concurrency:
+  group: vscode-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    defaults:
+      run:
+        working-directory: vscode
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+
+      - run: npm ci
+
+      - name: Next version from last vscode-v* tag
+        id: version
+        env:
+          BUMP: ${{ inputs.bump || 'patch' }}
+        run: |
+          previous="$(git tag -l 'vscode-v*' --sort=-version:refname | head -n 1)"
+          if [ -z "$previous" ]; then
+            version="$(node -p 'require("./package.json").version')"
+          else
+            version="$(node -e '
+              const [major, minor, patch] = process.argv[1].slice("vscode-v".length).split(".").map(Number);
+              const next = { major: [major + 1, 0, 0], minor: [major, minor + 1, 0], patch: [major, minor, patch + 1] };
+              console.log(next[process.argv[2]].join("."));
+            ' "$previous" "$BUMP")"
+          fi
+          if git rev-parse -q --verify "refs/tags/vscode-v$version" >/dev/null; then
+            echo "Tag vscode-v$version already exists"
+            exit 1
+          fi
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Write version and release notes
+        env:
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          git log ${PREVIOUS:+"$PREVIOUS"..}HEAD --no-merges --pretty='- %s' -- . > notes.md
+          [ -s notes.md ] || echo "- Maintenance release." > notes.md
+
+      - run: npm run package
+
+      - name: Publish to VS Code Marketplace
+        run: npx vsce publish --oidc --packagePath alphonse.vsix
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release create "vscode-v$VERSION" alphonse.vsix --target "$GITHUB_SHA" --title "VS Code extension v$VERSION" --notes-file notes.md --latest=false

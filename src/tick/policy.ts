@@ -46,6 +46,10 @@ export const NO_WRITE = [
   "**/.planning/**/config.json",
   "**/.planning/**/standing.md",
 ];
+// Held-out run records: the proposer must not learn how those jobs went, so no agent reads them.
+export const NO_READ = ["**/.planning/**/runs-heldout/**"];
+// Shell can reach those files without a path glob (`rg -r .planning`), so the commands that name them or print them are denied too.
+const NO_READ_SHELL = ["*runs-heldout*", "*stats --heldout*"];
 export const WRITE_AREAS: Record<string, string[]> = {
   planning: ["**/.planning/**"],
   code: ["**/.worktrees/**", "**/.planning/alphonse/jobs/**"],
@@ -174,7 +178,7 @@ export function shellPolicy(harness: Harness): Rules {
       ...KIRO_GIT_ANYWHERE,
     ];
   }
-  const deny = uniq([...base.deny, ...stricter]);
+  const deny = uniq([...base.deny, ...stricter, ...NO_READ_SHELL]);
   const ask = uniq(base.ask);
   const allow = [...base.allow, ...SKILL_COMMANDS, ...projectAllow()].filter(
     (rule) => !shadowed(rule, [...deny, ...ask]),
@@ -188,6 +192,7 @@ export function claudeRules(kind: keyof Rules): string[] {
     rules.push(
       ...GIT_WRITES.flatMap((verb) => [`Bash(git * ${verb} *)`, `Bash(git * ${verb})`]),
       ...NO_WRITE.map((glob) => `Edit(${glob})`),
+      ...NO_READ.map((glob) => `Read(${glob})`),
     );
   }
   if (kind === "allow") {
@@ -205,6 +210,7 @@ export function opencodeRules(): OpencodeRule[] {
     ),
     { action: "edit", resource: "**", effect: "allow" },
     ...NO_WRITE.map((glob) => ({ action: "edit", resource: glob, effect: "deny" })),
+    ...NO_READ.map((glob) => ({ action: "read", resource: glob, effect: "deny" })),
   ];
 }
 
@@ -222,6 +228,7 @@ export function kiroPermissions(writeOnly: string[] | null): Json {
       { capability: "shell", effect: "allow", match: pol.allow },
       { capability: "shell", effect: "ask", match: pol.ask },
       { capability: "fs_write", effect: "deny", match: NO_WRITE },
+      { capability: "fs_read", effect: "deny", match: NO_READ },
       { capability: "shell", effect: "deny", match: pol.deny },
     ],
   };

@@ -2,6 +2,7 @@ import { EXIT, Refused } from "../src/lib/errors.ts";
 import { BLOCKED } from "../src/tick/policy.ts";
 import { die, isHarness } from "../src/tick/env.ts";
 import { cmdLoop, cmdRun, cmdStop } from "../src/tick/run.ts";
+import { cmdStats } from "../src/tick/runstats.ts";
 import {
   cmdAlias,
   cmdCheck,
@@ -16,7 +17,7 @@ const [cmd, arg] = args;
 const DEFAULT_LOOP_SECONDS = 15;
 
 const USAGE =
-  "usage: tick <harness> [--dry-run] | setup [harness] | alias | stop | check|install|print [harness] | loop [harness] [seconds] [--once] | list";
+  "usage: tick <harness> [--dry-run] | setup [harness] | alias | stop | check|install|print [harness] | loop [harness] [seconds] [--once] | list | stats [--heldout]";
 
 async function main(): Promise<void> {
   if (
@@ -57,6 +58,8 @@ async function main(): Promise<void> {
       nums[0] ? Number(nums[0]) : DEFAULT_LOOP_SECONDS,
       rest.includes("--once"),
     );
+  } else if (cmd === "stats" && (args.length === 1 || arg === "--heldout")) {
+    cmdStats(args.length === 2);
   } else if (cmd === "list" && args.length === 1) {
     console.log(BLOCKED.map((entry) => entry.join(" ")).join("\n"));
   } else if (isHarness(cmd) && (args.length === 1 || arg === "--dry-run")) {

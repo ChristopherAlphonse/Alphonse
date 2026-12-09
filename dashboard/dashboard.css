@@ -1692,6 +1692,21 @@ body.dragging #canvas {
 #compact-btn[aria-checked="false"] {
   opacity: 0.55;
 }
+#incognito-btn[aria-checked="false"] {
+  opacity: 0.55;
+}
+#incognito-btn[aria-checked="true"] {
+  color: var(--warn);
+}
+#ask-form.incognito {
+  box-shadow:
+    0 0 0 1px var(--warn),
+    0 24px 64px -24px rgba(0, 0, 0, 0.7);
+}
+#ask-log .note {
+  color: var(--text-3);
+  font-size: 12px;
+}
 #ctx-pct {
   color: var(--text-3);
   font-size: 12px;

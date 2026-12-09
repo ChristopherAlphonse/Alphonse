@@ -1,96 +1,102 @@
 name: Publish VS Code extension
 
-# Publishes vscode/ to the VS Code Marketplace and tags it vscode-vX.Y.Z, so it never touches
-# the v* tags that release.yml owns. With no vscode-v* tag yet, the first release uses the
-# version in vscode/package.json; after that the version comes from the last tag plus a bump.
+# release.yml's two modes, for vscode/ alone, with vscode-v* tags so the two never collide:
+#
+# 1. release PR: vscode/package.json's version already has a tag, so work out the next version
+#    from the Conventional Commits that touched vscode/ since that tag, and open or update one
+#    "chore(vscode): release vscode-vX.Y.Z" PR on release/vscode-next that bumps
+#    vscode/package.json and adds the section to vscode/CHANGELOG.md.
+# 2. release: the version has no tag yet, which means the release PR just merged. Publish to the
+#    Marketplace, then tag it and attach the .vsix to a GitHub release.
+#
+# The Marketplace trusted publisher is bound to this file name: renaming it breaks publishing.
 
 on:
   push:
     branches: [main]
-    paths: ["vscode/**", "!vscode/**.md", ".github/workflows/vscode-publish.yml"]
+    paths:
+      - "vscode/**"
+      - ".github/workflows/vscode-publish.yml"
+      - "scripts/ci/next-version.ts"
+      - "scripts/ci/changelog.ts"
   workflow_dispatch:
-    inputs:
-      bump:
-        description: Version bump
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
-        default: patch
+
+permissions:
+  contents: read
 
 concurrency:
   group: vscode-publish
   cancel-in-progress: false
 
-permissions:
-  contents: read
-
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main'
+  release:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
-    defaults:
-      run:
-        working-directory: vscode
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          token: ${{ secrets.RELEASE_PR_TOKEN || github.token }}
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: vscode/package-lock.json
-
-      - run: npm ci
-
-      - name: Next version from last vscode-v* tag
+          bun-version-file: package.json
+      - name: Pick release or release PR
         id: version
-        env:
-          BUMP: ${{ inputs.bump || 'patch' }}
         run: |
-          previous="$(git tag -l 'vscode-v*' --sort=-version:refname | head -n 1)"
-          if [ -z "$previous" ]; then
-            version="$(node -p 'require("./package.json").version')"
+          pkg=$(bun -p "require('./vscode/package.json').version")
+          if git rev-parse -q --verify "refs/tags/vscode-v${pkg}" >/dev/null; then
+            echo "mode=pr" >> "$GITHUB_OUTPUT"
+            echo "number=$(bun scripts/ci/next-version.ts vscode-v vscode)" >> "$GITHUB_OUTPUT"
           else
-            version="$(node -e '
-              const [major, minor, patch] = process.argv[1].slice("vscode-v".length).split(".").map(Number);
-              const next = { major: [major + 1, 0, 0], minor: [major, minor + 1, 0], patch: [major, minor, patch + 1] };
-              console.log(next[process.argv[2]].join("."));
-            ' "$previous" "$BUMP")"
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "number=${pkg}" >> "$GITHUB_OUTPUT"
           fi
-          if git rev-parse -q --verify "refs/tags/vscode-v$version" >/dev/null; then
-            echo "Tag vscode-v$version already exists"
-            exit 1
-          fi
-          echo "previous=$previous" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Write version and release notes
+      - name: Open or update the release PR
+        if: steps.version.outputs.mode == 'pr' && steps.version.outputs.number != ''
         env:
-          PREVIOUS: ${{ steps.version.outputs.previous }}
-          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN || github.token }}
+          VERSION: ${{ steps.version.outputs.number }}
         run: |
-          npm version "$VERSION" --no-git-tag-version --allow-same-version
-          git log ${PREVIOUS:+"$PREVIOUS"..}HEAD --no-merges --pretty='- %s' -- . > notes.md
-          [ -s notes.md ] || echo "- Maintenance release." > notes.md
-
-      - run: npm run package
-
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C release/vscode-next
+          bun -e "const f='vscode/package.json'; const p=await Bun.file(f).json(); p.version=process.env.VERSION; await Bun.write(f, JSON.stringify(p,null,2)+'\n')"
+          bun scripts/ci/changelog.ts "$VERSION" vscode-v vscode vscode/CHANGELOG.md
+          git add vscode/package.json vscode/CHANGELOG.md
+          git commit -m "chore(vscode): release vscode-v${VERSION}"
+          # The checkout keeps no token, so the push carries it for this one command.
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" release/vscode-next
+          title="chore(vscode): release vscode-v${VERSION}"
+          body="Merging this publishes the VS Code extension v${VERSION} to the Marketplace and tags vscode-v${VERSION}."
+          if [ "$(gh pr list --head release/vscode-next --state open --json number --jq length)" = "0" ]; then
+            gh pr create --base main --head release/vscode-next --title "$title" --body "$body"
+          else
+            gh pr edit release/vscode-next --title "$title" --body "$body"
+          fi
+      - name: Install
+        if: steps.version.outputs.mode == 'release'
+        working-directory: vscode
+        run: bun install --frozen-lockfile
+      - name: Test
+        if: steps.version.outputs.mode == 'release'
+        run: bun test vscode
+      - name: Package
+        if: steps.version.outputs.mode == 'release'
+        working-directory: vscode
+        run: bun run package
       - name: Publish to VS Code Marketplace
-        run: npx vsce publish --oidc --packagePath alphonse.vsix
-
-      - name: Create GitHub release
+        if: steps.version.outputs.mode == 'release'
+        working-directory: vscode
+        run: ./node_modules/.bin/vsce publish --oidc --packagePath alphonse.vsix
+      - name: Create the tag and GitHub release
+        if: steps.version.outputs.mode == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: gh release create "vscode-v$VERSION" alphonse.vsix --target "$GITHUB_SHA" --title "VS Code extension v$VERSION" --notes-file notes.md --latest=false
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          awk -v head="## ${VERSION}" '$0 == head {on = 1; next} /^## / {on = 0} on' vscode/CHANGELOG.md > notes.md
+          gh release create "vscode-v${VERSION}" vscode/alphonse.vsix --target "$GITHUB_SHA" --title "VS Code extension v${VERSION}" --notes-file notes.md --latest=false

@@ -54,6 +54,15 @@ test("agents may create and switch branches and rebase, but not merge, checkout 
   }
 });
 
+test("a blocked command is logged with its secrets redacted", () => {
+  const secret = `ghp_${"b".repeat(36)}`;
+  expect(hook("Bash", { command: `git merge x --token=${secret}` }).exitCode).toBe(2);
+  const log = readFileSync(join(project, ".planning", "alphonse", "audit.log"), "utf8");
+  expect(log).toContain('"action":"blocked"');
+  expect(log).not.toContain(secret);
+  expect(log).toContain("[REDACTED");
+});
+
 test("a missing bun blocks the call with exit 2, not 1", () => {
   const r = hook("Bash", { command: "ls -la" }, "/nonexistent");
   expect(r.exitCode).toBe(2);

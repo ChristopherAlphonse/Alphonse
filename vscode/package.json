@@ -4,7 +4,7 @@
   "description": "Open the first installed agent CLI in a terminal with the alphonse skill.",
   "icon": "icons/128.png",
   "version": "0.1.0",
-  "publisher": "alphonse",
+  "publisher": "christopheralphonse",
   "license": "MIT",
   "repository": {
     "type": "git",

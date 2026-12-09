@@ -1,4 +1,6 @@
+import { existsSync, readFileSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
+import { isRecord } from "./rules.ts";
 
 const MAX_PENDING = 1_000_000;
 // A secret longer than this that straddles the cut can leak; none of the formats below is.
@@ -23,8 +25,83 @@ const URL_CREDS = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s/@]+@/gi;
 const ASSIGNED =
   /(\b[\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credentials?)["']?\s*[:=]\s*)("[^"\r\n]*"|'[^'\r\n]*'|[^\s,;&"'}\])]+)/gi;
 
-export function redact(text: string): string {
+const MAX_CUSTOM = 50;
+const MAX_PATTERN_CHARS = 500;
+const CUSTOM_KIND = /^[a-z0-9-]{1,32}$/;
+
+// error: the config's `redact` list is unusable. Redaction then masks everything instead of silently skipping the patterns.
+// off: the board's Redaction switch is off (`redact_secrets: false`), so nothing is replaced. On is the default.
+export type Rules = { custom: [RegExp, string][]; error: string | null; off: boolean };
+export const NO_RULES: Rules = { custom: [], error: null, off: false };
+
+function compile(entry: unknown, index: number): [RegExp, string] {
+  const record = isRecord(entry) ? entry : {};
+  const pattern = typeof entry === "string" ? entry : record["pattern"];
+  const kind = typeof entry === "string" ? "custom" : (record["name"] ?? "custom");
+  const where = `redact[${index}]`;
+  if (typeof pattern !== "string" || !pattern || pattern.length > MAX_PATTERN_CHARS) {
+    throw new Error(
+      `${where}: a pattern is a non-empty string of at most ${MAX_PATTERN_CHARS} characters`,
+    );
+  }
+  if (typeof kind !== "string" || !CUSTOM_KIND.test(kind)) {
+    throw new Error(`${where}: name must be lowercase letters, digits and hyphens`);
+  }
+  let regex: RegExp;
+  try {
+    regex = new RegExp(pattern, "g");
+  } catch {
+    throw new Error(`${where}: ${JSON.stringify(pattern)} is not a valid regular expression`);
+  }
+  if (regex.test("")) {
+    throw new Error(
+      `${where}: ${JSON.stringify(pattern)} matches the empty string and would hide everything`,
+    );
+  }
+  regex.lastIndex = 0;
+  return [regex, kind];
+}
+
+/**
+ * The config's `redact` list: strings, or `{ "name": "acme-key", "pattern": "..." }`, each a JavaScript regular
+ * expression whose whole match is replaced. No file or no list means no extra patterns.
+ */
+export function loadRules(configPath: string): Rules {
+  if (!existsSync(configPath)) {
+    return NO_RULES;
+  }
+  try {
+    const cfg: unknown = JSON.parse(readFileSync(configPath, "utf8"));
+    const record = isRecord(cfg) ? cfg : {};
+    const off = record["redact_secrets"] === false;
+    const list = record["redact"];
+    if (list === undefined) {
+      return { ...NO_RULES, off };
+    }
+    if (!Array.isArray(list) || list.length > MAX_CUSTOM) {
+      throw new Error(`redact must be a list of at most ${MAX_CUSTOM} patterns`);
+    }
+    return { custom: list.map(compile), error: null, off };
+  } catch (error) {
+    return {
+      custom: [],
+      error: error instanceof Error ? error.message : "unreadable config",
+      off: false,
+    };
+  }
+}
+
+export function redact(text: string, rules: Rules = NO_RULES): string {
+  if (rules.off) {
+    return text;
+  }
+  if (rules.error) {
+    return "[REDACTED: the redact patterns in config.json are invalid]";
+  }
   let out = text;
+  for (const [pattern, kind] of rules.custom) {
+    out = out.replace(pattern, `[REDACTED:${kind}]`);
+  }
   for (const [pattern, kind] of WHOLE) {
     out = out.replace(pattern, `[REDACTED:${kind}]`);
   }
@@ -46,6 +123,12 @@ export class LineRedactor {
   private inKey = false;
   private readonly decoder = new StringDecoder("utf8");
 
+  private readonly rules: Rules;
+
+  constructor(rules: Rules = NO_RULES) {
+    this.rules = rules;
+  }
+
   push(chunk: Buffer | string): string {
     this.pending += typeof chunk === "string" ? chunk : this.decoder.write(chunk);
     const lines = this.pending.split("\n");
@@ -66,6 +149,9 @@ export class LineRedactor {
   }
 
   private line(text: string): string {
+    if (this.rules.off) {
+      return text;
+    }
     if (this.inKey) {
       this.inKey = !PEM_END.test(text);
       return "";
@@ -74,6 +160,6 @@ export class LineRedactor {
       this.inKey = !PEM_END.test(text);
       return "[REDACTED:private-key]";
     }
-    return redact(text);
+    return redact(text, this.rules);
   }
 }

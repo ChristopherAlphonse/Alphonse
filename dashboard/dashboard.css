@@ -1685,8 +1685,14 @@ body.dragging #canvas {
   font-size: 12px;
 }
 
-#compact-btn {
+#redact-btn {
   margin-left: auto;
+  flex: none;
+}
+#redact-btn.warn {
+  color: var(--warn);
+}
+#compact-btn {
   flex: none;
 }
 #compact-btn[aria-checked="false"] {

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { loadRules } from "../../bin/guard-lib/redact.ts";
 import {
   closeSync,
   existsSync,
@@ -277,13 +278,28 @@ export function compactSetting(): { auto_compact: boolean; compact_at: number } 
   return { auto_compact: cfg["auto_compact"] !== false, compact_at: compactPct(cfg["compact_at"]) };
 }
 
-export function setAutoCompact(on: boolean): void {
+function saveConfigKey(key: string, value: boolean): void {
   config();
   const path = join(STATE, CONFIG_FILE);
   const raw: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
   mkdirSync(STATE, { recursive: true });
-  writeFileSync(path, `${JSON.stringify({ ...obj(raw), auto_compact: on }, null, 2)}\n`);
+  writeFileSync(path, `${JSON.stringify({ ...obj(raw), [key]: value }, null, 2)}\n`);
+}
+
+export function setAutoCompact(on: boolean): void {
+  saveConfigKey("auto_compact", on);
   audit("auto-compact", "", on ? "on" : "off");
+}
+
+// The patterns themselves stay in config.json (`redact`): a person edits them there, the board only switches redaction.
+export function redactSetting(): { redact_secrets: boolean; patterns: number; error: string } {
+  const rules = loadRules(join(STATE, CONFIG_FILE));
+  return { redact_secrets: !rules.off, patterns: rules.custom.length, error: rules.error ?? "" };
+}
+
+export function setRedact(on: boolean): void {
+  saveConfigKey("redact_secrets", on);
+  audit("redact-secrets", "", on ? "on" : "off");
 }
 
 // eslint-disable-next-line no-control-regex

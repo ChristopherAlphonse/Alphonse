@@ -1,8 +1,15 @@
 import { expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LineRedactor, redact } from "../../bin/guard-lib/redact.ts";
+import { LineRedactor, loadRules, redact } from "../../bin/guard-lib/redact.ts";
 import { startRun } from "./runlog.ts";
+
+function rulesFor(config: unknown) {
+  const file = join(mkdtempSync(join(tmpdir(), "redact-cfg-")), "config.json");
+  writeFileSync(file, typeof config === "string" ? config : JSON.stringify(config));
+  return loadRules(file);
+}
 
 const fakeKey = (prefix: string, body: string) => `${prefix}${body}`;
 const SECRETS = {
@@ -97,6 +104,67 @@ test("nothing a run persists holds the secret: output, prompt and argv", async (
       expect(readFileSync(join(run.dir, name), "utf8")).not.toContain(secret);
     }
     expect(readFileSync(join(run.dir, "output.log"), "utf8")).toContain("[REDACTED:aws-key]");
+  } finally {
+    rmSync(run.dir, { recursive: true, force: true });
+  }
+});
+
+test("patterns from config.json redact company token formats, plain or named", () => {
+  const rules = rulesFor({
+    redact: ["ACME-[A-Z0-9]{12}", { name: "ticket-key", pattern: "TK_[a-z]{8}" }],
+  });
+  expect(rules.error).toBeNull();
+  expect(redact("key ACME-ABCDEF123456 here", rules)).toBe("key [REDACTED:custom] here");
+  expect(redact("use TK_abcdefgh now", rules)).toBe("use [REDACTED:ticket-key] now");
+  expect(redact("ACME-short is not a key", rules)).toBe("ACME-short is not a key");
+});
+
+test("a pattern that is wrong is reported and masks everything instead of being skipped", () => {
+  for (const bad of [
+    { redact: ["(unclosed"] },
+    { redact: [".*"] },
+    { redact: [""] },
+    { redact: [{ name: "Bad Name", pattern: "x+" }] },
+    { redact: [42] },
+    { redact: "not a list" },
+    "{ not json",
+  ]) {
+    const rules = rulesFor(bad);
+    expect(rules.error).not.toBeNull();
+    expect(redact("anything at all", rules)).not.toContain("anything");
+  }
+});
+
+test("no config file, or no redact list, means built-in patterns only", () => {
+  expect(loadRules("/nonexistent/config.json").error).toBeNull();
+  expect(rulesFor({ harness: "claude" }).custom).toEqual([]);
+});
+
+test("redact_secrets false turns every replacement off, and only false does", () => {
+  const off = rulesFor({ redact_secrets: false, redact: ["ACME-[A-Z0-9]{12}"] });
+  expect(off.off).toBe(true);
+  expect(redact(`${SECRETS.aws} ACME-ABCDEF123456`, off)).toBe(`${SECRETS.aws} ACME-ABCDEF123456`);
+  const streamed = new LineRedactor(off);
+  expect(streamed.push(`${SECRETS.github}\n`)).toBe(`${SECRETS.github}\n`);
+  for (const value of [true, "false", 0, null]) {
+    expect(rulesFor({ redact_secrets: value }).off).toBe(false);
+  }
+});
+
+test("a run stops on a bad pattern list, and records whether it was redacted", async () => {
+  const bad = rulesFor({ redact: ["(unclosed"] });
+  expect(() => startRun("claude", ["claude"], "x", { job: "r-2", stage: "build" }, bad)).toThrow();
+  const secret = SECRETS.github;
+  const off = rulesFor({ redact_secrets: false });
+  const run = startRun("claude", ["claude"], `use ${secret}`, { job: "r-3", stage: "build" }, off);
+  try {
+    run.write(Buffer.from(`${secret}\n`));
+    run.finish(0);
+    await new Promise<void>((done) => {
+      run.output.once("close", () => done());
+    });
+    expect(readFileSync(join(run.dir, "output.log"), "utf8")).toContain(secret);
+    expect(JSON.parse(readFileSync(join(run.dir, "result.json"), "utf8")).redacted).toBe(false);
   } finally {
     rmSync(run.dir, { recursive: true, force: true });
   }

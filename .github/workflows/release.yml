@@ -6,7 +6,7 @@ name: Release
 #    from the Conventional Commit messages since the last release (feat = minor,
 #    fix/perf/refactor/revert = patch, a "!" or BREAKING CHANGE = major; chore, docs, ci,
 #    test, style, build = no release) and open or update one "chore: release vX.Y.Z" PR on
-#    the release/next branch that bumps package.json. Nothing is
+#    the release/next branch that bumps package.json and adds the section to CHANGELOG.md. Nothing is
 #    released until a human merges that PR.
 # 2. release: package.json's version has no tag yet, which means the release PR just merged.
 #    Tag it and publish a GitHub release with generated notes and a provenance attestation.
@@ -63,7 +63,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -C release/next
           bun -e "const p=await Bun.file('package.json').json(); p.version=process.env.VERSION; await Bun.write('package.json', JSON.stringify(p,null,2)+'\n')"
-          git commit -am "chore: release v${VERSION}"
+          bun scripts/ci/changelog.ts "$VERSION"
+          git add package.json CHANGELOG.md
+          git commit -m "chore: release v${VERSION}"
           # The checkout keeps no token, so the push carries it for this one command.
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" release/next
           title="chore: release v${VERSION}"

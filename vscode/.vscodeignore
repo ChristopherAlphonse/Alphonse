@@ -2,3 +2,5 @@
 .github/**
 *.test.ts
 node_modules/**
+bun.lock
+.gitignore

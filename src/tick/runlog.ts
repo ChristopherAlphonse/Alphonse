@@ -1,5 +1,6 @@
 import {
   type WriteStream,
+  chmodSync,
   copyFileSync,
   createWriteStream,
   existsSync,
@@ -27,6 +28,9 @@ const POLICY_FILE: Record<Harness, string | null> = {
 export type RunContext = { job: string; stage: string };
 
 const KEEP_OUTPUT_BYTES = 4_000_000;
+// Agent output can hold secrets that tools printed, so a run folder is readable by its owner only.
+const PRIVATE_DIR = 0o700;
+const PRIVATE_FILE = 0o600;
 
 export type RunRecord = {
   dir: string;
@@ -51,7 +55,7 @@ export function runDirName(stamp: string, ctx: RunContext): string {
 
 function snapshotHarness(dir: string, harness: Harness): string[] {
   const target = join(dir, "harness");
-  mkdirSync(target, { recursive: true });
+  mkdirSync(target, { recursive: true, mode: PRIVATE_DIR });
   const sources = [
     POLICY_FILE[harness] && join(POLICY_DIR, "policy", POLICY_FILE[harness]),
     CONFIG,
@@ -59,7 +63,9 @@ function snapshotHarness(dir: string, harness: Harness): string[] {
   const copied: string[] = [];
   for (const source of sources) {
     if (source && existsSync(source)) {
-      copyFileSync(source, join(target, basename(source)));
+      const copy = join(target, basename(source));
+      copyFileSync(source, copy);
+      chmodSync(copy, PRIVATE_FILE);
       copied.push(basename(source));
     }
   }
@@ -79,12 +85,12 @@ export function startRun(
   const started = now();
   const root = runRoot(ctx.job, heldOutJobs());
   const dir = join(root, runDirName(started, ctx));
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "prompt.txt"), prompt);
+  mkdirSync(dir, { recursive: true, mode: PRIVATE_DIR });
+  writeFileSync(join(dir, "prompt.txt"), prompt, { mode: PRIVATE_FILE });
   const snapshot = snapshotHarness(dir, harness);
-  const output = createWriteStream(join(dir, "output.log"));
+  const output = createWriteStream(join(dir, "output.log"), { mode: PRIVATE_FILE });
   const meta = { harness, job: ctx.job, stage: ctx.stage, started, argv, snapshot };
-  writeFileSync(join(dir, "meta.json"), pyDumps(meta));
+  writeFileSync(join(dir, "meta.json"), pyDumps(meta), { mode: PRIVATE_FILE });
   const auditStart = auditSize();
   const kept: Buffer[] = [];
   let keptBytes = 0;
@@ -104,7 +110,7 @@ export function startRun(
       const tokens = tokensFrom(harness, Buffer.concat(kept).toString("utf8"));
       const refusals = refusalsSince(auditStart);
       const result = { ...meta, ended, exit, passed: exit === 0, refusals, tokens };
-      writeFileSync(join(dir, "result.json"), pyDumps(result));
+      writeFileSync(join(dir, "result.json"), pyDumps(result), { mode: PRIVATE_FILE });
     },
   };
 }

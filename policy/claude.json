@@ -218,7 +218,6 @@
       "Bash(pnpm run check*)",
       "Bash(pnpm run format:check*)",
       "Bash(bun test*)",
-      "Bash(bun bin/tick.ts check*)",
       "Bash(bun run lint*)",
       "Bash(bun run format*)",
       "Bash(bun run fix*)",

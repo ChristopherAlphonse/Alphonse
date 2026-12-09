@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { HARNESSES } from "./env.ts";
 import { HELDOUT_RUNS, RUNS, runDirName, runRoot, startRun } from "./runlog.ts";
@@ -33,6 +33,25 @@ for (const harness of HARNESSES) {
     }
   });
 }
+
+test("a run folder and every file in it are readable by the owner only", async () => {
+  const run = startRun("claude", ["claude", "go"], "secret brief", { job: "t-2", stage: "build" });
+  try {
+    run.write(Buffer.from("tool printed a token\n"));
+    run.finish(0);
+    await new Promise<void>((done) => {
+      run.output.once("close", () => done());
+    });
+    const modes = ["prompt.txt", "meta.json", "output.log", "result.json", "harness"].map(
+      (name) => statSync(join(run.dir, name)).mode & 0o077,
+    );
+    expect(modes).toEqual([0, 0, 0, 0, 0]);
+    expect(statSync(run.dir).mode & 0o077).toBe(0);
+    expect(statSync(join(run.dir, "harness", "claude.json")).mode & 0o077).toBe(0);
+  } finally {
+    rmSync(run.dir, { recursive: true, force: true });
+  }
+});
 
 test("a held-out job records outside the folder the proposer searches, any other job inside it", () => {
   expect(runRoot("held-1", ["held-1"])).toBe(HELDOUT_RUNS);

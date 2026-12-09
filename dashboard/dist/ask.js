@@ -3,11 +3,17 @@ import { createButton, createElement, requireElement } from "/static/dom.js";
 import { renderMarkdown } from "/static/markdown.js";
 import { isRecord, parseAskResponse, parseChatTurns } from "/static/payloads.js";
 let dependencies = null;
-const API = { ask: "/api/ask", chat: "/api/chat", compact: "/api/compact" };
+const API = {
+  ask: "/api/ask",
+  chat: "/api/chat",
+  compact: "/api/compact",
+  endIncognito: "/api/incognito/end"
+};
 const ELEMENT = {
   sheet: "ask-sheet",
   log: "ask-log",
   history: "ask-history",
+  incognito: "incognito-btn",
   close: "ask-close",
   input: "ask-input",
   form: "ask-form",
@@ -17,7 +23,7 @@ const ELEMENT = {
   engines: "engines",
   modelWrap: "model-wrap"
 };
-const BUBBLE = { me: "me", bot: "bot", err: "err" };
+const BUBBLE = { me: "me", bot: "bot", err: "err", note: "note" };
 const MENU = { model: "model", effort: "effort" };
 const SELECTED_CLASS = "on";
 const DEFAULT_LABEL = "Default";
@@ -30,8 +36,11 @@ const state = {
   selectedEngine: "",
   autoCompact: true,
   compactAt: DEFAULT_COMPACT_AT,
-  contextPct: null
+  contextPct: null,
+  incognito: false
 };
+const INCOGNITO_SESSION = "incognito-";
+const INCOGNITO_NOTE = "Incognito: Alphonse keeps no log of this chat and no CLI keeps its session. It ends when you turn incognito off or restart the board. Board edits the bot makes are still recorded, and whether your CLI's provider trains on the chat is set in your account with that provider.";
 const ENGINE_LABELS = {
   claude: "Claude Code",
   opencode: "OpenCode",
@@ -75,6 +84,41 @@ function appendChatBubble(className, text, revealSheet = true, author = "") {
   }
   requireElement(ELEMENT.log).append(line);
   sheet.scrollTop = sheet.scrollHeight;
+}
+async function endIncognitoChat(session) {
+  if (!session.startsWith(INCOGNITO_SESSION)) {
+    return;
+  }
+  try {
+    await requireDependencies().request(API.endIncognito, {
+      method: "POST",
+      body: JSON.stringify({ session })
+    });
+  } catch {}
+}
+function resetSessions() {
+  for (const boardView of requireDependencies().viewsByBoardId.values()) {
+    endIncognitoChat(boardView.session);
+    boardView.session = "";
+  }
+  state.contextPct = null;
+  showCompact();
+}
+function showIncognito() {
+  const button = requireElement(ELEMENT.incognito);
+  button.setAttribute("aria-checked", String(state.incognito));
+  requireElement(ELEMENT.form).classList.toggle("incognito", state.incognito);
+}
+async function setIncognito(on) {
+  state.incognito = on;
+  resetSessions();
+  showIncognito();
+  requireElement(ELEMENT.log).replaceChildren();
+  if (on) {
+    appendChatBubble(BUBBLE.note, INCOGNITO_NOTE);
+    return;
+  }
+  await restoreChat();
 }
 export async function restoreChat() {
   try {
@@ -211,6 +255,8 @@ function registerAskEvents() {
   };
   showCompact();
   loadCompact();
+  requireElement(ELEMENT.incognito).onclick = () => void setIncognito(!state.incognito);
+  showIncognito();
   requireElement(ELEMENT.history).onclick = () => {
     const sheet = requireElement(ELEMENT.sheet);
     sheet.hidden = !sheet.hidden;
@@ -281,7 +327,8 @@ export async function requestAnswer(question) {
       session: boardView.session,
       engine: state.selectedEngine,
       model: selectMenus.model.value,
-      effort: selectMenus.effort.value
+      effort: selectMenus.effort.value,
+      incognito: state.incognito
     };
     const response = await askDependencies.request(API.ask, {
       method: "POST",
@@ -289,7 +336,11 @@ export async function requestAnswer(question) {
     });
     const payload = await response.json();
     const reply = parseAskResponse(payload);
-    boardView.session = reply.session ?? boardView.session;
+    if (requestBody.incognito === state.incognito) {
+      boardView.session = reply.session ?? boardView.session;
+    } else {
+      endIncognitoChat(reply.session ?? "");
+    }
     if (reply.contextPct !== undefined) {
       state.contextPct = reply.contextPct;
       showCompact();
@@ -311,7 +362,6 @@ export function showComposer() {
   showActDefaults();
 }
 export function showEngine() {
-  const askDependencies = requireDependencies();
   requireElement(ELEMENT.engines).replaceChildren(...state.availableEngines.map((engineName) => {
     const engineButton = createElement("button", `eng${engineName === state.selectedEngine ? ` ${SELECTED_CLASS}` : ""}`);
     engineButton.type = "button";
@@ -323,9 +373,7 @@ export function showEngine() {
     engineButton.append(engineIcon, ...engineName === state.selectedEngine ? [createElement("span", "", ENGINE_LABELS[engineName] ?? engineName)] : []);
     engineButton.onclick = () => {
       state.selectedEngine = engineName;
-      for (const boardView of askDependencies.viewsByBoardId.values()) {
-        boardView.session = "";
-      }
+      resetSessions();
       showEngine();
     };
     return engineButton;

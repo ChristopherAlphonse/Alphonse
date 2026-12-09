@@ -300,22 +300,131 @@ test("the Auto-compact switch is saved in config.json and every other key is kep
   );
 });
 
-test("opencode chats keep one session: the board makes the id and passes it back each turn", async () => {
+const fakeCli = (name: string, script: string) => {
+  writeFileSync(join(fakeBin, name), `#!/bin/sh\n${script}\n`);
+  chmodSync(join(fakeBin, name), 0o755);
+};
+const OPENCODE_TURN = `echo '{"type":"step_start","sessionID":"ses_oc1","part":{}}'
+echo '{"type":"text","sessionID":"ses_oc1","part":{"text":"hi from opencode"}}'`;
+const KIRO_TURN = `echo '{"type":"runFinished","data":{"status":"success","finalText":"hi from kiro","sessionId":"k1"}}'`;
+const chatLog = () =>
+  fetch(`http://${host}/api/chat`, { headers: { cookie, "x-alphonse": "1" } }).then((r) =>
+    r.text(),
+  );
+
+test("opencode chats keep one session: opencode makes the id and the board passes it back", async () => {
   const seen = join(fakeBin, "opencode-calls");
   rmSync(seen, { force: true });
-  writeFileSync(join(fakeBin, "opencode"), `#!/bin/sh\necho "CALL $@" >> "${seen}"\necho "hi"\n`);
-  chmodSync(join(fakeBin, "opencode"), 0o755);
+  fakeCli("opencode", `echo "CALL $@" >> "${seen}"\n${OPENCODE_TURN}`);
   const ask = (body: object) =>
     post("/api/ask", { board: "build", id: "", question: "x", engine: "opencode", ...body }).then(
       json,
     );
   const first = await ask({});
-  expect(first.session).toMatch(/^alphonse-/);
+  expect(first.answer).toBe("hi from opencode");
+  expect(first.session).toBe("ses_oc1");
   const second = await ask({ session: first.session });
+  expect(second.session).toBe("ses_oc1");
+  const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
+  expect(calls[0]).toContain("--format json");
+  expect(calls[0]).not.toContain("--session"); // opencode refuses ids it did not make
+  expect(calls[1]).toContain("--session ses_oc1");
+});
+
+test("an opencode error event is shown as the chat error", async () => {
+  fakeCli(
+    "opencode",
+    `echo '{"type":"error","sessionID":"ses_oc2","error":{"name":"APIError","data":{"message":"bad token"}}}'`,
+  );
+  const out = await json(
+    await post("/api/ask", { board: "build", id: "", question: "x", engine: "opencode" }),
+  );
+  expect(out.error).toBe("bad token");
+});
+
+test("incognito claude: no saved session, no chat log, and the earlier turns ride in the prompt", async () => {
+  const seen = join(fakeBin, "incognito-calls");
+  rmSync(seen, { force: true });
+  fakeClaude(
+    `echo "CALL $@" >> "${seen}"\ncat >> "${seen}"\necho '{"result":"secret answer","session_id":"s9"}'`,
+  );
+  const ask = (body: object) =>
+    post("/api/ask", { board: "build", id: "", engine: "claude", incognito: true, ...body }).then(
+      json,
+    );
+  const first = await ask({ question: "first secret" });
+  expect(first.session).toMatch(/^incognito-/);
+  const second = await ask({ question: "second secret", session: first.session });
   expect(second.session).toBe(first.session);
   const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
-  expect(calls[0]).toContain(`--session ${first.session}`);
-  expect(calls[1]).toContain(`--session ${first.session}`);
+  for (const call of calls) {
+    expect(call).toContain("--no-session-persistence");
+    expect(call).not.toContain("--resume");
+  }
+  expect(calls[1]).toContain("User: first secret\n\nAgent: secret answer");
+  expect(await chatLog()).not.toContain("secret");
+  const ended = await (await post("/api/incognito/end", { session: first.session })).json();
+  expect(ended).toEqual({ ended: true });
+  const fresh = await ask({ question: "third", session: first.session });
+  expect(fresh.session).not.toBe(first.session); // an ended chat starts over
+});
+
+test("incognito opencode deletes its session after each turn, and says so when it cannot", async () => {
+  const seen = join(fakeBin, "opencode-incognito");
+  rmSync(seen, { force: true });
+  fakeCli(
+    "opencode",
+    `echo "CALL $@" >> "${seen}"\n[ "$1" = session ] && exit 0\n${OPENCODE_TURN}`,
+  );
+  const ask = (body: object) =>
+    post("/api/ask", { board: "build", id: "", question: "x", engine: "opencode", incognito: true, ...body }).then(json); // oxfmt-ignore
+  const first = await ask({});
+  expect(first.answer).toBe("hi from opencode");
+  expect(first.session).toMatch(/^incognito-/);
+  await ask({ session: first.session });
+  const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
+  expect(calls.map((call) => call.trim())).toEqual([
+    expect.stringContaining("run --auto --format json"),
+    "session delete ses_oc1",
+    expect.not.stringContaining("--session"),
+    "session delete ses_oc1",
+  ]);
+  // opencode prints its errors and still exits 0.
+  fakeCli(
+    "opencode",
+    `[ "$1" = session ] && { echo "Error: not found"; exit 0; }\n${OPENCODE_TURN}`,
+  );
+  const kept = await ask({});
+  expect(kept.answer).toContain("opencode kept this turn's session ses_oc1");
+  expect(kept.answer).toContain("opencode session delete ses_oc1");
+});
+
+test("incognito kiro deletes its session and leaves the saved kiro session alone", async () => {
+  const cfgPath = join(root, ".planning", "alphonse", "config.json");
+  const before = readFileSync(cfgPath, "utf8");
+  writeFileSync(cfgPath, JSON.stringify({ ...JSON.parse(before), engines: ["claude", "kiro"] }));
+  const saved = join(root, ".planning", "alphonse", "kiro-session");
+  writeFileSync(saved, "k0\n");
+  const seen = join(fakeBin, "kiro-calls");
+  rmSync(seen, { force: true });
+  fakeCli(
+    "kiro-cli",
+    `echo "CALL $@" >> "${seen}"\n[ "$2" = --delete-session ] && exit 0\n${KIRO_TURN}`,
+  );
+  try {
+    const out = await json(
+      await post("/api/ask", { board: "build", id: "", question: "kiro secret", engine: "kiro", incognito: true }),
+    ); // oxfmt-ignore
+    expect(out.answer).toBe("hi from kiro");
+    const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
+    expect(calls[0]).not.toContain("--resume-id"); // not the saved k0 chat
+    expect(calls[1]?.trim()).toBe("chat --delete-session k1");
+    expect(readFileSync(saved, "utf8")).toBe("k0\n");
+    expect(await chatLog()).not.toContain("kiro secret");
+  } finally {
+    writeFileSync(cfgPath, before);
+    rmSync(saved, { force: true });
+  }
 });
 
 test("handoff prints the open jobs and saves them for the next session", () => {

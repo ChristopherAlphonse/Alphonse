@@ -191,3 +191,39 @@ test("commits and pushes to main or master block, with a message that says what 
   expect(at("git push").exitCode).toBe(0);
   expect(at("git push origin main").exitCode).toBe(2);
 });
+
+test("a push or commit never reaches a branch under review unless Alphonse made that branch for the user", () => {
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), "guard-review-")));
+  const sh = (c: string) => Bun.spawnSync(["sh", "-c", c], { cwd: repo });
+  sh(
+    "git init -q -b master && git config user.email a@b && git config user.name a && git commit -q --allow-empty -m x && git checkout -q -b feature/theirs",
+  );
+  const jobs = join(repo, ".planning", "alphonse", "jobs");
+  const put = (id: string, job: object) => {
+    sh(`mkdir -p ${join(jobs, id)}`);
+    writeFileSync(join(jobs, id, "job.json"), JSON.stringify(job));
+  };
+  const wt = join(repo, ".worktrees", "rv-1");
+  sh(`mkdir -p ${wt}`);
+  put("rv-1", { review: { head_ref: "origin/feature/theirs" }, worktree: wt });
+  put("rv-2", { review: { head_ref: "origin/feature/mine" }, worktree: "" });
+  put("bd-1", { branch: "feature/mine" });
+  const open = rulesAllowing("git commit*");
+  const at = (command: string, cwd = repo) =>
+    Bun.spawnSync(["bun", guard, open], {
+      cwd,
+      env: { ...process.env, ALPHONSE_ROOT: "" },
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd }),
+      ),
+    });
+  const theirs = at("git push origin feature/theirs");
+  expect(theirs.exitCode).toBe(2);
+  expect(theirs.stderr.toString()).toContain("under review in job rv-1");
+  expect(at("git push").exitCode).toBe(2); // on feature/theirs
+  expect(at("git push origin HEAD:feature/theirs").exitCode).toBe(2);
+  expect(at("git push --all origin").exitCode).toBe(2);
+  expect(at("git commit -m x", wt).exitCode).toBe(2); // inside the review worktree
+  expect(at("git push origin feature/mine").exitCode).toBe(0); // a branch Alphonse made for the user
+  expect(at("git push origin feature/other").exitCode).toBe(0);
+});

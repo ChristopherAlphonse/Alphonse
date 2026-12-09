@@ -34,6 +34,7 @@ export const SENSITIVE =
   /(^|\/)(auth|login|session|token|secret|crypt|permission|acl|rbac|oauth|jwt|password|\.env)[^/]*|(^|\/)(proxy|middleware)\.(ts|js)$/i;
 export const CHECKS_FILE = "checks.md";
 export const SPEC_FILE = "spec.md";
+export const POST_REQUEST_FILE = "post-requested.md";
 export const LESSONS_FILE = "lessons.md";
 export const BUILD_REVIEW_FILE = "build-review.md";
 export const HUMAN_STAGES = new Set(["needs-human"]);

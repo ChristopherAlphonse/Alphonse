@@ -14,6 +14,7 @@ import {
   integrityProblems,
   justify,
   justifyReview,
+  postState,
   specForward,
   transitions,
   waitingOnHuman,
@@ -44,6 +45,7 @@ import {
   CHECKS_FILE,
   EXTRA_REVIEWERS,
   type Job,
+  POST_REQUEST_FILE,
   ROOT,
   SKILL_DIR,
   SPEC_FILE,
@@ -594,6 +596,16 @@ export function cmdReviewBranch(jid: string): void {
   });
 }
 
+export function cmdPostComments(jid: string): void {
+  serialized(() => {
+    humanOnly();
+    const job = loadJob(jid);
+    need(postState(job) === "ready", `${jid} has no unposted comments.md to post`);
+    writeFileSync(join(jobdir(jid), POST_REQUEST_FILE), `${now()}\n`);
+    audit("post-comments", jid, "requested");
+  });
+}
+
 export function cmdClose(jid: string): void {
   serialized(() => {
     const job = loadJob(jid);
@@ -716,6 +728,9 @@ export function cmdUnblock(jid: string): void {
   });
 }
 
+const POST_HINT =
+  "the user clicked Post comments: read comments.md and the MR's existing discussions, post comments.md once as one review through the forge MCP tool (skip anything already posted), then write posted.md with a link to each posted note. Never run it twice. Not a stage, so the TICK loop skips it";
+
 export function cmdQueue(): void {
   const cap = config().concurrency;
   let running = 0;
@@ -737,7 +752,9 @@ export function cmdQueue(): void {
     }
     const stage = job.stage;
     let action: string;
-    if (TERMINAL.has(stage)) {
+    if (postState(job) === "requested") {
+      action = "post";
+    } else if (TERMINAL.has(stage)) {
       action = "done";
     } else if (waitingOnHuman(job)) {
       action = "hold";
@@ -747,7 +764,7 @@ export function cmdQueue(): void {
     } else {
       action = "wait";
     }
-    console.log(`${action}\t${job.id}\t${stage}\t${hintFor(job)}`);
+    console.log(`${action}\t${job.id}\t${stage}\t${action === "post" ? POST_HINT : hintFor(job)}`);
   }
 }
 

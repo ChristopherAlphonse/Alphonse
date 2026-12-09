@@ -1,6 +1,6 @@
 Shared stage rules. The target is multi-tenant enterprise SaaS.
 
-Enterprise checklist: answer each item this stage touches in its output, or write `not applicable: <reason>`. A silent omission is a finding.
+Enterprise checklist: answer each item this stage touches in its output, or write `not applicable: <reason>`. A silent omission is a finding. In a review job only reconcile.md holds the checklist, once. Scope, review, verify and report do not copy it: a reviewer writes an item only as a finding when the diff breaks it, and verify and report link to reconcile.md instead.
 
 1. Tenant isolation: every read, write, cache key, queue message, file, search index and background job uses the authenticated session's tenant ID, never a request value. Test that tenant A cannot reach tenant B.
 2. Authorization: server-side permission checks on every endpoint, action and export, across admin, member, read-only and service-account roles, plus SSO, SCIM and API keys where they apply.

@@ -8,6 +8,7 @@ import {
   cmdApprove,
   cmdBrief,
   cmdCommit,
+  cmdPostComments,
   cmdReviewBranch,
   cmdUnblock,
   ensureWatcher,
@@ -25,6 +26,7 @@ export const ACTIONS: Record<string, (jid: string, body: Obj) => void> = {
   commit: (jid) => cmdCommit(jid),
   unblock: (jid) => cmdUnblock(jid),
   reviewbranch: (jid) => cmdReviewBranch(jid),
+  postcomments: (jid) => cmdPostComments(jid),
   brief: (jid, body) => cmdBrief(jid, text(body, "stage"), text(body, "text")),
   applypipe: () => cmdPipeline("apply"),
   discardpipe: () => cmdPipeline("discard"),
@@ -54,7 +56,9 @@ export function askSystem(jid: string, board = "build", act = false): string {
       : "") +
     "To change the board run only: " +
     `${me} brief <id> <stage> <text> (empty text clears), ${me} note <id> <text>, ${me} pipeline show|propose|clear (adding, removing or moving a stage; the guide below has the exact form), ${me} edit <id> <file.md> <old text> <new text> (one exact, unique piece of a job file such as spec.md; when the user comments on lines or asks for a change to a job file, make it with this instead of a brief). ` +
-    "Plain git add, commit and push are allowed; force pushes are not. " +
+    (review
+      ? "On this board git add, commit and push are not allowed: a review never changes the reviewed branch. "
+      : "Plain git add, commit and push are allowed; force pushes are not. ") +
     `When the user states a rule for every job ("plain push is fine", "never touch infra/"), save it with ${me} standing add <text>; ${me} standing lists them, ${me} standing rm <number> removes one. ` +
     (rules.length ? `Their standing rules now: ${rules.join("; ")}. ` : "") +
     `Only when the user asks to turn Act mode on, run ${me} act on (it lasts ${ACT_MINUTES} minutes and the board shows it); ${me} act off when they ask to stop. ` +

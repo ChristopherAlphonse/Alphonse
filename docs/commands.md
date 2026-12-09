@@ -25,7 +25,7 @@ The gate also fails when the diff changes source but no test, unless `build.md` 
 
 ## `bin/job`
 
-Agents run these through the skill. The actions that need a human (`approve`, `commit`, `unblock`, `review-branch`) are refused here; use the board.
+Agents run these through the skill. The actions that need a human (`approve`, `commit`, `unblock`, `review-branch`, `post-comments`) are refused here; use the board.
 
 | Command                                                                                                    | What it does                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

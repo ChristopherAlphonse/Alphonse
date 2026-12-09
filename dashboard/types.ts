@@ -50,6 +50,8 @@ interface JobFields {
   canCommit?: boolean | undefined;
   canUnblock?: boolean | undefined;
   canReview?: boolean | undefined;
+  canPost?: boolean | undefined;
+  postState?: string | undefined;
   reviewJob?: string | undefined;
 }
 

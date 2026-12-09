@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.27.0
+
+- fix: restore comment explaining model names suggestion for installed CLI
+- feat(engines): add support for dynamic model listing from kiro-cli
+- fix: clarify posting comments and reporting guidelines in documentation
+- feat(job): add board-only post-comments action (#87)
+
 ## 1.26.3
 
 - fix: update README for terminal usage and adjust terminal location in extension

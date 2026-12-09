@@ -8,3 +8,4 @@ node_modules/
 .kiro/*
 .opencode/*
 *.kiro/hooks/alphonse.json
+vscode/*.vsix

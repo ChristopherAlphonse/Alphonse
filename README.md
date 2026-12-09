@@ -43,7 +43,7 @@ Agents create, advance, edit, commit, push and open pull requests. These stay wi
 
 ## Add-ons
 
-- VS Code extension (`vscode/`): **Open Alphonse** (`cmd+alt+a`) starts your agent CLI with the Alphonse skill. See [vscode/README.md](vscode/README.md).
+- VS Code extension (`vscode/`): **Open Alphonse** (`⌘⌥A`, or `Ctrl+Alt+A` on Windows and Linux) starts your agent CLI with the Alphonse skill. See [vscode/README.md](vscode/README.md).
 - Browser skill (`browser/`): lets agents use your own signed-in Chrome. See [browser/README.md](browser/README.md).
 
 ## More

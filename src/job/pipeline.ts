@@ -466,7 +466,7 @@ export function pipeline(root: string): Record<string, Comp> {
     key = `${st.mtimeMs}:${st.size}`;
   } catch (err) {
     // A missing file is the default state; only report other failures.
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+    if (!(err instanceof Error && "code" in err && err.code === "ENOENT")) {
       console.log("pipeline: cannot stat pipeline.json", err);
     }
   }

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { block } from "./block.ts";
+import { isRecord } from "./rules.ts";
 import { words } from "./shell.ts";
 
 const gitOut = (cwd: string, ...args: string[]) => {
@@ -68,7 +69,7 @@ function alphonseRoot(cwd: string): string | null {
 const readJob = (path: string): Json => {
   try {
     const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
-    return typeof raw === "object" && raw !== null ? (raw as Json) : {};
+    return isRecord(raw) ? raw : {};
   } catch {
     return {};
   }
@@ -87,7 +88,7 @@ function foreignReviews(cwd: string): ReviewJob[] {
   );
   return jobs.flatMap(({ id, job }) => {
     const review = job["review"];
-    const ref = typeof review === "object" && review !== null ? (review as Json)["head_ref"] : null;
+    const ref = isRecord(review) ? review["head_ref"] : null;
     const head = typeof ref === "string" ? ref.replace(/^(origin|upstream)\//, "") : "";
     const worktree = typeof job["worktree"] === "string" ? job["worktree"] : "";
     return head && !own.has(head) ? [{ id, head, worktree }] : [];

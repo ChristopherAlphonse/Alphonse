@@ -97,7 +97,7 @@ const INPUT_METHODS = new Set([
 const SITE_EXEMPT_METHODS = new Set(["Page.navigate", "Page.handleJavaScriptDialog"]);
 const SAFE_SCHEMES = new Set(["http:", "https:", "about:", "data:"]);
 const SENSITIVE =
-  /\b(cookie|cookies|localStorage|sessionStorage|indexedDB|caches|credentials|download|createObjectURL|showSaveFilePicker|showOpenFilePicker|requestStorageAccess|serviceWorker|eval|Function|Reflect|constructor|__proto__|globalThis|getOwnPropertyDescriptors?|getOwnPropertyNames)\b/;
+  /\b(cookie|cookies|localStorage|sessionStorage|indexedDB|caches|credentials|clipboard|geolocation|mediaDevices|getUserMedia|getDisplayMedia|download|createObjectURL|showSaveFilePicker|showOpenFilePicker|requestStorageAccess|serviceWorker|eval|Function|Reflect|constructor|__proto__|globalThis|getOwnPropertyDescriptors?|getOwnPropertyNames)\b/;
 const COMPUTED_GLOBAL = /\b(window|document|self|top|parent|frames|this)\s*\[/;
 // An escape outside a string can spell any identifier, e.g. `cookie`.
 const IDENTIFIER_ESCAPE = /\\u/;
@@ -148,7 +148,7 @@ function covers(site, parsed) {
   const host = slash === -1 ? site : site.slice(0, slash);
   const path = slash === -1 ? "" : site.slice(slash).replace(/\/+$/, "");
   const hostname = parsed.hostname;
-  const pathname = parsed.pathname.toLowerCase();
+  const pathname = parsed.pathname;
   return (
     (hostname === host || hostname.endsWith(`.${host}`)) &&
     (!path || pathname === path || pathname.startsWith(`${path}/`))

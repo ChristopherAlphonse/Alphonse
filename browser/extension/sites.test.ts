@@ -6,6 +6,7 @@ describe("site entries", () => {
   test("keep a host, a path prefix and cut a pasted URL down to them", () => {
     expect(hostEntry("Example.COM")).toBe("example.com");
     expect(hostEntry("https://Example.com/app/?x=1#top")).toBe("example.com/app");
+    expect(hostEntry("https://Example.com/App/?x=1")).toBe("example.com/App");
     expect(hostEntry("http://user:pass@example.com:8443/x")).toBe("example.com/x");
     expect(hostEntry("example.com:8443/app/")).toBe("example.com/app");
     expect(hostEntry("*.Example.com")).toBe("example.com");

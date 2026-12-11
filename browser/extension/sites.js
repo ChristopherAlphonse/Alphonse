@@ -10,19 +10,19 @@ const trimSlashes = (path) => path.replace(/\/+$/, "");
  * empty it and turn "only these sites" into "every site".
  */
 export function hostEntry(value) {
-  const text = String(value).trim().toLowerCase();
+  const text = String(value).trim();
   if (!text) {
     return "";
   }
   const bare = text.replace(/^\*\./, "").replace(/^\.+/, "");
   try {
     const url = new URL(SCHEME.test(bare) ? bare : `https://${bare}`);
-    return `${hostPart(url.hostname)}${trimSlashes(url.pathname)}`;
+    return `${hostPart(url.hostname).toLowerCase()}${trimSlashes(url.pathname)}`;
   } catch {
     const slash = bare.indexOf("/");
     const host = slash === -1 ? bare : bare.slice(0, slash);
     const path = slash === -1 ? "" : trimSlashes(bare.slice(slash));
-    return `${hostPart(host)}${path}`;
+    return `${hostPart(host).toLowerCase()}${path}`;
   }
 }
 

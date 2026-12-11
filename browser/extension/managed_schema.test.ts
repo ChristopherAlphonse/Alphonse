@@ -4,33 +4,48 @@ import { join } from "node:path";
 // @ts-expect-error plain JS module shared with the extension
 import { DEFAULT_SETTINGS, MAXIMUM_SECURITY } from "./policy.js";
 
+type Property = { type: string; title?: string; description?: string; items?: { type: string } };
+type Schema = { properties: Record<string, Property> };
+type Manifest = { storage?: { managed_schema?: string } };
+
 const here = import.meta.dir;
-const read = (name: string) => JSON.parse(readFileSync(join(here, name), "utf8")) as Record<string, any>;
-const schema = read("managed_schema.json");
-const manifest = read("manifest.json");
+const read = <T>(name: string) => JSON.parse(readFileSync(join(here, name), "utf8")) as T;
+const schema = read<Schema>("managed_schema.json");
+const manifest = read<Manifest>("manifest.json");
+const optionsHtml = readFileSync(join(here, "options.html"), "utf8");
 
 describe("managed policy", () => {
   test("declares every rule, so an administrator can set or lock all of them", () => {
-    const declared = Object.keys(schema["properties"]).toSorted();
-    expect(declared).toEqual(Object.keys(DEFAULT_SETTINGS).toSorted());
+    expect(Object.keys(schema.properties).toSorted()).toEqual(
+      Object.keys(DEFAULT_SETTINGS).toSorted(),
+    );
   });
   test("uses the type of the rule and the help text Chrome shows", () => {
     for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS)) {
-      const property = schema["properties"][key];
-      expect(property.type).toBe(Array.isArray(fallback) ? "array" : "boolean");
+      const property = schema.properties[key];
+      expect(property?.type).toBe(Array.isArray(fallback) ? "array" : "boolean");
       if (Array.isArray(fallback)) {
-        expect(property.items).toEqual({ type: "string" });
+        expect(property?.items).toEqual({ type: "string" });
       }
-      expect(property.title).toBeTruthy();
-      expect(property.description).toBeTruthy();
+      expect(property?.title).toBeTruthy();
+      expect(property?.description).toBeTruthy();
     }
   });
   test("the manifest points Chrome at this schema", () => {
-    expect(manifest["storage"]?.managed_schema).toBe("managed_schema.json");
+    expect(manifest.storage?.managed_schema).toBe("managed_schema.json");
   });
-  test("maximum security only turns restrictions on and never sets a site list", () => {
-    for (const [key, value] of Object.entries(MAXIMUM_SECURITY)) {
-      expect(Array.isArray(DEFAULT_SETTINGS[key])).toBe(false);
+  test("the options page has a control for every rule", () => {
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      expect(optionsHtml).toContain(`data-setting="${key}"`);
+    }
+  });
+  test("maximum security covers every switch except pause", () => {
+    const switches = Object.entries(DEFAULT_SETTINGS)
+      .filter(([key, value]) => typeof value === "boolean" && key !== "paused")
+      .map(([key]) => key)
+      .toSorted();
+    expect(Object.keys(MAXIMUM_SECURITY).toSorted()).toEqual(switches);
+    for (const value of Object.values(MAXIMUM_SECURITY)) {
       expect(value).toBe(true);
     }
   });

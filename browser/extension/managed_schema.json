@@ -45,7 +45,7 @@
     },
     "guardScripts": {
       "title": "Guard page scripts",
-      "description": "Refuse agent scripts that name cookies, storage or downloads.",
+      "description": "Refuse agent scripts that name cookies, storage, downloads, the clipboard or devices.",
       "type": "boolean"
     },
     "blockDownloads": {

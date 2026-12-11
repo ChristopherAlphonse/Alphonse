@@ -88,6 +88,9 @@ describe("page scripts", () => {
       "localStorage.getItem('k')",
       "window.sessionStorage",
       "indexedDB.open('x')",
+      "navigator.clipboard.readText()",
+      "navigator.geolocation.getCurrentPosition(f)",
+      "navigator.mediaDevices.getUserMedia({ video: true })",
       "a.download = 'f'; a.click()",
       "URL.createObjectURL(b)",
       "window['doc' + 'ument'].cookie",
@@ -215,11 +218,12 @@ describe("enterprise rules", () => {
     const relaxed = resolveSettings({ blockCodeSites: false }, {});
     expect(() => guard("Page.navigate", { url: "https://replit.com" }, relaxed)).not.toThrow();
   });
-  test("site entries accept a pasted URL and a path", () => {
+  test("site entries accept a pasted URL and a case-sensitive path", () => {
     const settings = resolveSettings({ blockedSites: ["https://Example.test/Admin/"] }, {});
     const at = (url: string) => () => guard("Page.navigate", { url }, settings);
-    expect(at("https://example.test/admin/users")).toThrow(/blocked sites/);
-    expect(at("https://example.test/administrator")).not.toThrow();
+    expect(at("https://example.test/Admin/users")).toThrow(/blocked sites/);
+    expect(at("https://example.test/admin/users")).not.toThrow();
+    expect(at("https://example.test/Administrator")).not.toThrow();
     expect(at("https://example.test/")).not.toThrow();
   });
   test("the preset turns on every restriction but pause", () => {

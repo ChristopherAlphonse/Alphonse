@@ -11,7 +11,9 @@ import {
 import { AUDIT_KEY, appendAudit, hostOf } from "./audit.js";
 import { ExtensionHandshake } from "./pairing.js";
 import { checkOp, guard, resolveSettings } from "./policy.js";
+import { parseCommand } from "./schema.js";
 
+const ACTION_LENGTH_MAX = 80;
 // The CLI side of this number is BRIDGE_PORT in scripts/config.ts. Change both together.
 const BRIDGE_PORT = 9223;
 const GROUP_TITLE = "Agent";
@@ -105,15 +107,15 @@ const bridgeReachable = () =>
 async function answer(message) {
   const entry = {
     at: Date.now(),
-    action: message.method ?? message.op,
+    action: String(message?.method ?? message?.op).slice(0, ACTION_LENGTH_MAX),
     site: "",
     outcome: "allowed",
   };
   try {
-    send({ id: message.id, result: await handle(message, entry) });
+    send({ id: message.id, result: await handle(parseCommand(message), entry) });
   } catch (error) {
     const text = String(error?.message ?? error);
-    entry.outcome = text.startsWith("blocked:") ? "blocked" : "failed";
+    entry.outcome = /^(blocked|refused):/.test(text) ? "blocked" : "failed";
     if (entry.outcome === "blocked") {
       entry.detail = text;
     }

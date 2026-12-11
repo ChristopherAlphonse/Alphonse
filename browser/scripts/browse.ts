@@ -31,7 +31,7 @@ import {
 } from "./config.ts";
 import { challengeWarning, classifyChallenge, probeFrom, probeScript } from "./challenge.ts";
 import type { EventKind } from "./events.ts";
-import { field, logFailure, record, sleep } from "./util.ts";
+import { field, logFailure, record, refuseElevated, sleep } from "./util.ts";
 import * as page from "./page.ts";
 
 const MS_PER_SECOND = 1000;
@@ -208,6 +208,7 @@ async function ensureBridge(): Promise<void> {
   if (status?.version === PROTOCOL_VERSION) {
     return;
   }
+  refuseElevated();
   // Only a process that answered as a bridge is ours to kill: a stale pidfile may name an unrelated process.
   if (status) {
     process.kill(Number(readFileSync(BRIDGE_PIDFILE, "utf8")));

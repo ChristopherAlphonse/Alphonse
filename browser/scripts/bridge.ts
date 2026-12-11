@@ -17,7 +17,15 @@ import {
 import { formatCode, type Handshake } from "../extension/pairing.js";
 import { EventStore, Tracker, type EventKind } from "./events.ts";
 import { BridgeHandshake, PairingStore } from "./pairing.ts";
-import { field, logFailure, record, text, writePrivate, type Params } from "./util.ts";
+import {
+  field,
+  logFailure,
+  record,
+  refuseElevated,
+  text,
+  writePrivate,
+  type Params,
+} from "./util.ts";
 
 const MS_PER_SECOND = 1000;
 
@@ -38,22 +46,52 @@ type ExtensionMessage = {
 
 const KINDS: readonly string[] = ["console", "net"];
 
-function parseRequest(body: unknown): (Request & Params) | null {
+type FieldCheck = (value: unknown) => boolean;
+const isText: FieldCheck = (value) => typeof value === "string";
+const FIELD_CHECKS: Record<string, FieldCheck> = {
+  tab: (value) => typeof value === "string" && /^\d{1,10}$/.test(value),
+  method: (value) => typeof value === "string" && /^[A-Z][A-Za-z]*\.[a-z][A-Za-z]*$/.test(value),
+  params: (value) => typeof value === "object" && value !== null && !Array.isArray(value),
+  message: isText,
+  pattern: isText,
+  kinds: (value) => Array.isArray(value) && value.every((kind) => KINDS.includes(kind)),
+};
+
+// The whole command surface. A request names one of these and carries only its fields, each of the right type;
+// anything else is refused here, before it can reach the extension.
+const OPS: Record<string, readonly string[]> = {
+  status: [],
+  pair: [],
+  unpair: [],
+  events: ["tab", "kinds", "pattern"],
+  tabs: [],
+  open: [],
+  close: ["tab"],
+  cdp: ["tab", "method", "params"],
+  handoff: ["tab", "message"],
+  handoffStatus: ["tab"],
+  handoffEnd: ["tab"],
+};
+
+export function parseRequest(body: unknown): (Request & Params) | null {
   const fields = record(body);
   const op = field(fields, "op");
-  if (typeof op !== "string") {
+  if (typeof op !== "string" || !Object.hasOwn(OPS, op)) {
     return null;
   }
-  const kinds = field(fields, "kinds");
-  const pattern = field(fields, "pattern");
-  return {
-    ...fields,
-    op,
-    kinds: Array.isArray(kinds)
-      ? kinds.filter((kind): kind is EventKind => KINDS.includes(kind))
-      : undefined,
-    pattern: typeof pattern === "string" ? pattern : undefined,
-  };
+  const allowed = OPS[op] ?? [];
+  const request: Params = { op };
+  for (const [key, value] of Object.entries(fields)) {
+    if (key === "op") {
+      continue;
+    }
+    if (!allowed.includes(key) || !FIELD_CHECKS[key]?.(value)) {
+      return null;
+    }
+    request[key] = value;
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every field was checked against FIELD_CHECKS above
+  return request as Request & Params;
 }
 
 function parseJson(raw: string): unknown {
@@ -183,6 +221,7 @@ export class Relay {
 }
 
 export function runBridge(): void {
+  refuseElevated();
   mkdirSync(STATE_DIR, { recursive: true });
   writeFileSync(BRIDGE_PIDFILE, String(process.pid));
   const token = randomUUID();
@@ -268,7 +307,9 @@ export function runBridge(): void {
       }
       const request = parseRequest(await req.json().catch(logFailure("request body is not JSON")));
       if (!request) {
-        return new Response("body must be JSON with an op", { status: HTTP_BAD_REQUEST });
+        return new Response("body must be JSON naming a known op with only its fields", {
+          status: HTTP_BAD_REQUEST,
+        });
       }
       return answer(request).then(
         (result) => Response.json({ result }),

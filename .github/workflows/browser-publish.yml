@@ -87,5 +87,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.number }}
         run: |
-          awk -v head="## ${VERSION}" '$0 == head {on = 1; next} /^## / {on = 0} on' browser/CHANGELOG.md > notes.md
-          gh release create "browser-v${VERSION}" --target "$GITHUB_SHA" --title "Browser extension v${VERSION}" --notes-file notes.md --latest=false
+          if [ -f browser/CHANGELOG.md ]; then
+            awk -v head="## ${VERSION}" '$0 == head {on = 1; next} /^## / {on = 0} on' browser/CHANGELOG.md > notes.md
+          fi
+          if [ ! -s notes.md ]; then
+            gh release create "browser-v${VERSION}" --target "$GITHUB_SHA" --title "Browser extension v${VERSION}" --generate-notes --latest=false
+          else
+            gh release create "browser-v${VERSION}" --target "$GITHUB_SHA" --title "Browser extension v${VERSION}" --notes-file notes.md --latest=false
+          fi

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.29.0
+
+- fix(ci): handle missing browser/CHANGELOG.md on first browser release
+- fix(browser): remove key from manifest.json
+- feat(ci): add independent browser extension release workflow
+- Feat/browser upgrade (#90)
+
 ## 1.28.0
 
 - feat(guard): add 'shell' to SHELL_TOOLS and refactor AlphonseGuard to use async setup

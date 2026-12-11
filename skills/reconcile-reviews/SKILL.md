@@ -1,3 +1,8 @@
+---
+name: reconcile-reviews
+description: "Merge several review documents of one change into one ranked, evidence-weighted fix list a developer can act on."
+---
+
 # reconcile-reviews
 
 Merge several review documents of one change into one ranked fix list a developer can act on.

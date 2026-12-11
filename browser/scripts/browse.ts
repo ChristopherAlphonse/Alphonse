@@ -30,8 +30,9 @@ import { field, logFailure, record, sleep } from "./util.ts";
 import * as page from "./page.ts";
 
 const MS_PER_SECOND = 1000;
-const MS_PER_MINUTE = 60_000;
-const PAIR_STEPS = "Run `browse pair` and enter its code in the extension's options (right-click its icon, Options).";
+const MS_PER_MINUTE = PAIRING_CODE_TTL_MS;
+const PAIR_STEPS =
+  "Run `browse pair` and enter its code in the extension's options (right-click its icon, Options).";
 
 type Command = (args: string[]) => Promise<unknown>;
 type Send = <Result = unknown>(method: string, params?: object) => Promise<Result>;
@@ -115,7 +116,7 @@ async function bridgeCall<Result = unknown>(request: object): Promise<Result> {
 }
 
 const bridgeReady = () =>
-  bridgeCall<{ ext: boolean; paired?: boolean; version?: number }>({ op: "status" }).then(
+  bridgeCall<{ ext: boolean; keyId?: string | null; version?: number }>({ op: "status" }).then(
     (status) => status,
     () => null,
   );
@@ -217,7 +218,7 @@ const commands: Record<string, Command> = {
       if (status?.ext) {
         return "bridge up, extension connected to your Chrome";
       }
-      if (status && !status.paired) {
+      if (status && !status.keyId) {
         return `bridge up, but no browser is paired with it. ${PAIR_STEPS}`;
       }
       await sleep(EXTENSION_CONNECT_POLL_MS);
@@ -228,13 +229,14 @@ const commands: Record<string, Command> = {
     if (args[0] === "--revoke") {
       return bridgeCall({ op: "unpair" });
     }
+    const before = (await bridgeReady())?.keyId ?? null;
     const { code } = await bridgeCall<{ code: string }>({ op: "pair" });
     console.log(
       `Pairing code: ${code}\nIn Chrome: right-click the Alphonse bridge icon, choose Options, enter the code and click Connect. It works once, for ${PAIRING_CODE_TTL_MS / MS_PER_MINUTE} minutes.`,
     );
     for (let waited = 0; waited < PAIRING_CODE_TTL_MS; waited += PAIRING_WAIT_POLL_MS) {
       const status = await bridgeReady();
-      if (status?.ext && status.paired) {
+      if (status?.ext && status.keyId && status.keyId !== before) {
         return "paired: the extension and this bridge now trust only each other";
       }
       await sleep(PAIRING_WAIT_POLL_MS);

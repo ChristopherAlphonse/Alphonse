@@ -6,10 +6,14 @@ const CODE_GROUP = 4;
 const NONCE_BYTES = 32;
 const KEY_BITS = 256;
 const HKDF_INFO = "alphonse-browse pairing v1";
+const HEX = 16;
+const CODE_PATTERN = new RegExp(`^[${ALPHABET}]{${CODE_LENGTH}}$`);
 
 const encoder = new TextEncoder();
-const hex = (bytes) => [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-const fromHex = (text) => new Uint8Array(text.match(/../g).map((pair) => Number.parseInt(pair, 16)));
+const hex = (bytes) =>
+  [...new Uint8Array(bytes)].map((byte) => byte.toString(HEX).padStart(2, "0")).join("");
+const fromHex = (text) =>
+  new Uint8Array(text.match(/../g).map((pair) => Number.parseInt(pair, HEX)));
 
 export function newCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
@@ -26,9 +30,7 @@ export function normalizeCode(input) {
     .replace(/[^0-9A-Z]/g, "")
     .replace(/O/g, "0")
     .replace(/[IL]/g, "1");
-  return code.length === CODE_LENGTH && [...code].every((symbol) => ALPHABET.includes(symbol))
-    ? code
-    : null;
+  return CODE_PATTERN.test(code) ? code : null;
 }
 
 export const newNonce = () => hex(crypto.getRandomValues(new Uint8Array(NONCE_BYTES)));
@@ -36,15 +38,15 @@ export const newNonce = () => hex(crypto.getRandomValues(new Uint8Array(NONCE_BY
 export const newKeyPair = () =>
   crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
 
-export async function publicJwk(pair) {
-  const { kty, crv, x, y } = await crypto.subtle.exportKey("jwk", pair.publicKey);
-  return { kty, crv, x, y };
-}
+const pointOf = (jwk) => ({ kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y }); // oxlint-disable-line id-length -- JWK names the point coordinates x and y
+
+export const publicJwk = async (pair) =>
+  pointOf(await crypto.subtle.exportKey("jwk", pair.publicKey));
 
 export async function sharedBits(pair, peerJwk) {
   const peer = await crypto.subtle.importKey(
     "jwk",
-    { kty: peerJwk.kty, crv: peerJwk.crv, x: peerJwk.x, y: peerJwk.y },
+    pointOf(peerJwk),
     { name: "ECDH", namedCurve: "P-256" },
     false,
     [],
@@ -57,7 +59,12 @@ export async function pairKey(bits, code) {
   const material = await crypto.subtle.importKey("raw", bits, "HKDF", false, ["deriveBits"]);
   return hex(
     await crypto.subtle.deriveBits(
-      { name: "HKDF", hash: "SHA-256", salt: encoder.encode(code), info: encoder.encode(HKDF_INFO) },
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: encoder.encode(code),
+        info: encoder.encode(HKDF_INFO),
+      },
       material,
       KEY_BITS,
     ),
@@ -74,7 +81,11 @@ export async function proof(key, role, bridgeNonce, extensionNonce) {
     ["sign"],
   );
   return hex(
-    await crypto.subtle.sign("HMAC", hmac, encoder.encode(`${role}\n${bridgeNonce}\n${extensionNonce}`)),
+    await crypto.subtle.sign(
+      "HMAC",
+      hmac,
+      encoder.encode(`${role}\n${bridgeNonce}\n${extensionNonce}`),
+    ),
   );
 }
 
@@ -119,7 +130,11 @@ export class ExtensionHandshake {
     this.pendingKey = key;
     this.nonce = newNonce();
     return {
-      send: { hs: "auth", nonce: this.nonce, proof: await proof(key, "extension", this.bridgeNonce, this.nonce) },
+      send: {
+        hs: "auth",
+        nonce: this.nonce,
+        proof: await proof(key, "extension", this.bridgeNonce, this.nonce),
+      },
     };
   }
 

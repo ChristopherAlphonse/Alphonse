@@ -1,15 +1,16 @@
+// oxlint-disable-next-line id-length -- JWK names the point coordinates x and y
 export type PublicJwk = { kty?: string; crv?: string; x?: string; y?: string };
 export type Handshake = {
   hs: string;
-  nonce?: string;
-  proof?: string;
-  pub?: PublicJwk;
+  nonce?: string | undefined;
+  proof?: string | undefined;
+  pub?: PublicJwk | undefined;
 };
 export type HandshakeStep = {
-  send?: Handshake;
-  fail?: string;
-  trusted?: boolean;
-  newKey?: string;
+  send?: Handshake | undefined;
+  fail?: string | undefined;
+  trusted?: boolean | undefined;
+  newKey?: string | undefined;
 };
 
 export const CODE_LENGTH: number;

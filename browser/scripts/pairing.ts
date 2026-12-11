@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import {
   type Handshake,
@@ -12,17 +13,21 @@ import {
 } from "../extension/pairing.js";
 import { PAIRING_CODE_TTL_MS, PAIRING_FAILURES_MAX, TOKEN_FILE_MODE } from "./config.ts";
 
+const KEY_ID_CHARS = 12;
+
 type Step = { send?: Handshake; fail?: string; trusted?: boolean };
 type PendingCode = { code: string; expires: number };
 
 export class PairingStore {
   private codes: PendingCode[] = [];
   private failures = 0;
+  private readonly keyFile: string;
+  private readonly now: () => number;
 
-  constructor(
-    private readonly keyFile: string,
-    private readonly now: () => number = Date.now,
-  ) {}
+  constructor(keyFile: string, now: () => number = Date.now) {
+    this.keyFile = keyFile;
+    this.now = now;
+  }
 
   key(): string | null {
     try {
@@ -30,6 +35,12 @@ export class PairingStore {
     } catch {
       return null;
     }
+  }
+
+  /** A short fingerprint, so `browse pair` can tell a new key from the one it replaces without seeing either. */
+  keyId(): string | null {
+    const key = this.key();
+    return key ? createHash("sha256").update(key).digest("hex").slice(0, KEY_ID_CHARS) : null;
   }
 
   mint(): string {
@@ -82,8 +93,11 @@ export class PairingStore {
 export class BridgeHandshake {
   readonly nonce = newNonce();
   private bits: ArrayBuffer | null = null;
+  private readonly store: PairingStore;
 
-  constructor(private readonly store: PairingStore) {}
+  constructor(store: PairingStore) {
+    this.store = store;
+  }
 
   hello(): Handshake {
     return { hs: "hello", nonce: this.nonce };
@@ -101,9 +115,14 @@ export class BridgeHandshake {
     if (message.hs === "auth" && typeof message.nonce === "string") {
       const key = await this.keyFor(message.nonce, message.proof);
       if (!key) {
-        return { fail: this.bits ? "wrong pairing code" : "the extension is not paired with this bridge" };
+        return {
+          fail: this.bits ? "wrong pairing code" : "the extension is not paired with this bridge",
+        };
       }
-      return { send: { hs: "ok", proof: await proof(key, "bridge", this.nonce, message.nonce) }, trusted: true };
+      return {
+        send: { hs: "ok", proof: await proof(key, "bridge", this.nonce, message.nonce) },
+        trusted: true,
+      };
     }
     return { fail: `unexpected handshake message ${message.hs}` };
   }

@@ -104,7 +104,8 @@ export function parseHandshake(raw: string): Handshake {
     nonce: pick("nonce"),
     proof: pick("proof"),
     pub: Object.keys(pub).length
-      ? { kty: text(pub["kty"]), crv: text(pub["crv"]), x: text(pub["x"]), y: text(pub["y"]) }
+      ? // oxlint-disable-next-line id-length -- JWK names the point coordinates x and y
+        { kty: text(pub["kty"]), crv: text(pub["crv"]), x: text(pub["x"]), y: text(pub["y"]) }
       : undefined,
   };
 }
@@ -228,7 +229,7 @@ export function runBridge(): void {
       case "status":
         return Promise.resolve({
           ext: relay.connected,
-          paired: pairing.key() !== null,
+          keyId: pairing.keyId(),
           version: PROTOCOL_VERSION,
         });
       case "pair":

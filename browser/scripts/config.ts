@@ -26,7 +26,7 @@ export const TOKEN_FILE_MODE = 0o600;
 export const PAIRING_KEY_FILE = `${STATE_DIR}/browser.key`;
 // Fixed by the `key` in extension/manifest.json. Chrome sets this Origin itself, so another extension cannot claim it.
 export const EXTENSION_ORIGIN = "chrome-extension://okfklkfhpilkjdlpplcanbgaldedckac";
-export const PAIRING_CODE_TTL_MS = 10 * 60_000;
+export const PAIRING_CODE_TTL_MS = 600_000;
 export const PAIRING_FAILURES_MAX = 5;
 export const PAIRING_WAIT_POLL_MS = 1000;
 

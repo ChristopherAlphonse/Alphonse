@@ -18,7 +18,9 @@ It drives the user's own Chrome, never another one: CLI, then a local bridge (st
 
 ## Setup (once, by the user)
 
-`browse launch` opens the extensions page in Chrome and copies the folder path. Turn on Developer mode, Load unpacked, paste it. Reload the extension after its code changes. Skill links for each agent come from `browser/scripts/install`, which the root `scripts/link-agents` runs.
+`browse launch` opens the extensions page in Chrome and copies the folder path. Turn on Developer mode, Load unpacked, paste it. Reload the extension after its code changes.
+
+Then pair once: `browse pair` prints a one-time code (10 minutes). Right-click the extension's icon, Options, enter the code, Connect. The extension and the bridge then trust only each other: a program that takes the bridge's port, or another extension, cannot drive the browser. `browse pair --revoke` unpairs. If `launch` says no browser is paired, give the user these steps. Skill links for each agent come from `browser/scripts/install`, which the root `scripts/link-agents` runs.
 
 If `browse launch` says the extension is not connected, give the user these steps. Do not use another browser.
 
@@ -37,7 +39,7 @@ While a command runs, the page shows a glow, a pill naming the agent, and a labe
 
 - Ask before submitting forms, deleting, paying, or changing an account.
 - Alerts are accepted, confirms and prompts dismissed, all logged in `console`.
-- Keep the bridge on 127.0.0.1, refusing browser Origins and wrong Hosts, behind the token in `bridge.token`. Loosening it lets a web page drive the user's browser.
+- Keep the bridge on 127.0.0.1, refusing browser Origins and wrong Hosts, behind the token in `bridge.token`, and the extension link behind the pairing key in `browser.key`. Loosening either lets a web page or another program drive the user's browser.
 - Env: `BROWSE_AGENT`, `BROWSE_STATE`, `BROWSE_BRIDGE_PORT` (default 9223, change it in the extension too).
 
 ## Blocked on purpose

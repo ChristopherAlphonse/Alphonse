@@ -16,7 +16,7 @@ async function render() {
   }
 }
 
-document.querySelector("#pair").addEventListener("submit", async (event) => {
+document.querySelector("#pair").addEventListener("submit", (event) => {
   event.preventDefault();
   const code = normalizeCode(input.value);
   if (!code) {
@@ -24,12 +24,13 @@ document.querySelector("#pair").addEventListener("submit", async (event) => {
     return;
   }
   input.value = "";
-  await chrome.storage.local.set({ pairCode: code, pairStatus: "pairing…" });
+  void chrome.storage.local.set({ pairCode: code, pairStatus: "pairing…" });
 });
 
-document.querySelector("#forget").addEventListener("click", async () => {
-  await chrome.storage.local.remove(["pairKey", "pairCode"]);
-  await chrome.storage.local.set({ pairStatus: "not paired" });
+document.querySelector("#forget").addEventListener("click", () => {
+  void chrome.storage.local
+    .remove(["pairKey", "pairCode"])
+    .then(() => chrome.storage.local.set({ pairStatus: "not paired" }));
 });
 
 chrome.storage.onChanged.addListener(() => void render());

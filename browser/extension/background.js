@@ -88,10 +88,12 @@ async function connect() {
       // Messages run one at a time, so a command never overtakes the handshake that trusts the socket.
       let queue = Promise.resolve();
       ws.onmessage = (event) => {
-        queue = queue.then(() => {
-          const message = JSON.parse(event.data);
-          return trusted ? answer(message) : onHandshake(ws, handshake, message);
-        }).catch(logFailure("bridge message"));
+        queue = queue
+          .then(() => {
+            const message = JSON.parse(event.data);
+            return trusted ? answer(message) : onHandshake(ws, handshake, message);
+          })
+          .catch(logFailure("bridge message"));
       };
       ws.onclose = () => {
         if (socket === ws) {

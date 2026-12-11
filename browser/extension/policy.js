@@ -24,6 +24,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   guardScripts: true,
   blockDownloads: true,
   blockLogs: false,
+  blockResponseBodies: true,
+  blockFrames: true,
+  blockPopups: true,
 });
 
 // Every restriction on, except pause, which stops the agent rather than limiting it. Site lists are the user's to fill.
@@ -36,6 +39,9 @@ export const MAXIMUM_SECURITY = Object.freeze({
   guardScripts: true,
   blockDownloads: true,
   blockLogs: true,
+  blockResponseBodies: true,
+  blockFrames: true,
+  blockPopups: true,
 });
 
 // Sites where an agent can run code on someone else's machines: online IDEs, sandboxes, notebooks and cloud shells.
@@ -87,6 +93,7 @@ export const CODE_EXECUTION_SITES = Object.freeze([
   "shell.azure.com",
 ]);
 
+const EVALUATE_OPTIONS = new Set(["expression", "awaitPromise", "returnByValue", "silent"]);
 const INPUT_METHODS = new Set([
   "Input.dispatchMouseEvent",
   "Input.dispatchKeyEvent",
@@ -208,7 +215,26 @@ export function checkOp(op, settings) {
       "blocked: opening new tabs is off in the extension's rules; ask the user to grant a tab",
     );
   }
+  if (op === "body" && settings.blockResponseBodies) {
+    throw new Error("blocked: reading response bodies is off in the extension's rules");
+  }
+  if ((op === "frames" || op === "frameEval") && settings.blockFrames) {
+    throw new Error("blocked: working inside frames is off in the extension's rules");
+  }
 }
+
+/** A response's or a frame's own URL must pass the same rules as a page: it may sit on another site than the tab. */
+export function checkTarget(url, settings) {
+  checkNavigation(url);
+  checkSite(url, settings);
+}
+
+/**
+ * Popups and new windows are new agent tabs, so they also need new tabs allowed: a page script can open one at will.
+ * Only a tab the agent already holds can pass its grant on.
+ */
+export const popupAllowed = (settings, openerGranted) =>
+  openerGranted && !settings.paused && !settings.blockPopups && !settings.blockNewTabs;
 
 /** Throws unless `method` may run on a tab now showing `pageUrl`. */
 export function guard(method, params = {}, settings = resolveSettings(), pageUrl = "about:blank") {
@@ -234,6 +260,11 @@ export function guard(method, params = {}, settings = resolveSettings(), pageUrl
   if (method === "Runtime.evaluate") {
     if (params.contextId !== undefined || params.uniqueContextId !== undefined) {
       throw new Error("blocked: scripts may only run in the tab's top page, not another frame");
+    }
+    // includeCommandLineAPI would hand the script DevTools helpers such as copy(), which writes the clipboard.
+    const extra = Object.keys(params).find((key) => !EVALUATE_OPTIONS.has(key));
+    if (extra) {
+      throw new Error(`blocked: Runtime.evaluate does not take "${extra}"`);
     }
     if (settings.guardScripts) {
       checkScript(params.expression);

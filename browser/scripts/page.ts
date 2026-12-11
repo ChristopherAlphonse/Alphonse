@@ -25,6 +25,44 @@ export const centerOf = (target: string): string =>
 export const focusAndSelect = (target: string): string =>
   `(() => { const e = ${elementOrThrow(target)}; e.focus(); if (e.select) e.select(); return 1; })()`;
 
+export const TEXT_KINDS: ReadonlySet<string> = new Set([
+  "text",
+  "email",
+  "password",
+  "search",
+  "tel",
+  "url",
+  "number",
+  "date",
+  "datetime-local",
+  "month",
+  "week",
+  "time",
+  "textarea",
+  "contenteditable",
+]);
+
+/** `SEL|@N VALUE` pairs, as separate arguments so a selector may contain "=" or spaces. */
+export function fieldPairs(args: readonly string[]): [string, string][] {
+  if (args.length === 0 || args.length % 2 !== 0) {
+    throw new Error("fill takes TAB, then pairs of SEL|@N and VALUE: fill TAB @3 alice @4 on");
+  }
+  return args.flatMap((target, index) =>
+    index % 2 === 0 ? [[target, args[index + 1] ?? ""] satisfies [string, string]] : [],
+  );
+}
+
+export const wantsChecked = (value: string): boolean => /^(on|true|yes|1|checked)$/i.test(value);
+
+export const fieldKind = (target: string): string =>
+  `(() => { const e = ${elementOrThrow(target)}; if (e.isContentEditable) return "contenteditable"; const tag = e.tagName.toLowerCase(); if (tag !== "input") return tag; return (e.getAttribute("type") || "text").toLowerCase(); })()`;
+
+export const isChecked = (target: string): string => `${elementOrThrow(target)}.checked === true`;
+
+// Typing fires input events; many forms only save on change, which a real user's leaving the field would fire.
+export const commitChange = (target: string): string =>
+  `(() => { ${elementOrThrow(target)}.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`;
+
 const SCROLL_MOVES: Record<string, string> = {
   down: `scrollBy(0, innerHeight * ${SCROLL_PAGE_FRACTION})`,
   up: `scrollBy(0, -innerHeight * ${SCROLL_PAGE_FRACTION})`,

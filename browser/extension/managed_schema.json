@@ -57,6 +57,21 @@
       "title": "Keep logs in Chrome",
       "description": "Do not send page console and network logs to the agent.",
       "type": "boolean"
+    },
+    "blockResponseBodies": {
+      "title": "Block response bodies",
+      "description": "Agents may not read what a request returned.",
+      "type": "boolean"
+    },
+    "blockFrames": {
+      "title": "Block frames",
+      "description": "Agents may not list or script embedded frames.",
+      "type": "boolean"
+    },
+    "blockPopups": {
+      "title": "Block popups",
+      "description": "Tabs and popups an Agent tab opens do not join the agent's tabs.",
+      "type": "boolean"
     }
   }
 }

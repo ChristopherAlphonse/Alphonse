@@ -8,11 +8,18 @@ const FIELDS = {
   handoffEnd: ["tab"],
   handoffStatus: ["tab"],
   cdp: ["tab", "method", "params"],
+  body: ["tab", "match"],
+  frames: ["tab"],
+  frameEval: ["tab", "frame", "expression"],
 };
-const REQUIRED = new Set(["tab", "method"]);
+const REQUIRED = new Set(["tab", "method", "match", "frame", "expression"]);
 const TAB_ID = /^\d{1,12}$/;
 const METHOD = /^[A-Z][A-Za-z]*\.[a-z][A-Za-z]*$/;
 const MESSAGE_LENGTH_MAX = 500;
+const MATCH_LENGTH_MAX = 500;
+const EXPRESSION_LENGTH_MAX = 100_000;
+// DevTools frame ids are hex; the bound keeps anything else out of the lookup.
+const FRAME_ID = /^[A-Za-z0-9._-]{1,64}$/;
 // Room for `browse type` with a long text; a page script that needs more is not a browser command.
 const PARAMS_BYTES_MAX = 1_000_000;
 
@@ -23,6 +30,11 @@ const CHECKS = {
   tab: (value) => typeof value === "string" && TAB_ID.test(value),
   method: (value) => typeof value === "string" && METHOD.test(value),
   message: (value) => typeof value === "string" && value.length <= MESSAGE_LENGTH_MAX,
+  match: (value) =>
+    typeof value === "string" && value.length > 0 && value.length <= MATCH_LENGTH_MAX,
+  frame: (value) => typeof value === "string" && FRAME_ID.test(value),
+  expression: (value) =>
+    typeof value === "string" && value.length > 0 && value.length <= EXPRESSION_LENGTH_MAX,
   params: (value) => isPlainObject(value) && JSON.stringify(value).length <= PARAMS_BYTES_MAX,
 };
 

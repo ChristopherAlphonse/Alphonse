@@ -30,6 +30,7 @@ If `browse launch` says the extension is not connected, give the user these step
 - `open URL` prints a tab id. Every other command takes it as `TAB`.
 - **Read.** `text TAB`, `snapshot TAB` (clickable elements as `@1 button "Save"`), `find TAB TEXT`.
 - **Act.** `click TAB @3`, `type TAB @4 "text"`, `key TAB Enter`, `scroll TAB down|up|top|bottom|SEL`, `wait TAB SEL|MS`, `goto TAB URL`, `eval TAB JS`, `resize TAB W H`. `@N` refs hold until the page reloads. CSS selectors work too.
+- **Fill a form.** `fill TAB @1 "Ada" @3 ada@example.com @7 on @8 off`: pairs of field and value in one call. Text fields are typed, checkboxes and radios clicked (`on`/`off`); a `<select>` or other field is refused. It prints field names, never values. The `blockInput` rule stops it like `type`.
 - **Debug.** `console TAB [REGEX]` and `network TAB [REGEX]` (last 100 lines), `shot TAB FILE [--overlay]`. Read the `shot` file only after the command returns, never in parallel with it.
 - `tabs` lists granted tabs. `close TAB` closes one.
 - **Hand off.** `handoff TAB "what to do"` shows the user a card and waits (10 minutes, `--timeout S`) until they click the extension icon. It prints `continued`, or fails if they close the tab or time runs out. While it waits, every other command on that tab is refused.

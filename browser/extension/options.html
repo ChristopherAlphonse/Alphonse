@@ -623,6 +623,49 @@
           <input id="blockLogs" data-setting="blockLogs" type="checkbox" role="switch" />
         </div>
       </section>
+
+      <section>
+        <h2>Developer access</h2>
+        <p class="lead">
+          For debugging. Each one widens what the agent can see, so leave them on unless you need
+          it.
+        </p>
+        <div class="row">
+          <label for="blockResponseBodies">
+            <strong data-title="blockResponseBodies">Block response bodies</strong>
+            <small
+              >Turn off to let the agent read what a request returned. The request's own site must
+              pass your site rules.</small
+            >
+          </label>
+          <input
+            id="blockResponseBodies"
+            data-setting="blockResponseBodies"
+            type="checkbox"
+            role="switch"
+          />
+        </div>
+        <div class="row">
+          <label for="blockFrames">
+            <strong data-title="blockFrames">Block frames</strong>
+            <small
+              >Turn off to let the agent read and script embedded frames, such as payment or sign-in
+              widgets. The frame's site must pass your site rules.</small
+            >
+          </label>
+          <input id="blockFrames" data-setting="blockFrames" type="checkbox" role="switch" />
+        </div>
+        <div class="row">
+          <label for="blockPopups">
+            <strong data-title="blockPopups">Block popups</strong>
+            <small
+              >Turn off so tabs and popups an Agent tab opens, such as sign-in windows, join the
+              agent's tabs. Also needs Block new tabs off.</small
+            >
+          </label>
+          <input id="blockPopups" data-setting="blockPopups" type="checkbox" role="switch" />
+        </div>
+      </section>
     </div>
 
     <section>

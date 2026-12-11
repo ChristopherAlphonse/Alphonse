@@ -10,10 +10,29 @@ import {
 } from "./handoff.js";
 import { AUDIT_KEY, appendAudit, hostOf } from "./audit.js";
 import { ExtensionHandshake } from "./pairing.js";
-import { checkOp, guard, resolveSettings } from "./policy.js";
+import {
+  POPUPS_KEY,
+  RequestLog,
+  bodyAnswer,
+  forgetPopup,
+  framesOf,
+  grantPopup,
+  isPopupGranted,
+} from "./developer.js";
+import {
+  checkOp,
+  checkScript,
+  checkTarget,
+  guard,
+  popupAllowed,
+  resolveSettings,
+} from "./policy.js";
 import { parseCommand } from "./schema.js";
 
 const ACTION_LENGTH_MAX = 80;
+// The agent's frame scripts run in their own world: they see the frame's page, not its scripts or variables.
+const ISOLATED_WORLD = "alphonse-agent";
+const requestLog = new RequestLog();
 // The CLI side of this number is BRIDGE_PORT in scripts/config.ts. Change both together.
 const BRIDGE_PORT = 9223;
 const GROUP_TITLE = "Agent";
@@ -180,12 +199,20 @@ chrome.alarms.create(WAKE_ALARM, { periodInMinutes: WAKE_ALARM_PERIOD_MINUTES })
 chrome.alarms.onAlarm.addListener(connect);
 
 /** The tab when it is in the Agent group, else null. */
+const readPopups = async () => (await chrome.storage.session.get(POPUPS_KEY))[POPUPS_KEY] ?? {};
+const writePopups = (grants) => chrome.storage.session.set({ [POPUPS_KEY]: grants });
+
+/** The tab when it is in the Agent group, or is a popup an Agent tab opened while popups are allowed; else null. */
 async function grantedTab(tabId) {
   try {
     const tab = await chrome.tabs.get(tabId);
     const inGroup =
       tab.groupId !== NO_GROUP && (await chrome.tabGroups.get(tab.groupId)).title === GROUP_TITLE;
-    return inGroup ? tab : null;
+    if (inGroup) {
+      return tab;
+    }
+    const popup = isPopupGranted(await readPopups(), tabId);
+    return popupAllowed(await currentSettings(), popup) ? tab : null;
   } catch (error) {
     console.log(`tab ${tabId} is not granted: ${error?.message ?? error}`);
     return null;
@@ -252,6 +279,10 @@ const FORWARD = {
 };
 
 chrome.debugger.onEvent.addListener((source, method, params) => {
+  // Kept inside the extension even when logs are, so `body` can find a request by its URL.
+  if (method === "Network.requestWillBeSent") {
+    requestLog.remember(source.tabId, params.requestId, params.request.url);
+  }
   const slim = FORWARD[method];
   // Dialogs always go through: the bridge answers them, and an unanswered dialog freezes the tab.
   const kept = method !== "Page.javascriptDialogOpening" && (knownSettings?.blockLogs ?? true);
@@ -265,9 +296,19 @@ async function grantedTabs() {
   const perGroup = await Promise.all(
     groups.map((group) => chrome.tabs.query({ groupId: group.id })),
   );
-  return perGroup
-    .flat()
-    .map((tab) => ({ id: String(tab.id), type: "page", title: tab.title, url: tab.url }));
+  // A popup window cannot join a tab group, so popups are listed from their grants as well.
+  const popups = popupAllowed(await currentSettings(), true)
+    ? await Promise.all(
+        Object.keys(await readPopups()).map((id) => chrome.tabs.get(Number(id)).catch(() => null)),
+      )
+    : [];
+  const tabs = new Map([...perGroup.flat(), ...popups.filter(Boolean)].map((tab) => [tab.id, tab]));
+  return [...tabs.values()].map((tab) => ({
+    id: String(tab.id),
+    type: "page",
+    title: tab.title,
+    url: tab.url,
+  }));
 }
 
 async function openTab() {
@@ -324,8 +365,54 @@ async function handle(message, entry) {
     await chrome.tabs.remove(tabId);
     return "closed";
   }
+  const pageUrl = tab.url || tab.pendingUrl || "about:blank";
+  if (message.op === "body") {
+    checkTarget(pageUrl, settings);
+    const request = requestLog.latest(tabId, message.match);
+    if (!request) {
+      throw new Error(
+        `no request in tab ${message.tab} has "${message.match}" in its URL; reload the page while the tab is granted`,
+      );
+    }
+    checkTarget(request.url, settings);
+    entry.site = hostOf(request.url);
+    await attach(tabId);
+    const { requestId } = request;
+    return bodyAnswer(
+      request.url,
+      await chrome.debugger.sendCommand({ tabId }, "Network.getResponseBody", { requestId }),
+    );
+  }
+  if (message.op === "frames" || message.op === "frameEval") {
+    checkTarget(pageUrl, settings);
+    await attach(tabId);
+    const frames = framesOf(await chrome.debugger.sendCommand({ tabId }, "Page.getFrameTree"));
+    if (message.op === "frames") {
+      return frames;
+    }
+    const frame = frames.find((candidate) => candidate.id === message.frame);
+    if (!frame) {
+      throw new Error(`no frame ${message.frame} in tab ${message.tab}; run frames again`);
+    }
+    checkTarget(frame.url, settings);
+    if (settings.guardScripts) {
+      checkScript(message.expression);
+    }
+    entry.site = hostOf(frame.url);
+    lastAction = { at: Date.now(), tab: String(tabId) };
+    const world = await chrome.debugger.sendCommand({ tabId }, "Page.createIsolatedWorld", {
+      frameId: frame.id,
+      worldName: ISOLATED_WORLD,
+    });
+    return chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", {
+      expression: message.expression,
+      contextId: world.executionContextId,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+  }
   if (message.op === "cdp") {
-    guard(message.method, message.params, settings, tab.url || tab.pendingUrl || "about:blank");
+    guard(message.method, message.params, settings, pageUrl);
     lastAction = { at: Date.now(), tab: String(tabId) };
     await attach(tabId);
     return chrome.debugger.sendCommand({ tabId }, message.method, message.params);
@@ -345,7 +432,26 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   }
 });
 
+// Tabs and popups opened from an Agent tab join it only while the rules allow both popups and new tabs.
+chrome.tabs.onCreated.addListener(async (tab) => {
+  if (tab.openerTabId === undefined) {
+    return;
+  }
+  const opener = await grantedTab(tab.openerTabId);
+  if (!popupAllowed(await currentSettings(), Boolean(opener))) {
+    return;
+  }
+  await writePopups(grantPopup(await readPopups(), tab.id, tab.openerTabId));
+  // A popup window cannot be grouped, so the grant above is what counts; a normal tab also joins the visible group.
+  await grant(tab).catch(logFailure("group popup"));
+});
+
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  requestLog.forgetTab(tabId);
+  const popups = await readPopups();
+  if (isPopupGranted(popups, tabId)) {
+    await writePopups(forgetPopup(popups, tabId));
+  }
   const handoffs = await readHandoffs();
   if (handoffStatus(handoffs, tabId) === "waiting") {
     await writeHandoffs(tabClosed(handoffs, tabId));

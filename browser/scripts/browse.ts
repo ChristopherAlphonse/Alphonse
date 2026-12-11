@@ -78,8 +78,11 @@ const USAGE = `usage: browse.ts <command>
   tabs | open URL | goto TAB URL | close TAB
   handoff TAB MESSAGE [--timeout S]   show MESSAGE, wait until the user clicks the extension icon (default ${HANDOFF_TIMEOUT_S}s)
   text TAB | snapshot TAB | find TAB TEXT      read page; snapshot/find print clickable "@N" refs
-  click TAB SEL|@N | type TAB SEL|@N TEXT | key TAB KEY | scroll TAB down|up|top|bottom|SEL
+  fill TAB SEL|@N VALUE [SEL|@N VALUE ...]     text fields, checkboxes and radios (on/off); prints field names, never values
+  click TAB SEL|@N | type TAB SEL|@N TEXT |key TAB KEY | scroll TAB down|up|top|bottom|SEL
   wait TAB SEL|MS | eval TAB JS | resize TAB W H
+  body TAB URL-PART          print what the newest request whose URL contains URL-PART returned
+  frames TAB | frame-eval TAB FRAME JS   list a page's frames; run JS inside one
   console TAB [REGEX] | network TAB [REGEX] | shot TAB FILE [--overlay]`;
 
 let cachedToken: string | undefined;
@@ -134,18 +137,22 @@ const session = <Result>(tab: string, run: (send: Send) => Promise<Result>): Pro
 const cdp = <Result>(tab: string, method: string, params: object = {}) =>
   session(tab, (send) => send<Result>(method, params));
 
-async function evaluateIn(send: Send, expression: string): Promise<unknown> {
-  const outcome = await send<EvalOutcome>("Runtime.evaluate", {
-    expression,
-    awaitPromise: true,
-    returnByValue: true,
-  });
+function valueOf(outcome: EvalOutcome): unknown {
   const failure = outcome.exceptionDetails;
   if (failure) {
     throw new Error(failure.exception?.description ?? failure.text ?? "page script failed");
   }
   return outcome.result.value;
 }
+
+const evaluateIn = async (send: Send, expression: string): Promise<unknown> =>
+  valueOf(
+    await send<EvalOutcome>("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    }),
+  );
 const evaluate = (tab: string, expression: string) =>
   session(tab, (send) => evaluateIn(send, expression));
 
@@ -160,6 +167,25 @@ async function waitLoaded(tab: string): Promise<void> {
   throw new Error(
     `page did not finish loading in ${(PAGE_LOAD_POLLS * PAGE_LOAD_POLL_MS) / MS_PER_SECOND}s`,
   );
+}
+
+async function clickIn(send: Send, target: string): Promise<void> {
+  const center = record(await evaluateIn(send, page.centerOf(target)));
+  const [clickX, clickY] = [field(center, "x"), field(center, "y")];
+  if (typeof clickX !== "number" || typeof clickY !== "number") {
+    throw new Error(`could not find where to click ${target}`);
+  }
+  for (const { type, clickCount } of MOUSE_STEPS) {
+    await send("Input.dispatchMouseEvent", {
+      type,
+      // oxlint-disable-next-line id-length -- DevTools names this parameter x
+      x: clickX,
+      // oxlint-disable-next-line id-length -- DevTools names this parameter y
+      y: clickY,
+      button: "left",
+      clickCount,
+    });
+  }
 }
 
 /** Warns on stderr, so `T=$(browse open URL)` still captures only the tab id. A check that clears by itself is waited out. */
@@ -364,27 +390,42 @@ const commands: Record<string, Command> = {
     await show(tab, "Running script");
     return evaluate(tab, arg(args, 1, "JS"));
   },
+  async body(args) {
+    const answer = record(
+      await bridgeCall({ op: "body", tab: arg(args, 0, "TAB"), match: arg(args, 1, "URL-PART") }),
+    );
+    const asText = (value: unknown) => (typeof value === "string" ? value : "");
+    const url = asText(field(answer, "url"));
+    const body = asText(field(answer, "body"));
+    if (field(answer, "base64Encoded") === true) {
+      return `${url}\n(binary response, ${body.length} base64 characters, not shown)`;
+    }
+    const cut = field(answer, "truncated") === true ? "\n(cut: the body is longer than shown)" : "";
+    return `${url}\n${body}${cut}`;
+  },
+  async frames(args) {
+    const frames = await bridgeCall<{ id: string; url: string; depth: number }[]>({
+      op: "frames",
+      tab: arg(args, 0, "TAB"),
+    });
+    return frames.map((frame) => `${"  ".repeat(frame.depth)}${frame.id}\t${frame.url}`).join("\n");
+  },
+  async "frame-eval"(args) {
+    return valueOf(
+      await bridgeCall<EvalOutcome>({
+        op: "frameEval",
+        tab: arg(args, 0, "TAB"),
+        frame: arg(args, 1, "FRAME"),
+        expression: arg(args, 2, "JS"),
+      }),
+    );
+  },
   async click(args) {
     const tab = arg(args, 0, "TAB");
     const target = arg(args, 1, "SEL|@N");
     await show(tab, "Clicking", target);
     return session(tab, async (send) => {
-      const center = record(await evaluateIn(send, page.centerOf(target)));
-      const [clickX, clickY] = [field(center, "x"), field(center, "y")];
-      if (typeof clickX !== "number" || typeof clickY !== "number") {
-        throw new Error(`could not find where to click ${target}`);
-      }
-      for (const { type, clickCount } of MOUSE_STEPS) {
-        await send("Input.dispatchMouseEvent", {
-          type,
-          // oxlint-disable-next-line id-length -- DevTools names this parameter x
-          x: clickX,
-          // oxlint-disable-next-line id-length -- DevTools names this parameter y
-          y: clickY,
-          button: "left",
-          clickCount,
-        });
-      }
+      await clickIn(send, target);
       return "clicked";
     });
   },
@@ -397,6 +438,35 @@ const commands: Record<string, Command> = {
       await evaluateIn(send, page.focusAndSelect(target));
       await send("Input.insertText", { text });
       return "typed";
+    });
+  },
+  async fill(args) {
+    const tab = arg(args, 0, "TAB");
+    const fields = page.fieldPairs(args.slice(1));
+    await show(tab, `Filling ${fields.length} field${fields.length === 1 ? "" : "s"}`);
+    // Every change goes through Input events, never a script setting .value, so the blockInput rule covers fill too.
+    return session(tab, async (send) => {
+      const filled: string[] = [];
+      for (const [target, value] of fields) {
+        const kind = String(await evaluateIn(send, page.fieldKind(target)));
+        if (kind === "checkbox" || kind === "radio") {
+          const checked = (await evaluateIn(send, page.isChecked(target))) === true;
+          if (checked !== page.wantsChecked(value) && !(kind === "radio" && checked)) {
+            await clickIn(send, target);
+          }
+        } else if (page.TEXT_KINDS.has(kind)) {
+          await evaluateIn(send, page.focusAndSelect(target));
+          await send("Input.insertText", { text: value });
+          await evaluateIn(send, page.commitChange(target));
+        } else {
+          throw new Error(
+            `${target} is a ${kind} field; fill handles text fields, checkboxes and radios (filled so far: ${filled.join(", ") || "none"})`,
+          );
+        }
+        filled.push(`${target} ${kind}`);
+      }
+      // Names the fields, never the values: a password or one-time code must not land in the agent's log.
+      return `filled ${filled.join(", ")}`;
     });
   },
   async key(args) {

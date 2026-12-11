@@ -23,6 +23,11 @@
       "description": "Refuse http: and data: pages.",
       "type": "boolean"
     },
+    "blockCodeSites": {
+      "title": "Block code-execution sites",
+      "description": "Refuse online IDEs, code sandboxes, notebooks and cloud shells.",
+      "type": "boolean"
+    },
     "blockNewTabs": {
       "title": "Block new tabs",
       "description": "Agents may only use tabs the user granted.",

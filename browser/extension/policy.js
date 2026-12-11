@@ -1,3 +1,5 @@
+import { siteList } from "./sites.js";
+
 export const ALLOWED_METHODS = new Set([
   "Page.navigate",
   "Page.captureScreenshot",
@@ -18,6 +20,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   blockNewTabs: false,
   blockInput: false,
   blockScreenshots: false,
+  blockCodeSites: true,
   guardScripts: true,
   blockDownloads: true,
   blockLogs: false,
@@ -29,10 +32,60 @@ export const MAXIMUM_SECURITY = Object.freeze({
   blockNewTabs: true,
   blockInput: true,
   blockScreenshots: true,
+  blockCodeSites: true,
   guardScripts: true,
   blockDownloads: true,
   blockLogs: true,
 });
+
+// Sites where an agent can run code on someone else's machines: online IDEs, sandboxes, notebooks and cloud shells.
+// shortcut: a fixed list misses new or self-hosted ones; for a guarantee, use the allowed sites list instead.
+export const CODE_EXECUTION_SITES = Object.freeze([
+  "replit.com",
+  "repl.co",
+  "replit.dev",
+  "codesandbox.io",
+  "csb.app",
+  "stackblitz.com",
+  "webcontainer.io",
+  "codepen.io",
+  "cdpn.io",
+  "jsfiddle.net",
+  "jsbin.com",
+  "glitch.com",
+  "glitch.me",
+  "playcode.io",
+  "runkit.com",
+  "observablehq.com",
+  "onecompiler.com",
+  "ideone.com",
+  "tio.run",
+  "godbolt.org",
+  "wandbox.org",
+  "onlinegdb.com",
+  "jdoodle.com",
+  "paiza.io",
+  "programiz.com/online-compiler",
+  "go.dev/play",
+  "play.golang.org",
+  "play.rust-lang.org",
+  "typescriptlang.org/play",
+  "gitpod.io",
+  "github.dev",
+  "github.com/codespaces",
+  "vscode.dev",
+  "codeanywhere.com",
+  "colab.research.google.com",
+  "colab.google",
+  "kaggle.com/code",
+  "deepnote.com",
+  "mybinder.org",
+  "shell.cloud.google.com",
+  "ssh.cloud.google.com",
+  "ide.cloud.google.com",
+  "console.aws.amazon.com/cloudshell",
+  "shell.azure.com",
+]);
 
 const INPUT_METHODS = new Set([
   "Input.dispatchMouseEvent",
@@ -49,11 +102,6 @@ const COMPUTED_GLOBAL = /\b(window|document|self|top|parent|frames|this)\s*\[/;
 // An escape outside a string can spell any identifier, e.g. `cookie`.
 const IDENTIFIER_ESCAPE = /\\u/;
 const STRINGS = /(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1/g;
-
-const siteList = (value) =>
-  Array.isArray(value)
-    ? value.map((site) => String(site).trim().toLowerCase().replace(/^\*\./, "")).filter(Boolean)
-    : [];
 
 /** Settings from the options page, with every key an administrator set through Chrome policy taking precedence. */
 export function resolveSettings(local, managed) {
@@ -94,7 +142,18 @@ export function checkNavigation(url) {
   }
 }
 
-const covers = (site, host) => host === site || host.endsWith(`.${site}`);
+/** An entry is a host, covering its subdomains, optionally followed by a path prefix: `example.com/app`. */
+function covers(site, parsed) {
+  const slash = site.indexOf("/");
+  const host = slash === -1 ? site : site.slice(0, slash);
+  const path = slash === -1 ? "" : site.slice(slash).replace(/\/+$/, "");
+  const hostname = parsed.hostname;
+  const pathname = parsed.pathname.toLowerCase();
+  return (
+    (hostname === host || hostname.endsWith(`.${host}`)) &&
+    (!path || pathname === path || pathname.startsWith(`${path}/`))
+  );
+}
 
 /** A site entry covers its subdomains. With an allow list, pages without a host (data:) are refused too. */
 export function checkSite(url, settings) {
@@ -113,10 +172,15 @@ export function checkSite(url, settings) {
     );
   }
   const host = parsed.hostname;
-  if (settings.blockedSites.some((site) => covers(site, host))) {
+  if (settings.blockCodeSites && CODE_EXECUTION_SITES.some((site) => covers(site, parsed))) {
+    throw new Error(
+      `blocked: ${host} runs code remotely, and code-execution sites are off in the extension's rules`,
+    );
+  }
+  if (settings.blockedSites.some((site) => covers(site, parsed))) {
     throw new Error(`blocked: ${host} is on the blocked sites list in the extension's options`);
   }
-  if (settings.allowedSites.length && !settings.allowedSites.some((site) => covers(site, host))) {
+  if (settings.allowedSites.length && !settings.allowedSites.some((site) => covers(site, parsed))) {
     throw new Error(
       `blocked: ${host || parsed.protocol} is not on the allowed sites list in the extension's options`,
     );

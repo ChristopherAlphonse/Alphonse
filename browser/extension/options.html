@@ -313,6 +313,24 @@
         background: var(--warn-soft);
         color: var(--warn);
       }
+      .sitelist {
+        margin: 2px 0 6px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .sitelist summary {
+        cursor: pointer;
+        color: var(--accent);
+      }
+      #code-sites {
+        margin: 6px 0;
+        font:
+          11.5px ui-monospace,
+          "Cascadia Mono",
+          Consolas,
+          monospace;
+        word-break: break-word;
+      }
       footer {
         color: var(--muted);
         font-size: 12px;
@@ -372,9 +390,24 @@
           </label>
           <input id="httpsOnly" data-setting="httpsOnly" type="checkbox" role="switch" />
         </div>
+        <div class="row">
+          <label for="blockCodeSites">
+            <strong>Block code-execution sites</strong>
+            <small>Refuse online IDEs, code sandboxes, notebooks and cloud shells.</small>
+          </label>
+          <input id="blockCodeSites" data-setting="blockCodeSites" type="checkbox" role="switch" />
+        </div>
+        <details class="sitelist">
+          <summary>Sites this covers</summary>
+          <p id="code-sites"></p>
+          <small>New or self-hosted ones are not on it. For a guarantee, list allowed sites.</small>
+        </details>
         <label class="field" for="allowedSites">
           <strong>Allowed sites</strong>
-          <small>One per line, subdomains included. Empty allows every site.</small>
+          <small
+            >One per line, subdomains included; add a path to cover only part of a site. Empty
+            allows every site.</small
+          >
           <textarea
             id="allowedSites"
             data-setting="allowedSites"

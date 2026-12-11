@@ -195,6 +195,33 @@ describe("enterprise rules", () => {
       );
     }
   });
+  test("code-execution sites are refused by default, including paths inside larger consoles", () => {
+    for (const url of [
+      "https://replit.com/@me/app",
+      "https://abc.csb.app",
+      "https://colab.research.google.com/drive/1",
+      "https://us-east-1.console.aws.amazon.com/cloudshell/home",
+      "https://github.com/codespaces",
+    ]) {
+      expect(() => guard("Page.navigate", { url })).toThrow(/runs code remotely/);
+    }
+    for (const url of [
+      "https://console.aws.amazon.com/ec2/home",
+      "https://github.com/codespacesx",
+      "https://notreplit.com",
+    ]) {
+      expect(() => guard("Page.navigate", { url })).not.toThrow();
+    }
+    const relaxed = resolveSettings({ blockCodeSites: false }, {});
+    expect(() => guard("Page.navigate", { url: "https://replit.com" }, relaxed)).not.toThrow();
+  });
+  test("site entries accept a pasted URL and a path", () => {
+    const settings = resolveSettings({ blockedSites: ["https://Example.test/Admin/"] }, {});
+    const at = (url: string) => () => guard("Page.navigate", { url }, settings);
+    expect(at("https://example.test/admin/users")).toThrow(/blocked sites/);
+    expect(at("https://example.test/administrator")).not.toThrow();
+    expect(at("https://example.test/")).not.toThrow();
+  });
   test("the preset turns on every restriction but pause", () => {
     expect(strict).toMatchObject({ ...MAXIMUM_SECURITY, paused: false });
   });

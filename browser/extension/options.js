@@ -1,6 +1,12 @@
 import { AUDIT_KEY } from "./audit.js";
 import { normalizeCode } from "./pairing.js";
-import { DEFAULT_SETTINGS, MAXIMUM_SECURITY, lockedKeys, resolveSettings } from "./policy.js";
+import {
+  CODE_EXECUTION_SITES,
+  DEFAULT_SETTINGS,
+  MAXIMUM_SECURITY,
+  lockedKeys,
+  resolveSettings,
+} from "./policy.js";
 
 const one = (selector) => document.querySelector(selector);
 const controls = [...document.querySelectorAll("[data-setting]")];
@@ -136,6 +142,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
+one("#code-sites").textContent = CODE_EXECUTION_SITES.join(", ");
 void renderStatus();
 void fillRules();
 void renderAudit();

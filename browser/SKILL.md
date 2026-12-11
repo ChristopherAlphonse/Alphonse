@@ -53,7 +53,7 @@ The extension enforces these for every agent, and editing repo files does not li
 - No downloads: they are cancelled and logged as `[blocked]`.
 - No `file:`, `chrome:`, `chrome-extension:`, `view-source:` or `javascript:` pages, and no file upload.
 - `eval` refuses scripts that touch cookies, storage, downloads, `eval`, `Function`, or computed `window`/`document` access. This filter is best effort. The other rules are exact.
-- The user, or their administrator, can tighten more in the extension's rules: pause all access, allowed and blocked sites, HTTPS only, no new tabs (`open` fails: ask the user to grant a tab), no clicks or typing, no screenshots, and no `console`/`network` logs. The error starts with `blocked:` and names the rule.
+- The user, or their administrator, can tighten more in the extension's rules: pause all access, allowed and blocked sites, HTTPS only, no code-execution sites (online IDEs, sandboxes, notebooks, cloud shells; refused by default), no new tabs (`open` fails: ask the user to grant a tab), no clicks or typing, no screenshots, and no `console`/`network` logs. The error starts with `blocked:` and names the rule.
 - Every command is recorded in the extension's activity log (action and site, never page or typed text), which the user can read.
 
 ## Limits

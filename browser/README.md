@@ -22,18 +22,19 @@ It prints a code. Right-click the extension's icon, choose Options, enter the co
 
 Right-click the extension's icon and choose **Open agent rules** to keep the rules in Chrome's side panel while you browse. They are also on the Options page. A change saves as you make it, applies to the agent's next command, and stays after you close windows or restart Chrome.
 
-| Rule                    | What it does                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------ |
-| Pause agent access      | Refuses every command until you turn it off.                                               |
-| HTTPS only              | Refuses `http:` and `data:` pages.                                                         |
-| Allowed sites           | Only these hosts and their subdomains. Empty allows every site.                            |
-| Blocked sites           | Never these hosts or their subdomains. Wins over allowed sites.                            |
-| Block new tabs          | The agent may only use tabs you put in the Agent group.                                    |
-| Block clicks and typing | Refuses simulated mouse and keyboard input.                                                |
-| Block screenshots       | Refuses page screenshots.                                                                  |
-| Block downloads         | Cancels downloads that start right after an agent action. On by default.                   |
-| Guard page scripts      | Refuses agent scripts that name cookies, storage or downloads. Best effort. On by default. |
-| Keep logs in Chrome     | Page console and network logs are not sent to the agent.                                   |
+| Rule                                                      | What it does                                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Pause agent access                                        | Refuses every command until you turn it off.                                                           |
+| HTTPS only                                                | Refuses `http:` and `data:` pages.                                                                     |
+| Allowed sites                                             | Only these hosts and their subdomains, or a path such as `example.com/app`. Empty allows every site.   |
+| Blocked sites                                             | Never these hosts or their subdomains. Wins over allowed sites.                                        |
+| Block code-execution sites                                | Refuses online IDEs, code sandboxes, notebooks and cloud shells (the panel lists them). On by default. |
+|  The agent may only use tabs you put in the Agent group. |
+| Block clicks and typing                                   | Refuses simulated mouse and keyboard input.                                                            |
+| Block screenshots                                         | Refuses page screenshots.                                                                              |
+| Block downloads                                           | Cancels downloads that start right after an agent action. On by default.                               |
+| Guard page scripts                                        | Refuses agent scripts that name cookies, storage or downloads. Best effort. On by default.             |
+| Keep logs in Chrome                                       | Page console and network logs are not sent to the agent.                                               |
 
 **Apply maximum security** turns on every rule except pause. Add your allowed sites as well.
 

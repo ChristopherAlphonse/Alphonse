@@ -9,9 +9,25 @@ type Schema = { properties: Record<string, Property> };
 type Manifest = { storage?: { managed_schema?: string } };
 
 const here = import.meta.dir;
-const read = <T>(name: string) => JSON.parse(readFileSync(join(here, name), "utf8")) as T;
-const schema = read<Schema>("managed_schema.json");
-const manifest = read<Manifest>("manifest.json");
+function readJson(name: string): unknown {
+  return JSON.parse(readFileSync(join(here, name), "utf8"));
+}
+function isSchema(v: unknown): v is Schema {
+  return typeof v === "object" && v !== null && "properties" in v;
+}
+function isManifest(v: unknown): v is Manifest {
+  return typeof v === "object" && v !== null;
+}
+const rawSchema = readJson("managed_schema.json");
+const rawManifest = readJson("manifest.json");
+if (!isSchema(rawSchema)) {
+  throw new Error("managed_schema.json is not a Schema");
+}
+if (!isManifest(rawManifest)) {
+  throw new Error("manifest.json is not a Manifest");
+}
+const schema: Schema = rawSchema;
+const manifest: Manifest = rawManifest;
 const optionsHtml = readFileSync(join(here, "options.html"), "utf8");
 
 describe("managed policy", () => {

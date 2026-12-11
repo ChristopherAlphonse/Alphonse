@@ -634,12 +634,10 @@
       </header>
 
       <p id="paused-banner" class="banner danger" hidden>
-        Agent access is paused. Every command is refused until you turn it back
-        on.
+        Agent access is paused. Every command is refused until you turn it back on.
       </p>
       <p id="locked" class="banner info" hidden>
-        Rules marked <span class="managed">Managed</span> are set by your
-        administrator.
+        Rules marked <span class="managed">Managed</span> are set by your administrator.
       </p>
 
       <div id="rules">
@@ -649,22 +647,12 @@
             <div class="row">
               <label for="paused">
                 <strong data-title="paused">Pause agent access</strong>
-                <small
-                  >Refuse every command at once. Your tabs stay as they
-                  are.</small
-                >
+                <small>Refuse every command at once. Your tabs stay as they are.</small>
               </label>
-              <input
-                id="paused"
-                data-setting="paused"
-                type="checkbox"
-                role="switch"
-              />
+              <input id="paused" data-setting="paused" type="checkbox" role="switch" />
             </div>
             <div class="actions">
-              <button id="maximum" class="primary" type="button">
-                Apply maximum security
-              </button>
+              <button id="maximum" class="primary" type="button">Apply maximum security</button>
             </div>
           </div>
         </section>
@@ -677,22 +665,12 @@
                 <strong data-title="httpsOnly">HTTPS only</strong>
                 <small>Refuse http: and data: pages.</small>
               </label>
-              <input
-                id="httpsOnly"
-                data-setting="httpsOnly"
-                type="checkbox"
-                role="switch"
-              />
+              <input id="httpsOnly" data-setting="httpsOnly" type="checkbox" role="switch" />
             </div>
             <div class="row">
               <label for="blockCodeSites">
-                <strong data-title="blockCodeSites"
-                  >Block code-execution sites</strong
-                >
-                <small
-                  >Refuse online IDEs, code sandboxes, notebooks and cloud
-                  shells.</small
-                >
+                <strong data-title="blockCodeSites">Block code-execution sites</strong>
+                <small>Refuse online IDEs, code sandboxes, notebooks and cloud shells.</small>
               </label>
               <input
                 id="blockCodeSites"
@@ -705,15 +683,14 @@
               <summary>Sites this covers</summary>
               <p id="code-sites"></p>
               <small
-                >New or self-hosted ones are not on it. For a guarantee, list
-                allowed sites.</small
+                >New or self-hosted ones are not on it. For a guarantee, list allowed sites.</small
               >
             </details>
             <div class="field" data-list="allowedSites">
               <strong data-title="allowedSites">Allowed sites</strong>
               <small
-                >Subdomains included; add a path to cover part of a site. Empty
-                allows every site.</small
+                >Subdomains included; add a path to cover part of a site. Empty allows every
+                site.</small
               >
               <form class="site-add">
                 <input
@@ -751,29 +728,16 @@
             <div class="row">
               <label for="blockNewTabs">
                 <strong data-title="blockNewTabs">Block new tabs</strong>
-                <small
-                  >The agent may only use tabs you add to the Agent
-                  group.</small
-                >
+                <small>The agent may only use tabs you add to the Agent group.</small>
               </label>
-              <input
-                id="blockNewTabs"
-                data-setting="blockNewTabs"
-                type="checkbox"
-                role="switch"
-              />
+              <input id="blockNewTabs" data-setting="blockNewTabs" type="checkbox" role="switch" />
             </div>
             <div class="row">
               <label for="blockInput">
                 <strong data-title="blockInput">Block clicks and typing</strong>
                 <small>Refuse simulated mouse and keyboard input.</small>
               </label>
-              <input
-                id="blockInput"
-                data-setting="blockInput"
-                type="checkbox"
-                role="switch"
-              />
+              <input id="blockInput" data-setting="blockInput" type="checkbox" role="switch" />
             </div>
             <div class="row">
               <label for="blockScreenshots">
@@ -790,10 +754,7 @@
             <div class="row">
               <label for="blockDownloads">
                 <strong data-title="blockDownloads">Block downloads</strong>
-                <small
-                  >Cancel downloads that start right after an agent
-                  action.</small
-                >
+                <small>Cancel downloads that start right after an agent action.</small>
               </label>
               <input
                 id="blockDownloads"
@@ -805,41 +766,30 @@
             <div class="row">
               <label for="guardScripts">
                 <strong data-title="guardScripts"
-                  >Guard page scripts
-                  <span class="beta">Experimental</span></strong
+                  >Guard page scripts <span class="beta">Experimental</span></strong
                 >
                 <small
-                  >Refuse scripts that name cookies, storage, downloads, the
-                  clipboard or devices. Experimental: a determined script can
-                  get around it.</small
+                  >Refuse scripts that name cookies, storage, downloads, the clipboard or devices.
+                  Experimental: a determined script can get around it.</small
                 >
               </label>
-              <input
-                id="guardScripts"
-                data-setting="guardScripts"
-                type="checkbox"
-                role="switch"
-              />
+              <input id="guardScripts" data-setting="guardScripts" type="checkbox" role="switch" />
             </div>
             <h3>Always blocked</h3>
-            <p class="lead">
-              Fixed in the extension. No switch or policy can turn these off.
-            </p>
+            <p class="lead">Fixed in the extension. No switch or policy can turn these off.</p>
             <ul class="always">
               <li>
                 <strong>Cookies</strong
                 ><small
-                  >Read or set through the browser. Sign-in cookies a page
-                  cannot see stay out of reach; ones a page script can see are
-                  covered by Guard page scripts.</small
+                  >Read or set through the browser. Sign-in cookies a page cannot see stay out of
+                  reach; ones a page script can see are covered by Guard page scripts.</small
                 >
               </li>
               <li>
                 <strong>Site storage</strong
                 ><small
-                  >Local and session storage, IndexedDB and caches through the
-                  browser; page scripts are covered by Guard page
-                  scripts.</small
+                  >Local and session storage, IndexedDB and caches through the browser; page scripts
+                  are covered by Guard page scripts.</small
                 >
               </li>
               <li>
@@ -853,14 +803,10 @@
               </li>
               <li>
                 <strong>Browser pages</strong
-                ><small
-                  >chrome://, other extensions, view-source: and
-                  javascript:.</small
-                >
+                ><small>chrome://, other extensions, view-source: and javascript:.</small>
               </li>
               <li>
-                <strong>Other tabs and windows</strong
-                ><small>Only tabs in the Agent group.</small>
+                <strong>Other tabs and windows</strong><small>Only tabs in the Agent group.</small>
               </li>
               <li><strong>Running scripts directly in other frames</strong></li>
               <li><strong>Printing and PDF export</strong></li>
@@ -874,16 +820,9 @@
             <div class="row">
               <label for="blockLogs">
                 <strong data-title="blockLogs">Keep logs in Chrome</strong>
-                <small
-                  >Don't send page console and network logs to the agent.</small
-                >
+                <small>Don't send page console and network logs to the agent.</small>
               </label>
-              <input
-                id="blockLogs"
-                data-setting="blockLogs"
-                type="checkbox"
-                role="switch"
-              />
+              <input id="blockLogs" data-setting="blockLogs" type="checkbox" role="switch" />
             </div>
           </div>
         </section>
@@ -892,17 +831,15 @@
           <h2>Developer access</h2>
           <div class="card">
             <p class="lead">
-              For debugging. Each one widens what the agent can see, so leave
-              them on unless you need it.
+              For debugging. Each one widens what the agent can see, so leave them on unless you
+              need it.
             </p>
             <div class="row">
               <label for="blockResponseBodies">
-                <strong data-title="blockResponseBodies"
-                  >Block response bodies</strong
-                >
+                <strong data-title="blockResponseBodies">Block response bodies</strong>
                 <small
-                  >Turn off to let the agent read what a request returned. The
-                  request's own site must pass your site rules.</small
+                  >Turn off to let the agent read what a request returned. The request's own site
+                  must pass your site rules.</small
                 >
               </label>
               <input
@@ -916,33 +853,21 @@
               <label for="blockFrames">
                 <strong data-title="blockFrames">Block frames</strong>
                 <small
-                  >Turn off to let the agent read and script embedded frames,
-                  such as payment or sign-in widgets. The frame's site must pass
-                  your site rules.</small
+                  >Turn off to let the agent read and script embedded frames, such as payment or
+                  sign-in widgets. The frame's site must pass your site rules.</small
                 >
               </label>
-              <input
-                id="blockFrames"
-                data-setting="blockFrames"
-                type="checkbox"
-                role="switch"
-              />
+              <input id="blockFrames" data-setting="blockFrames" type="checkbox" role="switch" />
             </div>
             <div class="row">
               <label for="blockPopups">
                 <strong data-title="blockPopups">Block popups</strong>
                 <small
-                  >Turn off so tabs and popups an Agent tab opens, such as
-                  sign-in windows, join the agent's tabs. Also needs Block new
-                  tabs off.</small
+                  >Turn off so tabs and popups an Agent tab opens, such as sign-in windows, join the
+                  agent's tabs. Also needs Block new tabs off.</small
                 >
               </label>
-              <input
-                id="blockPopups"
-                data-setting="blockPopups"
-                type="checkbox"
-                role="switch"
-              />
+              <input id="blockPopups" data-setting="blockPopups" type="checkbox" role="switch" />
             </div>
           </div>
         </section>
@@ -951,15 +876,11 @@
       <section>
         <h2>Activity</h2>
         <div class="card">
-          <p class="lead">
-            The last 200 agent actions in this browser: action and site only.
-          </p>
+          <p class="lead">The last 200 agent actions in this browser: action and site only.</p>
           <p id="audit-empty" class="lead">No agent activity yet.</p>
           <ol id="audit"></ol>
           <div class="actions">
-            <button id="clear-audit" class="quiet" type="button">
-              Clear activity
-            </button>
+            <button id="clear-audit" class="quiet" type="button">Clear activity</button>
           </div>
         </div>
       </section>
@@ -982,16 +903,14 @@
           </form>
           <p id="pair-error" role="alert" hidden></p>
           <div class="actions">
-            <button id="forget" class="quiet" type="button">
-              Forget pairing
-            </button>
+            <button id="forget" class="quiet" type="button">Forget pairing</button>
           </div>
         </div>
       </section>
 
       <footer>
-        Every change saves at once, applies to the agent's next command, and
-        stays after Chrome restarts.
+        Every change saves at once, applies to the agent's next command, and stays after Chrome
+        restarts.
       </footer>
     </main>
     <p id="saved" role="status" aria-live="polite"></p>

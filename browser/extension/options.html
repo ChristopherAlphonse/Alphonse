@@ -211,6 +211,17 @@
         color: var(--muted);
         font-size: 12.5px;
       }
+      .beta {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--warn-soft);
+        color: var(--warn);
+        vertical-align: 1px;
+      }
       .managed {
         display: inline-block;
         margin-left: 6px;
@@ -454,6 +465,9 @@
         font-size: 13px;
       }
       .sitelist summary {
+        display: flex;
+        align-items: center;
+        gap: 6px;
         width: fit-content;
         cursor: pointer;
         color: var(--accent);
@@ -464,12 +478,16 @@
         display: none;
       }
       .sitelist summary::after {
-        content: " ›";
-        display: inline-block;
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: rotate(-45deg);
         transition: transform 0.2s var(--ease);
       }
       .sitelist[open] summary::after {
-        transform: rotate(90deg);
+        transform: rotate(45deg);
       }
       #code-sites {
         margin: 8px 0;
@@ -814,10 +832,14 @@
             </div>
             <div class="row">
               <label for="guardScripts">
-                <strong data-title="guardScripts">Guard page scripts</strong>
+                <strong data-title="guardScripts"
+                  >Guard page scripts
+                  <span class="beta">Experimental</span></strong
+                >
                 <small
                   >Refuse scripts that name cookies, storage, downloads, the
-                  clipboard or devices. Best effort.</small
+                  clipboard or devices. Experimental: a determined script can
+                  get around it.</small
                 >
               </label>
               <input

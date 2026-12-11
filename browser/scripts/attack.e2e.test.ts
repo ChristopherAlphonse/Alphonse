@@ -616,6 +616,25 @@ describe("developer switches in the real extension", () => {
   );
 
   test(
+    "a body is refused when the tab itself sits on a site the rules do not allow",
+    async () => {
+      // The harness tab is on example.com; the request is on the allowed site, so only the page check can refuse.
+      const { bridge, sawRequest, debuggerCalls } = await withSettings({
+        blockResponseBodies: false,
+        allowedSites: ["other.test"],
+      });
+      await sawRequest("https://other.test/api");
+      expect((await bridge.call({ op: "body", tab, match: "/api" })).error).toMatch(
+        /allowed sites/,
+      );
+      expect(debuggerCalls().filter((call) => call.method === "Network.getResponseBody")).toEqual(
+        [],
+      );
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
     "HTTPS only also covers a response body",
     async () => {
       const { bridge, sawRequest } = await withSettings({

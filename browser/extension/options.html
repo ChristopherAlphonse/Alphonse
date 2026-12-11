@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent rules</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f2f3f7;
+        --card: #ffffff;
+        --fill: #eef0f4;
+        --text: #1d1d1f;
+        --muted: #6e6e73;
+        --line: rgb(60 60 67 / 14%);
+        --accent: #0b57d0;
+        --accent-soft: #d3e3fd;
+        --on-accent: #ffffff;
+        --ok: #146c2e;
+        --ok-soft: #c4eed0;
+        --warn: #7a4f00;
+        --warn-soft: #ffdf99;
+        --danger: #b3261e;
+        --danger-soft: #f9dedc;
+        --switch-off: rgb(120 120 128 / 22%);
+        --shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 4px 16px rgb(0 0 0 / 5%);
+        --radius: 16px;
+        --ease: cubic-bezier(0.2, 0, 0, 1);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #0f1013;
+          --card: #1c1d21;
+          --fill: #2a2b30;
+          --text: #f5f5f7;
+          --muted: #a1a1a6;
+          --line: rgb(235 235 245 / 12%);
+          --accent: #a8c7fa;
+          --accent-soft: #0b3a7a;
+          --on-accent: #062e6f;
+          --ok: #6dd58c;
+          --ok-soft: #0f3a1d;
+          --warn: #ffd57a;
+          --warn-soft: #3d2e05;
+          --danger: #ffb4ab;
+          --danger-soft: #5c1611;
+          --switch-off: rgb(120 120 128 / 36%);
+          --shadow: 0 0 0 1px rgb(255 255 255 / 5%);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 0 16px 88px;
+        min-width: 300px;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "SF Pro Text",
+          "Google Sans Text",
+          "Segoe UI Variable Text",
+          "Segoe UI",
+          Roboto,
+          system-ui,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 -16px 8px;
+        padding: 14px 16px 12px;
+        background: color-mix(in srgb, var(--bg) 78%, transparent);
+        backdrop-filter: saturate(180%) blur(20px);
+      }
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        margin: 22px 4px 8px 16px;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        color: var(--muted);
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+        padding: 4px 10px 4px 9px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .pill::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .pill[data-state="connected"] {
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+      .pill[data-state="connected"]::before {
+        box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent);
+      }
+      .pill[data-state="pending"] {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .pill[data-state="pending"]::before {
+        animation: pulse 1.2s var(--ease) infinite alternate;
+      }
+      @keyframes pulse {
+        to {
+          opacity: 0.3;
+        }
+      }
+      .banner {
+        margin: 8px 0 0;
+        padding: 12px 14px;
+        border-radius: 14px;
+        font-weight: 500;
+      }
+      .banner.danger {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .banner.info {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .card {
+        padding: 0 16px;
+        background: var(--card);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+      }
+      .card > .actions:last-child {
+        padding-bottom: 16px;
+      }
+      .lead {
+        margin: 0;
+        padding: 12px 0 4px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 0;
+        min-height: 52px;
+      }
+      .row + .row,
+      .lead + .row,
+      .row + .sitelist,
+      .row + .field,
+      .sitelist + .field,
+      .field + .field {
+        border-top: 1px solid var(--line);
+      }
+      .row > label {
+        flex: 1;
+        cursor: pointer;
+      }
+      .row strong,
+      .field strong,
+      .always strong {
+        display: block;
+        font-weight: 500;
+      }
+      .row small,
+      .field small,
+      .always small {
+        display: block;
+        margin-top: 1px;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .beta {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--warn-soft);
+        color: var(--warn);
+        vertical-align: 1px;
+      }
+      .managed {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--accent-soft);
+        color: var(--accent);
+        vertical-align: 1px;
+      }
+      input[role="switch"] {
+        appearance: none;
+        flex: none;
+        position: relative;
+        width: 46px;
+        height: 28px;
+        margin: 0;
+        border-radius: 999px;
+        background: var(--switch-off);
+        cursor: pointer;
+        transition: background 0.25s var(--ease);
+      }
+      input[role="switch"]::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow:
+          0 3px 8px rgb(0 0 0 / 15%),
+          0 1px 1px rgb(0 0 0 / 16%);
+        transition:
+          transform 0.25s var(--ease),
+          width 0.15s var(--ease);
+      }
+      input[role="switch"]:active:not(:disabled)::after {
+        width: 28px;
+      }
+      input[role="switch"]:checked {
+        background: var(--accent);
+      }
+      input[role="switch"]:checked::after {
+        transform: translateX(18px);
+      }
+      input[role="switch"]:checked:active:not(:disabled)::after {
+        transform: translateX(14px);
+      }
+      #paused:checked {
+        background: var(--danger);
+      }
+      @media (prefers-color-scheme: dark) {
+        input[role="switch"]:checked {
+          background: #3b82f6;
+        }
+        #paused:checked {
+          background: #e5483d;
+        }
+      }
+      input:disabled,
+      textarea:disabled,
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .field {
+        display: block;
+        padding: 12px 0;
+      }
+      input[type="text"] {
+        width: 100%;
+        height: 40px;
+        margin: 5px 0;
+        padding: 0 12px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        background: var(--fill);
+        color: var(--text);
+        font: inherit;
+        transition:
+          box-shadow 0.15s var(--ease),
+          border-color 0.15s var(--ease),
+          background 0.15s var(--ease);
+      }
+      input[type="text"]::placeholder {
+        color: var(--muted);
+        opacity: 0.7;
+      }
+      input[type="text"]:focus {
+        outline: none;
+        border-color: var(--accent);
+        background: var(--card);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+      }
+      button {
+        height: 40px;
+        padding: 0 18px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--fill);
+        color: var(--accent);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+          background 0.15s var(--ease),
+          transform 0.1s var(--ease),
+          filter 0.15s var(--ease);
+      }
+      button:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--accent) 12%, var(--fill));
+      }
+      button:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+      button.primary {
+        background: var(--accent);
+        color: var(--on-accent);
+        box-shadow: 0 1px 3px color-mix(in srgb, var(--accent) 35%, transparent);
+      }
+      button.primary:hover:not(:disabled) {
+        background: var(--accent);
+        filter: brightness(1.08);
+      }
+      button.quiet {
+        background: transparent;
+        color: var(--danger);
+        padding: 0 4px;
+      }
+      button.quiet:hover:not(:disabled) {
+        background: transparent;
+        text-decoration: underline;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 4px 0 0;
+      }
+      #maximum {
+        width: 100%;
+      }
+      #pair {
+        display: flex;
+        gap: 8px;
+        align-items: end;
+        padding-top: 4px;
+      }
+      #pair label {
+        flex: 1;
+        padding: 0;
+      }
+      #pair button {
+        margin-bottom: 5px;
+      }
+      #pair small {
+        margin-bottom: 6px;
+      }
+      code {
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: var(--fill);
+        font:
+          12px ui-monospace,
+          "SF Mono",
+          "Cascadia Mono",
+          Consolas,
+          monospace;
+      }
+      #pair-error,
+      .site-error {
+        margin: 0 0 8px;
+        padding: 0;
+        color: var(--danger);
+        font-size: 12.5px;
+      }
+      #audit {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        max-height: 300px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
+      #audit li {
+        display: grid;
+        grid-template-columns: auto auto 1fr;
+        align-items: center;
+        gap: 2px 10px;
+        padding: 9px 0;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+      }
+      #audit li:first-child {
+        border-top: 0;
+      }
+      #audit time {
+        color: var(--muted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      #audit .what {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #audit .detail {
+        grid-column: 1 / -1;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .tag {
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: capitalize;
+      }
+      .tag.allowed {
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+      .tag.blocked {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .tag.failed {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .sitelist {
+        padding: 12px 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .sitelist summary {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: fit-content;
+        cursor: pointer;
+        color: var(--accent);
+        font-weight: 500;
+        list-style: none;
+      }
+      .sitelist summary::-webkit-details-marker {
+        display: none;
+      }
+      .sitelist summary::after {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: rotate(-45deg);
+        transition: transform 0.2s var(--ease);
+      }
+      .sitelist[open] summary::after {
+        transform: rotate(45deg);
+      }
+      #code-sites {
+        margin: 8px 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--fill);
+        font:
+          11.5px/1.6 ui-monospace,
+          "SF Mono",
+          "Cascadia Mono",
+          Consolas,
+          monospace;
+        word-break: break-word;
+      }
+      .site-add {
+        align-items: center;
+        display: flex;
+        gap: 8px;
+        margin: 10px 0 8px;
+      }
+      .site-add input {
+        flex: 1;
+        min-width: 0;
+      }
+      .sites {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .sites li {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        max-width: 100%;
+        min-height: 32px;
+        padding: 0 2px 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        font-size: 13px;
+      }
+      .sites li span {
+        overflow-wrap: anywhere;
+      }
+      .sites li button {
+        height: 28px;
+        padding: 0 8px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .sites li button:hover:not(:disabled) {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .sites .empty {
+        padding: 0 12px;
+        border-style: dashed;
+        color: var(--muted);
+      }
+      #saved {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        z-index: 3;
+        margin: 0;
+        padding: 10px 18px;
+        border-radius: 999px;
+        background: #1d1d1f;
+        color: #f5f5f7;
+        font-weight: 500;
+        box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+        transform: translateX(-50%);
+        transition:
+          opacity 0.2s var(--ease),
+          transform 0.3s var(--ease);
+      }
+      @media (prefers-color-scheme: dark) {
+        #saved {
+          background: #e8e8ed;
+          color: #1d1d1f;
+        }
+      }
+      #saved:empty {
+        opacity: 0;
+        transform: translate(-50%, 16px);
+        pointer-events: none;
+      }
+      h3 {
+        margin: 0;
+        padding: 18px 0 2px;
+        border-top: 1px solid var(--line);
+        font-size: 15px;
+        font-weight: 600;
+      }
+      h3 + .lead {
+        padding-top: 0;
+      }
+      .always {
+        margin: 0;
+        padding: 0 0 6px;
+        list-style: none;
+      }
+      .always li {
+        position: relative;
+        padding: 9px 0 9px 38px;
+        min-height: 44px;
+      }
+      .always li + li::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 38px;
+        border-top: 1px solid var(--line);
+      }
+      .always li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 10px;
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z'/%3E%3C/svg%3E")
+            center / 14px no-repeat,
+          linear-gradient(160deg, #34c759, #1e8e3e);
+      }
+      footer {
+        margin: 18px 16px 0;
+        color: var(--muted);
+        font-size: 12px;
+        text-align: center;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Agent rules</h1>
+        <span id="status" class="pill" role="status">not paired</span>
+      </header>
+
+      <p id="paused-banner" class="banner danger" hidden>
+        Agent access is paused. Every command is refused until you turn it back on.
+      </p>
+      <p id="locked" class="banner info" hidden>
+        Rules marked <span class="managed">Managed</span> are set by your administrator.
+      </p>
+
+      <div id="rules">
+        <section>
+          <h2>Access</h2>
+          <div class="card">
+            <div class="row">
+              <label for="paused">
+                <strong data-title="paused">Pause agent access</strong>
+                <small>Refuse every command at once. Your tabs stay as they are.</small>
+              </label>
+              <input id="paused" data-setting="paused" type="checkbox" role="switch" />
+            </div>
+            <div class="actions">
+              <button id="maximum" class="primary" type="button">Apply maximum security</button>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Sites</h2>
+          <div class="card">
+            <div class="row">
+              <label for="httpsOnly">
+                <strong data-title="httpsOnly">HTTPS only</strong>
+                <small>Refuse http: and data: pages.</small>
+              </label>
+              <input id="httpsOnly" data-setting="httpsOnly" type="checkbox" role="switch" />
+            </div>
+            <div class="row">
+              <label for="blockCodeSites">
+                <strong data-title="blockCodeSites">Block code-execution sites</strong>
+                <small>Refuse online IDEs, code sandboxes, notebooks and cloud shells.</small>
+              </label>
+              <input
+                id="blockCodeSites"
+                data-setting="blockCodeSites"
+                type="checkbox"
+                role="switch"
+              />
+            </div>
+            <details class="sitelist">
+              <summary>Sites this covers</summary>
+              <p id="code-sites"></p>
+              <small
+                >New or self-hosted ones are not on it. For a guarantee, list allowed sites.</small
+              >
+            </details>
+            <div class="field" data-list="allowedSites">
+              <strong data-title="allowedSites">Allowed sites</strong>
+              <small
+                >Subdomains included; add a path to cover part of a site. Empty allows every
+                site.</small
+              >
+              <form class="site-add">
+                <input
+                  type="text"
+                  spellcheck="false"
+                  placeholder="intranet.example.com"
+                  aria-label="Add an allowed site"
+                />
+                <button type="submit">Add</button>
+              </form>
+              <p class="site-error" role="alert" hidden></p>
+              <ul class="sites"></ul>
+            </div>
+            <div class="field" data-list="blockedSites">
+              <strong data-title="blockedSites">Blocked sites</strong>
+              <small>Subdomains included. Wins over the allowed list.</small>
+              <form class="site-add">
+                <input
+                  type="text"
+                  spellcheck="false"
+                  placeholder="mail.example.com"
+                  aria-label="Add a blocked site"
+                />
+                <button type="submit">Add</button>
+              </form>
+              <p class="site-error" role="alert" hidden></p>
+              <ul class="sites"></ul>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Actions</h2>
+          <div class="card">
+            <div class="row">
+              <label for="blockNewTabs">
+                <strong data-title="blockNewTabs">Block new tabs</strong>
+                <small>The agent may only use tabs you add to the Agent group.</small>
+              </label>
+              <input id="blockNewTabs" data-setting="blockNewTabs" type="checkbox" role="switch" />
+            </div>
+            <div class="row">
+              <label for="blockInput">
+                <strong data-title="blockInput">Block clicks and typing</strong>
+                <small>Refuse simulated mouse and keyboard input.</small>
+              </label>
+              <input id="blockInput" data-setting="blockInput" type="checkbox" role="switch" />
+            </div>
+            <div class="row">
+              <label for="blockScreenshots">
+                <strong data-title="blockScreenshots">Block screenshots</strong>
+                <small>The agent cannot capture images of pages.</small>
+              </label>
+              <input
+                id="blockScreenshots"
+                data-setting="blockScreenshots"
+                type="checkbox"
+                role="switch"
+              />
+            </div>
+            <div class="row">
+              <label for="blockDownloads">
+                <strong data-title="blockDownloads">Block downloads</strong>
+                <small>Cancel downloads that start right after an agent action.</small>
+              </label>
+              <input
+                id="blockDownloads"
+                data-setting="blockDownloads"
+                type="checkbox"
+                role="switch"
+              />
+            </div>
+            <div class="row">
+              <label for="guardScripts">
+                <strong data-title="guardScripts"
+                  >Guard page scripts <span class="beta">Experimental</span></strong
+                >
+                <small
+                  >Refuse scripts that name cookies, storage, downloads, the clipboard or devices.
+                  Experimental: a determined script can get around it.</small
+                >
+              </label>
+              <input id="guardScripts" data-setting="guardScripts" type="checkbox" role="switch" />
+            </div>
+            <h3>Always blocked</h3>
+            <p class="lead">Fixed in the extension. No switch or policy can turn these off.</p>
+            <ul class="always">
+              <li>
+                <strong>Cookies</strong
+                ><small
+                  >Read or set through the browser. Sign-in cookies a page cannot see stay out of
+                  reach; ones a page script can see are covered by Guard page scripts.</small
+                >
+              </li>
+              <li>
+                <strong>Site storage</strong
+                ><small
+                  >Local and session storage, IndexedDB and caches through the browser; page scripts
+                  are covered by Guard page scripts.</small
+                >
+              </li>
+              <li>
+                <strong>Saved passwords and autofill</strong
+                ><small>The extension has no way to reach them.</small>
+              </li>
+              <li><strong>Response bodies and request interception</strong></li>
+              <li>
+                <strong>File uploads and local files</strong
+                ><small>No file: pages, no choosing files.</small>
+              </li>
+              <li>
+                <strong>Browser pages</strong
+                ><small>chrome://, other extensions, view-source: and javascript:.</small>
+              </li>
+              <li>
+                <strong>Other tabs and windows</strong><small>Only tabs in the Agent group.</small>
+              </li>
+              <li><strong>Running scripts directly in other frames</strong></li>
+              <li><strong>Printing and PDF export</strong></li>
+            </ul>
+          </div>
+        </section>
+
+        <section>
+          <h2>Data</h2>
+          <div class="card">
+            <div class="row">
+              <label for="blockLogs">
+                <strong data-title="blockLogs">Keep logs in Chrome</strong>
+                <small>Don't send page console and network logs to the agent.</small>
+              </label>
+              <input id="blockLogs" data-setting="blockLogs" type="checkbox" role="switch" />
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Developer access</h2>
+          <div class="card">
+            <p class="lead">
+              For debugging. Each one widens what the agent can see, so leave them on unless you
+              need it.
+            </p>
+            <div class="row">
+              <label for="blockResponseBodies">
+                <strong data-title="blockResponseBodies">Block response bodies</strong>
+                <small
+                  >Turn off to let the agent read what a request returned. The request's own site
+                  must pass your site rules.</small
+                >
+              </label>
+              <input
+                id="blockResponseBodies"
+                data-setting="blockResponseBodies"
+                type="checkbox"
+                role="switch"
+              />
+            </div>
+            <div class="row">
+              <label for="blockFrames">
+                <strong data-title="blockFrames">Block frames</strong>
+                <small
+                  >Turn off to let the agent read and script embedded frames, such as payment or
+                  sign-in widgets. The frame's site must pass your site rules.</small
+                >
+              </label>
+              <input id="blockFrames" data-setting="blockFrames" type="checkbox" role="switch" />
+            </div>
+            <div class="row">
+              <label for="blockPopups">
+                <strong data-title="blockPopups">Block popups</strong>
+                <small
+                  >Turn off so tabs and popups an Agent tab opens, such as sign-in windows, join the
+                  agent's tabs. Also needs Block new tabs off.</small
+                >
+              </label>
+              <input id="blockPopups" data-setting="blockPopups" type="checkbox" role="switch" />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section>
+        <h2>Activity</h2>
+        <div class="card">
+          <p class="lead">The last 200 agent actions in this browser: action and site only.</p>
+          <p id="audit-empty" class="lead">No agent activity yet.</p>
+          <ol id="audit"></ol>
+          <div class="actions">
+            <button id="clear-audit" class="quiet" type="button">Clear activity</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Pairing</h2>
+        <div class="card">
+          <form id="pair">
+            <label class="field" for="code">
+              <small>Run <code>bun browser/scripts/browse.ts pair</code></small>
+              <input
+                id="code"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="XXXX-XXXX-XXXX"
+              />
+            </label>
+            <button class="primary" type="submit">Connect</button>
+          </form>
+          <p id="pair-error" role="alert" hidden></p>
+          <div class="actions">
+            <button id="forget" class="quiet" type="button">Forget pairing</button>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        Every change saves at once, applies to the agent's next command, and stays after Chrome
+        restarts.
+      </footer>
+    </main>
+    <p id="saved" role="status" aria-live="polite"></p>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

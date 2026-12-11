@@ -25,6 +25,44 @@ export const centerOf = (target: string): string =>
 export const focusAndSelect = (target: string): string =>
   `(() => { const e = ${elementOrThrow(target)}; e.focus(); if (e.select) e.select(); return 1; })()`;
 
+export const TEXT_KINDS: ReadonlySet<string> = new Set([
+  "text",
+  "email",
+  "password",
+  "search",
+  "tel",
+  "url",
+  "number",
+  "date",
+  "datetime-local",
+  "month",
+  "week",
+  "time",
+  "textarea",
+  "contenteditable",
+]);
+
+/** `SEL|@N VALUE` pairs, as separate arguments so a selector may contain "=" or spaces. */
+export function fieldPairs(args: readonly string[]): [string, string][] {
+  if (args.length === 0 || args.length % 2 !== 0) {
+    throw new Error("fill takes TAB, then pairs of SEL|@N and VALUE: fill TAB @3 alice @4 on");
+  }
+  return args.flatMap((target, index) =>
+    index % 2 === 0 ? [[target, args[index + 1] ?? ""] satisfies [string, string]] : [],
+  );
+}
+
+export const wantsChecked = (value: string): boolean => /^(on|true|yes|1|checked)$/i.test(value);
+
+export const fieldKind = (target: string): string =>
+  `(() => { const e = ${elementOrThrow(target)}; if (e.isContentEditable) return "contenteditable"; const tag = e.tagName.toLowerCase(); if (tag !== "input") return tag; return (e.getAttribute("type") || "text").toLowerCase(); })()`;
+
+export const isChecked = (target: string): string => `${elementOrThrow(target)}.checked === true`;
+
+// Typing fires input events; many forms only save on change, which a real user's leaving the field would fire.
+export const commitChange = (target: string): string =>
+  `(() => { ${elementOrThrow(target)}.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`;
+
 const SCROLL_MOVES: Record<string, string> = {
   down: `scrollBy(0, innerHeight * ${SCROLL_PAGE_FRACTION})`,
   up: `scrollBy(0, -innerHeight * ${SCROLL_PAGE_FRACTION})`,
@@ -68,6 +106,26 @@ export const overlay = (agent: string, label: string, target?: string): string =
   clearTimeout(window.__b_t);
   window.__b_t = setTimeout(() => { o.style.opacity = 0; }, ${OVERLAY_FADE_DELAY_MS});
 })()`;
+
+const HANDOFF_ID = "__browse_handoff";
+
+/** Tells the user what to do. Only a toolbar click continues: a page can remove or fake this card, never finish the handoff. */
+export const handoffCard = (agent: string, message: string): string => `(() => {
+  document.getElementById(${quote(HANDOFF_ID)})?.remove();
+  const card = document.createElement("div");
+  card.id = ${quote(HANDOFF_ID)};
+  card.style.cssText = "position:fixed;right:20px;bottom:20px;max-width:340px;z-index:${Z_INDEX_MAX};background:#fff;color:#202124;border:2px solid ${BLUE};border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:14px 16px;font:14px/1.4 system-ui";
+  const line = (text, css) => { const d = document.createElement("div"); d.textContent = text; d.style.cssText = css; card.append(d); };
+  line(${quote(`Your turn: ${agent} is waiting`)}, "font-weight:600;color:${BLUE};margin-bottom:6px");
+  line(${quote(message)}, "margin-bottom:8px");
+  line("Site: " + location.host, "color:#5f6368;font-size:12px;margin-bottom:8px");
+  line("When you are done, click the Alphonse bridge icon in the toolbar.", "font-weight:600");
+  document.documentElement.appendChild(card);
+  return 1;
+})()`;
+
+export const removeHandoffCard = (): string =>
+  `document.getElementById(${quote(HANDOFF_ID)})?.remove()`;
 
 export const snapshot = (filter: string): string => `(() => {
   const f = ${quote(filter.toLowerCase())};

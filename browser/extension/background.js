@@ -1,5 +1,38 @@
-import { guard } from "./policy.js";
+import {
+  BADGE_TEXT,
+  HANDOFF_KEY,
+  checkAgentTurn,
+  clickAction,
+  endHandoff,
+  handoffStatus,
+  startHandoff,
+  tabClosed,
+} from "./handoff.js";
+import { AUDIT_KEY, appendAudit, hostOf } from "./audit.js";
+import { ExtensionHandshake } from "./pairing.js";
+import {
+  POPUPS_KEY,
+  RequestLog,
+  bodyAnswer,
+  forgetPopup,
+  framesOf,
+  grantPopup,
+  isPopupGranted,
+} from "./developer.js";
+import {
+  checkOp,
+  checkScript,
+  checkTarget,
+  guard,
+  popupAllowed,
+  resolveSettings,
+} from "./policy.js";
+import { parseCommand } from "./schema.js";
 
+const ACTION_LENGTH_MAX = 80;
+// The agent's frame scripts run in their own world: they see the frame's page, not its scripts or variables.
+const ISOLATED_WORLD = "alphonse-agent";
+const requestLog = new RequestLog();
 // The CLI side of this number is BRIDGE_PORT in scripts/config.ts. Change both together.
 const BRIDGE_PORT = 9223;
 const GROUP_TITLE = "Agent";
@@ -17,8 +50,12 @@ const NO_GROUP = -1;
 
 const attached = new Set();
 let socket = null;
+// Trust belongs to one socket, so a late message on a replaced socket is never obeyed.
+let trustedSocket = null;
 let connecting = false;
 let lastAction = { at: 0, tab: "" };
+// Kept for debugger events, which are too frequent to read storage for. Null until first read, which forwards nothing.
+let knownSettings = null;
 
 const logFailure = (what) => (error) => {
   console.log(`${what}: ${error?.message ?? error}`);
@@ -26,10 +63,58 @@ const logFailure = (what) => (error) => {
 };
 
 const send = (message) => {
-  if (socket?.readyState === WebSocket.OPEN) {
+  if (socket && socket === trustedSocket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
   }
 };
+
+// The pairing state the options page writes: `pairCode` while pairing, then `pairKey`, and `pairStatus` for the page to show.
+const pairingState = () => chrome.storage.local.get(["pairKey", "pairCode"]);
+const setStatus = (pairStatus) => chrome.storage.local.set({ pairStatus });
+
+// Read on every command, so a change in the options page or in Chrome policy applies to the next one.
+async function currentSettings() {
+  const [{ settings }, managed] = await Promise.all([
+    chrome.storage.local.get("settings"),
+    chrome.storage.managed.get().catch(logFailure("managed policy")),
+  ]);
+  knownSettings = resolveSettings(settings, managed ?? {});
+  return knownSettings;
+}
+
+let auditWrites = Promise.resolve();
+// Writes run one after another, so two quick actions cannot overwrite each other's line.
+function audit(entry) {
+  auditWrites = auditWrites
+    .then(async () => {
+      const { [AUDIT_KEY]: entries } = await chrome.storage.local.get(AUDIT_KEY);
+      return chrome.storage.local.set({ [AUDIT_KEY]: appendAudit(entries, entry) });
+    })
+    .catch(logFailure("audit"));
+}
+
+async function onHandshake(ws, handshake, message) {
+  const step = await handshake.onMessage(message);
+  if (step.send) {
+    ws.send(JSON.stringify(step.send));
+  }
+  if (step.fail) {
+    await setStatus(step.fail);
+    if (handshake.code) {
+      await chrome.storage.local.remove("pairCode");
+    }
+    ws.close();
+    return;
+  }
+  if (step.trusted) {
+    if (step.newKey) {
+      await chrome.storage.local.set({ pairKey: step.newKey });
+      await chrome.storage.local.remove("pairCode");
+    }
+    trustedSocket = ws;
+    await setStatus("connected");
+  }
+}
 
 const bridgeReachable = () =>
   fetch(`${"http:"}//127.0.0.1:${BRIDGE_PORT}/ping`, { mode: "no-cors" }).then(
@@ -37,12 +122,25 @@ const bridgeReachable = () =>
     () => false,
   );
 
+// The log keeps the action and site only: never page text, typed text or script source.
 async function answer(message) {
+  const entry = {
+    at: Date.now(),
+    action: String(message?.method ?? message?.op).slice(0, ACTION_LENGTH_MAX),
+    site: "",
+    outcome: "allowed",
+  };
   try {
-    send({ id: message.id, result: await handle(message) });
+    send({ id: message.id, result: await handle(parseCommand(message), entry) });
   } catch (error) {
-    send({ id: message.id, error: String(error?.message ?? error) });
+    const text = String(error?.message ?? error);
+    entry.outcome = /^(blocked|refused):/.test(text) ? "blocked" : "failed";
+    if (entry.outcome === "blocked") {
+      entry.detail = text;
+    }
+    send({ id: message.id, error: text });
   }
+  audit(entry);
 }
 
 async function connect() {
@@ -51,32 +149,73 @@ async function connect() {
   }
   connecting = true;
   try {
+    const { pairKey, pairCode } = await pairingState();
     // Probe first: a refused WebSocket is logged as an error on the extensions page, a refused fetch is not.
-    if (await bridgeReachable()) {
-      socket = new WebSocket(`${"ws:"}//127.0.0.1:${BRIDGE_PORT}/ext`);
-      socket.onmessage = (event) => void answer(JSON.parse(event.data));
+    if ((pairKey || pairCode) && (await bridgeReachable())) {
+      const ws = new WebSocket(`${"ws:"}//127.0.0.1:${BRIDGE_PORT}/ext`);
+      const handshake = new ExtensionHandshake({ key: pairKey, code: pairCode });
+      // Messages run one at a time, so a command never overtakes the handshake that trusts the socket.
+      let queue = Promise.resolve();
+      ws.onmessage = (event) => {
+        queue = queue
+          .then(() => {
+            const message = JSON.parse(event.data);
+            return ws === trustedSocket ? answer(message) : onHandshake(ws, handshake, message);
+          })
+          .catch(logFailure("bridge message"));
+      };
+      ws.onclose = () => {
+        if (socket === ws) {
+          socket = null;
+        }
+        if (trustedSocket === ws) {
+          trustedSocket = null;
+        }
+      };
+      socket = ws;
     }
   } finally {
     connecting = false;
   }
 }
 
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "managed" || changes.settings) {
+    void currentSettings();
+  }
+  const forgotten = changes.pairKey && !changes.pairKey.newValue;
+  if (changes.pairCode?.newValue || forgotten) {
+    socket?.close();
+    void connect();
+  }
+});
+
 // These timers run as long as Chrome keeps this worker alive. The alarm wakes it again after Chrome stops it for being idle.
 void connect();
+void currentSettings();
 setInterval(connect, RECONNECT_CHECK_MS);
 setInterval(() => send({ ping: 1 }), KEEPALIVE_MS);
 chrome.alarms.create(WAKE_ALARM, { periodInMinutes: WAKE_ALARM_PERIOD_MINUTES });
 chrome.alarms.onAlarm.addListener(connect);
 
-async function granted(tabId) {
+/** The tab when it is in the Agent group, else null. */
+const readPopups = async () => (await chrome.storage.session.get(POPUPS_KEY))[POPUPS_KEY] ?? {};
+const writePopups = (grants) => chrome.storage.session.set({ [POPUPS_KEY]: grants });
+
+/** The tab when it is in the Agent group, or is a popup an Agent tab opened while popups are allowed; else null. */
+async function grantedTab(tabId) {
   try {
     const tab = await chrome.tabs.get(tabId);
-    return (
-      tab.groupId !== NO_GROUP && (await chrome.tabGroups.get(tab.groupId)).title === GROUP_TITLE
-    );
+    const inGroup =
+      tab.groupId !== NO_GROUP && (await chrome.tabGroups.get(tab.groupId)).title === GROUP_TITLE;
+    if (inGroup) {
+      return tab;
+    }
+    const popup = isPopupGranted(await readPopups(), tabId);
+    return popupAllowed(await currentSettings(), popup) ? tab : null;
   } catch (error) {
     console.log(`tab ${tabId} is not granted: ${error?.message ?? error}`);
-    return false;
+    return null;
   }
 }
 
@@ -140,8 +279,14 @@ const FORWARD = {
 };
 
 chrome.debugger.onEvent.addListener((source, method, params) => {
+  // Kept inside the extension even when logs are, so `body` can find a request by its URL.
+  if (method === "Network.requestWillBeSent") {
+    requestLog.remember(source.tabId, params.requestId, params.request.url);
+  }
   const slim = FORWARD[method];
-  if (slim) {
+  // Dialogs always go through: the bridge answers them, and an unanswered dialog freezes the tab.
+  const kept = method !== "Page.javascriptDialogOpening" && (knownSettings?.blockLogs ?? true);
+  if (slim && !kept) {
     send({ event: { tab: String(source.tabId), method, params: slim(params) } });
   }
 });
@@ -151,9 +296,19 @@ async function grantedTabs() {
   const perGroup = await Promise.all(
     groups.map((group) => chrome.tabs.query({ groupId: group.id })),
   );
-  return perGroup
-    .flat()
-    .map((tab) => ({ id: String(tab.id), type: "page", title: tab.title, url: tab.url }));
+  // A popup window cannot join a tab group, so popups are listed from their grants as well.
+  const popups = popupAllowed(await currentSettings(), true)
+    ? await Promise.all(
+        Object.keys(await readPopups()).map((id) => chrome.tabs.get(Number(id)).catch(() => null)),
+      )
+    : [];
+  const tabs = new Map([...perGroup.flat(), ...popups.filter(Boolean)].map((tab) => [tab.id, tab]));
+  return [...tabs.values()].map((tab) => ({
+    id: String(tab.id),
+    type: "page",
+    title: tab.title,
+    url: tab.url,
+  }));
 }
 
 async function openTab() {
@@ -163,7 +318,18 @@ async function openTab() {
   return { id: String(tab.id) };
 }
 
-async function handle(message) {
+const readHandoffs = async () => (await chrome.storage.session.get(HANDOFF_KEY))[HANDOFF_KEY] ?? {};
+const writeHandoffs = (handoffs) => chrome.storage.session.set({ [HANDOFF_KEY]: handoffs });
+const badge = (tabId, text) =>
+  chrome.action.setBadgeText({ tabId, text }).catch(logFailure("badge"));
+
+async function handle(message, entry) {
+  const settings = await currentSettings();
+  checkOp(message.op, settings);
+  // Read-only: lets the agent explain a refusal and the user confirm what is in force.
+  if (message.op === "rules") {
+    return settings;
+  }
   if (message.op === "tabs") {
     return grantedTabs();
   }
@@ -171,17 +337,82 @@ async function handle(message) {
     return openTab();
   }
   const tabId = Number(message.tab);
-  if (!(await granted(tabId))) {
+  // Asked after the user may have closed the tab, so these come before the grant check.
+  if (message.op === "handoffStatus") {
+    return handoffStatus(await readHandoffs(), tabId);
+  }
+  if (message.op === "handoffEnd") {
+    await writeHandoffs(endHandoff(await readHandoffs(), tabId));
+    await badge(tabId, "");
+    return "ended";
+  }
+  const tab = await grantedTab(tabId);
+  if (!tab) {
     throw new Error(
       `tab ${message.tab} is not in the ${GROUP_TITLE} group; click the extension icon on it to grant access`,
     );
+  }
+  entry.site = hostOf(
+    message.op === "cdp" && message.method === "Page.navigate" ? message.params?.url : tab.url,
+  );
+  checkAgentTurn(await readHandoffs(), tabId);
+  if (message.op === "handoff") {
+    await writeHandoffs(startHandoff(await readHandoffs(), tabId, message.message ?? ""));
+    await badge(tabId, BADGE_TEXT);
+    return "waiting";
   }
   if (message.op === "close") {
     await chrome.tabs.remove(tabId);
     return "closed";
   }
+  const pageUrl = tab.url || tab.pendingUrl || "about:blank";
+  if (message.op === "body") {
+    checkTarget(pageUrl, settings);
+    const request = requestLog.latest(tabId, message.match);
+    if (!request) {
+      throw new Error(
+        `no request in tab ${message.tab} has "${message.match}" in its URL; reload the page while the tab is granted`,
+      );
+    }
+    checkTarget(request.url, settings);
+    entry.site = hostOf(request.url);
+    await attach(tabId);
+    const { requestId } = request;
+    return bodyAnswer(
+      request.url,
+      await chrome.debugger.sendCommand({ tabId }, "Network.getResponseBody", { requestId }),
+    );
+  }
+  if (message.op === "frames" || message.op === "frameEval") {
+    checkTarget(pageUrl, settings);
+    await attach(tabId);
+    const frames = framesOf(await chrome.debugger.sendCommand({ tabId }, "Page.getFrameTree"));
+    if (message.op === "frames") {
+      return frames;
+    }
+    const frame = frames.find((candidate) => candidate.id === message.frame);
+    if (!frame) {
+      throw new Error(`no frame ${message.frame} in tab ${message.tab}; run frames again`);
+    }
+    checkTarget(frame.url, settings);
+    if (settings.guardScripts) {
+      checkScript(message.expression);
+    }
+    entry.site = hostOf(frame.url);
+    lastAction = { at: Date.now(), tab: String(tabId) };
+    const world = await chrome.debugger.sendCommand({ tabId }, "Page.createIsolatedWorld", {
+      frameId: frame.id,
+      worldName: ISOLATED_WORLD,
+    });
+    return chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", {
+      expression: message.expression,
+      contextId: world.executionContextId,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+  }
   if (message.op === "cdp") {
-    guard(message.method, message.params);
+    guard(message.method, message.params, settings, pageUrl);
     lastAction = { at: Date.now(), tab: String(tabId) };
     await attach(tabId);
     return chrome.debugger.sendCommand({ tabId }, message.method, message.params);
@@ -189,8 +420,52 @@ async function handle(message) {
   throw new Error(`unknown op ${message.op}`);
 }
 
+const RULES_MENU = "rules";
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: RULES_MENU, title: "Open agent rules", contexts: ["action"] });
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === RULES_MENU && tab) {
+    void chrome.sidePanel.open({ windowId: tab.windowId }).catch(logFailure("open side panel"));
+  }
+});
+
+// Tabs and popups opened from an Agent tab join it only while the rules allow both popups and new tabs.
+chrome.tabs.onCreated.addListener(async (tab) => {
+  if (tab.openerTabId === undefined) {
+    return;
+  }
+  const opener = await grantedTab(tab.openerTabId);
+  if (!popupAllowed(await currentSettings(), Boolean(opener))) {
+    return;
+  }
+  await writePopups(grantPopup(await readPopups(), tab.id, tab.openerTabId));
+  // A popup window cannot be grouped, so the grant above is what counts; a normal tab also joins the visible group.
+  await grant(tab).catch(logFailure("group popup"));
+});
+
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  requestLog.forgetTab(tabId);
+  const popups = await readPopups();
+  if (isPopupGranted(popups, tabId)) {
+    await writePopups(forgetPopup(popups, tabId));
+  }
+  const handoffs = await readHandoffs();
+  if (handoffStatus(handoffs, tabId) === "waiting") {
+    await writeHandoffs(tabClosed(handoffs, tabId));
+  }
+});
+
 chrome.action.onClicked.addListener(async (tab) => {
-  if (await granted(tab.id)) {
+  const handoff = clickAction(await readHandoffs(), tab.id);
+  if (handoff.consumed) {
+    await writeHandoffs(handoff.handoffs);
+    await badge(tab.id, "");
+    return;
+  }
+  if (await grantedTab(tab.id)) {
     await chrome.debugger.detach({ tabId: tab.id }).catch(logFailure("detach"));
     await chrome.tabs.ungroup(tab.id);
   } else {
@@ -199,11 +474,15 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.downloads.onCreated.addListener(async (item) => {
-  if (Date.now() - lastAction.at > DOWNLOAD_BLOCK_WINDOW_MS) {
+  if (
+    Date.now() - lastAction.at > DOWNLOAD_BLOCK_WINDOW_MS ||
+    !(await currentSettings()).blockDownloads
+  ) {
     return;
   }
   await chrome.downloads.cancel(item.id).catch(logFailure("cancel download"));
   await chrome.downloads.erase({ id: item.id }).catch(logFailure("erase download"));
+  audit({ at: Date.now(), action: "download", site: hostOf(item.url), outcome: "blocked" });
   send({
     event: {
       tab: lastAction.tab,

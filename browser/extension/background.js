@@ -285,6 +285,10 @@ const badge = (tabId, text) =>
 async function handle(message, entry) {
   const settings = await currentSettings();
   checkOp(message.op, settings);
+  // Read-only: lets the agent explain a refusal and the user confirm what is in force.
+  if (message.op === "rules") {
+    return settings;
+  }
   if (message.op === "tabs") {
     return grantedTabs();
   }

@@ -74,6 +74,7 @@ const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
 const USAGE = `usage: browse.ts <command>
   launch                     start the bridge and report whether the extension in your real Chrome is connected
   pair [--revoke]            print a one-time code to enter in the extension's options, and wait until it pairs
+  rules                      print the rules the extension is enforcing now
   tabs | open URL | goto TAB URL | close TAB
   handoff TAB MESSAGE [--timeout S]   show MESSAGE, wait until the user clicks the extension icon (default ${HANDOFF_TIMEOUT_S}s)
   text TAB | snapshot TAB | find TAB TEXT      read page; snapshot/find print clickable "@N" refs
@@ -268,6 +269,12 @@ const commands: Record<string, Command> = {
   bridge() {
     runBridge();
     return Promise.resolve();
+  },
+  async rules() {
+    const rules = record(await bridgeCall({ op: "rules" }));
+    return Object.entries(rules)
+      .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") || "(none)" : value ? "on" : "off"}`)
+      .join("\n");
   },
   async tabs() {
     return (await bridgeCall<Tab[]>({ op: "tabs" }))

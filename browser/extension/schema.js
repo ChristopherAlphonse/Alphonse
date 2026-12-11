@@ -1,6 +1,7 @@
 // The fields each bridge command may carry. A command with any other field, or a field of the wrong type, is refused.
 const FIELDS = {
   tabs: [],
+  rules: [],
   open: [],
   close: ["tab"],
   handoff: ["tab", "message"],

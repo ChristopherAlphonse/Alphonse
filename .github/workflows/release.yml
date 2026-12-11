@@ -72,9 +72,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -C release/next
-          bun -e "for (const f of ['package.json', 'browser/extension/manifest.json']) { const p=await Bun.file(f).json(); p.version=process.env.VERSION; await Bun.write(f, JSON.stringify(p,null,2)+'\n') }"
+          bun -e "const f='package.json'; const p=await Bun.file(f).json(); p.version=process.env.VERSION; await Bun.write(f, JSON.stringify(p,null,2)+'\n')"
           bun scripts/ci/changelog.ts "$VERSION"
-          git add package.json browser/extension/manifest.json CHANGELOG.md
+          git add package.json CHANGELOG.md
           git commit -m "chore: release v${VERSION}"
           # The checkout keeps no token, so the push carries it for this one command.
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" release/next

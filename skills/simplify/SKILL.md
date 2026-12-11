@@ -1,3 +1,8 @@
+---
+name: simplify
+description: "Rewrite an explanation for a reader who does not know the codebase or its vocabulary: outcome first, plain words instead of identifiers."
+---
+
 # simplify
 
 Write for someone who does not know this codebase or its vocabulary.

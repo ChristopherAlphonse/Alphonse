@@ -1,3 +1,8 @@
+---
+name: qa-review
+description: "Strict maintainability review of the author's own changes, looking for moves that keep behavior and make the change much simpler."
+---
+
 # qa-review
 
 Strict maintainability review of the author's own changes. Be ambitious: look for "code judo" moves that keep behavior and make the change dramatically simpler.

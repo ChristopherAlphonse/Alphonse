@@ -1,3 +1,8 @@
+---
+name: prove-it-works
+description: "Before saying a task is done, verify the real result directly at the source against every requirement, not by compile success or reports."
+---
+
 # prove-it-works
 
 After finishing, check the real result directly before saying it is done. "It compiles", a status report, a cached copy, file timestamps or another agent's "it worked" are not proof.

@@ -1,6 +1,8 @@
 # Alphonse
 
-Open your agent CLI in an editor tab, ready to work with the Alphonse skill.
+VS code marketplace: https://marketplace.visualstudio.com/items?itemName=ChristopherAlphonse.alphonse-launcher
+
+Open your agent CLI in an editor tab, ready to work with the [Alphonse](https://marketplace.visualstudio.com/items?itemName=ChristopherAlphonse.alphonse-launcher) skill.
 
 ## Requirements
 

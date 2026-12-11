@@ -1,52 +1,95 @@
-# Alphonse
+<p align="center">
+  <a href="https://github.com/ChristopherAlphonse/Alphonse">
+    <picture>
+      <source srcset="vscode/icons/dark.svg" media="(prefers-color-scheme: dark)">
+      <img src="vscode/icons/light.svg" alt="Alphonse logo" width="120">
+    </picture>
+  </a>
+</p>
 
-Agent skills and a local board for getting software work done with AI coding agents. Agents do the work, and you approve the steps that matter.
+<h1 align="center">Alphonse</h1>
 
-## What it does
+<p align="center">
+  Agent skills and a local board for getting software work done with AI coding agents.
+</p>
 
-| Command                                         | What you get                                                            |
-| ----------------------------------------------- | ----------------------------------------------------------------------- |
-| `/alphonse <feature idea>`                      | A feature taken from idea to a reviewed, committed local branch.        |
-| `bin/job create <id> "<title>" --review B H`    | A review of a branch with verified findings and paste-ready comments.   |
-| `bin/job create <id> "<title>" --investigate`   | An answer to a question that has no diff, such as "how good is X?".     |
-| `bin/job create <id> "<what to check>" --prove` | A check that finished work works, with a user acceptance test document. |
+<p align="center">
+  <a href="LICENCE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-blue?style=flat-square"></a>
+  <a href="https://github.com/ChristopherAlphonse/Alphonse/releases"><img alt="Version" src="https://img.shields.io/github/v/release/ChristopherAlphonse/Alphonse?style=flat-square"></a>
+</p>
+
+Agents do the work. You approve the steps that matter.
+
+# Before you start
+
+- Bun 1.4.5 or later.
+- One agent CLI: Claude Code (`claude`), OpenCode (`opencode`) or Kiro (`kiro-cli`).
+
+# Add-ons
+
+Both are optional.
+
+- **VS Code extension** (`vscode/`): **Open Alphonse** (`⌘⌥A`, or `Ctrl+Alt+A` on Windows and Linux) starts your agent CLI with the Alphonse skill. See [vscode/README.md](vscode/README.md).
+- **Browser skill** (`browser/`): lets agents use your own signed-in Chrome. See [browser/README.md](browser/README.md).
+
+# Installation
+
+```bash
+git clone https://github.com/ChristopherAlphonse/Alphonse.git ~/.alphonse
+
+# Pick one skills folder
+# dest=~/.claude/skills          # Claude Code
+dest=~/.config/opencode/skills   # OpenCode
+# dest=~/.kiro/skills            # Kiro
+
+mkdir -p "$dest"
+ln -s ~/.alphonse "$dest/alphonse"
+ln -s ~/.alphonse/browser "$dest/browser"
+```
+
+> [!TIP]
+> Link both skills with the names `alphonse` and `browser`. The agents find them by those names.
+
+# Quick start
+
+Open your project in your agent CLI and ask for Alphonse.
+
+| CLI         | Ask                   |
+| ----------- | --------------------- |
+| Claude Code | `/alphonse <request>` |
+| Kiro        | `/alphonse <request>` |
+| OpenCode    | `@alphonse <request>` |
+
+The reply starts with a link to your board. Open the link in a browser. The first call sets the project up; there is nothing else to install.
+
+To set the checks that must pass before review, edit `.planning/alphonse/config.json`. Add `.planning/` and `.worktrees/` to your project's `.gitignore`.
+
+# Modes
+
+| Mode               | Ask                                | What you get                                                             |
+| ------------------ | ---------------------------------- | ------------------------------------------------------------------------ |
+| Build (Feature)    | `<feature idea>`                   | The idea taken to a reviewed, committed local branch, with a PR body.    |
+| Review (Audit)     | `review <branch>` or `review A..B` | Verified findings and comments ready to paste. Read-only.                |
+| Prove (Acceptance) | `prove <what to check>`            | The finished work run for real, and Pass or Fail in `uat.md`. Read-only. |
+
+A review can also answer a question about the project, with no branch, such as "how good is the contrast of our themes?".
 
 A review never writes code and never posts unless you say so. Alphonse Bot can also start a job from the board's chat.
 
-## Quick start
-
-1. Link Alphonse into `~/.claude/skills`.
-2. Run `bin/tick setup`. It detects your agent CLI (Claude Code, OpenCode or Kiro) and writes `.planning/alphonse/config.json`. In a new project, the first `/alphonse` does this for you.
-3. Optional: set the commands that must pass before review in `.planning/alphonse/config.json`.
-
-   ```json
-   {
-     "harness": "claude",
-     "checks": { "test": "bun test", "lint": "bun run lint", "types": "bun run typecheck" }
-   }
-   ```
-
-4. Start a job: `/alphonse <feature idea>`.
-5. Open the board: `bin/job board`, then the address it prints.
-6. Click **Approve spec** when the spec is right. At ship, click **Commit locally** if the branch isn't committed yet.
-7. Keep jobs moving: run `bin/tick loop claude` in a spare terminal, or `/loop 5m /alphonse run`.
-
-Add `.planning/` and `.worktrees/` to your project's `.gitignore`.
-
-## What you decide
+# What you decide
 
 Agents create, advance, edit, commit, push and open pull requests. These stay with you:
 
 - Approving the spec, on the board.
 - Unblocking a parked job, on the board.
+- Posting the review comments, on the board. Nothing is posted until you click.
 - Merging.
 
-## Add-ons
-
-- VS Code extension (`vscode/`): **Open Alphonse** (`⌘⌥A`, or `Ctrl+Alt+A` on Windows and Linux) starts your agent CLI with the Alphonse skill. See [vscode/README.md](vscode/README.md).
-- Browser skill (`browser/`): lets agents use your own signed-in Chrome. See [browser/README.md](browser/README.md).
-
-## More
+# More
 
 - [Commands and settings](docs/commands.md)
 - [Claude Code, OpenCode and Kiro](docs/harnesses.md)
+
+# Licence
+
+MIT. See [LICENCE](LICENCE).

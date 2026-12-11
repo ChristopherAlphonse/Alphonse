@@ -76,15 +76,16 @@ A review can also answer a question about the project, with no branch, such as "
 
 A review never writes code and never posts unless you say so. Alphonse Bot can also start a job from the board's chat.
 
-# What you decide
+# What agents can do
 
-Agents create, advance, edit, commit, push and open pull requests. These stay with you:
+Agents handle the work from start to finish: creating, advancing, and editing jobs, committing and pushing changes, and opening pull requests.
 
-- Approving the spec, on the board.
-- Unblocking a parked job, on the board.
-- Posting the review comments, on the board. Nothing is posted until you click.
-- Merging.
+**You stay in control of the decisions:**
 
+- Approving specs on the board.
+- Unblocking parked jobs.
+- Posting review comments. Nothing is posted without your approval.
+- Merging pull requests.
 # More
 
 - [Commands and settings](docs/commands.md)

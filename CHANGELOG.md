@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.0
+
+- feat: update README.md with new logo and improved structure
+
 ## 1.29.0
 
 - fix(ci): handle missing browser/CHANGELOG.md on first browser release

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.0
+
+- feat(guard): add 'shell' to SHELL_TOOLS and refactor AlphonseGuard to use async setup
+- feat(skills): add descriptions to various skills for clarity and context
+
 ## 1.27.0
 
 - fix: restore comment explaining model names suggestion for installed CLI

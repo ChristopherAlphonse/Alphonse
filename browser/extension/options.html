@@ -460,9 +460,17 @@
         </details>
         <div class="field" data-list="allowedSites">
           <strong data-title="allowedSites">Allowed sites</strong>
-          <small>Subdomains included; add a path to cover part of a site. Empty allows every site.</small>
+          <small
+            >Subdomains included; add a path to cover part of a site. Empty allows every
+            site.</small
+          >
           <form class="site-add">
-            <input type="text" spellcheck="false" placeholder="intranet.example.com" aria-label="Add an allowed site" />
+            <input
+              type="text"
+              spellcheck="false"
+              placeholder="intranet.example.com"
+              aria-label="Add an allowed site"
+            />
             <button type="submit">Add</button>
           </form>
           <p class="site-error" role="alert" hidden></p>
@@ -472,7 +480,12 @@
           <strong data-title="blockedSites">Blocked sites</strong>
           <small>Subdomains included. Wins over the allowed list.</small>
           <form class="site-add">
-            <input type="text" spellcheck="false" placeholder="mail.example.com" aria-label="Add a blocked site" />
+            <input
+              type="text"
+              spellcheck="false"
+              placeholder="mail.example.com"
+              aria-label="Add a blocked site"
+            />
             <button type="submit">Add</button>
           </form>
           <p class="site-error" role="alert" hidden></p>
@@ -571,7 +584,10 @@
     </section>
 
     <p id="saved" role="status" aria-live="polite"></p>
-    <footer>Every change saves at once, applies to the agent's next command, and stays after Chrome restarts.</footer>
+    <footer>
+      Every change saves at once, applies to the agent's next command, and stays after Chrome
+      restarts.
+    </footer>
     <script type="module" src="options.js"></script>
   </body>
 </html>

@@ -77,7 +77,10 @@ describe("offline supply chain", () => {
 
   test("no remote JavaScript imports", () => {
     expect(
-      findings(allCode, /\b(?:from|import)\s*["'](?:https?:|data:|blob:)|\bimport\s*\(\s*["'`](?:https?:|data:|blob:)/),
+      findings(
+        allCode,
+        /\b(?:from|import)\s*["'](?:https?:|data:|blob:)|\bimport\s*\(\s*["'`](?:https?:|data:|blob:)/,
+      ),
     ).toEqual([]);
   });
 
@@ -99,7 +102,7 @@ describe("offline supply chain", () => {
     const lock = source(join(REPO, "bun.lock"));
     expect(lock).toContain('"lockfileVersion"');
     // bun.lock pins every package to an exact resolved version (no ranges) and records integrity hashes.
-    const entries = [...lock.matchAll(/"([^"\n]+@[^"\n]+)"\s*:\s*\[/g)].map((match) => match[1] ?? "");
+    const entries = [...lock.matchAll(/:\s*\[\s*"([^"]+@[^"]+)"/g)].map((match) => match[1] ?? "");
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) {
       const resolved = entry.slice(entry.lastIndexOf("@") + 1);
@@ -212,7 +215,12 @@ describe("no path from the agent to the machine", () => {
     expect(optional.filter((perm) => forbidden.has(perm))).toEqual([]);
     expect(strings(manifest["host_permissions"])).toEqual([]);
     expect(strings(manifest["optional_host_permissions"])).toEqual([]);
-    expect(findings(extensionCode, /chrome\.(cookies|identity|webAuthenticationProxy|history|bookmarks)\b/)).toEqual([]);
+    expect(
+      findings(
+        extensionCode,
+        /chrome\.(cookies|identity|webAuthenticationProxy|history|bookmarks)\b/,
+      ),
+    ).toEqual([]);
   });
 
   test("the controller refuses an administrator or System token", () => {

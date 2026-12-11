@@ -36,7 +36,8 @@ describe("managed policy", () => {
   });
   test("the options page has a control for every rule", () => {
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
-      expect(optionsHtml).toContain(`data-setting="${key}"`);
+      const control = Array.isArray(DEFAULT_SETTINGS[key]) ? "data-list" : "data-setting";
+      expect(optionsHtml).toContain(`${control}="${key}"`);
     }
   });
   test("maximum security covers every switch except pause", () => {

@@ -82,10 +82,14 @@ function kiroModelList(): string[] {
     return kiroModels;
   }
   try {
-    const run = Bun.spawnSync(["kiro-cli", "chat", "--list-models", "--format", "json"], { timeout: LIST_TIMEOUT });
+    const run = Bun.spawnSync(["kiro-cli", "chat", "--list-models", "--format", "json"], {
+      timeout: LIST_TIMEOUT,
+    });
     const parsed: unknown = JSON.parse(run.stdout.toString());
     const models = isObj(parsed) && Array.isArray(parsed["models"]) ? parsed["models"] : [];
-    const ids = models.map((model: unknown) => txt(isObj(model) ? model["model_id"] : "")).filter((id) => MODEL_NAME.test(id));
+    const ids = models
+      .map((model: unknown) => txt(isObj(model) ? model["model_id"] : ""))
+      .filter((id) => MODEL_NAME.test(id));
     if (ids.length) {
       kiroModels = ids;
     }
@@ -220,7 +224,8 @@ export async function postByAgent(jid: string): Promise<void> {
   try {
     const exe = enabledEngines().includes("kiro") ? Bun.which(ENGINES["kiro"] ?? "") : null;
     if (!exe) {
-      return fail("posting by agent needs kiro enabled in config.json and on PATH");
+      fail("posting by agent needs kiro enabled in config.json and on PATH");
+      return;
     }
     const done = await runAgent(
       "kiro",

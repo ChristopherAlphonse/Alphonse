@@ -1,9 +1,32 @@
 {
   "manifest_version": 3,
   "name": "Alphonse bridge",
-  "version": "1.0.0",
+  "version": "1.27.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA19taXA8Ez87cniRu82ro5FYcDYcsYVPMcAO7h0/G77GhoOBekeOYPmE2vBJaH4ElgyETGWlQhomP68jMVlY7WNJTwQwH6pQYxQ3YIFsV/jx5T05uHkWB9TPZ/R9he0N4/3OjsE4dBFm3JZCISmiuZlvqwXw+acHC8XWer//Xm915Fu14qe4MljbD+bOqSgPiWgvwPs7eGuMwVjYWy1yRVxQZgxFfff2zTXL+ShExH4DT/9XxVchtnYObcHzZ+9W7qiI1jq0oZqDVDpKXoTNGakLfmUmDRhftQWB1c5gzCNufMWZvWVu63pqjOr84YJxDiLNww2UuxwMLBVJSdxw8/wIDAQAB",
   "description": "Lets a local shell agent drive the tabs you grant it, in your real Chrome.",
-  "permissions": ["debugger", "tabs", "tabGroups", "alarms", "downloads"],
+  "permissions": [
+    "debugger",
+    "tabs",
+    "tabGroups",
+    "alarms",
+    "downloads",
+    "storage",
+    "sidePanel",
+    "contextMenus"
+  ],
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  },
+  "side_panel": {
+    "default_path": "options.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"

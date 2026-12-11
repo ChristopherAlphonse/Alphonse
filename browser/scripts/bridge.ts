@@ -45,6 +45,9 @@ type ExtensionMessage = {
 };
 
 const KINDS: readonly string[] = ["console", "net"];
+// The same limits as extension/schema.js, which checks them again on the other side.
+const MATCH_LENGTH_MAX = 500;
+const EXPRESSION_LENGTH_MAX = 100_000;
 
 type FieldCheck = (value: unknown) => boolean;
 const isText: FieldCheck = (value) => typeof value === "string";
@@ -54,6 +57,11 @@ const FIELD_CHECKS: Record<string, FieldCheck> = {
   params: (value) => typeof value === "object" && value !== null && !Array.isArray(value),
   message: isText,
   pattern: isText,
+  match: (value) =>
+    typeof value === "string" && value.length > 0 && value.length <= MATCH_LENGTH_MAX,
+  frame: (value) => typeof value === "string" && /^[A-Za-z0-9._-]{1,64}$/.test(value),
+  expression: (value) =>
+    typeof value === "string" && value.length > 0 && value.length <= EXPRESSION_LENGTH_MAX,
   kinds: (value) => Array.isArray(value) && value.every((kind) => KINDS.includes(kind)),
 };
 
@@ -72,6 +80,9 @@ const OPS: Record<string, readonly string[]> = {
   handoff: ["tab", "message"],
   handoffStatus: ["tab"],
   handoffEnd: ["tab"],
+  body: ["tab", "match"],
+  frames: ["tab"],
+  frameEval: ["tab", "frame", "expression"],
 };
 
 export function parseRequest(body: unknown): (Request & Params) | null {

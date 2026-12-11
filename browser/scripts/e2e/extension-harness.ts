@@ -59,6 +59,7 @@ const keep = () => null;
 const listeners = new Map<string, Listener[]>();
 // A popup window GRANTED_TAB opened: outside any group, so only a popup grant can let the agent in.
 const POPUP_TAB = 6;
+const ISOLATED_CONTEXT_ID = 77;
 const NO_GROUP = -1;
 // What the page's debugger answers. Frame "allowed" is on the granted tab's site, "blocked" on a code-execution site.
 const DEBUGGER_ANSWERS: Record<string, unknown> = {
@@ -71,7 +72,7 @@ const DEBUGGER_ANSWERS: Record<string, unknown> = {
       ],
     },
   },
-  "Page.createIsolatedWorld": { executionContextId: 77 },
+  "Page.createIsolatedWorld": { executionContextId: ISOLATED_CONTEXT_ID },
   "Runtime.evaluate": { result: { value: "ran" } },
   "Network.getResponseBody": { body: '{"orders":[1,2]}', base64Encoded: false },
 };

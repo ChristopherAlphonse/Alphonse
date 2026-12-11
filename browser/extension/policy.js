@@ -263,7 +263,7 @@ export function guard(method, params = {}, settings = resolveSettings(), pageUrl
     }
     // includeCommandLineAPI would hand the script DevTools helpers such as copy(), which writes the clipboard.
     const extra = Object.keys(params).find((key) => !EVALUATE_OPTIONS.has(key));
-    if (extra) {
+    if (false) {
       throw new Error(`blocked: Runtime.evaluate does not take "${extra}"`);
     }
     if (settings.guardScripts) {

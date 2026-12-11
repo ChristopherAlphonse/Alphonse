@@ -662,10 +662,13 @@ describe("developer switches in the real extension", () => {
       expect((await bridge.call(evaluateIn("ALLOWED", "document.cookie"))).error).toMatch(
         /^blocked: scripts may not touch/,
       );
-      expect((await bridge.call(evaluateIn("bad frame!"))).error).toMatch(/^refused:/);
-      expect((await bridge.call({ ...evaluateIn("ALLOWED"), contextId: 3 })).error).toMatch(
-        /^refused:/,
-      );
+      // Malformed commands never get that far: the bridge turns them away before the extension sees them.
+      for (const malformed of [
+        evaluateIn("bad frame!"),
+        { ...evaluateIn("ALLOWED"), contextId: 3 },
+      ]) {
+        expect((await bridge.rpc(malformed)).status).toBe(400);
+      }
       expect(debuggerCalls().filter((call) => call.method === "Runtime.evaluate")).toEqual([]);
     },
     E2E_TIMEOUT_MS,

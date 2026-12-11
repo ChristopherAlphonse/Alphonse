@@ -263,6 +263,19 @@ async function handle(message) {
   throw new Error(`unknown op ${message.op}`);
 }
 
+const RULES_MENU = "rules";
+
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: RULES_MENU, title: "Open agent rules", contexts: ["action"] });
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === RULES_MENU && tab) {
+    void chrome.sidePanel.open({ windowId: tab.windowId }).catch(logFailure("open side panel"));
+  }
+});
+
 chrome.action.onClicked.addListener(async (tab) => {
   if (await grantedTab(tab.id)) {
     await chrome.debugger.detach({ tabId: tab.id }).catch(logFailure("detach"));

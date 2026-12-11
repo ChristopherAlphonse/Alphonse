@@ -54,25 +54,35 @@ function saveRules() {
   void chrome.storage.local.set({ settings });
 }
 
-// Filled once: refilling a textarea on every save would move the caret while the user types.
+// Settings live in chrome.storage.local, which survives closing windows and restarting Chrome.
+// The focused control is skipped: refilling it would move the caret while the user types.
 async function fillRules() {
   const [{ settings }, managed] = await Promise.all([
     chrome.storage.local.get("settings"),
     chrome.storage.managed.get().catch(() => ({})),
   ]);
   const resolved = resolveSettings(settings, managed);
-  for (const key of LIST_KEYS) {
-    control(key).value = resolved[key].join("\n");
-  }
-  for (const key of FLAG_KEYS) {
-    control(key).checked = resolved[key];
-  }
   const locked = lockedKeys(managed);
-  for (const key of locked) {
-    control(key).disabled = true;
+  for (const key of [...LIST_KEYS, ...FLAG_KEYS]) {
+    const element = control(key);
+    element.disabled = locked.includes(key);
+    if (element === document.activeElement) {
+      continue;
+    }
+    if (LIST_KEYS.includes(key)) {
+      element.value = resolved[key].join("\n");
+    } else {
+      element.checked = resolved[key];
+    }
   }
   document.querySelector("#locked").hidden = locked.length === 0;
 }
 
 document.querySelector("#rules").addEventListener("input", saveRules);
+// Another window's panel or an administrator's policy can change the rules while this one is open.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "managed" || changes.settings) {
+    void fillRules();
+  }
+});
 void fillRules();

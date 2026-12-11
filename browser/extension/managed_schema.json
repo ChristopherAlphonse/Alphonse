@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "properties": {
+    "allowedSites": {
+      "title": "Allowed sites",
+      "description": "Hosts agents may use, each covering its subdomains. Empty allows every site.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "blockedSites": {
+      "title": "Blocked sites",
+      "description": "Hosts agents may never use, each covering its subdomains.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "guardScripts": {
+      "title": "Guard page scripts",
+      "description": "Refuse agent scripts that name cookies, storage or downloads.",
+      "type": "boolean"
+    },
+    "blockDownloads": {
+      "title": "Block downloads",
+      "description": "Cancel downloads that start right after an agent action.",
+      "type": "boolean"
+    }
+  }
+}

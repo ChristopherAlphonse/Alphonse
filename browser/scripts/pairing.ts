@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import {
   type Handshake,
   newCode,
@@ -11,7 +11,8 @@ import {
   sameText,
   sharedBits,
 } from "../extension/pairing.js";
-import { PAIRING_CODE_TTL_MS, PAIRING_FAILURES_MAX, TOKEN_FILE_MODE } from "./config.ts";
+import { PAIRING_CODE_TTL_MS, PAIRING_FAILURES_MAX } from "./config.ts";
+import { writePrivate } from "./util.ts";
 
 const KEY_ID_CHARS = 12;
 
@@ -63,8 +64,7 @@ export class PairingStore {
     for (const { code } of this.pending()) {
       const key = await pairKey(bits, code);
       if (sameText(extensionProof, await proof(key, "extension", bridgeNonce, extensionNonce))) {
-        writeFileSync(this.keyFile, key);
-        chmodSync(this.keyFile, TOKEN_FILE_MODE);
+        writePrivate(this.keyFile, key);
         this.codes = [];
         this.failures = 0;
         return key;

@@ -1,3 +1,12 @@
+import { chmodSync, writeFileSync } from "node:fs";
+import { TOKEN_FILE_MODE } from "./config.ts";
+
+/** Created owner-only, so a secret is never readable by others between the write and a chmod. The chmod tightens a file that already existed. */
+export function writePrivate(path: string, contents: string): void {
+  writeFileSync(path, contents, { mode: TOKEN_FILE_MODE });
+  chmodSync(path, TOKEN_FILE_MODE);
+}
+
 export const sleep = (ms: number): Promise<void> => Bun.sleep(ms);
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : text(error));

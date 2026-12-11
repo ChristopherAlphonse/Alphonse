@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 // @ts-expect-error plain JS module shared with the extension
-import { guard } from "./policy.js";
+import { DEFAULT_SETTINGS, guard, lockedKeys, resolveSettings } from "./policy.js";
 
 const blocked =
   (method: string, params: object = {}) =>
@@ -88,8 +88,68 @@ describe("page scripts", () => {
       "Reflect.get(document, 'x')",
       "eval('1')",
       "new Function('return 1')()",
+      "document.cook\u0069e",
     ]) {
       expect(blocked("Runtime.evaluate", { expression })).toThrow(/blocked/);
     }
+  });
+});
+
+describe("settings", () => {
+  test("default to the strictest values and ignore broken ones", () => {
+    expect(resolveSettings()).toEqual({ ...DEFAULT_SETTINGS });
+    expect(resolveSettings({ guardScripts: "no", allowedSites: "x.test" }, {})).toEqual({
+      ...DEFAULT_SETTINGS,
+    });
+  });
+  test("let administrator policy win over the options page and lock it", () => {
+    const managed = { guardScripts: true, blockedSites: ["*.Mail.test"] };
+    const settings = resolveSettings({ guardScripts: false, blockDownloads: false }, managed);
+    expect(settings).toMatchObject({
+      guardScripts: true,
+      blockDownloads: false,
+      blockedSites: ["mail.test"],
+    });
+    expect(lockedKeys(managed)).toEqual(["blockedSites", "guardScripts"]);
+  });
+  test("turning off the script guard lets such scripts through", () => {
+    const relaxed = resolveSettings({ guardScripts: false }, {});
+    expect(() =>
+      guard("Runtime.evaluate", { expression: "document.cookie" }, relaxed),
+    ).not.toThrow();
+  });
+});
+
+describe("site rules", () => {
+  const settings = resolveSettings({
+    allowedSites: ["example.test"],
+    blockedSites: ["admin.example.test"],
+  });
+  const onPage =
+    (method: string, pageUrl: string, params: object = { expression: "1" }) =>
+    () =>
+      guard(method, params, settings, pageUrl);
+
+  test("allow listed sites and their subdomains", () => {
+    expect(onPage("Runtime.evaluate", "https://example.test/a")).not.toThrow();
+    expect(onPage("Runtime.evaluate", "https://www.example.test/a")).not.toThrow();
+    expect(onPage("Runtime.evaluate", "about:blank")).not.toThrow();
+  });
+  test("refuse blocked and unlisted sites, including look-alikes and data pages", () => {
+    for (const url of [
+      "https://admin.example.test",
+      "https://other.test",
+      "https://notexample.test",
+      "data:text/html,hi",
+    ]) {
+      expect(onPage("Runtime.evaluate", url)).toThrow(/blocked/);
+      expect(onPage("Page.navigate", "about:blank", { url })).toThrow(/blocked/);
+    }
+  });
+  test("still let the agent leave a blocked page or answer its dialog", () => {
+    expect(
+      onPage("Page.navigate", "https://other.test", { url: "https://example.test" }),
+    ).not.toThrow();
+    expect(onPage("Page.handleJavaScriptDialog", "https://other.test", {})).not.toThrow();
   });
 });

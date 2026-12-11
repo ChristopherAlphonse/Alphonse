@@ -30,8 +30,27 @@
       p {
         margin: 12px 0 0;
       }
-      #status {
+      #status,
+      .hint {
         color: #555;
+      }
+      fieldset {
+        margin-top: 16px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        font:
+          13px ui-monospace,
+          monospace;
+      }
+      .check {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
       }
     </style>
   </head>
@@ -43,6 +62,39 @@
     </form>
     <p>Status: <span id="status">not paired</span></p>
     <p><button id="forget" type="button">Forget pairing</button></p>
+    <fieldset id="rules">
+      <legend>Agent rules (apply to the next command)</legend>
+      <p id="locked" class="hint" hidden>Greyed-out rules are set by your administrator.</p>
+      <p>
+        <label for="allowedSites">Allowed sites, one per line. Empty allows every site.</label>
+        <textarea
+          id="allowedSites"
+          rows="3"
+          spellcheck="false"
+          placeholder="example.com"
+        ></textarea>
+      </p>
+      <p>
+        <label for="blockedSites">Blocked sites, one per line.</label>
+        <textarea
+          id="blockedSites"
+          rows="3"
+          spellcheck="false"
+          placeholder="mail.example.com"
+        ></textarea>
+      </p>
+      <p class="hint">Each site covers its subdomains.</p>
+      <p class="check">
+        <input id="guardScripts" type="checkbox" />
+        <label for="guardScripts"
+          >Refuse scripts that name cookies, storage or downloads (best effort)</label
+        >
+      </p>
+      <p class="check">
+        <input id="blockDownloads" type="checkbox" />
+        <label for="blockDownloads">Cancel downloads started by the agent</label>
+      </p>
+    </fieldset>
     <script type="module" src="options.js"></script>
   </body>
 </html>

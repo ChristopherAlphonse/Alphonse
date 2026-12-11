@@ -1,5 +1,5 @@
 import { ExtensionHandshake } from "./pairing.js";
-import { guard } from "./policy.js";
+import { guard, resolveSettings } from "./policy.js";
 
 // The CLI side of this number is BRIDGE_PORT in scripts/config.ts. Change both together.
 const BRIDGE_PORT = 9223;
@@ -18,7 +18,8 @@ const NO_GROUP = -1;
 
 const attached = new Set();
 let socket = null;
-let trusted = false;
+// Trust belongs to one socket, so a late message on a replaced socket is never obeyed.
+let trustedSocket = null;
 let connecting = false;
 let lastAction = { at: 0, tab: "" };
 
@@ -28,7 +29,7 @@ const logFailure = (what) => (error) => {
 };
 
 const send = (message) => {
-  if (trusted && socket?.readyState === WebSocket.OPEN) {
+  if (socket && socket === trustedSocket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
   }
 };
@@ -36,6 +37,15 @@ const send = (message) => {
 // The pairing state the options page writes: `pairCode` while pairing, then `pairKey`, and `pairStatus` for the page to show.
 const pairingState = () => chrome.storage.local.get(["pairKey", "pairCode"]);
 const setStatus = (pairStatus) => chrome.storage.local.set({ pairStatus });
+
+// Read on every command, so a change in the options page or in Chrome policy applies to the next one.
+async function currentSettings() {
+  const [{ settings }, managed] = await Promise.all([
+    chrome.storage.local.get("settings"),
+    chrome.storage.managed.get().catch(logFailure("managed policy")),
+  ]);
+  return resolveSettings(settings, managed ?? {});
+}
 
 async function onHandshake(ws, handshake, message) {
   const step = await handshake.onMessage(message);
@@ -55,7 +65,7 @@ async function onHandshake(ws, handshake, message) {
       await chrome.storage.local.set({ pairKey: step.newKey });
       await chrome.storage.local.remove("pairCode");
     }
-    trusted = true;
+    trustedSocket = ws;
     await setStatus("connected");
   }
 }
@@ -91,18 +101,19 @@ async function connect() {
         queue = queue
           .then(() => {
             const message = JSON.parse(event.data);
-            return trusted ? answer(message) : onHandshake(ws, handshake, message);
+            return ws === trustedSocket ? answer(message) : onHandshake(ws, handshake, message);
           })
           .catch(logFailure("bridge message"));
       };
       ws.onclose = () => {
         if (socket === ws) {
           socket = null;
-          trusted = false;
+        }
+        if (trustedSocket === ws) {
+          trustedSocket = null;
         }
       };
       socket = ws;
-      trusted = false;
     }
   } finally {
     connecting = false;
@@ -124,15 +135,16 @@ setInterval(() => send({ ping: 1 }), KEEPALIVE_MS);
 chrome.alarms.create(WAKE_ALARM, { periodInMinutes: WAKE_ALARM_PERIOD_MINUTES });
 chrome.alarms.onAlarm.addListener(connect);
 
-async function granted(tabId) {
+/** The tab when it is in the Agent group, else null. */
+async function grantedTab(tabId) {
   try {
     const tab = await chrome.tabs.get(tabId);
-    return (
-      tab.groupId !== NO_GROUP && (await chrome.tabGroups.get(tab.groupId)).title === GROUP_TITLE
-    );
+    const inGroup =
+      tab.groupId !== NO_GROUP && (await chrome.tabGroups.get(tab.groupId)).title === GROUP_TITLE;
+    return inGroup ? tab : null;
   } catch (error) {
     console.log(`tab ${tabId} is not granted: ${error?.message ?? error}`);
-    return false;
+    return null;
   }
 }
 
@@ -227,7 +239,8 @@ async function handle(message) {
     return openTab();
   }
   const tabId = Number(message.tab);
-  if (!(await granted(tabId))) {
+  const tab = await grantedTab(tabId);
+  if (!tab) {
     throw new Error(
       `tab ${message.tab} is not in the ${GROUP_TITLE} group; click the extension icon on it to grant access`,
     );
@@ -237,7 +250,12 @@ async function handle(message) {
     return "closed";
   }
   if (message.op === "cdp") {
-    guard(message.method, message.params);
+    guard(
+      message.method,
+      message.params,
+      await currentSettings(),
+      tab.url || tab.pendingUrl || "about:blank",
+    );
     lastAction = { at: Date.now(), tab: String(tabId) };
     await attach(tabId);
     return chrome.debugger.sendCommand({ tabId }, message.method, message.params);
@@ -246,7 +264,7 @@ async function handle(message) {
 }
 
 chrome.action.onClicked.addListener(async (tab) => {
-  if (await granted(tab.id)) {
+  if (await grantedTab(tab.id)) {
     await chrome.debugger.detach({ tabId: tab.id }).catch(logFailure("detach"));
     await chrome.tabs.ungroup(tab.id);
   } else {
@@ -255,7 +273,10 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.downloads.onCreated.addListener(async (item) => {
-  if (Date.now() - lastAction.at > DOWNLOAD_BLOCK_WINDOW_MS) {
+  if (
+    Date.now() - lastAction.at > DOWNLOAD_BLOCK_WINDOW_MS ||
+    !(await currentSettings()).blockDownloads
+  ) {
     return;
   }
   await chrome.downloads.cancel(item.id).catch(logFailure("cancel download"));

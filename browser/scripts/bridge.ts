@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import {
   BRIDGE_HOST,
   BRIDGE_PIDFILE,
@@ -13,12 +13,11 @@ import {
   PROTOCOL_VERSION,
   STATE_DIR,
   TOKEN_FILE,
-  TOKEN_FILE_MODE,
 } from "./config.ts";
 import { formatCode, type Handshake } from "../extension/pairing.js";
 import { EventStore, Tracker, type EventKind } from "./events.ts";
 import { BridgeHandshake, PairingStore } from "./pairing.ts";
-import { field, logFailure, record, text, type Params } from "./util.ts";
+import { field, logFailure, record, text, writePrivate, type Params } from "./util.ts";
 
 const MS_PER_SECOND = 1000;
 
@@ -57,14 +56,17 @@ function parseRequest(body: unknown): (Request & Params) | null {
   };
 }
 
-function parseMessage(raw: string): ExtensionMessage {
-  let body: unknown = null;
+function parseJson(raw: string): unknown {
   try {
-    body = JSON.parse(raw);
+    return JSON.parse(raw);
   } catch (error) {
     console.log(`ignored a message from the extension that is not JSON: ${String(error)}`);
+    return null;
   }
-  const fields = record(body);
+}
+
+function parseMessage(raw: string): ExtensionMessage {
+  const fields = record(parseJson(raw));
   const id = field(fields, "id");
   const error = field(fields, "error");
   const event = record(field(fields, "event"));
@@ -85,15 +87,7 @@ function parseMessage(raw: string): ExtensionMessage {
 const CLOSE_POLICY = 1008;
 
 export function parseHandshake(raw: string): Handshake {
-  const fields = record(
-    (() => {
-      try {
-        return JSON.parse(raw) as unknown;
-      } catch {
-        return null;
-      }
-    })(),
-  );
+  const fields = record(parseJson(raw));
   const pick = (key: string) => {
     const value = field(fields, key);
     return typeof value === "string" ? value : undefined;
@@ -192,8 +186,7 @@ export function runBridge(): void {
   mkdirSync(STATE_DIR, { recursive: true });
   writeFileSync(BRIDGE_PIDFILE, String(process.pid));
   const token = randomUUID();
-  writeFileSync(TOKEN_FILE, token);
-  chmodSync(TOKEN_FILE, TOKEN_FILE_MODE);
+  writePrivate(TOKEN_FILE, token);
 
   const relay = new Relay();
   const pairing = new PairingStore(PAIRING_KEY_FILE);

@@ -30,7 +30,7 @@ import { field, logFailure, record, sleep } from "./util.ts";
 import * as page from "./page.ts";
 
 const MS_PER_SECOND = 1000;
-const MS_PER_MINUTE = PAIRING_CODE_TTL_MS;
+const MS_PER_MINUTE = 60_000;
 const PAIR_STEPS =
   "Run `browse pair` and enter its code in the extension's options (right-click its icon, Options).";
 
@@ -249,7 +249,7 @@ const commands: Record<string, Command> = {
   },
   async tabs() {
     return (await bridgeCall<Tab[]>({ op: "tabs" }))
-      .map((tab) => `${tab.id}\tab${tab.title}\tab${tab.url}`)
+      .map((tab) => `${tab.id}\t${tab.title}\t${tab.url}`)
       .join("\n");
   },
   async open(args) {

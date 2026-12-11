@@ -1,4 +1,5 @@
 import { normalizeCode } from "./pairing.js";
+import { lockedKeys, resolveSettings } from "./policy.js";
 
 const status = document.querySelector("#status");
 const input = document.querySelector("#code");
@@ -35,3 +36,43 @@ document.querySelector("#forget").addEventListener("click", () => {
 
 chrome.storage.onChanged.addListener(() => void render());
 void render();
+
+const LIST_KEYS = ["allowedSites", "blockedSites"];
+const FLAG_KEYS = ["guardScripts", "blockDownloads"];
+const control = (key) => document.querySelector(`#${key}`);
+const linesOf = (text) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+function saveRules() {
+  const settings = Object.fromEntries([
+    ...LIST_KEYS.map((key) => [key, linesOf(control(key).value)]),
+    ...FLAG_KEYS.map((key) => [key, control(key).checked]),
+  ]);
+  void chrome.storage.local.set({ settings });
+}
+
+// Filled once: refilling a textarea on every save would move the caret while the user types.
+async function fillRules() {
+  const [{ settings }, managed] = await Promise.all([
+    chrome.storage.local.get("settings"),
+    chrome.storage.managed.get().catch(() => ({})),
+  ]);
+  const resolved = resolveSettings(settings, managed);
+  for (const key of LIST_KEYS) {
+    control(key).value = resolved[key].join("\n");
+  }
+  for (const key of FLAG_KEYS) {
+    control(key).checked = resolved[key];
+  }
+  const locked = lockedKeys(managed);
+  for (const key of locked) {
+    control(key).disabled = true;
+  }
+  document.querySelector("#locked").hidden = locked.length === 0;
+}
+
+document.querySelector("#rules").addEventListener("input", saveRules);
+void fillRules();

@@ -1,3 +1,8 @@
+---
+name: prd-mode
+description: "Turn an idea into a short, actionable product spec (PRD) that aligns engineering and design on the problem and success metrics."
+---
+
 # prd-mode
 
 Turn an idea into a short, actionable spec that aligns engineering and design on the problem and success metrics.

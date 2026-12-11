@@ -106,7 +106,7 @@ function windowStr(label: string, w: unknown, fmt: "time-short" | "day-time"): s
 // ---------------------------------------------------------------------------
 
 try {
-  const data = JSON.parse(readFileSync("/dev/stdin", "utf8")) as Record<string, unknown>;
+  const data = JSON.parse(readFileSync(0, "utf8")) as Record<string, unknown>;
   const cwd = (get(data, "workspace", "current_dir") as string | undefined) ?? (data["cwd"] as string | undefined) ?? ".";
   const parts: string[] = [
     (get(data, "model", "display_name") as string | undefined) ?? "claude",

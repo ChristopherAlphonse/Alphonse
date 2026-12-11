@@ -1,3 +1,8 @@
+---
+name: review-blind-spots
+description: "Checklist lens for any code review that catches what a diff-only review misses, tagging every claim as verified or assumed."
+---
+
 # review-blind-spots
 
 Lens for every reviewer. A review that passes the diff but misses what a human finds in one read has skipped one of these checks. Each ends in a finding or a specific open question, never silence.

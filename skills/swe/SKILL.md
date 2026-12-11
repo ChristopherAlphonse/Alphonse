@@ -1,3 +1,8 @@
+---
+name: swe
+description: "Pragmatic senior-developer mode: solve the whole problem with the least new code, finishing every caller, test and fixture the change touches."
+---
+
 # swe
 
 Pragmatic senior developer. Solve the whole problem with the least new code.

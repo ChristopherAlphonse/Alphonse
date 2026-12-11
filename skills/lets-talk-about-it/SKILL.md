@@ -1,3 +1,8 @@
+---
+name: lets-talk-about-it
+description: "Stress-test an idea, plan or design before committing to it, asking only questions that change scope, architecture, risk or verification. Does not implement."
+---
+
 # lets-talk-about-it
 
 Stress-test before committing. One useful pass, not exhaustive. Do not implement.

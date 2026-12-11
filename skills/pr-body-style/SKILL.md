@@ -1,3 +1,8 @@
+---
+name: pr-body-style
+description: "Write a short, business-focused PR/MR description that matches the real diff: outcome, validation and non-obvious context."
+---
+
 # pr-body-style
 
 Short, business-focused, accurate to the real change. Reviewers can read the diff; the body explains outcome, validation and non-obvious context.

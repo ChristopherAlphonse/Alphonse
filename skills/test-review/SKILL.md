@@ -1,3 +1,8 @@
+---
+name: test-review
+description: "Judge whether the tests that come with a change would catch it if the change were wrong."
+---
+
 # test-review
 
 Judge the tests that go with a change, not the change. Question: if this diff were wrong, would the tests notice?

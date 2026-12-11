@@ -487,3 +487,291 @@ describe("the real extension code under attack", () => {
     E2E_TIMEOUT_MS,
   );
 });
+
+describe("developer switches in the real extension", () => {
+  const POPUP_TAB = 6;
+  const tab = String(HARNESS_TAB);
+
+  /** A paired extension running with these saved settings. */
+  async function withSettings(settings: object) {
+    const bridge = await startBridge();
+    const extension = startExtension(bridge.port, {
+      pairCode: await bridge.pairCode(),
+      settings,
+    });
+    await until(
+      async () => field(record((await bridge.call({ op: "status" })).result), "ext") === true,
+      "the extension to pair",
+    );
+    const sawRequest = (url: string, requestId = "r1") =>
+      extension.fire("debugger.onEvent", [
+        { tabId: HARNESS_TAB },
+        "Network.requestWillBeSent",
+        { requestId, request: { method: "GET", url } },
+      ]);
+    const debuggerCalls = () =>
+      extension.lines
+        .filter((line) => field(line, "call") === "debugger.sendCommand")
+        .map((line) => {
+          const args = [field(line, "args")].flat();
+          return { method: String(args[1]), params: record(args[2]) };
+        });
+    return { bridge, extension, sawRequest, debuggerCalls };
+  }
+
+  const evaluateIn = (frame: string, expression = "document.title") => ({
+    op: "frameEval",
+    tab,
+    frame,
+    expression,
+  });
+
+  test(
+    "by default the agent can read no response body, no frame and no popup",
+    async () => {
+      const { bridge, extension, sawRequest, debuggerCalls } = await withSettings({});
+      await sawRequest("https://example.com/api/orders");
+      expect((await bridge.call({ op: "body", tab, match: "/api/orders" })).error).toMatch(
+        /^blocked: reading response bodies/,
+      );
+      expect((await bridge.call({ op: "frames", tab })).error).toMatch(
+        /^blocked: working inside frames/,
+      );
+      expect((await bridge.call(evaluateIn("ALLOWED"))).error).toMatch(
+        /^blocked: working inside frames/,
+      );
+
+      await extension.fire("tabs.onCreated", [{ id: POPUP_TAB, openerTabId: HARNESS_TAB }]);
+      const popup = await bridge.call({
+        op: "cdp",
+        tab: String(POPUP_TAB),
+        method: "Runtime.evaluate",
+        params: { expression: "1" },
+      });
+      expect(popup.error).toContain("not in the Agent group");
+      expect(debuggerCalls()).toEqual([]);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "with response bodies allowed the agent gets the newest matching body, and nothing else",
+    async () => {
+      const { bridge, sawRequest, debuggerCalls } = await withSettings({
+        blockResponseBodies: false,
+        allowedSites: ["example.com"],
+      });
+      await sawRequest("https://example.com/api/orders?page=1", "old");
+      await sawRequest("https://example.com/api/orders?page=2", "new");
+      await sawRequest("https://tracker.other.test/pixel", "pixel");
+
+      const answer = record((await bridge.call({ op: "body", tab, match: "/api/orders" })).result);
+      expect(answer).toMatchObject({
+        url: "https://example.com/api/orders?page=2",
+        body: '{"orders":[1,2]}',
+        truncated: false,
+        base64Encoded: false,
+      });
+      const asked = debuggerCalls().find((call) => call.method === "Network.getResponseBody");
+      expect(asked?.params).toEqual({ requestId: "new" });
+
+      const before = debuggerCalls().length;
+      expect((await bridge.call({ op: "body", tab, match: "/pixel" })).error).toMatch(
+        /allowed sites/,
+      );
+      expect((await bridge.call({ op: "body", tab, match: "/never-made" })).error).toContain(
+        "no request in tab",
+      );
+      expect(
+        debuggerCalls()
+          .slice(before)
+          .filter((call) => call.method === "Network.getResponseBody"),
+      ).toEqual([]);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a body request to a blocked or code-execution site is refused even when bodies are allowed",
+    async () => {
+      const { bridge, sawRequest, debuggerCalls } = await withSettings({
+        blockResponseBodies: false,
+        blockedSites: ["ads.example.com"],
+      });
+      await sawRequest("https://ads.example.com/x", "ad");
+      await sawRequest("https://replit.com/api", "code");
+      await sawRequest("http://example.com/plain", "http");
+      for (const match of ["ads.example.com", "replit.com", "/plain"]) {
+        const reply = await bridge.call({ op: "body", tab, match });
+        if (match === "/plain") {
+          expect(reply.error).toBeUndefined();
+        } else {
+          expect(reply.error).toMatch(/^blocked:/);
+        }
+      }
+      const asked = debuggerCalls().filter((call) => call.method === "Network.getResponseBody");
+      expect(asked.map((call) => call.params["requestId"])).toEqual(["http"]);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "HTTPS only also covers a response body",
+    async () => {
+      const { bridge, sawRequest } = await withSettings({
+        blockResponseBodies: false,
+        httpsOnly: true,
+      });
+      await sawRequest("http://example.com/plain");
+      expect((await bridge.call({ op: "body", tab, match: "/plain" })).error).toMatch(/only https/);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "with frames allowed the agent lists them and scripts one in an isolated world",
+    async () => {
+      const { bridge, debuggerCalls } = await withSettings({ blockFrames: false });
+      expect((await bridge.call({ op: "frames", tab })).result).toEqual([
+        { id: "TOP", url: "https://example.com/", depth: 0 },
+        { id: "ALLOWED", url: "https://pay.example.com/widget", depth: 1 },
+        { id: "BLOCKED", url: "https://replit.com/embed", depth: 1 },
+      ]);
+      const ran = await bridge.call(evaluateIn("ALLOWED", "document.title"));
+      expect(ran.error).toBeUndefined();
+      const calls = debuggerCalls();
+      const world = calls.find((call) => call.method === "Page.createIsolatedWorld");
+      expect(world?.params).toEqual({ frameId: "ALLOWED", worldName: "alphonse-agent" });
+      const script = calls.findLast((call) => call.method === "Runtime.evaluate");
+      expect(script?.params).toEqual({
+        expression: "document.title",
+        contextId: 77,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a frame on a code-execution site, an unknown frame or a guarded script never runs",
+    async () => {
+      const { bridge, debuggerCalls } = await withSettings({ blockFrames: false });
+      expect((await bridge.call(evaluateIn("BLOCKED"))).error).toMatch(/runs code remotely/);
+      expect((await bridge.call(evaluateIn("NOPE"))).error).toContain("no frame NOPE");
+      expect((await bridge.call(evaluateIn("ALLOWED", "document.cookie"))).error).toMatch(
+        /^blocked: scripts may not touch/,
+      );
+      expect((await bridge.call(evaluateIn("bad frame!"))).error).toMatch(/^refused:/);
+      expect((await bridge.call({ ...evaluateIn("ALLOWED"), contextId: 3 })).error).toMatch(
+        /^refused:/,
+      );
+      expect(debuggerCalls().filter((call) => call.method === "Runtime.evaluate")).toEqual([]);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a frame script is also stopped by the allow list, and the guard can be off for it",
+    async () => {
+      const strict = await withSettings({ blockFrames: false, allowedSites: ["other.test"] });
+      expect((await strict.bridge.call(evaluateIn("ALLOWED"))).error).toMatch(/allowed sites/);
+      expect(strict.debuggerCalls().filter((call) => call.method === "Runtime.evaluate")).toEqual(
+        [],
+      );
+
+      const loose = await withSettings({ blockFrames: false, guardScripts: false });
+      expect(
+        (await loose.bridge.call(evaluateIn("ALLOWED", "document.cookie"))).error,
+      ).toBeUndefined();
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a popup from an Agent tab joins only while popups and new tabs are both allowed",
+    async () => {
+      const popupScript = (bridge: Bridge) =>
+        bridge.call({
+          op: "cdp",
+          tab: String(POPUP_TAB),
+          method: "Runtime.evaluate",
+          params: { expression: "1" },
+        });
+
+      const allowed = await withSettings({ blockPopups: false, blockNewTabs: false });
+      await allowed.extension.fire("tabs.onCreated", [{ id: POPUP_TAB, openerTabId: HARNESS_TAB }]);
+      expect((await popupScript(allowed.bridge)).error).toBeUndefined();
+      const listed = (await allowed.bridge.call({ op: "tabs" })).result;
+      expect(JSON.stringify(listed)).toContain(String(POPUP_TAB));
+
+      await allowed.extension.fire("tabs.onRemoved", [POPUP_TAB]);
+      expect((await popupScript(allowed.bridge)).error).toContain("not in the Agent group");
+
+      for (const settings of [
+        { blockPopups: true, blockNewTabs: false },
+        { blockPopups: false, blockNewTabs: true },
+        { blockPopups: false, blockNewTabs: false, paused: true },
+      ]) {
+        const refused = await withSettings(settings);
+        await refused.extension.fire("tabs.onCreated", [
+          { id: POPUP_TAB, openerTabId: HARNESS_TAB },
+        ]);
+        const reply = await popupScript(refused.bridge);
+        expect(reply.error).toBeDefined();
+      }
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a tab opened by something the agent does not hold is never granted",
+    async () => {
+      const { bridge, extension } = await withSettings({ blockPopups: false, blockNewTabs: false });
+      for (const created of [{ id: POPUP_TAB, openerTabId: 99 }, { id: POPUP_TAB }]) {
+        await extension.fire("tabs.onCreated", [created]);
+      }
+      const reply = await bridge.call({
+        op: "cdp",
+        tab: String(POPUP_TAB),
+        method: "Runtime.evaluate",
+        params: { expression: "1" },
+      });
+      expect(reply.error).toContain("not in the Agent group");
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "popups keep every other rule: site rules still apply on a granted popup",
+    async () => {
+      const { bridge, extension } = await withSettings({
+        blockPopups: false,
+        blockNewTabs: false,
+        blockedSites: ["example.com"],
+      });
+      await extension.fire("tabs.onCreated", [{ id: POPUP_TAB, openerTabId: HARNESS_TAB }]);
+      const reply = await bridge.call({
+        op: "cdp",
+        tab: String(POPUP_TAB),
+        method: "Runtime.evaluate",
+        params: { expression: "1" },
+      });
+      expect(reply.error).toMatch(/blocked sites/);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "the rules command shows the three switches on, so a refusal can be explained",
+    async () => {
+      const { bridge } = await withSettings({});
+      expect(record((await bridge.call({ op: "rules" })).result)).toMatchObject({
+        blockResponseBodies: true,
+        blockFrames: true,
+        blockPopups: true,
+      });
+    },
+    E2E_TIMEOUT_MS,
+  );
+});

@@ -8,7 +8,7 @@ import { checkWrite, checkWrites } from "./guard-lib/paths.ts";
 import { isRecord, parseRules, type Rules } from "./guard-lib/rules.ts";
 import { splitCommands } from "./guard-lib/shell.ts";
 
-const SHELL_TOOLS = new Set(["execute_bash", "Bash", "bash"]);
+const SHELL_TOOLS = new Set(["execute_bash", "Bash", "bash", "shell"]);
 const WRITE_TOOLS = new Set([
   "fs_write",
   "fs_append",

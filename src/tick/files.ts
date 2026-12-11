@@ -96,28 +96,30 @@ const handoff = (directory) => {
   }
 };
 
-export const AlphonseGuard = async ({ directory }) => {
-  const atStart = handoff(directory); // fixed for the session, so the prompt prefix stays cacheable
-  return {
-    "tool.execute.before": async (input, output) => {
-      const event = { tool_name: input.tool, tool_input: output.args ?? {}, cwd: directory };
-      const run = spawnSync("bun", [GUARD, RULES], { input: JSON.stringify(event), encoding: "utf8" });
-      if (run.status !== EXIT.ok) {
+export default {
+  id: "alphonse.guard",
+  async setup(ctx) {
+    const directory = ctx.location.directory;
+    const atStart = handoff(directory); // fixed for the session, so the prompt prefix stays cacheable
+    await ctx.tool.hook("execute.before", (event) => {
+      const call = { tool_name: event.tool, tool_input: event.input ?? {}, cwd: directory };
+      const run = spawnSync("bun", [GUARD, RULES], { input: JSON.stringify(call), encoding: "utf8" });
+      if (run.status !== 0) {
         throw new Error(run.stderr || "blocked by the alphonse policy: the guard did not run");
       }
-    },
-    "experimental.chat.system.transform": async (_input, output) => {
+    });
+    await ctx.session.hook("context", (event) => {
       if (atStart) {
-        output.system.push(atStart);
+        event.system.push({ type: "text", text: atStart });
       }
-    },
-    "experimental.session.compacting": async (_input, output) => {
+    });
+    await ctx.session.hook("compaction", (event) => {
       const now = handoff(directory);
       if (now) {
-        output.context.push(now);
+        event.system.push({ type: "text", text: now });
       }
-    },
-  };
+    });
+  },
 };
 `;
 

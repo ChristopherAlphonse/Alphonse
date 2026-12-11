@@ -69,6 +69,26 @@ export const overlay = (agent: string, label: string, target?: string): string =
   window.__b_t = setTimeout(() => { o.style.opacity = 0; }, ${OVERLAY_FADE_DELAY_MS});
 })()`;
 
+const HANDOFF_ID = "__browse_handoff";
+
+/** Tells the user what to do. Only a toolbar click continues: a page can remove or fake this card, never finish the handoff. */
+export const handoffCard = (agent: string, message: string): string => `(() => {
+  document.getElementById(${quote(HANDOFF_ID)})?.remove();
+  const card = document.createElement("div");
+  card.id = ${quote(HANDOFF_ID)};
+  card.style.cssText = "position:fixed;right:20px;bottom:20px;max-width:340px;z-index:${Z_INDEX_MAX};background:#fff;color:#202124;border:2px solid ${BLUE};border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:14px 16px;font:14px/1.4 system-ui";
+  const line = (text, css) => { const d = document.createElement("div"); d.textContent = text; d.style.cssText = css; card.append(d); };
+  line(${quote(`Your turn: ${agent} is waiting`)}, "font-weight:600;color:${BLUE};margin-bottom:6px");
+  line(${quote(message)}, "margin-bottom:8px");
+  line("Site: " + location.host, "color:#5f6368;font-size:12px;margin-bottom:8px");
+  line("When you are done, click the Alphonse bridge icon in the toolbar.", "font-weight:600");
+  document.documentElement.appendChild(card);
+  return 1;
+})()`;
+
+export const removeHandoffCard = (): string =>
+  `document.getElementById(${quote(HANDOFF_ID)})?.remove()`;
+
 export const snapshot = (filter: string): string => `(() => {
   const f = ${quote(filter.toLowerCase())};
   const sel = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],[onclick],[contenteditable=""],[contenteditable=true]';

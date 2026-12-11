@@ -1,5 +1,16 @@
+import {
+  BADGE_TEXT,
+  HANDOFF_KEY,
+  checkAgentTurn,
+  clickAction,
+  endHandoff,
+  handoffStatus,
+  startHandoff,
+  tabClosed,
+} from "./handoff.js";
+import { AUDIT_KEY, appendAudit, hostOf } from "./audit.js";
 import { ExtensionHandshake } from "./pairing.js";
-import { guard, resolveSettings } from "./policy.js";
+import { checkOp, guard, resolveSettings } from "./policy.js";
 
 // The CLI side of this number is BRIDGE_PORT in scripts/config.ts. Change both together.
 const BRIDGE_PORT = 9223;
@@ -22,6 +33,8 @@ let socket = null;
 let trustedSocket = null;
 let connecting = false;
 let lastAction = { at: 0, tab: "" };
+// Kept for debugger events, which are too frequent to read storage for. Null until first read, which forwards nothing.
+let knownSettings = null;
 
 const logFailure = (what) => (error) => {
   console.log(`${what}: ${error?.message ?? error}`);
@@ -44,7 +57,19 @@ async function currentSettings() {
     chrome.storage.local.get("settings"),
     chrome.storage.managed.get().catch(logFailure("managed policy")),
   ]);
-  return resolveSettings(settings, managed ?? {});
+  knownSettings = resolveSettings(settings, managed ?? {});
+  return knownSettings;
+}
+
+let auditWrites = Promise.resolve();
+// Writes run one after another, so two quick actions cannot overwrite each other's line.
+function audit(entry) {
+  auditWrites = auditWrites
+    .then(async () => {
+      const { [AUDIT_KEY]: entries } = await chrome.storage.local.get(AUDIT_KEY);
+      return chrome.storage.local.set({ [AUDIT_KEY]: appendAudit(entries, entry) });
+    })
+    .catch(logFailure("audit"));
 }
 
 async function onHandshake(ws, handshake, message) {
@@ -76,12 +101,25 @@ const bridgeReachable = () =>
     () => false,
   );
 
+// The log keeps the action and site only: never page text, typed text or script source.
 async function answer(message) {
+  const entry = {
+    at: Date.now(),
+    action: message.method ?? message.op,
+    site: "",
+    outcome: "allowed",
+  };
   try {
-    send({ id: message.id, result: await handle(message) });
+    send({ id: message.id, result: await handle(message, entry) });
   } catch (error) {
-    send({ id: message.id, error: String(error?.message ?? error) });
+    const text = String(error?.message ?? error);
+    entry.outcome = text.startsWith("blocked:") ? "blocked" : "failed";
+    if (entry.outcome === "blocked") {
+      entry.detail = text;
+    }
+    send({ id: message.id, error: text });
   }
+  audit(entry);
 }
 
 async function connect() {
@@ -120,7 +158,10 @@ async function connect() {
   }
 }
 
-chrome.storage.onChanged.addListener((changes) => {
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "managed" || changes.settings) {
+    void currentSettings();
+  }
   const forgotten = changes.pairKey && !changes.pairKey.newValue;
   if (changes.pairCode?.newValue || forgotten) {
     socket?.close();
@@ -130,6 +171,7 @@ chrome.storage.onChanged.addListener((changes) => {
 
 // These timers run as long as Chrome keeps this worker alive. The alarm wakes it again after Chrome stops it for being idle.
 void connect();
+void currentSettings();
 setInterval(connect, RECONNECT_CHECK_MS);
 setInterval(() => send({ ping: 1 }), KEEPALIVE_MS);
 chrome.alarms.create(WAKE_ALARM, { periodInMinutes: WAKE_ALARM_PERIOD_MINUTES });
@@ -209,7 +251,9 @@ const FORWARD = {
 
 chrome.debugger.onEvent.addListener((source, method, params) => {
   const slim = FORWARD[method];
-  if (slim) {
+  // Dialogs always go through: the bridge answers them, and an unanswered dialog freezes the tab.
+  const kept = method !== "Page.javascriptDialogOpening" && (knownSettings?.blockLogs ?? true);
+  if (slim && !kept) {
     send({ event: { tab: String(source.tabId), method, params: slim(params) } });
   }
 });
@@ -231,7 +275,14 @@ async function openTab() {
   return { id: String(tab.id) };
 }
 
-async function handle(message) {
+const readHandoffs = async () => (await chrome.storage.session.get(HANDOFF_KEY))[HANDOFF_KEY] ?? {};
+const writeHandoffs = (handoffs) => chrome.storage.session.set({ [HANDOFF_KEY]: handoffs });
+const badge = (tabId, text) =>
+  chrome.action.setBadgeText({ tabId, text }).catch(logFailure("badge"));
+
+async function handle(message, entry) {
+  const settings = await currentSettings();
+  checkOp(message.op, settings);
   if (message.op === "tabs") {
     return grantedTabs();
   }
@@ -239,23 +290,36 @@ async function handle(message) {
     return openTab();
   }
   const tabId = Number(message.tab);
+  // Asked after the user may have closed the tab, so these come before the grant check.
+  if (message.op === "handoffStatus") {
+    return handoffStatus(await readHandoffs(), tabId);
+  }
+  if (message.op === "handoffEnd") {
+    await writeHandoffs(endHandoff(await readHandoffs(), tabId));
+    await badge(tabId, "");
+    return "ended";
+  }
   const tab = await grantedTab(tabId);
   if (!tab) {
     throw new Error(
       `tab ${message.tab} is not in the ${GROUP_TITLE} group; click the extension icon on it to grant access`,
     );
   }
+  entry.site = hostOf(
+    message.op === "cdp" && message.method === "Page.navigate" ? message.params?.url : tab.url,
+  );
+  checkAgentTurn(await readHandoffs(), tabId);
+  if (message.op === "handoff") {
+    await writeHandoffs(startHandoff(await readHandoffs(), tabId, message.message ?? ""));
+    await badge(tabId, BADGE_TEXT);
+    return "waiting";
+  }
   if (message.op === "close") {
     await chrome.tabs.remove(tabId);
     return "closed";
   }
   if (message.op === "cdp") {
-    guard(
-      message.method,
-      message.params,
-      await currentSettings(),
-      tab.url || tab.pendingUrl || "about:blank",
-    );
+    guard(message.method, message.params, settings, tab.url || tab.pendingUrl || "about:blank");
     lastAction = { at: Date.now(), tab: String(tabId) };
     await attach(tabId);
     return chrome.debugger.sendCommand({ tabId }, message.method, message.params);
@@ -264,7 +328,6 @@ async function handle(message) {
 }
 
 const RULES_MENU = "rules";
-
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: RULES_MENU, title: "Open agent rules", contexts: ["action"] });
@@ -276,7 +339,20 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   }
 });
 
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const handoffs = await readHandoffs();
+  if (handoffStatus(handoffs, tabId) === "waiting") {
+    await writeHandoffs(tabClosed(handoffs, tabId));
+  }
+});
+
 chrome.action.onClicked.addListener(async (tab) => {
+  const handoff = clickAction(await readHandoffs(), tab.id);
+  if (handoff.consumed) {
+    await writeHandoffs(handoff.handoffs);
+    await badge(tab.id, "");
+    return;
+  }
   if (await grantedTab(tab.id)) {
     await chrome.debugger.detach({ tabId: tab.id }).catch(logFailure("detach"));
     await chrome.tabs.ungroup(tab.id);
@@ -294,6 +370,7 @@ chrome.downloads.onCreated.addListener(async (item) => {
   }
   await chrome.downloads.cancel(item.id).catch(logFailure("cancel download"));
   await chrome.downloads.erase({ id: item.id }).catch(logFailure("erase download"));
+  audit({ at: Date.now(), action: "download", site: hostOf(item.url), outcome: "blocked" });
   send({
     event: {
       tab: lastAction.tab,

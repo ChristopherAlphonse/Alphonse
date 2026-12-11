@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
-// @ts-expect-error plain JS module shared with the extension
-import { DEFAULT_SETTINGS, guard, lockedKeys, resolveSettings } from "./policy.js";
+import {
+  DEFAULT_SETTINGS,
+  MAXIMUM_SECURITY,
+  checkOp,
+  guard,
+  lockedKeys,
+  resolveSettings,
+  // @ts-expect-error plain JS module shared with the extension
+} from "./policy.js";
 
 const blocked =
   (method: string, params: object = {}) =>
@@ -159,5 +166,36 @@ describe("site rules", () => {
       onPage("Page.navigate", "https://other.test", { url: "https://example.test" }),
     ).not.toThrow();
     expect(onPage("Page.handleJavaScriptDialog", "https://other.test", {})).not.toThrow();
+  });
+});
+
+describe("enterprise rules", () => {
+  const strict = resolveSettings({ ...MAXIMUM_SECURITY }, {});
+  const onPage =
+    (method: string, pageUrl: string, params: object = { expression: "1" }) =>
+    () =>
+      guard(method, params, strict, pageUrl);
+
+  test("pause refuses every operation, and new tabs can be turned off", () => {
+    expect(() => checkOp("tabs", resolveSettings({ paused: true }, {}))).toThrow(/paused/);
+    expect(() => checkOp("open", strict)).toThrow(/new tabs/);
+    expect(() => checkOp("cdp", strict)).not.toThrow();
+  });
+  test("maximum security refuses input, screenshots and non-https pages", () => {
+    expect(onPage("Input.insertText", "https://a.test", { text: "x" })).toThrow(/typing/);
+    expect(onPage("Page.captureScreenshot", "https://a.test")).toThrow(/screenshots/);
+    expect(onPage("Runtime.evaluate", "http://a.test")).toThrow(/https/);
+    expect(onPage("Page.navigate", "about:blank", { url: "data:text/html,x" })).toThrow(/https/);
+    expect(onPage("Runtime.evaluate", "https://a.test")).not.toThrow();
+  });
+  test("refuses commands on browser pages even when they are in the Agent group", () => {
+    for (const url of ["chrome://extensions/", "file:///C:/secrets.txt"]) {
+      expect(() => guard("Runtime.evaluate", { expression: "1" }, resolveSettings(), url)).toThrow(
+        /blocked/,
+      );
+    }
+  });
+  test("the preset turns on every restriction but pause", () => {
+    expect(strict).toMatchObject({ ...MAXIMUM_SECURITY, paused: false });
   });
 });

@@ -52,23 +52,72 @@ const local = {
   },
 };
 
-const EMPTY_LISTS = new Set(["tabs.query", "tabGroups.query"]);
+// One tab the user has granted: in the "Agent" group, on an ordinary page. HARNESS_TAB in attack.e2e.test.ts matches it.
+const GRANTED_TAB = 5;
+const GROUP_ID = 1;
 const keep = () => null;
+const listeners = new Map<string, Listener[]>();
+const ANSWERS: Record<string, (...args: unknown[]) => unknown> = {
+  "tabs.query": () => [],
+  "tabGroups.query": () => [],
+  "tabs.get": (tabId) => {
+    if (tabId !== GRANTED_TAB) {
+      throw new Error(`No tab with id: ${String(tabId)}`);
+    }
+    return { id: GRANTED_TAB, groupId: GROUP_ID, windowId: 1, url: "https://example.com/" };
+  },
+  "tabGroups.get": () => ({ id: GROUP_ID, title: "Agent" }),
+};
 
-/** Every chrome API the test does not spell out: listeners are kept, calls are logged and resolve empty. */
+/** Every chrome API the test does not spell out: listeners are kept for `fire`, calls are logged and resolve empty. */
 function stub(path: string): unknown {
   return new Proxy(keep, {
-    get: (_target, key) => (key === "addListener" ? keep : stub(`${path}.${String(key)}`)),
-    apply: () => {
-      log({ ev: "chrome", call: path });
-      return Promise.resolve(EMPTY_LISTS.has(path) ? [] : undefined);
+    get: (_target, key) =>
+      key === "addListener"
+        ? (listener: Listener) =>
+            void listeners.set(path, [...(listeners.get(path) ?? []), listener])
+        : stub(`${path}.${String(key)}`),
+    apply: (_target, _this, args: unknown[]) => {
+      log({ ev: "chrome", call: path, args });
+      const answer = ANSWERS[path];
+      try {
+        return Promise.resolve(answer?.(...args));
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+      }
     },
   });
 }
 
+/** The test drives browser events through stdin, one JSON line each: {"fire": "action.onClicked", "args": [...]}. */
+async function fireFromStdin(): Promise<void> {
+  for await (const line of console) {
+    const command = record(parse(line));
+    const fire = command["fire"];
+    const path = typeof fire === "string" ? fire : "";
+    const args = Array.isArray(command["args"]) ? command["args"] : [];
+    for (const listener of listeners.get(path) ?? []) {
+      await listener(...args);
+    }
+    log({ ev: "fired", path });
+  }
+}
+
+const sessionStore: Record<string, unknown> = {};
+const session = {
+  get: (keys?: unknown) =>
+    Promise.resolve(Object.fromEntries(keysOf(keys).map((key) => [key, sessionStore[key]]))),
+  set(items: Record<string, unknown>) {
+    Object.assign(sessionStore, items);
+    log({ ev: "session", keys: Object.keys(items) });
+    return Promise.resolve();
+  },
+};
+
 const known: Record<string, unknown> = {
   storage: {
     local,
+    session,
     managed: { get: () => Promise.resolve({}) },
     onChanged: { addListener: (listener: Listener) => void storageListeners.push(listener) },
   },
@@ -97,5 +146,6 @@ const source = readFileSync(join(extensionDir, "background.js"), "utf8")
   );
 const copy = join(mkdtempSync(join(tmpdir(), "browse-ext-")), "background.js");
 writeFileSync(copy, source);
-log({ ev: "ready" });
 await import(pathToFileURL(copy).href);
+log({ ev: "ready" });
+await fireFromStdin();

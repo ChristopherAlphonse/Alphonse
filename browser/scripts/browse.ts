@@ -16,6 +16,10 @@ import {
   ELEMENT_WAIT_POLL_MS,
   EXTENSION_CONNECT_POLLS,
   EXTENSION_CONNECT_POLL_MS,
+  CHALLENGE_POLLS,
+  CHALLENGE_POLL_MS,
+  HANDOFF_POLL_MS,
+  HANDOFF_TIMEOUT_S,
   NAVIGATION_SETTLE_MS,
   PAIRING_CODE_TTL_MS,
   PAIRING_WAIT_POLL_MS,
@@ -25,6 +29,7 @@ import {
   STATE_DIR,
   TOKEN_FILE,
 } from "./config.ts";
+import { challengeWarning, classifyChallenge, probeFrom, probeScript } from "./challenge.ts";
 import type { EventKind } from "./events.ts";
 import { field, logFailure, record, sleep } from "./util.ts";
 import * as page from "./page.ts";
@@ -70,6 +75,7 @@ const USAGE = `usage: browse.ts <command>
   launch                     start the bridge and report whether the extension in your real Chrome is connected
   pair [--revoke]            print a one-time code to enter in the extension's options, and wait until it pairs
   tabs | open URL | goto TAB URL | close TAB
+  handoff TAB MESSAGE [--timeout S]   show MESSAGE, wait until the user clicks the extension icon (default ${HANDOFF_TIMEOUT_S}s)
   text TAB | snapshot TAB | find TAB TEXT      read page; snapshot/find print clickable "@N" refs
   click TAB SEL|@N | type TAB SEL|@N TEXT | key TAB KEY | scroll TAB down|up|top|bottom|SEL
   wait TAB SEL|MS | eval TAB JS | resize TAB W H
@@ -153,6 +159,21 @@ async function waitLoaded(tab: string): Promise<void> {
   throw new Error(
     `page did not finish loading in ${(PAGE_LOAD_POLLS * PAGE_LOAD_POLL_MS) / MS_PER_SECOND}s`,
   );
+}
+
+/** Warns on stderr, so `T=$(browse open URL)` still captures only the tab id. A check that clears by itself is waited out. */
+async function warnOnChallenge(tab: string): Promise<void> {
+  for (let poll = 1; poll <= CHALLENGE_POLLS; poll++) {
+    const challenge = classifyChallenge(probeFrom(await evaluate(tab, probeScript())));
+    if (!challenge) {
+      return;
+    }
+    if (challenge.kind !== "automatic" || poll === CHALLENGE_POLLS) {
+      console.error(challengeWarning(tab, challenge));
+      return;
+    }
+    await sleep(CHALLENGE_POLL_MS);
+  }
 }
 
 async function show(tab: string, label: string, target?: string): Promise<void> {
@@ -257,6 +278,7 @@ const commands: Record<string, Command> = {
     const { id } = await bridgeCall<{ id: string }>({ op: "open" });
     await cdp(id, "Page.navigate", { url: arg(args, 0, "URL") });
     await waitLoaded(id);
+    await warnOnChallenge(id).catch(logFailure("challenge check"));
     await show(id, "Opening page");
     return id;
   },
@@ -276,8 +298,36 @@ const commands: Record<string, Command> = {
       await cdp(tab, "Page.navigate", { url });
     }
     await waitLoaded(tab);
+    await warnOnChallenge(tab).catch(logFailure("challenge check"));
     await show(tab, "Opening page");
     return "ok";
+  },
+  async handoff(args) {
+    const tab = arg(args, 0, "TAB");
+    const message = arg(args, 1, "MESSAGE");
+    const timeoutAt = args.indexOf("--timeout");
+    const seconds = timeoutAt === -1 ? HANDOFF_TIMEOUT_S : intArg(args, timeoutAt + 1, "--timeout");
+    // The card goes up first: once the handoff starts, the agent may not touch the tab.
+    await evaluate(tab, page.handoffCard(agent(), message)).catch(logFailure("handoff card"));
+    await bridgeCall({ op: "handoff", tab, message });
+    const end = async () => {
+      await bridgeCall({ op: "handoffEnd", tab });
+      await evaluate(tab, page.removeHandoffCard()).catch(logFailure("handoff card"));
+    };
+    for (let waited = 0; waited < seconds * MS_PER_SECOND; waited += HANDOFF_POLL_MS) {
+      const state = await bridgeCall<string>({ op: "handoffStatus", tab });
+      if (state === "continued") {
+        await end();
+        return "continued: the user finished; the tab is back with the agent";
+      }
+      if (state === "closed") {
+        await bridgeCall({ op: "handoffEnd", tab });
+        throw new Error("the user closed the tab instead of finishing");
+      }
+      await sleep(HANDOFF_POLL_MS);
+    }
+    await end();
+    throw new Error(`the user did not finish in ${seconds}s; the tab is back with the agent`);
   },
   async text(args) {
     const tab = arg(args, 0, "TAB");

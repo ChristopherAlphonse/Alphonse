@@ -20,9 +20,26 @@ It prints a code. Right-click the extension's icon, choose Options, enter the co
 
 ## Limit what agents may do
 
-The same Options page has the agent rules: allowed sites, blocked sites, the page-script guard and the download block. A saved change applies to the next command, no reload needed. An empty allowed-sites list allows every site; each entry covers its subdomains.
+Right-click the extension's icon and choose **Open agent rules** to keep the rules in Chrome's side panel while you browse. They are also on the Options page. A change saves as you make it, applies to the agent's next command, and stays after you close windows or restart Chrome.
 
-On a managed machine, an administrator can set the same keys through Chrome policy (`managed_schema.json`). Those values win over the page and show greyed out.
+| Rule                    | What it does                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| Pause agent access      | Refuses every command until you turn it off.                                               |
+| HTTPS only              | Refuses `http:` and `data:` pages.                                                         |
+| Allowed sites           | Only these hosts and their subdomains. Empty allows every site.                            |
+| Blocked sites           | Never these hosts or their subdomains. Wins over allowed sites.                            |
+| Block new tabs          | The agent may only use tabs you put in the Agent group.                                    |
+| Block clicks and typing | Refuses simulated mouse and keyboard input.                                                |
+| Block screenshots       | Refuses page screenshots.                                                                  |
+| Block downloads         | Cancels downloads that start right after an agent action. On by default.                   |
+| Guard page scripts      | Refuses agent scripts that name cookies, storage or downloads. Best effort. On by default. |
+| Keep logs in Chrome     | Page console and network logs are not sent to the agent.                                   |
+
+**Apply maximum security** turns on every rule except pause. Add your allowed sites as well.
+
+The **Activity** list shows the last 200 agent actions: the action, the site and whether it was allowed or blocked. It never records page text, typed text or scripts. It is kept in this browser profile, so anyone who can use the profile can clear it.
+
+On a managed machine, an administrator can set any of these through Chrome policy, using the keys in `managed_schema.json` (`paused`, `allowedSites`, `blockedSites`, `httpsOnly`, `blockNewTabs`, `blockInput`, `blockScreenshots`, `blockDownloads`, `guardScripts`, `blockLogs`). Those values win over the panel and show as Managed.
 
 ## Use
 

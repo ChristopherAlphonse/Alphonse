@@ -295,7 +295,22 @@ describe("bridge under attack", () => {
   );
 });
 
-async function runExtension(port: number, storage: object, ms = SETTLE_MS * 2): Promise<Params[]> {
+const isEvent = (line: Params, ev: string) => field(line, "ev") === ev;
+// The tab the harness reports as granted; GRANTED_TAB in e2e/extension-harness.ts.
+const HARNESS_TAB = 5;
+
+async function until(check: () => boolean | Promise<boolean>, what: string): Promise<void> {
+  for (let poll = 0; poll < STARTUP_POLLS; poll++) {
+    if (await check()) {
+      return;
+    }
+    await Bun.sleep(POLL_MS);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+/** The real background.js in its harness. `fire` delivers a browser event, as Chrome would. */
+function startExtension(port: number, storage: object) {
   const proc = Bun.spawn(
     [
       process.execPath,
@@ -303,19 +318,39 @@ async function runExtension(port: number, storage: object, ms = SETTLE_MS * 2): 
       String(port),
       JSON.stringify(storage),
     ],
-    { stdout: "pipe", stderr: "ignore" },
+    { stdin: "pipe", stdout: "pipe", stderr: "ignore" },
   );
   running.push(proc);
-  await Bun.sleep(ms);
-  proc.kill();
-  const out = await new Response(proc.stdout).text();
-  return out
-    .split("\n")
-    .filter((line) => line.startsWith("{"))
-    .map(parse);
+  const lines: Params[] = [];
+  void (async () => {
+    const decoder = new TextDecoder();
+    let pending = "";
+    for await (const chunk of proc.stdout) {
+      const parts = (pending + decoder.decode(chunk)).split("\n");
+      pending = parts.pop() ?? "";
+      lines.push(...parts.filter((line) => line.startsWith("{")).map(parse));
+    }
+  })();
+  const fired = (path: string) =>
+    lines.filter((line) => isEvent(line, "fired") && field(line, "path") === path).length;
+  return {
+    lines,
+    async fire(path: string, args: unknown[]) {
+      const before = fired(path);
+      void proc.stdin.write(`${JSON.stringify({ fire: path, args })}\n`);
+      void proc.stdin.flush();
+      await until(() => fired(path) > before, `${path} to be handled`);
+    },
+    stop: () => proc.kill(),
+  };
 }
 
-const isEvent = (line: Params, ev: string) => field(line, "ev") === ev;
+async function runExtension(port: number, storage: object, ms = SETTLE_MS * 2): Promise<Params[]> {
+  const extension = startExtension(port, storage);
+  await Bun.sleep(ms);
+  extension.stop();
+  return extension.lines;
+}
 
 const COMMANDS = [
   { id: 1, op: "tabs" },
@@ -380,6 +415,48 @@ describe("the real extension code under attack", () => {
       E2E_TIMEOUT_MS,
     );
   }
+
+  test(
+    "a handoff locks the agent out until the user's toolbar click, and a closed tab ends it",
+    async () => {
+      const bridge = await startBridge();
+      const extension = startExtension(bridge.port, { pairCode: await bridge.pairCode() });
+      await until(
+        async () => field(record((await bridge.call({ op: "status" })).result), "ext") === true,
+        "the extension to pair",
+      );
+      const tab = String(HARNESS_TAB);
+      const status = async () => (await bridge.call({ op: "handoffStatus", tab })).result;
+
+      expect(await bridge.call({ op: "handoff", tab, message: "Please log in" })).toEqual({
+        result: "waiting",
+      });
+      for (const blocked of [
+        { op: "cdp", tab, method: "Runtime.evaluate", params: { expression: "1" } },
+        { op: "close", tab },
+        { op: "handoff", tab, message: "a second one" },
+      ]) {
+        expect((await bridge.call(blocked)).error).toContain("handed to the user");
+      }
+
+      await extension.fire("action.onClicked", [{ id: HARNESS_TAB + 1, windowId: 1 }]);
+      expect(await status()).toBe("waiting");
+      await extension.fire("action.onClicked", [{ id: HARNESS_TAB, windowId: 1 }]);
+      expect(await status()).toBe("continued");
+      expect(await bridge.call({ op: "handoffEnd", tab })).toEqual({ result: "ended" });
+      expect(await status()).toBe("none");
+
+      const badges = extension.lines
+        .filter((line) => field(line, "call") === "action.setBadgeText")
+        .map((line) => field(record([field(line, "args")].flat()[0]), "text"));
+      expect(badges).toEqual(["WAIT", "", ""]);
+
+      await bridge.call({ op: "handoff", tab, message: "Pay" });
+      await extension.fire("tabs.onRemoved", [HARNESS_TAB]);
+      expect(await status()).toBe("closed");
+    },
+    E2E_TIMEOUT_MS,
+  );
 
   test(
     "an unpaired extension does not connect at all",

@@ -32,12 +32,15 @@ If `browse launch` says the extension is not connected, give the user these step
 - **Act.** `click TAB @3`, `type TAB @4 "text"`, `key TAB Enter`, `scroll TAB down|up|top|bottom|SEL`, `wait TAB SEL|MS`, `goto TAB URL`, `eval TAB JS`, `resize TAB W H`. `@N` refs hold until the page reloads. CSS selectors work too.
 - **Debug.** `console TAB [REGEX]` and `network TAB [REGEX]` (last 100 lines), `shot TAB FILE [--overlay]`. Read the `shot` file only after the command returns, never in parallel with it.
 - `tabs` lists granted tabs. `close TAB` closes one.
+- **Hand off.** `handoff TAB "what to do"` shows the user a card and waits (10 minutes, `--timeout S`) until they click the extension icon. It prints `continued`, or fails if they close the tab or time runs out. While it waits, every other command on that tab is refused.
+- **Bot checks.** After `open` and `goto`, a line on stderr starting `warning:` names a captcha, a bot check or a block page. A check that clears by itself is waited out first.
 
 While a command runs, the page shows a glow, a pill naming the agent, and a labelled cursor. `BROWSE_AGENT` overrides the name.
 
 ## Rules
 
 - Ask before submitting forms, deleting, paying, or changing an account.
+- Never type passwords or one-time codes, and never solve captchas. For a login, 2FA, payment or a `warning:` bot check, call `handoff` and continue when it returns. For a block page, stop and tell the user; do not retry in a loop.
 - Alerts are accepted, confirms and prompts dismissed, all logged in `console`.
 - Keep the bridge on 127.0.0.1, refusing browser Origins and wrong Hosts, behind the token in `bridge.token`, and the extension link behind the pairing key in `browser.key`. Loosening either lets a web page or another program drive the user's browser.
 - Env: `BROWSE_AGENT`, `BROWSE_STATE`, `BROWSE_BRIDGE_PORT` (default 9223, change it in the extension too).
@@ -50,6 +53,8 @@ The extension enforces these for every agent, and editing repo files does not li
 - No downloads: they are cancelled and logged as `[blocked]`.
 - No `file:`, `chrome:`, `chrome-extension:`, `view-source:` or `javascript:` pages, and no file upload.
 - `eval` refuses scripts that touch cookies, storage, downloads, `eval`, `Function`, or computed `window`/`document` access. This filter is best effort. The other rules are exact.
+- The user, or their administrator, can tighten more in the extension's rules: pause all access, allowed and blocked sites, HTTPS only, no new tabs (`open` fails: ask the user to grant a tab), no clicks or typing, no screenshots, and no `console`/`network` logs. The error starts with `blocked:` and names the rule.
+- Every command is recorded in the extension's activity log (action and site, never page or typed text), which the user can read.
 
 ## Limits
 

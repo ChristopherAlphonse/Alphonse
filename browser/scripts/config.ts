@@ -41,6 +41,11 @@ export const BRIDGE_START_POLLS = 40;
 export const EXTENSION_CONNECT_POLL_MS = 250;
 export const EXTENSION_CONNECT_POLLS = 40;
 export const NAVIGATION_SETTLE_MS = 300;
+export const CHALLENGE_POLL_MS = 1000;
+// An automatic check (Cloudflare's "Just a moment") usually clears within a few seconds.
+export const CHALLENGE_POLLS = 10;
+export const HANDOFF_POLL_MS = 1000;
+export const HANDOFF_TIMEOUT_S = 600;
 export const PAGE_LOAD_POLL_MS = 500;
 export const PAGE_LOAD_POLLS = 60;
 export const ELEMENT_WAIT_POLL_MS = 500;

@@ -1,6 +1,11 @@
 {
   "type": "object",
   "properties": {
+    "paused": {
+      "title": "Pause agent access",
+      "description": "Refuse every agent command.",
+      "type": "boolean"
+    },
     "allowedSites": {
       "title": "Allowed sites",
       "description": "Hosts agents may use, each covering its subdomains. Empty allows every site.",
@@ -13,6 +18,26 @@
       "type": "array",
       "items": { "type": "string" }
     },
+    "httpsOnly": {
+      "title": "HTTPS only",
+      "description": "Refuse http: and data: pages.",
+      "type": "boolean"
+    },
+    "blockNewTabs": {
+      "title": "Block new tabs",
+      "description": "Agents may only use tabs the user granted.",
+      "type": "boolean"
+    },
+    "blockInput": {
+      "title": "Block clicks and typing",
+      "description": "Refuse simulated mouse and keyboard input.",
+      "type": "boolean"
+    },
+    "blockScreenshots": {
+      "title": "Block screenshots",
+      "description": "Refuse page screenshots.",
+      "type": "boolean"
+    },
     "guardScripts": {
       "title": "Guard page scripts",
       "description": "Refuse agent scripts that name cookies, storage or downloads.",
@@ -21,6 +46,11 @@
     "blockDownloads": {
       "title": "Block downloads",
       "description": "Cancel downloads that start right after an agent action.",
+      "type": "boolean"
+    },
+    "blockLogs": {
+      "title": "Keep logs in Chrome",
+      "description": "Do not send page console and network logs to the agent.",
       "type": "boolean"
     }
   }

@@ -9,13 +9,36 @@ export const ALLOWED_METHODS = new Set([
   "Emulation.setDeviceMetricsOverride",
 ]);
 
-// The strictest values are the defaults, so a missing or broken setting never loosens a rule.
+// Every switch is a restriction: on is stricter. A missing or broken value falls back to its default here.
 export const DEFAULT_SETTINGS = Object.freeze({
+  paused: false,
   allowedSites: [],
   blockedSites: [],
+  httpsOnly: false,
+  blockNewTabs: false,
+  blockInput: false,
+  blockScreenshots: false,
   guardScripts: true,
   blockDownloads: true,
+  blockLogs: false,
 });
+
+// Every restriction on, except pause, which stops the agent rather than limiting it. Site lists are the user's to fill.
+export const MAXIMUM_SECURITY = Object.freeze({
+  httpsOnly: true,
+  blockNewTabs: true,
+  blockInput: true,
+  blockScreenshots: true,
+  guardScripts: true,
+  blockDownloads: true,
+  blockLogs: true,
+});
+
+const INPUT_METHODS = new Set([
+  "Input.dispatchMouseEvent",
+  "Input.dispatchKeyEvent",
+  "Input.insertText",
+]);
 
 // Navigating away must stay possible from a blocked page, and an unanswered dialog freezes the tab.
 const SITE_EXEMPT_METHODS = new Set(["Page.navigate", "Page.handleJavaScriptDialog"]);
@@ -43,13 +66,15 @@ export function resolveSettings(local, managed) {
     }
     return DEFAULT_SETTINGS[key];
   };
-  const flag = (key) => (typeof pick(key) === "boolean" ? pick(key) : DEFAULT_SETTINGS[key]);
-  return {
-    allowedSites: siteList(pick("allowedSites")),
-    blockedSites: siteList(pick("blockedSites")),
-    guardScripts: flag("guardScripts"),
-    blockDownloads: flag("blockDownloads"),
-  };
+  return Object.fromEntries(
+    Object.entries(DEFAULT_SETTINGS).map(([key, fallback]) => {
+      const value = pick(key);
+      if (Array.isArray(fallback)) {
+        return [key, siteList(value)];
+      }
+      return [key, typeof value === "boolean" ? value : fallback];
+    }),
+  );
 }
 
 export const lockedKeys = (managed = {}) =>
@@ -82,6 +107,11 @@ export function checkSite(url, settings) {
   if (parsed.protocol === "about:") {
     return;
   }
+  if (settings.httpsOnly && parsed.protocol !== "https:") {
+    throw new Error(
+      `blocked: only https pages are allowed, not ${parsed.protocol} (extension rules)`,
+    );
+  }
   const host = parsed.hostname;
   if (settings.blockedSites.some((site) => covers(site, host))) {
     throw new Error(`blocked: ${host} is on the blocked sites list in the extension's options`);
@@ -104,6 +134,18 @@ export function checkScript(expression) {
   }
 }
 
+/** Throws unless the bridge's `op` may run at all: pause stops everything, and new tabs can be turned off. */
+export function checkOp(op, settings) {
+  if (settings.paused) {
+    throw new Error("blocked: the user paused agent access in the extension's rules");
+  }
+  if (op === "open" && settings.blockNewTabs) {
+    throw new Error(
+      "blocked: opening new tabs is off in the extension's rules; ask the user to grant a tab",
+    );
+  }
+}
+
 /** Throws unless `method` may run on a tab now showing `pageUrl`. */
 export function guard(method, params = {}, settings = resolveSettings(), pageUrl = "about:blank") {
   if (!ALLOWED_METHODS.has(method)) {
@@ -111,7 +153,14 @@ export function guard(method, params = {}, settings = resolveSettings(), pageUrl
       `blocked: ${method} is not allowed (cookies, storage, downloads, response bodies and similar are off limits)`,
     );
   }
+  if (settings.blockInput && INPUT_METHODS.has(method)) {
+    throw new Error("blocked: clicks and typing are off in the extension's rules");
+  }
+  if (settings.blockScreenshots && method === "Page.captureScreenshot") {
+    throw new Error("blocked: screenshots are off in the extension's rules");
+  }
   if (!SITE_EXEMPT_METHODS.has(method)) {
+    checkNavigation(pageUrl);
     checkSite(pageUrl, settings);
   }
   if (method === "Page.navigate") {

@@ -17,6 +17,8 @@ import {
   EXTENSION_CONNECT_POLLS,
   EXTENSION_CONNECT_POLL_MS,
   NAVIGATION_SETTLE_MS,
+  PAIRING_CODE_TTL_MS,
+  PAIRING_WAIT_POLL_MS,
   PROTOCOL_VERSION,
   PAGE_LOAD_POLLS,
   PAGE_LOAD_POLL_MS,
@@ -28,6 +30,8 @@ import { field, logFailure, record, sleep } from "./util.ts";
 import * as page from "./page.ts";
 
 const MS_PER_SECOND = 1000;
+const MS_PER_MINUTE = 60_000;
+const PAIR_STEPS = "Run `browse pair` and enter its code in the extension's options (right-click its icon, Options).";
 
 type Command = (args: string[]) => Promise<unknown>;
 type Send = <Result = unknown>(method: string, params?: object) => Promise<Result>;
@@ -63,6 +67,7 @@ const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
 
 const USAGE = `usage: browse.ts <command>
   launch                     start the bridge and report whether the extension in your real Chrome is connected
+  pair [--revoke]            print a one-time code to enter in the extension's options, and wait until it pairs
   tabs | open URL | goto TAB URL | close TAB
   text TAB | snapshot TAB | find TAB TEXT      read page; snapshot/find print clickable "@N" refs
   click TAB SEL|@N | type TAB SEL|@N TEXT | key TAB KEY | scroll TAB down|up|top|bottom|SEL
@@ -110,7 +115,7 @@ async function bridgeCall<Result = unknown>(request: object): Promise<Result> {
 }
 
 const bridgeReady = () =>
-  bridgeCall<{ ext: boolean; version?: number }>({ op: "status" }).then(
+  bridgeCall<{ ext: boolean; paired?: boolean; version?: number }>({ op: "status" }).then(
     (status) => status,
     () => null,
   );
@@ -208,12 +213,33 @@ function offerExtensionSetup(): string {
 const commands: Record<string, Command> = {
   async launch() {
     for (let poll = 0; poll < EXTENSION_CONNECT_POLLS; poll++) {
-      if ((await bridgeReady())?.ext) {
+      const status = await bridgeReady();
+      if (status?.ext) {
         return "bridge up, extension connected to your Chrome";
+      }
+      if (status && !status.paired) {
+        return `bridge up, but no browser is paired with it. ${PAIR_STEPS}`;
       }
       await sleep(EXTENSION_CONNECT_POLL_MS);
     }
     return offerExtensionSetup();
+  },
+  async pair(args) {
+    if (args[0] === "--revoke") {
+      return bridgeCall({ op: "unpair" });
+    }
+    const { code } = await bridgeCall<{ code: string }>({ op: "pair" });
+    console.log(
+      `Pairing code: ${code}\nIn Chrome: right-click the Alphonse bridge icon, choose Options, enter the code and click Connect. It works once, for ${PAIRING_CODE_TTL_MS / MS_PER_MINUTE} minutes.`,
+    );
+    for (let waited = 0; waited < PAIRING_CODE_TTL_MS; waited += PAIRING_WAIT_POLL_MS) {
+      const status = await bridgeReady();
+      if (status?.ext && status.paired) {
+        return "paired: the extension and this bridge now trust only each other";
+      }
+      await sleep(PAIRING_WAIT_POLL_MS);
+    }
+    throw new Error("the code expired before the extension used it; run `browse pair` again");
   },
   bridge() {
     runBridge();

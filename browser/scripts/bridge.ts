@@ -4,17 +4,21 @@ import {
   BRIDGE_HOST,
   BRIDGE_PIDFILE,
   BRIDGE_PORT,
+  EXTENSION_ORIGIN,
   EXTENSION_REPLY_TIMEOUT_MS,
   HTTP_BAD_REQUEST,
   HTTP_FORBIDDEN,
   HTTP_UNAUTHORIZED,
+  PAIRING_KEY_FILE,
   PROTOCOL_VERSION,
   STATE_DIR,
   TOKEN_FILE,
   TOKEN_FILE_MODE,
 } from "./config.ts";
+import { formatCode, type Handshake } from "../extension/pairing.js";
 import { EventStore, Tracker, type EventKind } from "./events.ts";
-import { field, logFailure, record, type Params } from "./util.ts";
+import { BridgeHandshake, PairingStore } from "./pairing.ts";
+import { field, logFailure, record, text, type Params } from "./util.ts";
 
 const MS_PER_SECOND = 1000;
 
@@ -25,7 +29,7 @@ type Request = {
   kinds?: EventKind[] | undefined;
   pattern?: string | undefined;
 };
-type Socket = { send(message: string): void };
+type Socket = { send(message: string): void; close?(code?: number, reason?: string): void };
 type ExtensionMessage = {
   id?: number | undefined;
   result?: unknown;
@@ -77,7 +81,34 @@ function parseMessage(raw: string): ExtensionMessage {
   };
 }
 
-const EXTENSION_ORIGIN_PREFIX = "chrome-extension://";
+// WebSocket close code for "policy violation": the peer failed the pairing handshake.
+const CLOSE_POLICY = 1008;
+
+export function parseHandshake(raw: string): Handshake {
+  const fields = record(
+    (() => {
+      try {
+        return JSON.parse(raw) as unknown;
+      } catch {
+        return null;
+      }
+    })(),
+  );
+  const pick = (key: string) => {
+    const value = field(fields, key);
+    return typeof value === "string" ? value : undefined;
+  };
+  const pub = record(field(fields, "pub"));
+  return {
+    hs: pick("hs") ?? "",
+    nonce: pick("nonce"),
+    proof: pick("proof"),
+    pub: Object.keys(pub).length
+      ? { kty: text(pub["kty"]), crv: text(pub["crv"]), x: text(pub["x"]), y: text(pub["y"]) }
+      : undefined,
+  };
+}
+
 const forbid = (why: string) => new Response(why, { status: HTTP_FORBIDDEN });
 
 export class Relay {
@@ -91,6 +122,14 @@ export class Relay {
 
   attach(socket: Socket): void {
     this.socket = socket;
+  }
+
+  disconnect(reason: string): void {
+    const socket = this.socket;
+    if (socket) {
+      this.detach(socket);
+      socket.close?.(CLOSE_POLICY, reason);
+    }
   }
 
   /** Ignores a socket that was already replaced, so a late close cannot drop the new connection. */
@@ -156,6 +195,8 @@ export function runBridge(): void {
   chmodSync(TOKEN_FILE, TOKEN_FILE_MODE);
 
   const relay = new Relay();
+  const pairing = new PairingStore(PAIRING_KEY_FILE);
+  const handshakes = new WeakMap<object, BridgeHandshake>();
   const store = new EventStore();
   const trackers = new Map<string, Tracker>();
 
@@ -185,7 +226,17 @@ export function runBridge(): void {
   const answer = (request: Request): Promise<unknown> => {
     switch (request.op) {
       case "status":
-        return Promise.resolve({ ext: relay.connected, version: PROTOCOL_VERSION });
+        return Promise.resolve({
+          ext: relay.connected,
+          paired: pairing.key() !== null,
+          version: PROTOCOL_VERSION,
+        });
+      case "pair":
+        return Promise.resolve({ code: formatCode(pairing.mint()) });
+      case "unpair":
+        pairing.revoke();
+        relay.disconnect("unpaired");
+        return Promise.resolve("unpaired");
       case "events":
         return Promise.resolve(
           store.query(request.tab ?? "", request.kinds ?? [], request.pattern),
@@ -208,7 +259,7 @@ export function runBridge(): void {
       }
       const origin = req.headers.get("origin");
       if (pathname === "/ext") {
-        if (!origin?.startsWith(EXTENSION_ORIGIN_PREFIX)) {
+        if (origin !== EXTENSION_ORIGIN) {
           return forbid("extension only");
         }
         return server.upgrade(req)
@@ -231,9 +282,28 @@ export function runBridge(): void {
       );
     },
     websocket: {
-      open: (ws) => relay.attach(ws),
+      open(ws) {
+        const handshake = new BridgeHandshake(pairing);
+        handshakes.set(ws, handshake);
+        ws.send(JSON.stringify(handshake.hello()));
+      },
       close: (ws) => relay.detach(ws),
-      message(_ws, data) {
+      async message(ws, data) {
+        const handshake = handshakes.get(ws);
+        if (handshake) {
+          const step = await handshake.onMessage(parseHandshake(String(data)));
+          if (step.send) {
+            ws.send(JSON.stringify(step.send));
+          }
+          if (step.fail) {
+            console.log(`extension refused: ${step.fail}`);
+            ws.close(CLOSE_POLICY, step.fail);
+          } else if (step.trusted) {
+            handshakes.delete(ws);
+            relay.attach(ws);
+          }
+          return;
+        }
         const message = parseMessage(String(data));
         if (message.event) {
           onEvent(message.event);

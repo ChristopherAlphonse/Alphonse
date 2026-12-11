@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Alphonse bridge</title>
+    <style>
+      body { font: 14px system-ui, sans-serif; margin: 16px; min-width: 320px; }
+      label { display: block; margin-bottom: 6px; }
+      input { font: 16px ui-monospace, monospace; letter-spacing: 1px; width: 16ch; padding: 4px 6px; }
+      button { margin-left: 6px; padding: 4px 10px; }
+      p { margin: 12px 0 0; }
+      #status { color: #555; }
+    </style>
+  </head>
+  <body>
+    <form id="pair">
+      <label for="code">Pairing code from <code>browse pair</code></label>
+      <input id="code" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" />
+      <button type="submit">Connect</button>
+    </form>
+    <p>Status: <span id="status">not paired</span></p>
+    <p><button id="forget" type="button">Forget pairing</button></p>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

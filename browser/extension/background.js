@@ -1,3 +1,4 @@
+import { ExtensionHandshake } from "./pairing.js";
 import { guard } from "./policy.js";
 
 // The CLI side of this number is BRIDGE_PORT in scripts/config.ts. Change both together.
@@ -17,6 +18,7 @@ const NO_GROUP = -1;
 
 const attached = new Set();
 let socket = null;
+let trusted = false;
 let connecting = false;
 let lastAction = { at: 0, tab: "" };
 
@@ -26,10 +28,37 @@ const logFailure = (what) => (error) => {
 };
 
 const send = (message) => {
-  if (socket?.readyState === WebSocket.OPEN) {
+  if (trusted && socket?.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
   }
 };
+
+// The pairing state the options page writes: `pairCode` while pairing, then `pairKey`, and `pairStatus` for the page to show.
+const pairingState = () => chrome.storage.local.get(["pairKey", "pairCode"]);
+const setStatus = (pairStatus) => chrome.storage.local.set({ pairStatus });
+
+async function onHandshake(ws, handshake, message) {
+  const step = await handshake.onMessage(message);
+  if (step.send) {
+    ws.send(JSON.stringify(step.send));
+  }
+  if (step.fail) {
+    await setStatus(step.fail);
+    if (handshake.code) {
+      await chrome.storage.local.remove("pairCode");
+    }
+    ws.close();
+    return;
+  }
+  if (step.trusted) {
+    if (step.newKey) {
+      await chrome.storage.local.set({ pairKey: step.newKey });
+      await chrome.storage.local.remove("pairCode");
+    }
+    trusted = true;
+    await setStatus("connected");
+  }
+}
 
 const bridgeReachable = () =>
   fetch(`${"http:"}//127.0.0.1:${BRIDGE_PORT}/ping`, { mode: "no-cors" }).then(
@@ -51,15 +80,40 @@ async function connect() {
   }
   connecting = true;
   try {
+    const { pairKey, pairCode } = await pairingState();
     // Probe first: a refused WebSocket is logged as an error on the extensions page, a refused fetch is not.
-    if (await bridgeReachable()) {
-      socket = new WebSocket(`${"ws:"}//127.0.0.1:${BRIDGE_PORT}/ext`);
-      socket.onmessage = (event) => void answer(JSON.parse(event.data));
+    if ((pairKey || pairCode) && (await bridgeReachable())) {
+      const ws = new WebSocket(`${"ws:"}//127.0.0.1:${BRIDGE_PORT}/ext`);
+      const handshake = new ExtensionHandshake({ key: pairKey, code: pairCode });
+      // Messages run one at a time, so a command never overtakes the handshake that trusts the socket.
+      let queue = Promise.resolve();
+      ws.onmessage = (event) => {
+        queue = queue.then(() => {
+          const message = JSON.parse(event.data);
+          return trusted ? answer(message) : onHandshake(ws, handshake, message);
+        }).catch(logFailure("bridge message"));
+      };
+      ws.onclose = () => {
+        if (socket === ws) {
+          socket = null;
+          trusted = false;
+        }
+      };
+      socket = ws;
+      trusted = false;
     }
   } finally {
     connecting = false;
   }
 }
+
+chrome.storage.onChanged.addListener((changes) => {
+  const forgotten = changes.pairKey && !changes.pairKey.newValue;
+  if (changes.pairCode?.newValue || forgotten) {
+    socket?.close();
+    void connect();
+  }
+});
 
 // These timers run as long as Chrome keeps this worker alive. The alarm wakes it again after Chrome stops it for being idle.
 void connect();

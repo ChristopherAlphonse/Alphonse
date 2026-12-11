@@ -6,6 +6,7 @@ describe("bridge command schema", () => {
   test("accepts every command the CLI sends", () => {
     for (const message of [
       { id: 1, op: "tabs" },
+      { id: 9, op: "rules" },
       { id: 2, op: "open" },
       { id: 3, op: "close", tab: "42" },
       { id: 4, op: "handoff", tab: "42", message: "log in please" },

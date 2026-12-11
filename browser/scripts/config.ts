@@ -16,7 +16,7 @@ function portFrom(raw: string | undefined): number {
 }
 
 /** Raised whenever the CLI and the bridge stop understanding each other, so an old bridge is replaced, not reused. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const BRIDGE_HOST = "127.0.0.1";
 export const BRIDGE_PORT = portFrom(process.env["BROWSE_BRIDGE_PORT"]);
 export const STATE_DIR = process.env["BROWSE_STATE"] ?? `${homedir()}/.cache/browse`;

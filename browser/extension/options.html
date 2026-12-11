@@ -413,7 +413,8 @@
         width: 12px;
         height: 12px;
         background: var(--ok);
-        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z'/%3E%3C/svg%3E")
+          center / contain no-repeat;
       }
       .always strong {
         display: block;
@@ -577,13 +578,36 @@
         <h3>Always blocked</h3>
         <p class="lead">Fixed in the extension. No switch or policy can turn these off.</p>
         <ul class="always">
-          <li><strong>Cookies</strong><small>Read or set through the browser. Sign-in cookies a page cannot see stay out of reach; ones a page script can see are covered by Guard page scripts.</small></li>
-          <li><strong>Site storage</strong><small>Local and session storage, IndexedDB and caches through the browser; page scripts are covered by Guard page scripts.</small></li>
-          <li><strong>Saved passwords and autofill</strong><small>The extension has no way to reach them.</small></li>
+          <li>
+            <strong>Cookies</strong
+            ><small
+              >Read or set through the browser. Sign-in cookies a page cannot see stay out of reach;
+              ones a page script can see are covered by Guard page scripts.</small
+            >
+          </li>
+          <li>
+            <strong>Site storage</strong
+            ><small
+              >Local and session storage, IndexedDB and caches through the browser; page scripts are
+              covered by Guard page scripts.</small
+            >
+          </li>
+          <li>
+            <strong>Saved passwords and autofill</strong
+            ><small>The extension has no way to reach them.</small>
+          </li>
           <li><strong>Response bodies and request interception</strong></li>
-          <li><strong>File uploads and local files</strong><small>No file: pages, no choosing files.</small></li>
-          <li><strong>Browser pages</strong><small>chrome://, other extensions, view-source: and javascript:.</small></li>
-          <li><strong>Other tabs and windows</strong><small>Only tabs in the Agent group.</small></li>
+          <li>
+            <strong>File uploads and local files</strong
+            ><small>No file: pages, no choosing files.</small>
+          </li>
+          <li>
+            <strong>Browser pages</strong
+            ><small>chrome://, other extensions, view-source: and javascript:.</small>
+          </li>
+          <li>
+            <strong>Other tabs and windows</strong><small>Only tabs in the Agent group.</small>
+          </li>
           <li><strong>Running scripts directly in other frames</strong></li>
           <li><strong>Printing and PDF export</strong></li>
         </ul>

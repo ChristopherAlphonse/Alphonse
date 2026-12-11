@@ -64,6 +64,7 @@ const OPS: Record<string, readonly string[]> = {
   pair: [],
   unpair: [],
   events: ["tab", "kinds", "pattern"],
+  rules: [],
   tabs: [],
   open: [],
   close: ["tab"],

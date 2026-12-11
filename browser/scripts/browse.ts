@@ -272,8 +272,14 @@ const commands: Record<string, Command> = {
   },
   async rules() {
     const rules = record(await bridgeCall({ op: "rules" }));
+    const shown = (value: unknown) => {
+      if (Array.isArray(value)) {
+        return value.join(", ") || "(none)";
+      }
+      return value ? "on" : "off";
+    };
     return Object.entries(rules)
-      .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") || "(none)" : value ? "on" : "off"}`)
+      .map(([key, value]) => `${key}: ${shown(value)}`)
       .join("\n");
   },
   async tabs() {

@@ -118,7 +118,12 @@ export function guard(method, params = {}, settings = resolveSettings(), pageUrl
     checkNavigation(params.url);
     checkSite(params.url, settings);
   }
-  if (method === "Runtime.evaluate" && settings.guardScripts) {
-    checkScript(params.expression);
+  if (method === "Runtime.evaluate") {
+    if (params.contextId !== undefined || params.uniqueContextId !== undefined) {
+      throw new Error("blocked: scripts may only run in the tab's top page, not another frame");
+    }
+    if (settings.guardScripts) {
+      checkScript(params.expression);
+    }
   }
 }

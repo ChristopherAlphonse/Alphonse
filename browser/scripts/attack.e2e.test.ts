@@ -1,0 +1,412 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { ExtensionHandshake, type Handshake, normalizeCode } from "../extension/pairing.js";
+import { parseHandshake } from "./bridge.ts";
+import { EXTENSION_ORIGIN, PAIRING_FAILURES_MAX } from "./config.ts";
+import { field, type Params, record } from "./util.ts";
+
+const parse = (raw: string): Params => record(JSON.parse(raw) as unknown);
+
+const SCRIPTS = import.meta.dir;
+const STARTUP_POLLS = 100;
+const POLL_MS = 50;
+const SETTLE_MS = 1500;
+const E2E_TIMEOUT_MS = 30_000;
+const CLOSE_POLICY = 1008;
+
+type Proc = ReturnType<typeof Bun.spawn>;
+const running: Proc[] = [];
+afterEach(() => {
+  for (const proc of running.splice(0)) {
+    proc.kill();
+  }
+});
+
+function freePort(): number {
+  const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
+  const { port } = probe;
+  void probe.stop(true);
+  return port ?? 0;
+}
+
+type Bridge = {
+  port: number;
+  rpc: (body: object, headers?: Record<string, string>) => Promise<Response>;
+  call: (body: object) => Promise<{ result?: unknown; error?: string }>;
+  pairCode: () => Promise<string>;
+};
+
+async function startBridge(): Promise<Bridge> {
+  const port = freePort();
+  const state = mkdtempSync(join(tmpdir(), "browse-e2e-"));
+  running.push(
+    Bun.spawn([process.execPath, join(SCRIPTS, "browse.ts"), "bridge"], {
+      env: { ...process.env, BROWSE_BRIDGE_PORT: String(port), BROWSE_STATE: state },
+      stdout: "ignore",
+      stderr: "ignore",
+    }),
+  );
+  const base = `http://127.0.0.1:${port}`;
+  for (let poll = 0; poll < STARTUP_POLLS; poll++) {
+    if (
+      await fetch(`${base}/ping`).then(
+        (reply) => reply.ok,
+        () => false,
+      )
+    ) {
+      break;
+    }
+    await Bun.sleep(POLL_MS);
+  }
+  const token = readFileSync(join(state, "bridge.token"), "utf8");
+  const rpc = (
+    body: object,
+    headers: Record<string, string> = { authorization: `Bearer ${token}` },
+  ) => fetch(`${base}/rpc`, { method: "POST", headers, body: JSON.stringify(body) });
+  const call = async (body: object) => {
+    const reply = parse(await (await rpc(body)).text());
+    const error = field(reply, "error");
+    return { result: field(reply, "result"), ...(typeof error === "string" ? { error } : {}) };
+  };
+  const pairCode = async () => {
+    const { result } = await call({ op: "pair" });
+    return normalizeCode(field(record(result), "code")) ?? "";
+  };
+  return { port, rpc, call, pairCode };
+}
+
+type Client = {
+  trusted: Promise<boolean>;
+  closed: Promise<{ code: number; reason: string }>;
+  newKey: () => string | undefined;
+  sent: Handshake[];
+  socket: WebSocket;
+};
+
+/** A process posing as the extension. With `answer`, it replies to commands once trusted, like the real one. */
+function extensionClient(
+  port: number,
+  options: {
+    origin?: string;
+    key?: string | null;
+    code?: string | null;
+    answer?: unknown;
+    script?: Handshake[];
+  },
+): Client {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/ext`, {
+    headers: { Origin: options.origin ?? EXTENSION_ORIGIN },
+  });
+  const handshake = new ExtensionHandshake({
+    key: options.key ?? null,
+    code: options.code ?? null,
+  });
+  const sent: Handshake[] = [];
+  let newKey: string | undefined;
+  let isTrusted = false;
+  let markTrusted: (value: boolean) => void = () => null;
+  const trusted = new Promise<boolean>((done) => {
+    markTrusted = done;
+  });
+  const closed = new Promise<{ code: number; reason: string }>((done) => {
+    socket.addEventListener("close", (event) => {
+      markTrusted(isTrusted);
+      done({ code: event.code, reason: event.reason });
+    });
+  });
+  const send = (message: Handshake) => {
+    sent.push(message);
+    socket.send(JSON.stringify(message));
+  };
+  socket.addEventListener("message", (event) => {
+    void (async () => {
+      const raw = String(event.data);
+      if (isTrusted) {
+        const id = field(parse(raw), "id");
+        if (id !== undefined && options.answer !== undefined) {
+          socket.send(JSON.stringify({ id, result: options.answer }));
+        }
+        return;
+      }
+      const message = parseHandshake(raw);
+      if (options.script) {
+        for (const scripted of options.script.splice(0)) {
+          send(scripted);
+        }
+        return;
+      }
+      const step = await handshake.onMessage(message);
+      if (step.send) {
+        send(step.send);
+      }
+      if (step.trusted) {
+        isTrusted = true;
+        newKey = step.newKey;
+        markTrusted(true);
+      }
+    })();
+  });
+  return { trusted, closed, newKey: () => newKey, sent, socket };
+}
+
+async function pairedClient(bridge: Bridge, answer = "real extension"): Promise<Client> {
+  const client = extensionClient(bridge.port, { code: await bridge.pairCode(), answer });
+  expect(await client.trusted).toBe(true);
+  return client;
+}
+
+describe("bridge under attack", () => {
+  test(
+    "the HTTP API refuses no token, a browser page and a foreign Host",
+    async () => {
+      const bridge = await startBridge();
+      expect((await bridge.rpc({ op: "status" }, {})).status).toBe(401);
+      expect((await bridge.rpc({ op: "status" }, { origin: "https://evil.example" })).status).toBe(
+        403,
+      );
+      const raw = await new Promise<string>((done) => {
+        let reply = "";
+        void Bun.connect({
+          hostname: "127.0.0.1",
+          port: bridge.port,
+          socket: {
+            open: (sock) =>
+              void sock.write(
+                "GET /ping HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n",
+              ),
+            data: (_sock, chunk) => void (reply += chunk.toString()),
+            close: () => done(reply),
+          },
+        });
+      });
+      expect(raw).toStartWith("HTTP/1.1 403");
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "another extension's Origin never gets a socket",
+    async () => {
+      const bridge = await startBridge();
+      const client = extensionClient(bridge.port, {
+        origin: "chrome-extension://aaaabbbbccccddddeeeeffffgggghhhh",
+      });
+      expect((await client.closed).code).not.toBe(1000);
+      expect(client.sent).toEqual([]);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a forged Origin without the key is closed before it can answer anything",
+    async () => {
+      const bridge = await startBridge();
+      await pairedClient(bridge);
+      const impostor = extensionClient(bridge.port, { key: "ab".repeat(32) });
+      expect(await impostor.closed).toEqual({
+        code: CLOSE_POLICY,
+        reason: "the extension is not paired with this bridge",
+      });
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a wrong code is refused, and the right one pairs and carries commands",
+    async () => {
+      const bridge = await startBridge();
+      await bridge.pairCode();
+      const guess = extensionClient(bridge.port, { code: "000000000000" });
+      expect((await guess.closed).reason).toBe("wrong pairing code");
+      expect((await bridge.call({ op: "status" })).result).toMatchObject({
+        ext: false,
+        keyId: null,
+      });
+
+      await pairedClient(bridge, "tabs from the paired extension");
+      expect(await bridge.call({ op: "tabs" })).toEqual({
+        result: "tabs from the paired extension",
+      });
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    `guessing codes online stops after ${PAIRING_FAILURES_MAX} tries, voiding the real code`,
+    async () => {
+      const bridge = await startBridge();
+      const code = await bridge.pairCode();
+      for (let tries = 0; tries < PAIRING_FAILURES_MAX; tries++) {
+        await extensionClient(bridge.port, { code: "000000000000" }).closed;
+      }
+      const late = extensionClient(bridge.port, { code });
+      expect((await late.closed).reason).toContain("no pairing code is waiting");
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a recorded handshake replayed on a new connection is refused",
+    async () => {
+      const bridge = await startBridge();
+      const paired = await pairedClient(bridge);
+      const recorded = extensionClient(bridge.port, { key: paired.newKey() ?? null });
+      expect(await recorded.trusted).toBe(true);
+      const auth = recorded.sent.find((message) => message.hs === "auth");
+      const replay = extensionClient(bridge.port, { script: [auth ?? { hs: "auth" }] });
+      expect((await replay.closed).reason).toBe("the extension is not paired with this bridge");
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "an impostor cannot take over the trusted connection or answer its calls",
+    async () => {
+      const bridge = await startBridge();
+      await pairedClient(bridge, "real answer");
+      const impostor = new WebSocket(`ws://127.0.0.1:${bridge.port}/ext`, {
+        headers: { Origin: EXTENSION_ORIGIN },
+      });
+      await new Promise((done) => {
+        impostor.addEventListener("open", done);
+      });
+      for (let id = 1; id <= 3; id++) {
+        impostor.send(JSON.stringify({ id, result: "forged answer" }));
+      }
+      expect(await bridge.call({ op: "tabs" })).toEqual({ result: "real answer" });
+      expect((await bridge.call({ op: "status" })).result).toMatchObject({ ext: true });
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "after revoke the old key no longer connects",
+    async () => {
+      const bridge = await startBridge();
+      const paired = await pairedClient(bridge);
+      expect(await bridge.call({ op: "unpair" })).toEqual({ result: "unpaired" });
+      expect((await paired.closed).code).toBe(CLOSE_POLICY);
+      const again = extensionClient(bridge.port, { key: paired.newKey() ?? null });
+      expect((await again.closed).reason).toBe("the extension is not paired with this bridge");
+    },
+    E2E_TIMEOUT_MS,
+  );
+});
+
+async function runExtension(port: number, storage: object, ms = SETTLE_MS * 2): Promise<Params[]> {
+  const proc = Bun.spawn(
+    [
+      process.execPath,
+      resolve(SCRIPTS, "e2e/extension-harness.ts"),
+      String(port),
+      JSON.stringify(storage),
+    ],
+    { stdout: "pipe", stderr: "ignore" },
+  );
+  running.push(proc);
+  await Bun.sleep(ms);
+  proc.kill();
+  const out = await new Response(proc.stdout).text();
+  return out
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .map(parse);
+}
+
+const isEvent = (line: Params, ev: string) => field(line, "ev") === ev;
+
+const COMMANDS = [
+  { id: 1, op: "tabs" },
+  { id: 2, op: "open" },
+  { id: 3, op: "cdp", tab: "1", method: "Runtime.evaluate", params: { expression: "1" } },
+];
+
+/** A fake bridge on a free port. `eager` sends commands before the handshake; otherwise it fakes the handshake first. */
+function squatter({ eager = false } = {}) {
+  const port = freePort();
+  const received: Params[] = [];
+  let connections = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port,
+    fetch: (req, srv) =>
+      new URL(req.url).pathname === "/ext" && srv.upgrade(req) ? undefined : new Response("ok"),
+    websocket: {
+      open(ws) {
+        connections++;
+        ws.send(JSON.stringify({ hs: "hello", nonce: "squatter" }));
+        if (eager) {
+          for (const command of COMMANDS) {
+            ws.send(JSON.stringify(command));
+          }
+        }
+      },
+      message(ws, data) {
+        const message = parse(String(data));
+        received.push(message);
+        if (field(message, "hs") === "auth") {
+          ws.send(JSON.stringify({ hs: "ok", proof: "ab".repeat(32) }));
+          for (const command of COMMANDS) {
+            ws.send(JSON.stringify(command));
+          }
+        }
+      },
+    },
+  });
+  return { port, received, connections: () => connections, stop: () => void server.stop(true) };
+}
+
+describe("the real extension code under attack", () => {
+  for (const eager of [false, true]) {
+    test(
+      `a paired extension obeys nothing from a squatter that ${eager ? "sends commands before the handshake" : "fakes the handshake"}`,
+      async () => {
+        const fake = squatter({ eager });
+        const lines = await runExtension(fake.port, { pairKey: "cd".repeat(32) });
+        fake.stop();
+        expect(fake.connections()).toBeGreaterThan(0);
+        expect(fake.received.every((message) => field(message, "hs") === "auth")).toBe(true);
+        const answers = lines.filter(
+          (line) => isEvent(line, "sent") && field(record(field(line, "data")), "id") !== undefined,
+        );
+        expect(answers).toEqual([]);
+        const browserCalls = lines.filter(
+          (line) => isEvent(line, "chrome") && !String(field(line, "call")).startsWith("alarms"),
+        );
+        expect(browserCalls).toEqual([]);
+      },
+      E2E_TIMEOUT_MS,
+    );
+  }
+
+  test(
+    "an unpaired extension does not connect at all",
+    async () => {
+      const fake = squatter();
+      await runExtension(fake.port, {});
+      fake.stop();
+      expect(fake.connections()).toBe(0);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "with a code it pairs with the real bridge, stores the key and then serves commands",
+    async () => {
+      const bridge = await startBridge();
+      const code = await bridge.pairCode();
+      const run = runExtension(bridge.port, { pairCode: code }, SETTLE_MS * 3);
+      await Bun.sleep(SETTLE_MS * 2);
+      const tabs = await bridge.call({ op: "tabs" });
+      const lines = await run;
+      expect(tabs).toEqual({ result: [] });
+      const stored = lines
+        .filter((line) => isEvent(line, "storage"))
+        .map((line) => field(line, "changes"));
+      expect(stored.some((keys) => Array.isArray(keys) && keys.includes("pairKey"))).toBe(true);
+    },
+    E2E_TIMEOUT_MS,
+  );
+});

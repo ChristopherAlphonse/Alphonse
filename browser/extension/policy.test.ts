@@ -93,6 +93,14 @@ describe("page scripts", () => {
       expect(blocked("Runtime.evaluate", { expression })).toThrow(/blocked/);
     }
   });
+  test("refuses scripts aimed at another frame, whose origin the tab URL does not cover", () => {
+    for (const params of [
+      { expression: "1", contextId: 2 },
+      { expression: "1", uniqueContextId: "frame" },
+    ]) {
+      expect(blocked("Runtime.evaluate", params)).toThrow(/top page/);
+    }
+  });
 });
 
 describe("settings", () => {

@@ -1,21 +1,15 @@
 import { AUDIT_KEY } from "./audit.js";
 import { normalizeCode } from "./pairing.js";
-import {
-  CODE_EXECUTION_SITES,
-  DEFAULT_SETTINGS,
-  MAXIMUM_SECURITY,
-  lockedKeys,
-  resolveSettings,
-} from "./policy.js";
+import { CODE_EXECUTION_SITES, MAXIMUM_SECURITY, lockedKeys, resolveSettings } from "./policy.js";
+import { hostEntry } from "./sites.js";
 
 const one = (selector) => document.querySelector(selector);
-const controls = [...document.querySelectorAll("[data-setting]")];
-const isList = (key) => Array.isArray(DEFAULT_SETTINGS[key]);
-const linesOf = (text) =>
-  text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+const switches = [...document.querySelectorAll("input[data-setting]")];
+const listFields = [...document.querySelectorAll("[data-list]")];
+const SAVED_SHOWN_MS = 2000;
+
+// The lists as last read from storage, so Add and Remove edit what is saved, not what is on screen.
+const lists = { allowedSites: [], blockedSites: [] };
 
 const PILL_STATES = { connected: "connected", "pairing…": "pending" };
 
@@ -51,18 +45,74 @@ one("#forget").addEventListener("click", () => {
     .then(() => chrome.storage.local.set({ pairStatus: "not paired" }));
 });
 
-function saveRules(overrides = {}) {
-  const settings = Object.fromEntries(
-    controls.map((element) => {
-      const key = element.dataset.setting;
-      return [key, isList(key) ? linesOf(element.value) : element.checked];
-    }),
-  );
-  void chrome.storage.local.set({ settings: { ...settings, ...overrides } });
+let savedTimer;
+function announce(text) {
+  const saved = one("#saved");
+  saved.textContent = text;
+  clearTimeout(savedTimer);
+  savedTimer = setTimeout(() => {
+    saved.textContent = "";
+  }, SAVED_SHOWN_MS);
+}
+
+async function saveRules(overrides = {}) {
+  const settings = {
+    ...Object.fromEntries(switches.map((element) => [element.dataset.setting, element.checked])),
+    ...lists,
+    ...overrides,
+  };
+  try {
+    await chrome.storage.local.set({ settings });
+    announce("Saved");
+  } catch (error) {
+    announce(`Not saved: ${error?.message ?? error}`);
+  }
+}
+
+function markManaged(key, managed) {
+  const title = one(`[data-title="${key}"]`);
+  title.querySelector(".managed")?.remove();
+  if (managed) {
+    const tag = document.createElement("span");
+    tag.className = "managed";
+    tag.textContent = "Managed";
+    title.append(tag);
+  }
+}
+
+function siteRow(key, site, managed) {
+  const row = document.createElement("li");
+  const name = document.createElement("span");
+  name.textContent = site;
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.textContent = "Remove";
+  remove.disabled = managed;
+  remove.setAttribute("aria-label", `Remove ${site}`);
+  remove.addEventListener("click", () => {
+    lists[key] = lists[key].filter((entry) => entry !== site);
+    void saveRules();
+  });
+  row.append(name, remove);
+  return row;
+}
+
+function renderList(field, managed) {
+  const key = field.dataset.list;
+  const rows = lists[key].map((site) => siteRow(key, site, managed));
+  if (rows.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.textContent = key === "allowedSites" ? "No list: every site is allowed" : "None";
+    rows.push(empty);
+  }
+  field.querySelector(".sites").replaceChildren(...rows);
+  for (const control of field.querySelectorAll(".site-add input, .site-add button")) {
+    control.disabled = managed;
+  }
 }
 
 // Settings live in chrome.storage.local, which survives closing windows and restarting Chrome.
-// The focused control is skipped: refilling it would move the caret while the user types.
 async function fillRules() {
   const [{ settings }, managed] = await Promise.all([
     chrome.storage.local.get("settings"),
@@ -70,28 +120,40 @@ async function fillRules() {
   ]);
   const resolved = resolveSettings(settings, managed);
   const locked = lockedKeys(managed);
-  for (const element of controls) {
+  for (const element of switches) {
     const key = element.dataset.setting;
     element.disabled = locked.includes(key);
-    const label = document.querySelector(`label[for="${key}"] strong`);
-    label.querySelector(".managed")?.remove();
-    if (element.disabled) {
-      const tag = document.createElement("span");
-      tag.className = "managed";
-      tag.textContent = "Managed";
-      label.append(tag);
-    }
-    if (element === document.activeElement) {
-      continue;
-    }
-    if (isList(key)) {
-      element.value = resolved[key].join("\n");
-    } else {
-      element.checked = resolved[key];
-    }
+    element.checked = resolved[key];
+    markManaged(key, element.disabled);
+  }
+  for (const field of listFields) {
+    const key = field.dataset.list;
+    lists[key] = resolved[key];
+    markManaged(key, locked.includes(key));
+    renderList(field, locked.includes(key));
   }
   one("#locked").hidden = locked.length === 0;
   one("#paused-banner").hidden = !resolved.paused;
+}
+
+for (const field of listFields) {
+  const key = field.dataset.list;
+  const input = field.querySelector(".site-add input");
+  const error = field.querySelector(".site-error");
+  field.querySelector(".site-add").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const site = /\s/.test(input.value.trim()) ? "" : hostEntry(input.value);
+    error.hidden = Boolean(site);
+    if (!site) {
+      error.textContent = "Enter one site, like example.com or example.com/app.";
+      return;
+    }
+    input.value = "";
+    if (!lists[key].includes(site)) {
+      lists[key] = [...lists[key], site];
+    }
+    void saveRules();
+  });
 }
 
 const AUDIT_SHOWN = 200;
@@ -125,9 +187,10 @@ async function renderAudit() {
 }
 
 one("#clear-audit").addEventListener("click", () => void chrome.storage.local.remove(AUDIT_KEY));
-one("#rules").addEventListener("input", () => saveRules());
-one("#rules").addEventListener("submit", (event) => event.preventDefault());
-one("#maximum").addEventListener("click", () => saveRules(MAXIMUM_SECURITY));
+for (const element of switches) {
+  element.addEventListener("change", () => void saveRules());
+}
+one("#maximum").addEventListener("click", () => void saveRules(MAXIMUM_SECURITY));
 
 // Another window's panel, the agent or an administrator's policy can change these while the panel is open.
 chrome.storage.onChanged.addListener((changes, area) => {

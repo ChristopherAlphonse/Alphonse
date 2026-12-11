@@ -50,7 +50,15 @@ describe("offline supply chain", () => {
       [...source(path).matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((match) => match[1] ?? ""),
     );
     expect(htmlScripts.filter((src) => /^[a-z]+:|^\/\//i.test(src))).toEqual([]);
-    expect(findings(extensionCode, /\bimportScripts\s*\(|<script[^>]+src="https?:/)).toEqual([]);
+    expect(findings(extensionCode, /\bimportScripts\s*\(/)).toEqual([]);
+    expect(
+      findings(
+        extensionCode,
+        /\b(?:import|export)\b[^;\n]*\bfrom\s*["']https?:\/\/|\bimport\s*\(\s*["'`]https?:\/\/|\bnew Worker\s*\(\s*["'`]https?:\/\//,
+      ),
+    ).toEqual([]);
+    const manifestText = source(join(EXTENSION, "manifest.json"));
+    expect(manifestText).not.toMatch(/https?:\/\/(?!127\.0\.0\.1|localhost)/);
   });
 
   test("every import is a local file, a Node or Bun builtin; none is remote or computed", () => {
@@ -65,6 +73,12 @@ describe("offline supply chain", () => {
         !/^(node|bun):|^bun$/.test(spec),
     );
     expect(bad.map(({ path, spec }) => `${name(path)}: ${spec}`)).toEqual([]);
+  });
+
+  test("no remote JavaScript imports", () => {
+    expect(
+      findings(allCode, /\b(?:from|import)\s*["'](?:https?:|data:|blob:)|\bimport\s*\(\s*["'`](?:https?:|data:|blob:)/),
+    ).toEqual([]);
   });
 
   test("the extension talks only to the local bridge", () => {
@@ -82,7 +96,17 @@ describe("offline supply chain", () => {
     expect(
       versions.filter(([, version]) => !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(String(version))),
     ).toEqual([]);
-    expect(existsSync(join(REPO, "bun.lock"))).toBe(true);
+    const lock = source(join(REPO, "bun.lock"));
+    expect(lock).toContain('"lockfileVersion"');
+    // bun.lock pins every package to an exact resolved version (no ranges) and records integrity hashes.
+    const entries = [...lock.matchAll(/"([^"\n]+@[^"\n]+)"\s*:\s*\[/g)].map((match) => match[1] ?? "");
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      const resolved = entry.slice(entry.lastIndexOf("@") + 1);
+      expect(resolved).toMatch(/^\d/);
+      expect(resolved).not.toMatch(/^[\^~*]|[<>=| ]|\.x$/);
+    }
+    expect(lock).toMatch(/"sha512-[A-Za-z0-9+/=]+"/);
     const installs = findings(
       filesUnder(join(REPO, ".github", "workflows"), /\.ya?ml$/),
       /bun install[^\n]*/,
@@ -109,9 +133,11 @@ describe("no code execution", () => {
     expect(policy).not.toMatch(/unsafe|https?:|\*|data:|blob:/);
   });
 
-  test("no chrome.scripting: agent code never runs inside the extension", () => {
+  test("no chrome.scripting and no arbitrary JavaScript passed to it", () => {
     expect(strings(manifest["permissions"])).not.toContain("scripting");
     expect(findings(extensionCode, /chrome\.scripting/)).toEqual([]);
+    // executeScript / insertCSS with inline code would let the agent run arbitrary JS in pages.
+    expect(findings(extensionCode, /\bexecuteScript\s*\(|\binsertCSS\s*\(/)).toEqual([]);
   });
 });
 
@@ -166,6 +192,27 @@ describe("no path from the agent to the machine", () => {
     for (const key of ["host_permissions", "optional_host_permissions", "optional_permissions"]) {
       expect(strings(manifest[key])).toEqual([]);
     }
+  });
+
+  test("extension has no access to host credentials", () => {
+    const forbidden = new Set([
+      "cookies",
+      "history",
+      "bookmarks",
+      "nativeMessaging",
+      "webAuthenticationProxy",
+      "identity",
+      "identity.email",
+      "proxy",
+      "management",
+    ]);
+    const permissions = strings(manifest["permissions"]);
+    const optional = strings(manifest["optional_permissions"]);
+    expect(permissions.filter((perm) => forbidden.has(perm))).toEqual([]);
+    expect(optional.filter((perm) => forbidden.has(perm))).toEqual([]);
+    expect(strings(manifest["host_permissions"])).toEqual([]);
+    expect(strings(manifest["optional_host_permissions"])).toEqual([]);
+    expect(findings(extensionCode, /chrome\.(cookies|identity|webAuthenticationProxy|history|bookmarks)\b/)).toEqual([]);
   });
 
   test("the controller refuses an administrator or System token", () => {

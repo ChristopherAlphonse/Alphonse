@@ -331,6 +331,62 @@
           monospace;
         word-break: break-word;
       }
+      .site-add {
+        display: flex;
+        gap: 8px;
+        margin-top: 6px;
+      }
+      .site-add input {
+        flex: 1;
+        min-width: 0;
+        margin-top: 0;
+      }
+      .site-error {
+        margin: 6px 0 0;
+        color: var(--danger);
+        font-size: 12px;
+      }
+      .sites {
+        margin: 6px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .sites li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 4px 5px 10px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--bg);
+        margin-top: 4px;
+        font:
+          12.5px ui-monospace,
+          "Cascadia Mono",
+          Consolas,
+          monospace;
+      }
+      .sites li span {
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+      .sites li button {
+        padding: 2px 8px;
+        font-size: 12px;
+        color: var(--danger);
+      }
+      .sites .empty {
+        border-style: dashed;
+        color: var(--muted);
+        font-family: inherit;
+      }
+      #saved {
+        min-height: 1.4em;
+        margin: 0 0 6px;
+        color: var(--ok);
+        font-weight: 600;
+        text-align: center;
+      }
       footer {
         color: var(--muted);
         font-size: 12px;
@@ -366,12 +422,12 @@
       Rules marked <span class="managed">Managed</span> are set by your administrator.
     </p>
 
-    <form id="rules">
+    <div id="rules">
       <section>
         <h2>Access</h2>
         <div class="row">
           <label for="paused">
-            <strong>Pause agent access</strong>
+            <strong data-title="paused">Pause agent access</strong>
             <small>Refuse every command at once. Your tabs stay as they are.</small>
           </label>
           <input id="paused" data-setting="paused" type="checkbox" role="switch" />
@@ -385,14 +441,14 @@
         <h2>Sites</h2>
         <div class="row">
           <label for="httpsOnly">
-            <strong>HTTPS only</strong>
+            <strong data-title="httpsOnly">HTTPS only</strong>
             <small>Refuse http: and data: pages.</small>
           </label>
           <input id="httpsOnly" data-setting="httpsOnly" type="checkbox" role="switch" />
         </div>
         <div class="row">
           <label for="blockCodeSites">
-            <strong>Block code-execution sites</strong>
+            <strong data-title="blockCodeSites">Block code-execution sites</strong>
             <small>Refuse online IDEs, code sandboxes, notebooks and cloud shells.</small>
           </label>
           <input id="blockCodeSites" data-setting="blockCodeSites" type="checkbox" role="switch" />
@@ -402,52 +458,47 @@
           <p id="code-sites"></p>
           <small>New or self-hosted ones are not on it. For a guarantee, list allowed sites.</small>
         </details>
-        <label class="field" for="allowedSites">
-          <strong>Allowed sites</strong>
-          <small
-            >One per line, subdomains included; add a path to cover only part of a site. Empty
-            allows every site.</small
-          >
-          <textarea
-            id="allowedSites"
-            data-setting="allowedSites"
-            rows="3"
-            spellcheck="false"
-            placeholder="intranet.example.com"
-          ></textarea>
-        </label>
-        <label class="field" for="blockedSites">
-          <strong>Blocked sites</strong>
-          <small>One per line, subdomains included. Wins over the allowed list.</small>
-          <textarea
-            id="blockedSites"
-            data-setting="blockedSites"
-            rows="3"
-            spellcheck="false"
-            placeholder="mail.example.com"
-          ></textarea>
-        </label>
+        <div class="field" data-list="allowedSites">
+          <strong data-title="allowedSites">Allowed sites</strong>
+          <small>Subdomains included; add a path to cover part of a site. Empty allows every site.</small>
+          <form class="site-add">
+            <input type="text" spellcheck="false" placeholder="intranet.example.com" aria-label="Add an allowed site" />
+            <button type="submit">Add</button>
+          </form>
+          <p class="site-error" role="alert" hidden></p>
+          <ul class="sites"></ul>
+        </div>
+        <div class="field" data-list="blockedSites">
+          <strong data-title="blockedSites">Blocked sites</strong>
+          <small>Subdomains included. Wins over the allowed list.</small>
+          <form class="site-add">
+            <input type="text" spellcheck="false" placeholder="mail.example.com" aria-label="Add a blocked site" />
+            <button type="submit">Add</button>
+          </form>
+          <p class="site-error" role="alert" hidden></p>
+          <ul class="sites"></ul>
+        </div>
       </section>
 
       <section>
         <h2>Actions</h2>
         <div class="row">
           <label for="blockNewTabs">
-            <strong>Block new tabs</strong>
+            <strong data-title="blockNewTabs">Block new tabs</strong>
             <small>The agent may only use tabs you add to the Agent group.</small>
           </label>
           <input id="blockNewTabs" data-setting="blockNewTabs" type="checkbox" role="switch" />
         </div>
         <div class="row">
           <label for="blockInput">
-            <strong>Block clicks and typing</strong>
+            <strong data-title="blockInput">Block clicks and typing</strong>
             <small>Refuse simulated mouse and keyboard input.</small>
           </label>
           <input id="blockInput" data-setting="blockInput" type="checkbox" role="switch" />
         </div>
         <div class="row">
           <label for="blockScreenshots">
-            <strong>Block screenshots</strong>
+            <strong data-title="blockScreenshots">Block screenshots</strong>
             <small>The agent cannot capture images of pages.</small>
           </label>
           <input
@@ -459,14 +510,14 @@
         </div>
         <div class="row">
           <label for="blockDownloads">
-            <strong>Block downloads</strong>
+            <strong data-title="blockDownloads">Block downloads</strong>
             <small>Cancel downloads that start right after an agent action.</small>
           </label>
           <input id="blockDownloads" data-setting="blockDownloads" type="checkbox" role="switch" />
         </div>
         <div class="row">
           <label for="guardScripts">
-            <strong>Guard page scripts</strong>
+            <strong data-title="guardScripts">Guard page scripts</strong>
             <small
               >Refuse scripts that name cookies, storage, downloads, the clipboard or devices. Best
               effort.</small
@@ -480,13 +531,13 @@
         <h2>Data</h2>
         <div class="row">
           <label for="blockLogs">
-            <strong>Keep logs in Chrome</strong>
+            <strong data-title="blockLogs">Keep logs in Chrome</strong>
             <small>Don't send page console and network logs to the agent.</small>
           </label>
           <input id="blockLogs" data-setting="blockLogs" type="checkbox" role="switch" />
         </div>
       </section>
-    </form>
+    </div>
 
     <section>
       <h2>Activity</h2>
@@ -519,7 +570,8 @@
       </div>
     </section>
 
-    <footer>Changes save as you make them and apply to the agent's next command.</footer>
+    <p id="saved" role="status" aria-live="polite"></p>
+    <footer>Every change saves at once, applies to the agent's next command, and stays after Chrome restarts.</footer>
     <script type="module" src="options.js"></script>
   </body>
 </html>

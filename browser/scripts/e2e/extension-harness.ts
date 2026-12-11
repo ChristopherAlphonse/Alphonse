@@ -57,15 +57,37 @@ const GRANTED_TAB = 5;
 const GROUP_ID = 1;
 const keep = () => null;
 const listeners = new Map<string, Listener[]>();
+// A popup window GRANTED_TAB opened: outside any group, so only a popup grant can let the agent in.
+const POPUP_TAB = 6;
+const NO_GROUP = -1;
+// What the page's debugger answers. Frame "allowed" is on the granted tab's site, "blocked" on a code-execution site.
+const DEBUGGER_ANSWERS: Record<string, unknown> = {
+  "Page.getFrameTree": {
+    frameTree: {
+      frame: { id: "TOP", url: "https://example.com/" },
+      childFrames: [
+        { frame: { id: "ALLOWED", url: "https://pay.example.com/widget" } },
+        { frame: { id: "BLOCKED", url: "https://replit.com/embed" } },
+      ],
+    },
+  },
+  "Page.createIsolatedWorld": { executionContextId: 77 },
+  "Runtime.evaluate": { result: { value: "ran" } },
+  "Network.getResponseBody": { body: '{"orders":[1,2]}', base64Encoded: false },
+};
 const ANSWERS: Record<string, (...args: unknown[]) => unknown> = {
   "tabs.query": () => [],
   "tabGroups.query": () => [],
   "tabs.get": (tabId) => {
+    if (tabId === POPUP_TAB) {
+      return { id: POPUP_TAB, groupId: NO_GROUP, windowId: 2, url: "https://example.com/popup" };
+    }
     if (tabId !== GRANTED_TAB) {
       throw new Error(`No tab with id: ${String(tabId)}`);
     }
     return { id: GRANTED_TAB, groupId: GROUP_ID, windowId: 1, url: "https://example.com/" };
   },
+  "debugger.sendCommand": (_target, method) => DEBUGGER_ANSWERS[String(method)] ?? {},
   "tabGroups.get": () => ({ id: GROUP_ID, title: "Agent" }),
 };
 

@@ -49,13 +49,12 @@ export function framesOf(tree) {
   return frames;
 }
 
-/** Cuts a body to the size limit and says so, so the agent knows it saw only part. */
-export function bodyAnswer(url, { body = "", base64Encoded = false } = {}) {
-  // Values come from Chrome's answer, so they are coerced rather than trusted to be the documented types.
-  const text = `${body}`;
+/** Cuts a body to the size limit and says so, so the agent knows it saw only part. `answer` is Chrome's, unchecked. */
+export function bodyAnswer(url, answer) {
+  const text = typeof answer?.body === "string" ? answer.body : "";
   return {
     url,
-    base64Encoded: base64Encoded === true,
+    base64Encoded: answer?.base64Encoded === true,
     truncated: text.length > BODY_CHARS_MAX,
     body: text.slice(0, BODY_CHARS_MAX),
   };

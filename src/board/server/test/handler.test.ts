@@ -6,7 +6,9 @@ const PORT = 8766;
 const SESSION = "session-secret";
 const ctx = {
   port: PORT,
-  shutdown: () => {},
+  shutdown: () => {
+    /* never stopped here */
+  },
   stale: () => false,
   startBoard: () => Promise.resolve(null),
 };

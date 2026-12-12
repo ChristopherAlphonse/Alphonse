@@ -7,7 +7,9 @@ const PORT = 8766;
 secrets.session = "session-secret";
 const call = handler({
   port: PORT,
-  shutdown: () => {},
+  shutdown: () => {
+    /* never stopped here */
+  },
   stale: () => false,
   startBoard: () => Promise.resolve(null),
 });

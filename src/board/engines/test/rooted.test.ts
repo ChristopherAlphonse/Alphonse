@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
+// oxlint-disable-next-line typescript/no-explicit-any -- the driver prints many differently shaped results
 type Out = Record<string, any>;
 
 // A stand-in claude: logs the flags the board passed, then prints FAKE_REPLY or fails as signed out.

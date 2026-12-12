@@ -38,11 +38,11 @@ test("approve needs a spec.md in the job folder", () => {
   expect(readJob(root, "ap-1").stage).toBe("spec");
 });
 
-test("approve refuses a job that is not at spec", () => {
+test("approve refuses a job whose stage in job.json was edited away from the audit log", () => {
   patchJob(root, "ap-3", { stage: "build" });
   const r = approve("ap-3");
   expect(r.code).not.toBe(0);
-  expect(r.err).toContain("ap-3 is at build");
+  expect(r.err).toContain("audit log says spec");
 });
 
 test("approve without the ticket branch is refused and records no approval", () => {
@@ -67,4 +67,10 @@ test("approve records the spec hash and moves the job to build in one step", () 
   );
   const log = readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8");
   expect(log).toContain('"actor": "human", "action": "approve", "job": "ap-1"');
+});
+
+test("approve refuses a job that already left spec", () => {
+  const r = approve("ap-1");
+  expect(r.code).not.toBe(0);
+  expect(r.err).toContain("ap-1 is at build");
 });

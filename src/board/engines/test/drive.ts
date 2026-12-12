@@ -23,6 +23,9 @@ const rejection = async (work: Promise<unknown>) => {
 };
 const reply = (result: string, session: string, tokens: number) =>
   JSON.stringify({ result, session_id: session, usage: { input_tokens: tokens } });
+const SMALL = 100;
+const OVER_LIMIT = 600;
+const TINY = 10;
 const BOARDS = ["build", "review"];
 const log = process.env["FAKE_LOG"] ?? "";
 const calls = () => (existsSync(log) ? readFileSync(log, "utf8").split("\n").slice(0, -1) : []);
@@ -51,11 +54,11 @@ await slow;
 out["noBoard"] = await ask("nope", "j", "q", "", "claude", "", "", false, BOARDS);
 out["notEnabled"] = await ask("build", "j", "q", "", "opencode", "", "", false, BOARDS);
 out["badModel"] = await ask("build", "j", "q", "", "claude", "a b", "", false, BOARDS);
-process.env["FAKE_REPLY"] = reply("hello", "s1", 100);
+process.env["FAKE_REPLY"] = reply("hello", "s1", SMALL);
 out["first"] = await ask("build", "j", "q", "", "claude", "", "", false, BOARDS);
-process.env["FAKE_REPLY"] = reply("again", "s2", 600);
+process.env["FAKE_REPLY"] = reply("again", "s2", OVER_LIMIT);
 out["second"] = await ask("build", "j", "q", "s1", "claude", "", "bogus", false, BOARDS);
-process.env["FAKE_REPLY"] = reply("summary", "s3", 10);
+process.env["FAKE_REPLY"] = reply("summary", "s3", TINY);
 out["compacted"] = await ask("build", "j", "q", "s2", "claude", "", "", false, BOARDS);
 out["act"] = await ask("build", "j", "q", "", "claude", "", "", true, BOARDS);
 out["picked"] = await ask("build", "j", "q", "", "claude", "opus", "high", true, BOARDS);

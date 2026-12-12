@@ -87,9 +87,9 @@ test("claude parse reports stderr, then stdout, when the output is not JSON", ()
 });
 
 test("an error message keeps only the last 500 characters", () => {
-  expect(tail("a".repeat(600) + "END")).toHaveLength(500);
-  expect(tail("a".repeat(600) + "END").endsWith("END")).toBe(true);
-  const parsed = claude.parse(done("x".repeat(900) + "END"), state);
+  expect(tail(`${"a".repeat(600)}END`)).toHaveLength(500);
+  expect(tail(`${"a".repeat(600)}END`).endsWith("END")).toBe(true);
+  const parsed = claude.parse(done(`${"x".repeat(900)}END`), state);
   expect("error" in parsed && parsed.error.length).toBe(500);
 });
 

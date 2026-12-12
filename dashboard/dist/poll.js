@@ -1,7 +1,8 @@
 // Generated from poll.ts by scripts/build-dashboard.ts. Do not edit.
 import { requireElement } from "/static/dom.js";
 import { parseJobs, parseJson, parseStages, request } from "/static/payloads.js";
-import { renderAll, renderSidebar, renderTabs } from "/static/render.js";
+import { renderAll } from "/static/render-canvas.js";
+import { renderSidebar, renderTabs } from "/static/render-nav.js";
 import { isFinished, needsHumanCount, state } from "/static/state.js";
 const POLL_INTERVAL_MS = 2000;
 let pageStamp = null;

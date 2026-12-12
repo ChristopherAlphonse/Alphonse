@@ -1,0 +1,168 @@
+/* Ask bar */
+#ask {
+  position: fixed;
+  left: calc(var(--side-w) + (100vw - var(--side-w) - var(--pw)) / 2);
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(720px, max(300px, calc(100vw - var(--side-w) - var(--pw) - 300px)));
+  z-index: 7;
+  transition: left 0.25s;
+}
+#ask-sheet {
+  margin-bottom: 10px;
+  max-height: 50vh;
+  overflow: auto;
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--hair-2),
+    0 24px 64px -24px rgba(0, 0, 0, 0.7);
+}
+#ask-sheet[hidden] {
+  display: none;
+}
+#ask-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  color: var(--text-2);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--hair);
+}
+#ask-esc {
+  align-self: center;
+  font:
+    11px/1 ui-monospace,
+    monospace;
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: var(--text-2);
+  box-shadow: 0 0 0 1px var(--hair-2);
+}
+#ask-q {
+  flex: 1;
+  min-width: 0;
+}
+#ask-close {
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-2);
+}
+#ask-log {
+  padding: 14px 18px 16px;
+  display: grid;
+  gap: 16px;
+}
+#ask-log .me {
+  justify-self: end;
+  max-width: 80%;
+  line-height: 1.55;
+}
+#ask-log .me .botname {
+  color: var(--ok);
+}
+#ask-log .bot {
+  line-height: 1.55;
+}
+#ask-log .bot > *:first-child {
+  margin-top: 0;
+}
+#ask-log .bot p,
+#ask-log .bot ul,
+#ask-log .bot ol {
+  margin: 0 0 8px;
+}
+#ask-log .bot code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--raise);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+#ask-log .bot pre {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  background: var(--raise);
+  border-radius: 8px;
+  overflow: auto;
+}
+#ask-log .bot pre code {
+  padding: 0;
+  background: none;
+}
+#ask-log .err {
+  color: var(--bad);
+}
+#ask-form {
+  /* Its blur makes its own layer; without a z-index the log header (z-index 1) paints over the open menus */
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  padding: 14px 14px 10px 20px;
+  border-radius: 24px;
+  background: var(--elev);
+  backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow:
+    0 0 0 1px var(--hair-2),
+    0 24px 64px -24px rgba(0, 0, 0, 0.7);
+}
+#ask-input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  resize: none;
+  max-height: 30vh;
+  padding: 4px 0 10px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+#ask-input:focus {
+  outline: none;
+}
+#ask-opts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#ask-opts .grow {
+  flex: 1;
+}
+.pill.flat {
+  background-color: transparent;
+}
+.pill.flat:hover {
+  background-color: var(--raise);
+}
+#ask-send {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--on);
+  color: var(--on-text);
+  font-size: 17px;
+  margin-left: 6px;
+}
+
+@media (max-width: 800px) {
+  :root {
+    --pw: 0px !important;
+  }
+  #panel {
+    left: 16px;
+    width: auto;
+  }
+  .pill.flat {
+    display: none;
+  }
+  .eng:not(.on) span {
+    display: none;
+  }
+}

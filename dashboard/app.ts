@@ -3,17 +3,9 @@ import { BOARD_DEFINITIONS } from "/static/boards.js";
 import { requireElement } from "/static/dom.js";
 import { parseBoards, parseEngines, request } from "/static/payloads.js";
 import { pollBoard, pollLoop } from "/static/poll.js";
-import {
-  applyScale,
-  dropOnTabs,
-  focusEditor,
-  leaveEditorIfOpen,
-  openBoard,
-  openFileEditor,
-  renderAll,
-  setEdside,
-  setSidebarCollapsed,
-} from "/static/render.js";
+import { applyScale, renderAll } from "/static/render-canvas.js";
+import { leaveEditorIfOpen, openFileEditor, setEdside } from "/static/render-file.js";
+import { dropOnTabs, focusEditor, openBoard, setSidebarCollapsed } from "/static/render-nav.js";
 import { readEditors, restoreLayout } from "/static/storage.js";
 import { currentView, MIN_ZOOM, state } from "/static/state.js";
 import { initSync } from "/static/sync.js";

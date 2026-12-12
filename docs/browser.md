@@ -21,6 +21,7 @@ agent → browse.ts (CLI) → bridge (127.0.0.1:9223) → extension → a tab in
 | `browser/extension/audit.js`            | the last 200 actions, with repeats folded into one line   |
 | `browser/extension/pairing.js`          | the key exchange that pairs the bridge and the extension  |
 | `browser/extension/options.html`        | the options page: pairing and agent rules                 |
+| `browser/extension/options.css`         | the options page styles                                   |
 | `browser/extension/options.js`          | reads and writes the rules in `chrome.storage.local`      |
 | `browser/extension/managed_schema.json` | the Chrome policy keys an administrator can set           |
 | `browser/extension/icons/`              | `render.ts` draws the PNGs from `icon.svg`                |

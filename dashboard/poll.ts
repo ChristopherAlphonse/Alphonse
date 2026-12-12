@@ -1,6 +1,7 @@
 import { requireElement } from "/static/dom.js";
 import { parseJobs, parseJson, parseStages, request } from "/static/payloads.js";
-import { renderAll, renderSidebar, renderTabs } from "/static/render.js";
+import { renderAll } from "/static/render-canvas.js";
+import { renderSidebar, renderTabs } from "/static/render-nav.js";
 import { isFinished, needsHumanCount, state } from "/static/state.js";
 import type { BoardView, StagesPayload } from "/static/types.js";
 

@@ -2,17 +2,11 @@ import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { need } from "../lib/errors.ts";
 import { type Obj } from "../lib/value.ts";
-import {
-  ACT_MINUTES,
-  cmdAct,
-  cmdApprove,
-  cmdBrief,
-  cmdCommit,
-  cmdPostComments,
-  cmdReviewBranch,
-  cmdUnblock,
-  ensureWatcher,
-} from "./commands.ts";
+import { ACT_MINUTES, cmdAct, cmdApprove } from "./commands/approve.ts";
+import { cmdUnblock } from "./commands/cleanup.ts";
+import { cmdBrief } from "./commands/notes.ts";
+import { ensureWatcher } from "./commands/shared.ts";
+import { cmdCommit, cmdPostComments, cmdReviewBranch } from "./commands/ship.ts";
 import { cmdPipeline } from "./pipecmd.ts";
 import { ROOT, SKILL_DIR, standingRules } from "./state.ts";
 

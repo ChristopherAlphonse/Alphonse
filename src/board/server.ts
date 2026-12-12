@@ -14,7 +14,7 @@ import { HTTP, Refused } from "../lib/errors.ts";
 import { pyDumps, writePrivate } from "../lib/json.ts";
 import { type Obj, isObj, parseObj, txt } from "../lib/value.ts";
 import { ACTIONS } from "../job/board.ts";
-import { editAllowed } from "../job/commands.ts";
+import { editAllowed } from "../job/commands/notes.ts";
 import { BASE_ORDER, pipeline } from "../job/pipeline.ts";
 import { proposalSummary, cmdPipeline } from "../job/pipecmd.ts";
 import { snapshot } from "../job/logic.ts";
@@ -46,7 +46,7 @@ const COOKIE = "alphonse-board";
 const TO_ROOT =
   '<!doctype html><meta http-equiv="refresh" content="0;url=/"><a href="/">Open the board</a>';
 const SCRIPT_NAME = /^[a-z0-9][a-z0-9-]*\.js$/;
-const STATIC_CSS: Record<string, string> = { "dashboard.css": "text/css" };
+const STYLE_NAME = /^styles\/[a-z0-9][a-z0-9-]*\.css$/;
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 // Mermaid's SVG needs inline styles.
@@ -120,7 +120,12 @@ function distStamp(): string {
   try {
     const files = [...new Bun.Glob("*.js").scanSync(DIST_DIR)]
       .map((file) => join(DIST_DIR, file))
-      .concat(join(DASH_DIR, "dashboard.css"), join(DASH_DIR, "index.html"));
+      .concat(
+        [...new Bun.Glob("*.css").scanSync(join(DASH_DIR, "styles"))].map((file) =>
+          join(DASH_DIR, "styles", file),
+        ),
+        join(DASH_DIR, "index.html"),
+      );
     return String(
       files
         .map((file) => statSync(file, { bigint: true }).mtimeNs)
@@ -354,9 +359,9 @@ function serveStatic(name: string, access: Access): Response {
   if (!(access.hostOk && access.sessionOk)) {
     return forbidden();
   }
-  const css = own(STATIC_CSS, name);
-  if (css) {
-    return send(HTTP.ok, readFileSync(join(DASH_DIR, name)), css);
+  const style = join(DASH_DIR, name);
+  if (STYLE_NAME.test(name) && existsSync(style)) {
+    return send(HTTP.ok, readFileSync(style), "text/css");
   }
   const script = join(DIST_DIR, name);
   return SCRIPT_NAME.test(name) && existsSync(script)

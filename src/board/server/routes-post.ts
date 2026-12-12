@@ -1,0 +1,122 @@
+import { HTTP, Refused } from "../../lib/errors.ts";
+import { type Obj, isObj, txt } from "../../lib/value.ts";
+import { ACTIONS } from "../../job/board.ts";
+import { asHuman } from "../../job/state.ts";
+import { removeWorktree, runSync } from "../admin.ts";
+import { compactSetting, setAutoCompact } from "../engines/compact.ts";
+import { ask } from "../engines/ask.ts";
+import { postByAgent } from "../engines/post.ts";
+import { BOARD_SPECS, boardRoute } from "./boards.ts";
+import { applyForAct, chatAppend } from "./chat.ts";
+import { badRequest, EMPTY, jsonRes, notFound, type Reply } from "./http.ts";
+import { postSave } from "./save.ts";
+import type { Ctx, PostReq } from "./types.ts";
+import { own, str } from "./util.ts";
+
+const MAX_BODY = 65_536;
+const ISO_SECONDS = "YYYY-MM-DDTHH:MM:SS".length;
+const SAVE_KIND = "save";
+
+const contentLength = (req: Request): number => Number(req.headers.get("content-length") || 0);
+
+async function postAsk({ body, jid }: PostReq): Promise<Response> {
+  const out = await ask(
+    str(body, "board"),
+    jid,
+    str(body, "question"),
+    str(body, "session"),
+    str(body, "engine"),
+    str(body, "model"),
+    str(body, "effort"),
+    true, // the board's chat bar only acts; there is no read-only chat mode
+    Object.keys(BOARD_SPECS),
+  );
+  if (!out["error"]) {
+    out["answer"] = `${txt(out["answer"])}\n\n${applyForAct()}`.trim();
+  }
+  chatAppend({
+    ts: new Date().toISOString().slice(0, ISO_SECONDS),
+    board: str(body, "board"),
+    job: jid,
+    question: str(body, "question"),
+    mode: "act",
+    answer: out["answer"] ?? "",
+    error: out["error"] ?? "",
+  });
+  return jsonRes(HTTP.ok, out);
+}
+
+const POST_API: Record<string, (req: PostReq) => Reply> = {
+  "/api/worktrees/remove": async ({ body }) =>
+    jsonRes(HTTP.ok, await removeWorktree(str(body, "path"))),
+  "/api/sync/run": async ({ ctx }) =>
+    jsonRes(HTTP.ok, await runSync(ctx.stale, ctx.startBoard, ctx.shutdown)),
+  "/api/compact": ({ body }) => {
+    if (typeof body["on"] !== "boolean") {
+      return badRequest();
+    }
+    setAutoCompact(body["on"]);
+    return jsonRes(HTTP.ok, compactSetting());
+  },
+  "/api/ask": postAsk,
+};
+
+function runAction(path: string, action: (jid: string, body: Obj) => void, req: PostReq): Response {
+  try {
+    asHuman(() => action(req.jid, req.body));
+  } catch (error) {
+    if (error instanceof Refused) {
+      console.error(`board request ${path} refused: ${error.message}`);
+      return jsonRes(HTTP.conflict, { error: error.message });
+    }
+    console.error(`board request ${path} failed: ${String(error)}`);
+    return jsonRes(HTTP.serverError, EMPTY);
+  }
+  return jsonRes(HTTP.ok, EMPTY);
+}
+
+async function readBody(req: Request): Promise<Obj | null> {
+  const length = contentLength(req);
+  if (!Number.isInteger(length) || length < 0 || length > MAX_BODY) {
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse((await req.text()) || EMPTY);
+    return isObj(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function postBoardAction(path: string, post: PostReq): Response {
+  const { board, kind } = boardRoute(path);
+  if (!own(BOARD_SPECS, board)) {
+    return notFound();
+  }
+  if (kind === SAVE_KIND) {
+    return postSave(board, post.jid, post.body);
+  }
+  const action = own(ACTIONS, kind);
+  if (!action) {
+    return notFound();
+  }
+  const reply = runAction(path, action, post);
+  if (kind === "postcomments" && reply.status === HTTP.ok) {
+    void postByAgent(post.jid);
+  }
+  return reply;
+}
+
+export async function handlePost(ctx: Ctx, req: Request, path: string): Promise<Response> {
+  if (contentLength(req) > MAX_BODY) {
+    return jsonRes(HTTP.tooLarge, EMPTY);
+  }
+  const body = await readBody(req);
+  const jid = body?.["id"] ?? "";
+  if (!body || typeof jid !== "string") {
+    return badRequest();
+  }
+  const post = { ctx, body, jid };
+  const route = own(POST_API, path);
+  return route ? route(post) : postBoardAction(path, post);
+}

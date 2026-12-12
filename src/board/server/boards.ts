@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 import { resolve, sep } from "node:path";
-import { allJobs, jobdir, type Job } from "../../job/state.ts";
+import { jobdir, loadJob, type Job } from "../../job/state.ts";
 import { own } from "./util.ts";
 
 export type BoardSpec = { label: string; pick: (job: Job) => boolean };
@@ -26,7 +26,7 @@ export function jobFile(board: string, jid: string, name: string): string | null
   }
   try {
     const pick = own(BOARD_SPECS, board)?.pick;
-    if (!pick || !allJobs().some((job) => job.id === jid && pick(job))) {
+    if (!pick || !pick(loadJob(jid))) {
       return null;
     }
     const dir = resolve(jobdir(jid));

@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { EXIT, need } from "../../lib/errors.ts";
 import { compOf } from "../logic/workflow.ts";
 import {
@@ -42,13 +43,19 @@ export function cmdPrune(): void {
         }
       }
     }
-    for (const repo of new Set(allJobs().map((other) => other.repo ?? ROOT))) {
+    const remaining = allJobs();
+    for (const repo of new Set(remaining.map((other) => other.repo ?? ROOT))) {
       git(["worktree", "prune"], repo);
     }
-    const real = (path: string) =>
-      Bun.spawnSync(["realpath", path]).stdout.toString().trim() || path;
+    const real = (path: string) => {
+      try {
+        return realpathSync(path);
+      } catch {
+        return path;
+      }
+    };
     const owners = new Map(
-      allJobs()
+      remaining
         .filter((other) => other.worktree)
         .map((other) => [real(other.worktree ?? ""), other]),
     );

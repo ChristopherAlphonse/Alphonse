@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import type { BoardView, Job } from "../store/types.ts";
+import type { BoardDefinition, BoardView, Job } from "../store/types.ts";
 import {
   currentJob,
   currentView,
@@ -35,9 +35,8 @@ function job(id: string, stage: string, waiting = false): Job {
 function view(
   jobs: Job[],
   filter: BoardView["filter"] = "all",
-  openId: string | null = null,
-): BoardView {
-  return { jobs, filter, openId } as BoardView;
+): Pick<BoardView, "jobs" | "filter"> {
+  return { jobs, filter };
 }
 
 afterEach(() => {

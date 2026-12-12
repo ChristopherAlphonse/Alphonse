@@ -28,7 +28,7 @@ test("isGeneratedAgent needs the alphonse- name prefix and a stamped description
   expect(isGeneratedAgent("other-build", agent)).toBe(false);
   expect(isGeneratedAgent("alphonse-build", { description: "hand written" })).toBe(false);
   expect(isGeneratedAgent("alphonse-build", { description: 3 })).toBe(false);
-  expect(isGeneratedAgent("alphonse-build", undefined)).toBe(false);
+  expect(isGeneratedAgent("alphonse-build", null)).toBe(false);
   expect(isGeneratedAgent("alphonse-build", "text")).toBe(false);
 });
 
@@ -90,16 +90,6 @@ test("every stage file the generator writes counts as ours", () => {
   }
 });
 
-const orphans = (harness: string, setup: string): string[] =>
-  answer(
-    inRoot(
-      root,
-      `import { stampedOrphans } from ${src("tick/files/stamped.ts")};
-       ${setup}
-       console.log(JSON.stringify(stampedOrphans(${JSON.stringify(harness)}, expected)));`,
-    ),
-  );
-
 test("a stamped stage agent no stage uses is an orphan; kept, hand-made and unrelated files are not", () => {
   const orphanRoot = makeRoot();
   try {
@@ -116,7 +106,7 @@ test("a stamped stage agent no stage uses is an orphan; kept, hand-made and unre
        const expected = { ".claude/agents/alphonse-kept.md": "" };
        console.log(JSON.stringify(stampedOrphans("claude", expected)));`,
     );
-    expect(answer<string[]>(run)).toEqual([".claude/agents/alphonse-gone.md"]);
+    expect(answer(run)).toEqual([".claude/agents/alphonse-gone.md"]);
   } finally {
     removeRoot(orphanRoot);
   }
@@ -135,7 +125,7 @@ test("orphans are listed in name order and a harness without a stage-agent folde
       `import { stampedOrphans } from ${src("tick/files/stamped.ts")};
        console.log(JSON.stringify([stampedOrphans("kiro", {}), stampedOrphans("opencode", {}), stampedOrphans("claude", {})]));`,
     );
-    expect(answer<string[][]>(run)).toEqual([
+    expect(answer(run)).toEqual([
       [".kiro/agents/alphonse-a.json", ".kiro/agents/alphonse-b.json"],
       [],
       [],

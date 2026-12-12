@@ -24,9 +24,6 @@ test("the plugin is valid JavaScript with a default export", () => {
   expect(code).toContain("export default");
 });
 
-type Hook = (event: never) => unknown;
-type Setup = { setup(ctx: object): Promise<void> };
-
 let dir = "";
 let oldPath = "";
 beforeAll(() => {
@@ -39,7 +36,12 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** Loads a generated plugin for a guard script and a job script, and returns the hooks it registers. */
+type Event = Record<string, unknown>;
+type Hook = (event: Event) => unknown;
+type Setup = { setup(ctx: object): Promise<void> };
+type Prompt = { type: string; text: string }[];
+
+/** Loads a generated plugin for a guard script and a job script, and returns what it registers. */
 async function load(name: string, guard: string, job: string) {
   const guardPath = join(dir, `${name}-guard.ts`);
   const jobPath = join(dir, `${name}-job.ts`);
@@ -56,58 +58,72 @@ async function load(name: string, guard: string, job: string) {
   );
   const mod: { default: Setup } = await import(pluginPath);
   const hooks = new Map<string, Hook>();
-  const record = { hook: async (event: string, fn: Hook) => void hooks.set(event, fn) };
+  const record = {
+    hook: (event: string, fn: Hook) => {
+      hooks.set(event, fn);
+      return Promise.resolve();
+    },
+  };
   await mod.default.setup({ location: { directory: dir }, tool: record, session: record });
-  return hooks;
+  const hookOf = (event: string): Hook => {
+    const fn = hooks.get(event);
+    if (!fn) {
+      throw new Error(`the plugin registered no ${event} hook`);
+    }
+    return fn;
+  };
+  const runBefore = (tool: string, input?: object) => hookOf("execute.before")({ tool, input });
+  const promptFor = (event: string): Prompt => {
+    const system: Prompt = [];
+    hookOf(event)({ system });
+    return system;
+  };
+  return { runBefore, promptFor, hooks };
 }
 
 const OK_JOB = 'console.log("OPEN JOBS: x-1");';
 
 test("a guard that exits 0 lets the tool call through, and receives the call on stdin", async () => {
-  const hooks = await load(
+  const { runBefore } = await load(
     "allow",
     'const call = JSON.parse(await Bun.stdin.text()); if (call.tool_name !== "bash" || call.tool_input.command !== "ls") process.exit(1);',
     OK_JOB,
   );
-  const before = hooks.get("execute.before") as Hook;
-  expect(() => before({ tool: "bash", input: { command: "ls" } } as never)).not.toThrow();
-  expect(() => before({ tool: "bash", input: { command: "rm" } } as never)).toThrow();
+  expect(() => runBefore("bash", { command: "ls" })).not.toThrow();
+  expect(() => runBefore("bash", { command: "rm" })).toThrow();
 });
 
 test("a guard that exits non-zero blocks the call with its own message", async () => {
-  const hooks = await load("deny", 'console.error("no git merge"); process.exit(2);', OK_JOB);
-  const before = hooks.get("execute.before") as Hook;
-  expect(() => before({ tool: "bash", input: {} } as never)).toThrow("no git merge");
+  const { runBefore } = await load(
+    "deny",
+    'console.error("no git merge"); process.exit(2);',
+    OK_JOB,
+  );
+  expect(() => runBefore("bash")).toThrow("no git merge");
 });
 
 test("a guard that prints nothing still blocks, with the fail-closed message", async () => {
-  const hooks = await load("silent", "process.exit(1);", OK_JOB);
-  const before = hooks.get("execute.before") as Hook;
-  expect(() => before({ tool: "bash" } as never)).toThrow("blocked by the alphonse policy");
+  const { runBefore } = await load("silent", "process.exit(1);", OK_JOB);
+  expect(() => runBefore("bash")).toThrow("blocked by the alphonse policy");
 });
 
 test("the open jobs go into the system prompt once at session start and again on compaction", async () => {
-  const hooks = await load(
+  const { promptFor } = await load(
     "handoff",
     "",
     'console.log("OPEN JOBS: " + Date.now() + Math.random());',
   );
-  const system: { type: string; text: string }[] = [];
-  (hooks.get("context") as Hook)({ system } as never);
-  expect(system).toHaveLength(1);
-  expect(system[0]?.text).toContain("OPEN JOBS:");
-  const compaction: { type: string; text: string }[] = [];
-  (hooks.get("compaction") as Hook)({ system: compaction } as never);
-  (hooks.get("context") as Hook)({ system } as never);
+  const first = promptFor("context");
+  expect(first).toHaveLength(1);
+  expect(first[0]?.text).toContain("OPEN JOBS:");
+  const compaction = promptFor("compaction");
   expect(compaction).toHaveLength(1);
-  expect(system[1]?.text).toBe(system[0]?.text); // fixed for the session, so the prompt prefix stays cacheable
-  expect(compaction[0]?.text).not.toBe(system[0]?.text);
+  expect(promptFor("context")[0]?.text).toBe(first[0]?.text); // fixed for the session, so the prompt prefix stays cacheable
+  expect(compaction[0]?.text).not.toBe(first[0]?.text);
 });
 
 test("a handoff command that fails adds nothing and never blocks", async () => {
-  const hooks = await load("nohand", "", "process.exit(1);");
-  const system: unknown[] = [];
-  (hooks.get("context") as Hook)({ system } as never);
-  (hooks.get("compaction") as Hook)({ system } as never);
-  expect(system).toEqual([]);
+  const { promptFor } = await load("nohand", "", "process.exit(1);");
+  expect(promptFor("context")).toEqual([]);
+  expect(promptFor("compaction")).toEqual([]);
 });

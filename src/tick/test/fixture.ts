@@ -63,7 +63,7 @@ export function inRoot(root: string, body: string, extra: Record<string, string>
 
 export const src = (rel: string): string => JSON.stringify(join(SRC, rel));
 
-export function answer<T>(run: Result): T {
+export function answer(run: Result): ReturnType<typeof JSON.parse> {
   if (run.code !== 0) {
     throw new Error(`subprocess failed (${run.code}): ${run.err}`);
   }

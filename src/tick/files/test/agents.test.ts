@@ -4,6 +4,21 @@ import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "../agents.ts";
 import { STAMP } from "../stamp.ts";
 import { areaOf, pipelineStages } from "../stages.ts";
 
+type OpencodeAgent = {
+  mode: string;
+  description: string;
+  tools: Record<string, boolean>;
+  permission: { edit: Record<string, string>; bash: Record<string, string> };
+};
+const opencodeAgent = (sid: string): OpencodeAgent => {
+  const agents: Record<string, OpencodeAgent> = JSON.parse(JSON.stringify(opencodeStageAgents()));
+  const found = agents[`alphonse-${sid}`];
+  if (!found) {
+    throw new Error(`no opencode agent for ${sid}`);
+  }
+  return found;
+};
+
 const sids = pipelineStages().map((stage) => stage.sid);
 
 test("opencode keeps its stage agents inside opencode.jsonc, so it has no stage files", () => {
@@ -96,7 +111,7 @@ test("claude writes one agent per stage and nothing else", () => {
 });
 
 test("opencode stage agents are subagents with web tools off and shell rules from the policy", () => {
-  const agents = opencodeStageAgents() as Record<string, any>;
+  const agents = opencodeAgents();
   expect(Object.keys(agents)).toEqual(sids.map((sid) => `alphonse-${sid}`));
   const build = agents["alphonse-build"];
   expect(build.mode).toBe("subagent");
@@ -111,7 +126,7 @@ test("opencode stage agents are subagents with web tools off and shell rules fro
 });
 
 test("an opencode stage agent denies every edit except its area, and the no-write files always", () => {
-  const agents = opencodeStageAgents() as Record<string, any>;
+  const agents = opencodeAgents();
   const edit = agents["alphonse-build"].permission.edit;
   expect(edit["*"]).toBe("deny");
   for (const glob of WRITE_AREAS["code"] ?? []) {
@@ -123,7 +138,7 @@ test("an opencode stage agent denies every edit except its area, and the no-writ
 });
 
 test("a stage with a narrower area gets a narrower edit rule", () => {
-  const agents = opencodeStageAgents() as Record<string, any>;
+  const agents = opencodeAgents();
   expect(agents["alphonse-review"].permission.edit["**/.worktrees/**"]).toBeUndefined();
   expect(agents["alphonse-build"].permission.edit["**/.worktrees/**"]).toBe("allow");
 });

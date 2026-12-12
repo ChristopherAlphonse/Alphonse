@@ -96,9 +96,9 @@ test("opencode has no hook config: the guard is a plugin file that names the gua
 });
 
 test("the kiro hooks add the setup and handoff commands at agent spawn next to the guard", () => {
-  const hooks = kiroHooks() as Record<string, unknown[]>;
+  const hooks: Record<string, unknown[]> = JSON.parse(JSON.stringify(kiroHooks()));
   expect(hooks["preToolUse"]).toHaveLength(1);
-  const spawn = hooks["agentSpawn"] as { command: string }[];
+  const spawn: { command: string }[] = JSON.parse(JSON.stringify(hooks["agentSpawn"]));
   expect(spawn).toHaveLength(2);
   expect(spawn[0]?.command).toMatch(/tick\.ts'? setup kiro > \/dev\/null$/);
   expect(spawn[1]?.command).toMatch(/job\.ts'? handoff$/);

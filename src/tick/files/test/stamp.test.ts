@@ -10,7 +10,7 @@ test("STAMP matches a generation mark inside a description and nothing shorter",
   expect(STAMP.test(`alphonse-gen v12 sha256:${"0".repeat(64)}`)).toBe(true);
   expect(STAMP.test(`alphonse-gen v1 sha256:${"a".repeat(63)}`)).toBe(false);
   expect(STAMP.test(`alphonse-gen v1 sha256:${"A".repeat(64)}`)).toBe(false);
-  expect(STAMP.test("alphonse-gen sha256:" + "a".repeat(64))).toBe(false);
+  expect(STAMP.test(`alphonse-gen sha256:${"a".repeat(64)}`)).toBe(false);
 });
 
 test("stamp returns a mark that STAMP accepts, and the same mark each time", () => {

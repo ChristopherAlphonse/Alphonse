@@ -1,5 +1,7 @@
 import { block } from "./block.ts";
 
+const ESCAPE_WIDTH = 2; // a backslash and the character it escapes
+const DOLLAR_PAREN_WIDTH = 2;
 const OPERATOR = /&&|\|\||[;|&\n(){}]/y;
 
 /** Split on shell operators outside quotes. `$(` and backticks run even inside double quotes, so they split there too. */
@@ -16,13 +18,13 @@ export function splitCommands(command: string): string[] {
         quote = null;
       }
     } else if (char === "\\") {
-      current += command.slice(index, index + 2);
-      index += 2;
+      current += command.slice(index, index + ESCAPE_WIDTH);
+      index += ESCAPE_WIDTH;
       continue;
     } else if (command.startsWith("$(", index) || char === "`") {
       parts.push(current);
       current = "";
-      index += char === "$" ? 2 : 1;
+      index += char === "$" ? DOLLAR_PAREN_WIDTH : 1;
       continue;
     } else if (quote === '"') {
       current += char;
@@ -38,7 +40,8 @@ export function splitCommands(command: string): string[] {
       if (operator) {
         parts.push(current);
         current = "";
-        index += operator[0].length;
+        const [matched = ""] = operator;
+        index += matched.length;
         continue;
       }
       current += char;

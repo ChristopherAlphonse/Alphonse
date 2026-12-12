@@ -1,0 +1,93 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  BASE_ORDER,
+  NODES,
+  SKILLS_DIR,
+  STAGE_RULES,
+  loadCatalog,
+  readState,
+  stageRules,
+} from "../../job/pipeline/pipeline.ts";
+import { type Json, type Obj, isObj, strs } from "../../lib/value.ts";
+import { ROOT, SKILL, die } from "../core/env.ts";
+
+const AREA_TEXT: Record<string, string> = {
+  planning: "files under .planning/",
+  code: "the job's worktree under .worktrees/ and the job folder under .planning/alphonse/jobs/",
+  notes: "your own notes in the job folder under .planning/alphonse/jobs/",
+};
+
+const text = (value: Json | undefined): string => (typeof value === "string" ? value : "");
+
+export const node = (sid: string): Obj => NODES[sid] ?? loadCatalog()[sid] ?? {};
+
+export const skillText = (skill: string): string =>
+  skill ? readFileSync(join(SKILLS_DIR, skill, "SKILL.md"), "utf8").trim() : "";
+
+export const areaOf = (sid: string): string => text(node(sid)["writes"]) || "notes";
+
+export const pickModel = (table: Record<string, string>, sid: string): string =>
+  strs(node(sid)["model"])
+    .map((tool) => table[tool])
+    .find(Boolean) ?? "";
+
+export type Stage = { sid: string; skill: string; brief: string };
+
+function assertNoClash(sids: string[]): void {
+  const names = sids.map((stage) => `${SKILL}-${stage}`);
+  const clash = names.filter(
+    (name, index) => name === `${SKILL}-guard` || names.indexOf(name) !== index,
+  );
+  if (clash.length) {
+    die(`stage id would clash with a generated file: ${[...new Set(clash)].sort().join(", ")}`);
+  }
+}
+
+export function pipelineStages(): Stage[] {
+  const st = readState(ROOT);
+  const custom = new Map(st.stages.filter(isObj).map((stage) => [text(stage["id"]), stage]));
+  const out = new Map<string, Omit<Stage, "sid">>();
+  for (const wf of Object.keys(BASE_ORDER)) {
+    for (const sid of strs(st.order[wf])) {
+      if (sid === "gate" || out.has(sid)) {
+        continue;
+      }
+      const own = custom.get(sid);
+      out.set(sid, {
+        skill: text(own ? own["skill"] : node(sid)["skill"]),
+        brief: own ? text(own["brief"]) : "",
+      });
+    }
+  }
+  assertNoClash([...out.keys()]);
+  return [...out].map(([sid, { skill, brief }]) => ({ sid, skill, brief }));
+}
+
+export function stagePrompt({ sid, skill, brief }: Stage, area: string): string {
+  const parts = [
+    STAGE_RULES,
+    `You are the alphonse ${sid} stage agent. The orchestrator's message gives the job id, the job folder, the worktree and branch, and this stage's brief. Do this stage only.`,
+  ];
+  if (brief) {
+    parts.push(`Stage brief: ${brief}`);
+  }
+  if (skill) {
+    parts.push(`Your skill, ${skill}:\n\n${skillText(skill)}\n\n`);
+  }
+  const rules = stageRules(sid);
+  if (rules) {
+    parts.push(rules);
+  }
+  if (area === "code") {
+    parts.push(
+      "Before you edit a file, read the repo's own conventions and run its lint, format and test commands for that kind of file.",
+    );
+  }
+  parts.push(
+    `You may write only ${AREA_TEXT[area]}. Everything else is read-only.`,
+    "Plain git commit, git push, git branch and git rebase are allowed; ask the human before git switch; never force-push, merge, or open a PR or MR, and never use the network beyond a plain push.",
+    "Write the stage's file with its status line first, then reply with one line.",
+  );
+  return parts.join(" ");
+}

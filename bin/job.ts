@@ -1,26 +1,16 @@
 import { runMain, die, need } from "../src/lib/errors.ts";
-import { cmdBoard, cmdWatch } from "../src/job/board.ts";
-import {
-  cmdAct,
-  cmdAdvance,
-  cmdBrief,
-  cmdClose,
-  cmdCreate,
-  cmdEdit,
-  cmdNote,
-  cmdProgress,
-  cmdPrune,
-  cmdQueue,
-  cmdRetire,
-  cmdRoute,
-  cmdStack,
-  cmdStanding,
-  cmdWait,
-} from "../src/job/commands.ts";
-import { cmdGate } from "../src/job/gate.ts";
-import { cmdHandoff } from "../src/job/handoff.ts";
-import { cmdPipeline } from "../src/job/pipecmd.ts";
-import { cmdCleanup, cmdProcs, cmdStopProc, cmdTimes } from "../src/job/procs.ts";
+import { cmdBoard, cmdWatch } from "../src/job/commands/board.ts";
+import { cmdAct } from "../src/job/commands/approve.ts";
+import { cmdPrune, cmdRetire } from "../src/job/commands/cleanup.ts";
+import { cmdCreate } from "../src/job/commands/create.ts";
+import { cmdAdvance, cmdProgress, cmdRoute, cmdStack } from "../src/job/commands/move.ts";
+import { cmdBrief, cmdEdit, cmdNote, cmdStanding } from "../src/job/commands/notes.ts";
+import { cmdQueue, cmdWait } from "../src/job/commands/queue.ts";
+import { cmdClose } from "../src/job/commands/ship.ts";
+import { cmdGate } from "../src/job/commands/gate.ts";
+import { cmdHandoff } from "../src/job/commands/handoff.ts";
+import { cmdPipeline } from "../src/job/pipeline/commands.ts";
+import { cmdCleanup, cmdProcs, cmdStopProc, cmdTimes } from "../src/job/commands/procs.ts";
 
 type Fn = (...args: string[]) => void;
 // A command's arity is its declared parameter count (fn.length); rest parameters are not counted.

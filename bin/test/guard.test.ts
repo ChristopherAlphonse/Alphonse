@@ -1,0 +1,134 @@
+import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const guard = join(import.meta.dir, "..", "guard.ts");
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "bin-guard-")));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+const rulesFile = join(dir, "rules.json");
+writeFileSync(
+  rulesFile,
+  JSON.stringify({
+    deny: ["rm -rf *", "curl *"],
+    ask: ["git reset*"],
+    allow: ["ls*", "echo*", "cat*", "git status*"],
+    no_write: ["**/.env"],
+    write_only: [],
+  }),
+);
+
+const run = (event: unknown, cwd = dir) =>
+  Bun.spawnSync(["bun", guard, rulesFile], {
+    cwd,
+    stdin: new TextEncoder().encode(JSON.stringify(event)),
+  });
+const bash = (command: string, tool = "Bash") =>
+  run({ tool_name: tool, tool_input: { command }, cwd: dir });
+
+test("every shell tool name is checked, and a block says why on stderr", () => {
+  for (const tool of ["Bash", "bash", "execute_bash", "shell"]) {
+    expect(bash("ls", tool).exitCode).toBe(0);
+    const blocked = bash("whoami", tool);
+    expect(blocked.exitCode).toBe(2);
+    expect(blocked.stderr.toString()).toContain("`whoami` is not on the allow list");
+  }
+});
+
+test("every write tool name is checked against no_write", () => {
+  const tools = [
+    "fs_write",
+    "fs_append",
+    "str_replace",
+    "delete_file",
+    "Write",
+    "Edit",
+    "MultiEdit",
+    "NotebookEdit",
+    "write",
+    "edit",
+    "multiedit",
+  ];
+  for (const tool of tools) {
+    const input = (path: string) => ({
+      tool_name: tool,
+      tool_input: { path, file_path: path },
+      cwd: dir,
+    });
+    expect(run(input(join(dir, ".env"))).exitCode).toBe(2);
+    expect(run(input(join(dir, "ok.txt"))).exitCode).toBe(0);
+  }
+});
+
+test("a blank or operator-only command blocks", () => {
+  expect(bash("").exitCode).toBe(2);
+  expect(bash("   ").exitCode).toBe(2);
+  expect(bash(" ; ").exitCode).toBe(2);
+});
+
+test("the deny rule sees the whole command, not only its segments", () => {
+  expect(bash("ls && rm -rf x").exitCode).toBe(2);
+  expect(bash("rm -rf x").stderr.toString()).toContain("is denied");
+});
+
+test("an ask rule says a human is needed", () => {
+  const result = bash("git reset --hard");
+  expect(result.exitCode).toBe(2);
+  expect(result.stderr.toString()).toContain("needs a human");
+});
+
+test("a command substitution or backtick is its own segment and must be allowed", () => {
+  expect(bash("echo $(ls)").exitCode).toBe(0);
+  expect(bash("echo $(whoami)").exitCode).toBe(2);
+  expect(bash("echo `whoami`").exitCode).toBe(2);
+  expect(bash(`echo "$(whoami)"`).exitCode).toBe(2);
+});
+
+test("a deny rule is matched against a substituted command too", () => {
+  expect(bash("echo $(curl x)").exitCode).toBe(2);
+});
+
+test("a file-descriptor duplication is not a redirect or a second command", () => {
+  expect(bash("ls 2>&1").exitCode).toBe(0);
+  expect(bash("ls >&2").exitCode).toBe(0);
+});
+
+test("both > and >> are write checks, with or without quotes or a space", () => {
+  expect(bash("echo x > .env").exitCode).toBe(2);
+  expect(bash("echo x >> .env").exitCode).toBe(2);
+  expect(bash("echo x >.env").exitCode).toBe(2);
+  expect(bash(`echo x > ".env"`).exitCode).toBe(2);
+  expect(bash(`echo x >> '.env'`).exitCode).toBe(2);
+  expect(bash("echo x > ok.txt").exitCode).toBe(0);
+  expect(bash("echo x 2> /dev/null").exitCode).toBe(0);
+});
+
+test("a redirect target with a variable is blocked because the guard cannot resolve it", () => {
+  const result = bash("echo x > $TARGET");
+  expect(result.exitCode).toBe(2);
+  expect(result.stderr.toString()).toContain("cannot resolve");
+  expect(bash(`echo x > "$HOME/a"`).exitCode).toBe(2);
+});
+
+test("a relative redirect is resolved against the event cwd", () => {
+  expect(bash("echo x > sub/../.env").exitCode).toBe(2);
+});
+
+test("the event cwd is optional and may be null", () => {
+  expect(run({ tool_name: "Bash", tool_input: { command: "ls" } }).exitCode).toBe(0);
+  expect(run({ tool_name: "Bash", tool_input: { command: "ls" }, cwd: null }).exitCode).toBe(0);
+});
+
+test("an event that is not an object, or whose input is not an object, fails closed", () => {
+  for (const event of [[], "x", 5, null, { tool_name: "Bash", tool_input: "ls" }]) {
+    expect(run(event).exitCode).toBe(2);
+  }
+  expect(run({ tool_name: 5, tool_input: {} }).exitCode).toBe(2);
+});
+
+test("a tool that is neither shell nor write passes with any input", () => {
+  expect(run({ tool_name: "Read", tool_input: { path: "/etc/passwd" }, cwd: dir }).exitCode).toBe(
+    0,
+  );
+});

@@ -1,0 +1,117 @@
+import { spawn } from "node:child_process";
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { killGroup, procStart } from "../../lib/compat.ts";
+import { pyDumps } from "../../lib/json.ts";
+import { LockBusy, flock } from "../../lib/lock.ts";
+import { ROOT, STATE, audit, now } from "../../job/state.ts";
+import type { Done } from "./types.ts";
+
+const MS_PER_SECOND = 1000;
+const ASK_TIMEOUT = 300_000;
+const UNKNOWN_EXIT = -1;
+const AUTH_FAILURE =
+  /not logged in|\/login|log ?in again|sign in again|authentication (failed|error|required)|unauthori[sz]ed|invalid api key|\b401\b|token.{0,20}expired|session expired/i;
+
+export class Busy extends Error {}
+export class AuthBlocked extends Error {}
+
+type Env = Record<string, string | undefined>;
+
+function waitForExit(child: ReturnType<typeof spawn>, pid: number): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      try {
+        killGroup(pid, true);
+      } catch (killError) {
+        console.log("engines: cannot kill agent group", killError);
+      }
+      reject(new Error(`timed out after ${ASK_TIMEOUT / MS_PER_SECOND}s`));
+    }, ASK_TIMEOUT);
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on("close", (exitCode) => {
+      clearTimeout(timer);
+      resolve(exitCode ?? UNKNOWN_EXIT);
+    });
+  });
+}
+
+async function runChild(
+  engine: string,
+  args: string[],
+  stdin: string | null,
+  env: Env,
+  run: string,
+  block: string,
+): Promise<Done> {
+  const [exe = "", ...rest] = args;
+  const child = spawn(exe, rest, {
+    cwd: ROOT,
+    env,
+    detached: true,
+    stdio: [stdin === null ? "ignore" : "pipe", "pipe", "pipe"],
+  });
+  const pid = child.pid ?? 0;
+  const rec = join(run, `${process.pid}-${pid}.json`);
+  writeFileSync(
+    rec,
+    pyDumps({
+      tick: process.pid,
+      tick_start: procStart(process.pid),
+      pgid: pid,
+      start: procStart(pid),
+      harness: engine,
+    }),
+  );
+  try {
+    let out = "";
+    let err = "";
+    child.stdout?.on("data", (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr?.on("data", (chunk: Buffer) => (err += chunk.toString()));
+    if (stdin !== null) {
+      // An agent that exits before reading its prompt closes the pipe; without a handler that EPIPE kills the board.
+      child.stdin?.on("error", (error) =>
+        console.log(`${engine} closed its stdin early: ${error.message}`),
+      );
+      child.stdin?.end(stdin);
+    }
+    const code = await waitForExit(child, pid);
+    audit("agent", "", `${engine} pgid ${pid} exit ${code}`);
+    if (code && AUTH_FAILURE.test(`${out}\n${err}`)) {
+      writeFileSync(block, `${engine} refused its login on ${now()}\n`);
+    }
+    return { code, out, err };
+  } finally {
+    rmSync(rec, { force: true });
+  }
+}
+
+/** The one place the board starts a CLI. One agent at a time per project, shared with tick passes. */
+export async function runAgent(
+  engine: string,
+  args: string[],
+  stdin: string | null,
+  env: Env,
+): Promise<Done> {
+  const run = join(STATE, "run");
+  mkdirSync(run, { recursive: true });
+  const block = join(run, `auth-${engine}.block`);
+  if (existsSync(block)) {
+    throw new AuthBlocked(block);
+  }
+  const lockPath = join(run, "agent.lock");
+  const slot = openSync(lockPath, "w");
+  try {
+    try {
+      flock(slot, lockPath, true);
+    } catch (error) {
+      throw error instanceof LockBusy ? new Busy() : error;
+    }
+    return await runChild(engine, args, stdin, env, run, block);
+  } finally {
+    closeSync(slot);
+  }
+}

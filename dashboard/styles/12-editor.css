@@ -1,0 +1,193 @@
+/* Full-screen editor for a job file: line numbers on the left, the rendered file on the right */
+.ed {
+  --edw: clamp(420px, 32vw, 600px);
+  position: fixed;
+  inset: 64px 0 0 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  padding-top: env(safe-area-inset-top, 0);
+}
+.ed button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--raise-2);
+  color: var(--text);
+  font: 12px var(--sans);
+  cursor: pointer;
+}
+.ed button.go {
+  background: var(--on);
+  color: var(--on-text);
+}
+.ed button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ed .edhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--surface);
+}
+.ed .edname {
+  font: 13px var(--mono);
+}
+.ed .edstate {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.ed .edstate.dirty {
+  color: var(--warn);
+}
+.ed .grow {
+  flex: 1;
+}
+.ed .edbanner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: rgba(240, 195, 107, 0.12);
+  color: var(--warn);
+  font-size: 12.5px;
+}
+.ed .edmain {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ed .edmain.split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+/* Preview is the visible surface; edwrap (textarea + gutter) is hidden — focus() makes it receive keys */
+.ed .edwrap {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.ed .edmain.split .edwrap {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--hair);
+}
+.ed .gutter {
+  width: 56px;
+  flex: none;
+  overflow: hidden;
+  padding: 12px 0 28px;
+  background: var(--surface);
+}
+.ed .ln {
+  display: block;
+  width: 100%;
+  height: 20px;
+  padding: 0 10px 0 0;
+  border-radius: 0;
+  background: none;
+  text-align: right;
+  font: 12px/20px var(--mono);
+  color: var(--text-3);
+}
+.ed .ln:hover {
+  color: var(--text);
+  background: var(--raise);
+}
+.ed .ln.on {
+  color: var(--on-text);
+  background: var(--acc);
+}
+.ed .ln.lock {
+  color: var(--warn);
+}
+.ed textarea {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  resize: none;
+  border: 0;
+  outline: 0;
+  padding: 12px 14px 28px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/20px var(--mono);
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+}
+.ed .edprev {
+  overflow: auto;
+  padding: 20px 28px 48px;
+  font: 14.5px/1.65 var(--sans);
+}
+.ed .edprev > * {
+  max-width: 760px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.ed .edprev h1 {
+  font-size: 24px;
+  margin: 0 auto 14px;
+}
+.ed .edprev h2 {
+  font-size: 19px;
+  margin: 26px auto 10px;
+}
+.ed .edprev h3,
+.ed .edprev h4 {
+  font-size: 16px;
+  margin: 20px auto 8px;
+}
+.ed .edprev pre,
+.ed .edprev code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  background: var(--raise);
+  border-radius: 6px;
+}
+.ed .edprev pre {
+  padding: 10px 12px;
+  overflow: auto;
+}
+.ed .edprev blockquote {
+  margin: 12px 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--hair-2);
+  color: var(--text-2);
+}
+.ed .edprev table {
+  border-collapse: collapse;
+}
+.ed .edprev th,
+.ed .edprev td {
+  padding: 6px 12px;
+  border: 1px solid var(--hair-2);
+  text-align: left;
+}
+@media (max-width: 900px) {
+  .ed .edmain,
+  .ed .edmain.split {
+    grid-template-columns: 1fr;
+  }
+  .ed .edprev,
+  .ed .edside,
+  .ed .edtab {
+    display: none;
+  }
+}

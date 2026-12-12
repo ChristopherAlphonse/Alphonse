@@ -1,0 +1,111 @@
+import { readFileSync } from "node:fs";
+import { HTTP } from "../../lib/errors.ts";
+import { txt } from "../../lib/value.ts";
+import { snapshot } from "../../job/logic/snapshot.ts";
+import { BASE_ORDER, pipeline } from "../../job/pipeline/pipeline.ts";
+import { proposalSummary } from "../../job/pipeline/commands.ts";
+import { ROOT, allJobs } from "../../job/state.ts";
+import { syncStatus, worktreeReport } from "../process/admin.ts";
+import { compactSetting } from "../engines/compact.ts";
+import { modelChoices } from "../engines/models.ts";
+import { FRAME_PREFIX, mermaidLibrary, serveFrame, serveStatic, STATIC_PREFIX } from "./assets.ts";
+import { BOARD_SPECS, boardRoute, jobFile, type BoardSpec } from "./boards.ts";
+import { chatTail } from "./chat.ts";
+import { distStamp, rebuildDashboard } from "./dashboard.ts";
+import { forbidden, jsonRes, notFound, send, type Reply } from "./http.ts";
+import { favicon } from "./markup.ts";
+import { servePage } from "./pages.ts";
+import { sha, type Access } from "./security.ts";
+import type { Ctx } from "./types.ts";
+import { own } from "./util.ts";
+
+const FAVICON_ROUTE = /^\/favicon-(?<board>[a-z]+)\.svg$/;
+const TEXT = "text/plain; charset=utf-8";
+
+type BoardGet = { board: string; spec: BoardSpec; ctx: Ctx; query: URLSearchParams };
+
+const PREFIXED: { prefix: string; serve: (name: string, access: Access) => Response }[] = [
+  { prefix: STATIC_PREFIX, serve: serveStatic },
+  { prefix: FRAME_PREFIX, serve: serveFrame },
+];
+
+const GET_API: Record<string, (ctx: Ctx) => Reply> = {
+  "/api/sync": async (ctx) => jsonRes(HTTP.ok, await syncStatus(ctx.stale())),
+  "/api/worktrees": async () => jsonRes(HTTP.ok, await worktreeReport()),
+  "/api/boards": () =>
+    jsonRes(
+      HTTP.ok,
+      JSON.stringify(Object.entries(BOARD_SPECS).map(([id, spec]) => ({ id, label: spec.label }))),
+    ),
+  "/api/chat": () => jsonRes(HTTP.ok, JSON.stringify(chatTail())),
+  "/api/features": () => jsonRes(HTTP.ok, { mermaid: mermaidLibrary() !== null }),
+  "/api/engines": () => jsonRes(HTTP.ok, modelChoices()),
+  "/api/compact": () => jsonRes(HTTP.ok, compactSetting()),
+};
+
+function stages({ board }: BoardGet): Response {
+  const comp = pipeline(ROOT);
+  const custom = Object.keys(BASE_ORDER)
+    .flatMap((workflow) => Object.values(comp[workflow]?.custom ?? {}))
+    .filter((stage) => stage["workflow"] === board);
+  return jsonRes(HTTP.ok, {
+    order: comp[board]?.order ?? [],
+    custom: Object.fromEntries(
+      custom.map((stage) => [
+        txt(stage["id"]),
+        { label: stage["label"] ?? null, blurb: stage["brief"] || stage["label"] || null },
+      ]),
+    ),
+    proposal: proposalSummary(),
+  });
+}
+
+function jobs({ spec, ctx }: BoardGet): Response {
+  rebuildDashboard();
+  return jsonRes(HTTP.ok, JSON.stringify(allJobs().filter(spec.pick).map(snapshot)), {
+    "X-Dist": distStamp(),
+    ...(ctx.stale() ? { "X-Board-Stale": "1" } : {}),
+  });
+}
+
+function file({ board, query }: BoardGet): Response {
+  const path = jobFile(board, query.get("job") ?? "", query.get("name") ?? "");
+  if (!path) {
+    return notFound();
+  }
+  const data = readFileSync(path);
+  return send(HTTP.ok, data, TEXT, { "X-Base": sha(data) });
+}
+
+const BOARD_GET: Record<string, (req: BoardGet) => Response> = { stages, jobs, file };
+
+function serveFavicon(board: string, dot: boolean, access: Access): Response {
+  return access.hostOk ? send(HTTP.ok, favicon(board, dot), "image/svg+xml") : forbidden();
+}
+
+export function handleGet(ctx: Ctx, url: URL, access: Access): Reply {
+  const path = url.pathname;
+  const query = url.searchParams;
+  if (path === "/") {
+    return servePage(ctx, query, access);
+  }
+  const icon = FAVICON_ROUTE.exec(path)?.groups;
+  if (icon) {
+    return serveFavicon(icon["board"] ?? "", query.get("dot") === "1", access);
+  }
+  const prefixed = PREFIXED.find(({ prefix }) => path.startsWith(prefix));
+  if (prefixed) {
+    return prefixed.serve(path.slice(prefixed.prefix.length), access);
+  }
+  if (!access.trusted) {
+    return forbidden();
+  }
+  const route = own(GET_API, path);
+  if (route) {
+    return route(ctx);
+  }
+  const { board, kind } = boardRoute(path);
+  const spec = own(BOARD_SPECS, board);
+  const boardGet = own(BOARD_GET, kind);
+  return spec && boardGet ? boardGet({ board, spec, ctx, query }) : notFound();
+}

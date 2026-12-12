@@ -1,0 +1,127 @@
+/* The model box, effort picker and engine badge share one pill */
+.pill {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 12px;
+  background: var(--raise);
+  color: var(--text-2);
+  font: 12px/1 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pill:hover {
+  background: var(--raise-2);
+}
+input.pill {
+  cursor: text;
+  width: 130px;
+}
+input.pill::placeholder {
+  color: var(--text-3);
+}
+.pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.pill[hidden] {
+  display: none;
+}
+
+#zoom {
+  position: fixed;
+  left: calc(var(--side-w) + 20px);
+  bottom: 20px;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--elev);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 0 0 1px var(--hair-2);
+}
+#zoom button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 16px;
+}
+#zoom button:hover {
+  background: var(--raise);
+  color: var(--text);
+}
+
+#engines {
+  display: flex;
+  gap: 2px;
+}
+.eng {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-3);
+  font: 12px/1 var(--sans);
+  cursor: pointer;
+}
+.eng svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.eng:hover {
+  background: var(--raise);
+  color: var(--text);
+}
+.eng.on {
+  background: rgba(var(--ink), 0.08);
+  color: var(--text);
+}
+.eng:not(.on) svg {
+  opacity: 0.7;
+}
+@media (max-width: 800px) {
+  .eng:not(.on) span {
+    display: none;
+  }
+}
+
+#effort-icon .b {
+  fill: currentColor;
+  opacity: 0.25;
+}
+#effort-icon .b.on {
+  opacity: 1;
+}
+
+#wires .wire {
+  fill: none;
+  stroke: rgba(var(--ink), 0.28);
+  stroke-width: 1.5;
+}
+#wires .wire.lit {
+  stroke: var(--acc);
+}
+#wires .port {
+  fill: var(--bg);
+  stroke: rgba(var(--ink), 0.4);
+  stroke-width: 1.5;
+}
+#wires .port.lit {
+  stroke: var(--acc);
+}

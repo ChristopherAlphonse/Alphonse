@@ -153,13 +153,15 @@ export function announceBoard(): void {
 const CREATE_USAGE =
   "usage: create <id> <title> [--repo DIR] [--quick | --full | --review BASE HEAD | --investigate | --prove]";
 
+type CreateKind =
+  | { kind: "build"; route: "quick" | "lean" | "full" }
+  | { kind: "prove" }
+  | { kind: "investigate" }
+  | { kind: "review"; base: string; head: string };
+
 interface CreateArgs {
   repo: string | null;
-  quick: boolean;
-  full: boolean;
-  investigate: boolean;
-  prove: boolean;
-  reviewArgs: string[];
+  plan: CreateKind;
 }
 
 function firstStage(order: string[] | undefined, fallback: string): string {
@@ -171,31 +173,28 @@ function parseCreateArgs(given: string[]): CreateArgs {
   let opts = [...given];
   let repo: string | null = null;
   const lastOpt = opts.at(-1);
-  const quick = lastOpt === "--quick";
-  const full = lastOpt === "--full";
-  opts = quick || full ? opts.slice(0, -1) : opts;
+  const route = lastOpt === "--quick" ? "quick" : lastOpt === "--full" ? "full" : null;
+  opts = route ? opts.slice(0, -1) : opts;
   const onlyOpt = opts.length === 1 ? opts.join() : undefined;
-  const investigate = onlyOpt === "--investigate";
-  const prove = onlyOpt === "--prove";
   const [flag, repoDir, ...afterRepo] = opts;
   if (flag === "--repo") {
     need(repoDir !== undefined, CREATE_USAGE);
     repo = resolveRepo(repoDir);
     opts = afterRepo;
   }
-  const [reviewFlag] = opts;
-  need(
-    investigate ||
-      prove ||
-      ((opts.length === 0 || opts.length === REVIEW_OPTS) &&
-        (!opts.length || reviewFlag === "--review")),
-    CREATE_USAGE,
-  );
-  need(
-    !(quick || full) || !opts.length,
-    "--quick and --full are for a build job, not a review or prove job",
-  );
-  return { repo, quick, full, investigate, prove, reviewArgs: investigate || prove ? [] : opts };
+  if (!opts.length) {
+    return { repo, plan: { kind: "build", route: route ?? "lean" } };
+  }
+  need(!route, "--quick and --full are for a build job, not a review or prove job");
+  if (onlyOpt === "--investigate") {
+    return { repo, plan: { kind: "investigate" } };
+  }
+  if (onlyOpt === "--prove") {
+    return { repo, plan: { kind: "prove" } };
+  }
+  const [reviewFlag, base = "", head = ""] = opts;
+  need(opts.length === REVIEW_OPTS && reviewFlag === "--review", CREATE_USAGE);
+  return { repo, plan: { kind: "review", base, head } };
 }
 
 function newJob(jid: string, title: string, repo: string | null, prove: boolean): Job {
@@ -236,27 +235,40 @@ function attachReview(job: Job, review: NonNullable<Job["review"]>, dir: string)
   }
 }
 
+function reviewOf(plan: CreateKind, repo: string | null): Job["review"] | null {
+  if (plan.kind === "investigate") {
+    return { mode: "investigate", base_ref: "", head_ref: "", base: "", head: "" };
+  }
+  return plan.kind === "review" ? resolveReview(plan.base, plan.head, repo ?? ROOT) : null;
+}
+
+function auditCreate(plan: CreateKind, job: Job): void {
+  const review = job.review;
+  if (plan.kind === "prove") {
+    audit("create-prove", job.id, job.title);
+  } else if (plan.kind === "investigate") {
+    audit("create-review", job.id, "investigation");
+  } else if (review) {
+    audit("create-review", job.id, `${review.base_ref}..${review.head_ref}`);
+  } else {
+    audit("create", job.id, job.title);
+  }
+}
+
 export function cmdCreate(jid: string, title: string, ...given: string[]): void {
   serialized(() => {
-    const { repo, quick, full, investigate, prove, reviewArgs } = parseCreateArgs(given);
-    let review: Job["review"] | null = null;
-    if (investigate) {
-      review = { mode: "investigate", base_ref: "", head_ref: "", base: "", head: "" };
-    } else if (reviewArgs.length) {
-      const [, base, head] = reviewArgs;
-      review = resolveReview(base ?? "", head ?? "", repo ?? ROOT);
-    }
+    const { repo, plan } = parseCreateArgs(given);
+    const review = reviewOf(plan, repo);
     const dir = jobdir(jid);
     need(!existsSync(dir), `${jid} exists`);
     mkdirSync(dir, { recursive: true });
-    const job = newJob(jid, title, repo, prove);
-    if (prove) {
+    const job = newJob(jid, title, repo, plan.kind === "prove");
+    if (plan.kind === "prove") {
       job.prove = true;
-    }
-    if (quick) {
+    } else if (plan.kind === "build" && plan.route === "quick") {
       job.route = "quick";
       job.stage = firstStage(QUICK, "spec");
-    } else if (!(full || prove || review)) {
+    } else if (plan.kind === "build" && plan.route === "lean") {
       // shape and spec overlap, so a build starts at spec with the shape decisions at the top; --full keeps shape.
       job.route = "lean";
       job.stage = firstStage(compOf(job).order, "spec");
@@ -265,16 +277,10 @@ export function cmdCreate(jid: string, title: string, ...given: string[]): void 
       attachReview(job, review, dir);
     }
     saveJob(job);
-    let action = prove ? "create-prove" : "create";
-    let detail = title;
-    if (review) {
-      action = "create-review";
-      detail = investigate ? "investigation" : `${review.base_ref}..${review.head_ref}`;
-    }
-    audit(action, jid, detail);
+    auditCreate(plan, job);
     audit("start", jid, job.stage);
     console.log(jid);
-    const missing = review || prove ? null : missingTicketBranch(jid, repo ?? ROOT);
+    const missing = plan.kind === "build" ? missingTicketBranch(jid, repo ?? ROOT) : null;
     if (missing) {
       console.error(`before you approve the spec, create the branch: git branch ${missing}`);
     }

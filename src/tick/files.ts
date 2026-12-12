@@ -12,15 +12,7 @@ import {
   stageRules,
 } from "../job/pipeline.ts";
 import { pyDumps } from "../lib/json.ts";
-import {
-  type Json,
-  type Obj,
-  isObj,
-  obj,
-  same,
-  shquote,
-  strs,
-} from "../lib/value.ts";
+import { type Json, type Obj, isObj, obj, same, shquote, strs } from "../lib/value.ts";
 import {
   BIN,
   CLAUDE_SETTINGS,
@@ -139,14 +131,11 @@ const state = () => readState(ROOT);
 const nodes = NODES;
 const catalog = () => loadCatalog();
 export const node = (sid: string): Obj => nodes[sid] ?? catalog()[sid] ?? {};
-const text = (value: Json | undefined): string =>
-  typeof value === "string" ? value : "";
+const text = (value: Json | undefined): string => (typeof value === "string" ? value : "");
 
 export function pipelineStages(): [string, string, string][] {
   const st = state();
-  const custom = new Map(
-    st.stages.filter(isObj).map((stage) => [text(stage["id"]), stage]),
-  );
+  const custom = new Map(st.stages.filter(isObj).map((stage) => [text(stage["id"]), stage]));
   const out = new Map<string, [string, string]>();
   for (const wf of Object.keys(BASE_ORDER)) {
     for (const sid of strs(st.order[wf])) {
@@ -167,9 +156,7 @@ export function pipelineStages(): [string, string, string][] {
     (name, index) => name === `${SKILL}-guard` || names.indexOf(name) !== index,
   );
   if (clash.length) {
-    die(
-      `stage id would clash with a generated file: ${[...new Set(clash)].sort().join(", ")}`,
-    );
+    die(`stage id would clash with a generated file: ${[...new Set(clash)].sort().join(", ")}`);
   }
   return [...out].map(([sid, [skill, brief]]) => [sid, skill, brief]);
 }
@@ -199,12 +186,7 @@ function stamp(): string {
 const skillText = (skill: string): string =>
   skill ? readFileSync(join(SKILLS_DIR, skill, "SKILL.md"), "utf8").trim() : "";
 
-function stagePrompt(
-  sid: string,
-  skill: string,
-  brief: string,
-  area: string,
-): string {
+function stagePrompt(sid: string, skill: string, brief: string, area: string): string {
   const parts = [
     STAGE_RULES,
     `You are the alphonse ${sid} stage agent. The orchestrator's message gives the job id, the job folder, the worktree and branch, and this stage's brief. Do this stage only.`,
@@ -232,10 +214,7 @@ function stagePrompt(
   return parts.join(" ");
 }
 
-export function guardRules(
-  harness: Harness,
-  writeOnly: string[] | null,
-): string {
+export function guardRules(harness: Harness, writeOnly: string[] | null): string {
   return `${pyDumps({ ...shellPolicy(harness), no_write: NO_WRITE, write_only: writeOnly ?? [] }, { indent: 2 })}\n`;
 }
 
@@ -253,10 +232,7 @@ const GUARD_WIRING: Record<
   Harness,
   (command: string, base: string, files: Files) => [Files, Json | null]
 > = {
-  kiro: (command, _base, files) => [
-    files,
-    { preToolUse: [{ matcher: "*", command }] },
-  ],
+  kiro: (command, _base, files) => [files, { preToolUse: [{ matcher: "*", command }] }],
   claude: (command, _base, files) => [
     files,
     {
@@ -274,10 +250,7 @@ const GUARD_WIRING: Record<
       pyDumps(join(ROOT, `${base}.json`)),
       pyDumps(JOB),
     );
-    return [
-      { ...files, [`.opencode/plugins/${SKILL}-guard.js`]: plugin },
-      null,
-    ];
+    return [{ ...files, [`.opencode/plugins/${SKILL}-guard.js`]: plugin }, null];
   },
 };
 
@@ -287,21 +260,14 @@ export function guardFiles(harness: Harness): [Files, Json | null] {
   const lib = Object.fromEntries(
     readdirSync(libDir)
       .filter((name) => name.endsWith(".ts"))
-      .map((name) => [
-        `${GUARD_DIR[harness]}/guard-lib/${name}`,
-        read(join(libDir, name)),
-      ]),
+      .map((name) => [`${GUARD_DIR[harness]}/guard-lib/${name}`, read(join(libDir, name))]),
   );
   const files: Files = {
     ...lib,
     [`${base}.ts`]: read(join(BIN, "guard.ts")),
     [`${base}.json`]: guardRules(harness, null),
   };
-  return GUARD_WIRING[harness](
-    guardCommand(harness, `${base}.json`),
-    base,
-    files,
-  );
+  return GUARD_WIRING[harness](guardCommand(harness, `${base}.json`), base, files);
 }
 
 export function kiroHooks(): Obj {
@@ -317,10 +283,7 @@ export function kiroHooks(): Obj {
 function kiroStageFiles(): Files {
   const files: Files = {};
   for (const [area, globs] of Object.entries(WRITE_AREAS)) {
-    files[`${GUARD_DIR.kiro}/${SKILL}-guard-${area}.json`] = guardRules(
-      "kiro",
-      globs,
-    );
+    files[`${GUARD_DIR.kiro}/${SKILL}-guard-${area}.json`] = guardRules("kiro", globs);
   }
   const mark = stamp();
   for (const [sid, skill, brief] of pipelineStages()) {
@@ -336,17 +299,13 @@ function kiroStageFiles(): Files {
         preToolUse: [
           {
             matcher: "*",
-            command: guardCommand(
-              "kiro",
-              `${GUARD_DIR.kiro}/${SKILL}-guard-${area}.json`,
-            ),
+            command: guardCommand("kiro", `${GUARD_DIR.kiro}/${SKILL}-guard-${area}.json`),
           },
         ],
       },
       permissions: kiroPermissions(WRITE_AREAS[area] ?? null),
     };
-    files[`.kiro/agents/${SKILL}-${sid}.json`] =
-      `${pyDumps(agent, { indent: 2 })}\n`;
+    files[`.kiro/agents/${SKILL}-${sid}.json`] = `${pyDumps(agent, { indent: 2 })}\n`;
   }
   return files;
 }
@@ -478,14 +437,9 @@ const POLICY_FILES: Record<Harness, () => Files> = {
 
 export const policyFiles = (harness: Harness): Files => POLICY_FILES[harness]();
 
-export const isGeneratedAgent = (
-  name: string,
-  agent: Json | undefined,
-): boolean => {
+export const isGeneratedAgent = (name: string, agent: Json | undefined): boolean => {
   const desc = isObj(agent) ? agent["description"] : null;
-  return (
-    name.startsWith(`${SKILL}-`) && typeof desc === "string" && STAMP.test(desc)
-  );
+  return name.startsWith(`${SKILL}-`) && typeof desc === "string" && STAMP.test(desc);
 };
 
 function opencodeIsOurs(src: string): boolean {
@@ -495,10 +449,7 @@ function opencodeIsOurs(src: string): boolean {
   } catch {
     return false;
   }
-  if (
-    !isObj(cfg) ||
-    Object.keys(cfg).some((key) => key !== "permissions" && key !== "agent")
-  ) {
+  if (!isObj(cfg) || Object.keys(cfg).some((key) => key !== "permissions" && key !== "agent")) {
     return false;
   }
   if (!same(cfg["permissions"], opencodeRules())) {
@@ -506,10 +457,7 @@ function opencodeIsOurs(src: string): boolean {
   }
   const agents = cfg["agent"] ?? {};
   return (
-    isObj(agents) &&
-    Object.entries(agents).every(([name, agent]) =>
-      isGeneratedAgent(name, agent),
-    )
+    isObj(agents) && Object.entries(agents).every(([name, agent]) => isGeneratedAgent(name, agent))
   );
 }
 
@@ -522,9 +470,7 @@ export function isStamped(path: string): boolean {
   }
   if (path.endsWith(".md")) {
     const [head = ""] = src.startsWith("---\n") ? src.split("\n---\n") : [];
-    return head
-      .split("\n")
-      .some((line) => line.startsWith("description: ") && STAMP.test(line));
+    return head.split("\n").some((line) => line.startsWith("description: ") && STAMP.test(line));
   }
   if (path.endsWith("/opencode.jsonc")) {
     return opencodeIsOurs(src);
@@ -547,9 +493,7 @@ export function stampedOrphans(harness: Harness, expected?: Files): string[] {
   const folder = join(ROOT, dir);
   const found = existsSync(folder)
     ? readdirSync(folder)
-        .filter(
-          (file) => file.startsWith(`${SKILL}-`) && file.endsWith(`.${ext}`),
-        )
+        .filter((file) => file.startsWith(`${SKILL}-`) && file.endsWith(`.${ext}`))
         .sort()
     : [];
   return found

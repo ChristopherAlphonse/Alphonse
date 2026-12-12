@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../test/fixture.ts";
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(removeRoot));
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    removeRoot(root);
+  }
+});
 
 type Outcome = { code: number } | { err: string };
 
@@ -12,7 +16,7 @@ function agent(
   config: Record<string, unknown>,
   harness = "claude",
   brief = "the brief",
-  prepare: (root: string) => void = () => undefined,
+  prepare: (root: string) => void = () => {},
 ): { root: string; outcome: Outcome } {
   const root = makeRoot();
   roots.push(root);
@@ -22,7 +26,8 @@ function agent(
     root,
     `import { runAgent } from ${src("tick/run/agent.ts")};
      try { console.log(JSON.stringify({ code: await runAgent(${JSON.stringify(harness)}, process.env.BRIEF) })); }
-     catch (error) { console.log(JSON.stringify({ err: error.message })); }`,
+     catch (error) { console.log(JSON.stringify({ err: error.message })); }
+     process.exit(0); // the stop grace timer would otherwise keep the process alive for 5 more seconds`,
     { BRIEF: brief },
   );
   return { root, outcome: answer(run) };

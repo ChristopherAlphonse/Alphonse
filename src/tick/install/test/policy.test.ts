@@ -4,7 +4,11 @@ import { dirname, join } from "node:path";
 import { makeRoot, removeRoot, tick } from "../../test/fixture.ts";
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(removeRoot));
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    removeRoot(root);
+  }
+});
 const project = (harness = "claude") => {
   const root = makeRoot({ harness, git: true });
   roots.push(root);

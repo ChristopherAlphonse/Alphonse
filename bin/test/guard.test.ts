@@ -19,7 +19,7 @@ writeFileSync(
   }),
 );
 
-const run = (event: unknown, cwd?: string) =>
+const run = (event: unknown, cwd = dir) =>
   Bun.spawnSync(["bun", guard, rulesFile], {
     cwd,
     stdin: new TextEncoder().encode(JSON.stringify(event)),
@@ -116,10 +116,8 @@ test("a relative redirect is resolved against the event cwd", () => {
 });
 
 test("the event cwd is optional and may be null", () => {
-  expect(run({ tool_name: "Bash", tool_input: { command: "ls" } }, dir).exitCode).toBe(0);
-  expect(run({ tool_name: "Bash", tool_input: { command: "ls" }, cwd: null }, dir).exitCode).toBe(
-    0,
-  );
+  expect(run({ tool_name: "Bash", tool_input: { command: "ls" } }).exitCode).toBe(0);
+  expect(run({ tool_name: "Bash", tool_input: { command: "ls" }, cwd: null }).exitCode).toBe(0);
 });
 
 test("an event that is not an object, or whose input is not an object, fails closed", () => {

@@ -5,7 +5,7 @@ import { spyOn } from "bun:test";
 export function blockReason(fn: () => void): string | null {
   const written: string[] = [];
   const write = spyOn(fs, "writeSync").mockImplementation((_fd, data) => {
-    written.push(String(data));
+    written.push(typeof data === "string" ? data : "");
     return 0;
   });
   const exit = spyOn(process, "exit").mockImplementation((code) => {

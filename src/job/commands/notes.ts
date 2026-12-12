@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { die, need } from "../../lib/errors.ts";
-import { transitions } from "../logic.ts";
+import { transitions } from "../logic/workflow.ts";
 import {
   SPEC_FILE,
   STATE,

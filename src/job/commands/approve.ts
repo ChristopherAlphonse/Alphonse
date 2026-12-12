@@ -1,7 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
-import { enforce, justify, justifyReview, specForward, workflowOf } from "../logic.ts";
+import { enforce } from "../logic/enforce.ts";
+import { justify } from "../logic/justify.ts";
+import { justifyReview } from "../logic/justify-review.ts";
+import { specForward, workflowOf } from "../logic/workflow.ts";
 import {
   SPEC_FILE,
   STATE,

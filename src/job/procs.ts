@@ -7,7 +7,7 @@ import { obj, txt } from "../lib/value.ts";
 const startOf = (value: unknown): number | string | null =>
   typeof value === "string" || typeof value === "number" ? value : null;
 import { cmdPrune } from "./commands/cleanup.ts";
-import { auditedState } from "./logic.ts";
+import { auditedState } from "./logic/integrity.ts";
 import { exeName } from "./owners.ts";
 import { STATE, TERMINAL, audit, auditLines, config, now } from "./state.ts";
 

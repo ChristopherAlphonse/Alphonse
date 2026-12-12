@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { need } from "../../lib/errors.ts";
 import { pipeline } from "../pipeline.ts";
-import { QUICK, compOf } from "../logic.ts";
+import { QUICK, compOf } from "../logic/workflow.ts";
 import {
   detectStackFiles,
   makeWorktree,

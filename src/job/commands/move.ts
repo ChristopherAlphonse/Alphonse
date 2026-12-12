@@ -1,12 +1,9 @@
 import { Refused, die, need } from "../../lib/errors.ts";
-import {
-  enforce,
-  justify,
-  justifyReview,
-  transitions,
-  waitingOnHuman,
-  workflowOf,
-} from "../logic.ts";
+import { enforce } from "../logic/enforce.ts";
+import { waitingOnHuman } from "../logic/human.ts";
+import { justify } from "../logic/justify.ts";
+import { justifyReview } from "../logic/justify-review.ts";
+import { transitions, workflowOf } from "../logic/workflow.ts";
 import { buildFiles, detectStackFiles, releaseWorktree, reviewFiles } from "../repo.ts";
 import {
   BASE_REVIEWERS,

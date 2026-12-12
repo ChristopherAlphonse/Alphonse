@@ -1,0 +1,93 @@
+import { join } from "node:path";
+import { pyDumps } from "../../lib/json.ts";
+import { type Json, obj, shquote } from "../../lib/value.ts";
+import {
+  BIN,
+  CLAUDE_SETTINGS,
+  type Harness,
+  JOB,
+  ROOT,
+  SETUP_HOOK_MARK,
+  SKILL,
+  TICK,
+} from "../env.ts";
+import { claudeRules, kiroPermissions, opencodeRules } from "../policy.ts";
+import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "./agents.ts";
+import { guardFiles, kiroHooks } from "./guard.ts";
+import { type Files, read } from "./shared.ts";
+
+const GENERATED_STATUS = `.claude/hooks/${SKILL}-status.ts`;
+const KIRO_DESCRIPTION =
+  "Software alphonse orchestrator. Runs one pass of the alphonse skill; plain git commit and push are allowed, never force-push or open a PR or MR.";
+const KIRO_PROMPT =
+  "Use the alphonse skill. Run one pass and stop. Plain git commit and push are allowed; never force-push, merge, or create a PR or MR.";
+
+const json = (value: Json): string => `${pyDumps(value, { indent: 2 })}\n`;
+const setupCommand = (command: string) => ({ type: "command", command });
+
+function claudeHooks(guardHooks: Json | null): Json {
+  // Hooks skip the guard, so a guard older than the skill cannot block its own refresh.
+  const setup = setupCommand(`${SETUP_HOOK_MARK}${shquote(TICK)} setup claude > /dev/null`);
+  const handoff = setupCommand(`${SETUP_HOOK_MARK}${shquote(JOB)} handoff`);
+  // A bad pipeline.json edit fails in the same turn: exit 2 sends the problems back to the agent.
+  const pipelineCheck = setupCommand(
+    `grep -q 'alphonse/pipeline.json' || exit 0; ${SETUP_HOOK_MARK}${shquote(JOB)} pipeline check >&2 || exit 2`,
+  );
+  return {
+    ...obj(guardHooks),
+    SessionStart: [{ hooks: [setup, handoff] }],
+    PostToolUse: [{ matcher: "Edit|Write", hooks: [pipelineCheck] }],
+  };
+}
+
+function claudePolicyFiles(): Files {
+  const perms = {
+    deny: claudeRules("deny"),
+    ask: claudeRules("ask"),
+    allow: claudeRules("allow"),
+  };
+  const [files, guardHooks] = guardFiles("claude");
+  const status = setupCommand(`bun ${shquote(join(ROOT, GENERATED_STATUS))} --claude`);
+  files[GENERATED_STATUS] = read(join(BIN, "status.ts"));
+  return {
+    [CLAUDE_SETTINGS]: json({
+      permissions: perms,
+      hooks: claudeHooks(guardHooks),
+      statusLine: status,
+    }),
+    ...files,
+    ...stageFiles("claude"),
+  };
+}
+
+function opencodePolicyFiles(): Files {
+  const cfg = { permissions: opencodeRules(), agent: opencodeStageAgents() };
+  const [opencodeGuardFiles] = guardFiles("opencode");
+  return { "opencode.jsonc": json(cfg), ...opencodeGuardFiles };
+}
+
+function kiroPolicyFiles(): Files {
+  const agent: Json = {
+    name: SKILL,
+    description: KIRO_DESCRIPTION,
+    prompt: KIRO_PROMPT,
+    tools: KIRO_TOOLS,
+    resources: [`skill://.kiro/skills/${SKILL}/SKILL.md`],
+    hooks: kiroHooks(),
+    permissions: kiroPermissions(null),
+  };
+  const [kiroGuardFiles] = guardFiles("kiro");
+  return {
+    [`.kiro/agents/${SKILL}.json`]: json(agent),
+    ...kiroGuardFiles,
+    ...stageFiles("kiro"),
+  };
+}
+
+const POLICY_FILES: Record<Harness, () => Files> = {
+  kiro: kiroPolicyFiles,
+  claude: claudePolicyFiles,
+  opencode: opencodePolicyFiles,
+};
+
+export const policyFiles = (harness: Harness): Files => POLICY_FILES[harness]();

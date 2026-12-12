@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Job } from "../state.ts";
-import { auditedState, integrityProblems } from "../logic.ts";
+import { auditedState, integrityProblems } from "./integrity.ts";
 
 const lines = [
   { job: "a", action: "create", actor: "agent", detail: "" },

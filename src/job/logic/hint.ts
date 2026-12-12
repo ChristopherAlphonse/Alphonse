@@ -82,7 +82,9 @@ function noteHint(job: Job): string {
 
 function rulesHint(): string {
   const rules = standingRules();
-  return rules.length ? ` | USER STANDING RULES for every job, follow them: ${rules.join("; ")}` : "";
+  return rules.length
+    ? ` | USER STANDING RULES for every job, follow them: ${rules.join("; ")}`
+    : "";
 }
 
 export function hintFor(job: Job): string {

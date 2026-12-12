@@ -1,4 +1,5 @@
-import { parseEditorState, type EditorState } from "/static/editor.js";
+import { parseEditorState } from "/static/editor-state.js";
+import type { EditorState } from "/static/editor-types.js";
 import { isRecord, isStringArray } from "/static/payloads.js";
 import { state } from "/static/state.js";
 

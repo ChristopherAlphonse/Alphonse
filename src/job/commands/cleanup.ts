@@ -1,5 +1,5 @@
 import { EXIT, need } from "../../lib/errors.ts";
-import { compOf } from "../logic.ts";
+import { compOf } from "../logic/workflow.ts";
 import {
   archiveJob,
   branchLanded,

@@ -17,7 +17,7 @@ import { ACTIONS } from "../job/board.ts";
 import { editAllowed } from "../job/commands/notes.ts";
 import { BASE_ORDER, pipeline } from "../job/pipeline.ts";
 import { proposalSummary, cmdPipeline } from "../job/pipecmd.ts";
-import { snapshot } from "../job/logic.ts";
+import { snapshot } from "../job/logic/snapshot.ts";
 import { ROOT, SKILL_DIR, allJobs, asHuman, jobdir, type Job } from "../job/state.ts";
 import { removeWorktree, runSync, syncStatus, worktreeReport } from "./admin.ts";
 import { ask, compactSetting, modelChoices, postByAgent, setAutoCompact } from "./engines.ts";

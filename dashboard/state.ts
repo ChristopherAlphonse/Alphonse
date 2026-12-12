@@ -1,4 +1,4 @@
-import type { EditorHandle } from "/static/editor.js";
+import type { EditorHandle } from "/static/editor-types.js";
 import type { BoardView, Job } from "/static/types.js";
 
 export const MIN_ZOOM = 0.3;

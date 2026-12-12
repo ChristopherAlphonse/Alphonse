@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { HTTP } from "../../lib/errors.ts";
 import { txt } from "../../lib/value.ts";
-import { snapshot } from "../../job/logic.ts";
+import { snapshot } from "../../job/logic/snapshot.ts";
 import { BASE_ORDER, pipeline } from "../../job/pipeline.ts";
 import { proposalSummary } from "../../job/pipecmd.ts";
 import { ROOT, allJobs } from "../../job/state.ts";

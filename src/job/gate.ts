@@ -2,7 +2,10 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONFIG_FILE, checkCommands } from "../lib/config.ts";
 import { EXIT, need } from "../lib/errors.ts";
-import { enforce, justify, sourceAndTests, transitions } from "./logic.ts";
+import { sourceAndTests } from "./logic/changes.ts";
+import { enforce } from "./logic/enforce.ts";
+import { justify } from "./logic/justify.ts";
+import { transitions } from "./logic/workflow.ts";
 import { fingerprint, protectedHits } from "./repo.ts";
 import {
   CHECKS_FILE,

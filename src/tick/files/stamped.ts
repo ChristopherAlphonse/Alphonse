@@ -1,0 +1,77 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { type Json, isObj, obj, same } from "../../lib/value.ts";
+import { type Harness, ROOT, SKILL } from "../env.ts";
+import { opencodeRules } from "../policy.ts";
+import { stageFiles } from "./agents.ts";
+import { type Files, read } from "./shared.ts";
+import { STAMP } from "./stamp.ts";
+
+const AGENT_GLOB: Partial<Record<Harness, [string, string]>> = {
+  kiro: [".kiro/agents", "json"],
+  claude: [".claude/agents", "md"],
+};
+
+export const isGeneratedAgent = (name: string, agent: Json | undefined): boolean => {
+  const desc = isObj(agent) ? agent["description"] : null;
+  return name.startsWith(`${SKILL}-`) && typeof desc === "string" && STAMP.test(desc);
+};
+
+function opencodeIsOurs(src: string): boolean {
+  let cfg: Json;
+  try {
+    cfg = JSON.parse(src); // plain JSON only: a file with comments was edited by hand
+  } catch {
+    return false;
+  }
+  if (!isObj(cfg) || Object.keys(cfg).some((key) => key !== "permissions" && key !== "agent")) {
+    return false;
+  }
+  if (!same(cfg["permissions"], opencodeRules())) {
+    return false;
+  }
+  const agents = cfg["agent"] ?? {};
+  return (
+    isObj(agents) && Object.entries(agents).every(([name, agent]) => isGeneratedAgent(name, agent))
+  );
+}
+
+export function isStamped(path: string): boolean {
+  let src: string;
+  try {
+    src = read(path);
+  } catch {
+    return false;
+  }
+  if (path.endsWith(".md")) {
+    const [head = ""] = src.startsWith("---\n") ? src.split("\n---\n") : [];
+    return head.split("\n").some((line) => line.startsWith("description: ") && STAMP.test(line));
+  }
+  if (path.endsWith("/opencode.jsonc")) {
+    return opencodeIsOurs(src);
+  }
+  try {
+    const desc = obj(JSON.parse(src))["description"];
+    return typeof desc === "string" && STAMP.test(desc);
+  } catch {
+    return false;
+  }
+}
+
+export function stampedOrphans(harness: Harness, expected?: Files): string[] {
+  const glob = AGENT_GLOB[harness];
+  if (!glob) {
+    return [];
+  }
+  const want = new Set(Object.keys(expected ?? stageFiles(harness)));
+  const [dir, ext] = glob;
+  const folder = join(ROOT, dir);
+  const found = existsSync(folder)
+    ? readdirSync(folder)
+        .filter((file) => file.startsWith(`${SKILL}-`) && file.endsWith(`.${ext}`))
+        .sort()
+    : [];
+  return found
+    .map((file) => `${dir}/${file}`)
+    .filter((rel) => !want.has(rel) && isStamped(join(ROOT, rel)));
+}

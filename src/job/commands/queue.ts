@@ -1,5 +1,8 @@
 import { Refused, need } from "../../lib/errors.ts";
-import { enforce, hintFor, integrityProblems, postState, waitingOnHuman } from "../logic.ts";
+import { enforce } from "../logic/enforce.ts";
+import { hintFor } from "../logic/hint.ts";
+import { postState, waitingOnHuman } from "../logic/human.ts";
+import { integrityProblems } from "../logic/integrity.ts";
 import { TERMINAL, allJobs, auditLines, config, loadJob } from "../state.ts";
 import { serialized } from "./shared.ts";
 

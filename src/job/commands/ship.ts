@@ -2,7 +2,9 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, need } from "../../lib/errors.ts";
 import { cleanCommitMessage, hookDepsMissing, installHookDeps } from "../commit-prep.ts";
-import { enforce, postState, workflowOf } from "../logic.ts";
+import { enforce } from "../logic/enforce.ts";
+import { postState } from "../logic/human.ts";
+import { workflowOf } from "../logic/workflow.ts";
 import {
   branchHasCommit,
   dropMergedBranch,

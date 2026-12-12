@@ -9,8 +9,7 @@ const GLYPH: Record<string, [string, string]> = {
   review: ["#6fd7a8", '<circle cx="11" cy="11" r="4.5"/><path d="M14.5 14.5L19 19"/>'],
   prove: ["#e6a8ff", '<path d="M5 12.5l4.5 4.5L19 7.5"/>'],
 };
-const BADGE =
-  '<circle cx="19" cy="5" r="4" fill="#f0c36b" stroke="#161616" stroke-width="1.2"/>';
+const BADGE = '<circle cx="19" cy="5" r="4" fill="#f0c36b" stroke="#161616" stroke-width="1.2"/>';
 
 export function favicon(board: string, dot: boolean): string {
   const [color, glyph] = GLYPH[board] ?? GLYPH["alphonse"] ?? ["", ""];

@@ -1,6 +1,6 @@
 import { requestAnswer } from "/static/ask.js";
 import { requireElement } from "/static/dom.js";
-import { openEditor } from "/static/editor.js";
+import { openEditor } from "/static/editor-session.js";
 import { request } from "/static/payloads.js";
 import { persistEditors, saveLayout, type StoredEditor } from "/static/storage.js";
 import { currentView, editorKeyFor, state } from "/static/state.js";

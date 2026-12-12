@@ -4,7 +4,7 @@ import { need } from "../lib/errors.ts";
 import { pyDumps } from "../lib/json.ts";
 import { type Obj, arr, isObj, same, txt } from "../lib/value.ts";
 import { locked } from "../lib/lock.ts";
-import { workflowOf } from "./logic.ts";
+import { workflowOf } from "./logic/workflow.ts";
 import {
   BASE_ORDER,
   BUILTIN_IDS,

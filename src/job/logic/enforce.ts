@@ -1,5 +1,5 @@
 import { Refused, die } from "../../lib/errors.ts";
-import { audit, HUMAN_STAGES, type Job, TERMINAL, jobdir, saveJob } from "../state.ts";
+import { audit, HUMAN_STAGES, type Job, TERMINAL, saveJob } from "../state.ts";
 import { integrityProblems } from "./integrity.ts";
 import { specApproved } from "./human.ts";
 import { justify } from "./justify.ts";

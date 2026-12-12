@@ -19,5 +19,9 @@ export function accessOf(req: Request, port: number): Access {
   const hostOk = [`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.get("host") ?? "");
   const cookie = new Bun.CookieMap(req.headers.get("cookie") ?? "").get(cookieName(port)) ?? "";
   const sessionOk = Boolean(cookie && secrets.session) && eq(cookie, secrets.session);
-  return { hostOk, sessionOk, trusted: hostOk && sessionOk && req.headers.get("x-alphonse") === "1" };
+  return {
+    hostOk,
+    sessionOk,
+    trusted: hostOk && sessionOk && req.headers.get("x-alphonse") === "1",
+  };
 }

@@ -134,3 +134,17 @@ test("mermaidLibrary expands a leading ~ to HOME", () => {
     process.env["HOME"] = saved;
   }
 });
+
+test("scripts are served from a feature folder, and a path that climbs out of dist is refused", () => {
+  expect(serveStatic("editor/file.js", ok).status).toBe(200);
+  expect(serveStatic("app.js", ok).status).toBe(200);
+  for (const name of [
+    "editor/../../package.json",
+    "../package.json",
+    "editor",
+    "editor//file.js",
+    "editor/missing.js",
+  ]) {
+    expect(serveStatic(name, ok).status).toBe(403);
+  }
+});

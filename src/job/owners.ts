@@ -19,9 +19,9 @@ const stateDir = (root: string) => join(root, ".planning", "alphonse");
 /** Program name of a command line: no folder, quotes or .exe, so a quoted claude.exe path reads as `claude`. */
 export function exeName(command: string): string {
   const trimmed = command.trim();
-  const first = trimmed.startsWith('"')
-    ? (trimmed.replace(/^"+/, "").split('"')[0] ?? "")
-    : (trimmed.split(" ")[0] ?? "");
+  const [first = ""] = trimmed.startsWith('"')
+    ? trimmed.replace(/^"+/, "").split('"')
+    : trimmed.split(" ");
   return basename(first.replaceAll("\\", "/")).replace(/\.(exe|cmd|bat)$/i, "");
 }
 

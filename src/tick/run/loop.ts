@@ -1,0 +1,89 @@
+import { mkdirSync, openSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { exitWhenOrphaned, registerOwner } from "../../job/owners.ts";
+import { procStart, terminate } from "../../lib/compat.ts";
+import { pyDumps } from "../../lib/json.ts";
+import { LockBusy, flock } from "../../lib/lock.ts";
+import { type Harness, ROOT, die } from "../core/env.ts";
+import { policyGaps } from "../core/gaps.ts";
+import { cmdCheck, cmdInstall } from "../install/policy.ts";
+import { driveRows } from "./drive.ts";
+import { jobCommand } from "./jobs.ts";
+import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
+
+const clock = () => new Date().toLocaleTimeString("en-GB");
+
+function alertUnmanaged(seen: Set<string>): Set<string> {
+  const now = new Set(
+    jobCommand("procs")
+      .out.split("\n")
+      .filter((line) => line.startsWith("UNMANAGED"))
+      .map((line) => {
+        const [, , pid = ""] = line.split(/\s+/);
+        return pid;
+      }),
+  );
+  const fresh = [...now].filter((pid) => !seen.has(pid)).sort();
+  if (fresh.length) {
+    console.log(
+      `alert: unmanaged agent process(es) ${fresh.join(", ")}. Run \`job procs\` to see them.`,
+    );
+  }
+  return now;
+}
+
+/** Takes the project's single loop slot; the returned fd stays open for as long as the lock is held. */
+function claimLoopSlot(): void {
+  const state = join(ROOT, ".planning", "alphonse");
+  mkdirSync(state, { recursive: true });
+  const lockPath = join(state, "tick-loop.lock");
+  const lock = openSync(lockPath, "w"); // held open for the lock
+  try {
+    flock(lock, lockPath, true);
+  } catch (error) {
+    if (error instanceof LockBusy) {
+      die("another tick loop is already running for this project");
+    }
+    throw error;
+  }
+  writeFileSync(
+    join(state, "tick-loop.pid"),
+    pyDumps({ pid: process.pid, start: procStart(process.pid) }),
+  );
+}
+
+export async function cmdLoop(harness: Harness, seconds: number, once: boolean): Promise<void> {
+  if (policyGaps(harness).length) {
+    cmdInstall(harness); // the policy files follow the skill's code, so the loop brings them up to date itself
+  }
+  cmdCheck(harness, true);
+  claimLoopSlot();
+  registerOwner(ROOT);
+  // The owner watcher and `kill` use SIGTERM, and it takes the same Ctrl-C path.
+  const ctl = new AbortController();
+  for (const sig of ["SIGINT", "SIGTERM"] as const) {
+    process.on(sig, () => ctl.abort());
+  }
+  void exitWhenOrphaned(ROOT, () => terminate(process.pid));
+  const stalls = new Map<string, number>();
+  let last: string | null = null;
+  let seen = new Set<string>();
+  try {
+    while (!ctl.signal.aborted) {
+      seen = alertUnmanaged(seen);
+      const status = await driveRows(harness, stalls, ctl.signal);
+      if (status !== last) {
+        console.log(`${clock()} ${status}`);
+        last = status;
+      }
+      if (once) {
+        return;
+      }
+      await sleep(seconds * MS_PER_SECOND, ctl.signal);
+    }
+  } catch (error) {
+    if (!(error instanceof Interrupted)) {
+      throw error;
+    }
+  }
+}

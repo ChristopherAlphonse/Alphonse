@@ -141,7 +141,8 @@ function checkReview(
     dest.some((name) => name === job.head || (name === "HEAD" && current === job.head)),
   );
   if (hit || args.includes("--all")) {
-    const job = hit ?? reviews[0];
+    const [firstReview] = reviews;
+    const job = hit ?? firstReview;
     block(
       `\`${segment}\` pushes to ${hit?.head ?? "every branch"}, which is under review in job ${job?.id} and is not a branch Alphonse made for you. ${REVIEW_HELP}`,
     );

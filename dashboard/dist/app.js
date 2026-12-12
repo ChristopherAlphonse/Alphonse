@@ -1,24 +1,18 @@
 // Generated from app.ts by scripts/build-dashboard.ts. Do not edit.
-import { initializeAsk, restoreChat, setAvailableEngines, showComposer } from "/static/ask.js";
-import { BOARD_DEFINITIONS } from "/static/boards.js";
-import { requireElement } from "/static/dom.js";
-import { parseBoards, parseEngines, request } from "/static/payloads.js";
-import { pollBoard, pollLoop } from "/static/poll.js";
-import {
-  applyScale,
-  dropOnTabs,
-  focusEditor,
-  leaveEditorIfOpen,
-  openBoard,
-  openFileEditor,
-  renderAll,
-  setEdside,
-  setSidebarCollapsed
-} from "/static/render.js";
-import { readEditors, restoreLayout } from "/static/storage.js";
-import { currentView, MIN_ZOOM, state } from "/static/state.js";
-import { initSync } from "/static/sync.js";
-import { initWorktrees } from "/static/worktrees.js";
+import { setAvailableEngines, showComposer } from "/static/ask/engine.js";
+import { restoreChat } from "/static/ask/chat.js";
+import { initializeAsk } from "/static/ask/events.js";
+import { BOARD_DEFINITIONS } from "/static/board/boards.js";
+import { requireElement } from "/static/lib/dom.js";
+import { parseBoards, parseEngines, request } from "/static/store/payloads.js";
+import { pollBoard, pollLoop } from "/static/store/poll.js";
+import { applyScale, renderAll } from "/static/render/canvas.js";
+import { leaveEditorIfOpen, openFileEditor, setEdside } from "/static/render/file.js";
+import { dropOnTabs, focusEditor, openBoard, setSidebarCollapsed } from "/static/render/nav.js";
+import { readEditors, restoreLayout } from "/static/store/storage.js";
+import { currentView, MIN_ZOOM, state } from "/static/store/state.js";
+import { initSync } from "/static/store/sync.js";
+import { initWorktrees } from "/static/board/worktrees.js";
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 1.2;
 requireElement("zoom-in").onclick = () => {
@@ -102,11 +96,12 @@ async function start() {
     ...[...state.viewsByBoardId.keys()].filter((id) => !savedLayout?.order.includes(id))
   ];
   state.openBoardIds = (savedLayout?.openTabs ?? []).filter((id) => state.viewsByBoardId.has(id));
-  const firstBoardId = state.boardOrder[0];
+  const [firstBoardId] = state.boardOrder;
   if (!state.openBoardIds.length && firstBoardId !== undefined) {
     state.openBoardIds = [firstBoardId];
   }
-  state.activeBoardId = savedLayout && state.openBoardIds.includes(savedLayout.active) ? savedLayout.active : state.openBoardIds[0] ?? null;
+  const [firstOpenBoardId = null] = state.openBoardIds;
+  state.activeBoardId = savedLayout && state.openBoardIds.includes(savedLayout.active) ? savedLayout.active : firstOpenBoardId;
   document.body.classList.add("with-panel");
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
   setEdside(savedLayout?.edside ?? true);

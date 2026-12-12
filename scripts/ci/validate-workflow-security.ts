@@ -4,7 +4,7 @@ import path from "node:path";
 
 export function validateText(text: string, name: string): string[] {
   const issues: string[] = [];
-  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((match) => match[1] ?? "");
+  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map(([, target = ""]) => target);
 
   for (const ref of uses) {
     if (!/@[0-9a-f]{40}$/.test(ref)) {
@@ -20,8 +20,8 @@ export function validateText(text: string, name: string): string[] {
   if (text.includes("actions/checkout@") && !/persist-credentials:\s*false/.test(text)) {
     issues.push(`${name}: checkout keeps the GitHub token`);
   }
-  // Publishing a release needs contents: write; only these two release workflows may hold it.
-  const writeAllowed = name === "release.yml" || name === "vscode-publish.yml";
+  // Publishing a release needs contents: write; only these release workflows may hold it.
+  const writeAllowed = ["release.yml", "vscode-publish.yml", "browser-publish.yml"].includes(name);
   if (/\bwrite-all\b/.test(text) || (!writeAllowed && /^\s*contents:\s*write\s*$/m.test(text))) {
     issues.push(`${name}: grants broad write permissions`);
   }

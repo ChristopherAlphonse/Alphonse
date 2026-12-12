@@ -20,7 +20,7 @@ const here = import.meta.dir;
 const svg = await Bun.file(`${here}/icon.svg`).text();
 
 function fromSvg(pattern: RegExp, what: string): string {
-  const found = pattern.exec(svg)?.[1];
+  const [, found] = pattern.exec(svg) ?? [];
   if (found === undefined) {
     throw new Error(`icon.svg: could not find ${what}`);
   }
@@ -38,7 +38,10 @@ const curve = [0, 2, 4, 6].map((at): [number, number] => [
   numbers[at] ?? Number.NaN,
   numbers[at + 1] ?? Number.NaN,
 ]);
-const turns = [0, ...[...svg.matchAll(/rotate\((\d+) 50 50\)/g)].map((m) => Number(m[1]))];
+const turns = [
+  0,
+  ...[...svg.matchAll(/rotate\((\d+) 50 50\)/g)].map(([, degrees]) => Number(degrees)),
+];
 if ([...numbers.slice(0, 8), radius, gapRadius].some(Number.isNaN) || numbers.length < 8) {
   throw new Error("icon.svg: the gap curve needs four points, and the disc and gap need numbers");
 }

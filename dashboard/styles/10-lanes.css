@@ -1,0 +1,16 @@
+/* One lane per repo: smaller cards with no stage blurb, so several lanes fit on screen */
+.nodes.compact {
+  gap: 32px;
+}
+.nodes.compact .node {
+  width: 180px;
+  min-height: 72px;
+}
+.nodes.compact .node p {
+  display: none;
+}
+.rowlabel.repo {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}

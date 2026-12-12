@@ -86,6 +86,7 @@ Agents handle the work from start to finish: creating, advancing, and editing jo
 - Unblocking parked jobs.
 - Posting review comments. Nothing is posted without your approval.
 - Merging pull requests.
+
 # More
 
 - [Commands and settings](docs/commands.md)

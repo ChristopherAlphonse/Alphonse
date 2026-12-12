@@ -8,12 +8,18 @@ agent → browse.ts (CLI) → bridge (127.0.0.1:9223) → extension → a tab in
 
 | Path                                    | Role                                                      |
 | --------------------------------------- | --------------------------------------------------------- |
-| `browser/scripts/browse.ts`             | the CLI                                                   |
-| `browser/scripts/bridge.ts`             | local relay between the CLI and the extension             |
-| `browser/scripts/events.ts`             | console and network lines from DevTools events            |
-| `browser/scripts/page.ts`               | scripts that run inside the page, including the overlay   |
-| `browser/scripts/agent.ts`              | works out which agent is calling, for the pill            |
-| `browser/scripts/config.ts`             | every port, timeout and limit                             |
+| `browser/scripts/browse.ts`             | the CLI entry: picks the command and prints its output    |
+| `browser/scripts/cli/commands.ts`       | one handler per CLI command                               |
+| `browser/scripts/cli/args.ts`           | the usage text and argument checks                        |
+| `browser/scripts/client/client.ts`      | bridge calls and DevTools sessions                        |
+| `browser/scripts/client/tab.ts`         | page waits, clicks, challenge warnings, the overlay       |
+| `browser/scripts/client/startup.ts`     | starts the bridge and guides the extension setup          |
+| `browser/scripts/cli/format.ts`         | turns bridge answers into the text a command prints       |
+| `browser/scripts/bridge/bridge.ts`      | local relay between the CLI and the extension             |
+| `browser/scripts/bridge/events.ts`      | console and network lines from DevTools events            |
+| `browser/scripts/client/page.ts`        | scripts that run inside the page, including the overlay   |
+| `browser/scripts/client/agent.ts`       | works out which agent is calling, for the pill            |
+| `browser/scripts/shared/config.ts`      | every port, timeout and limit                             |
 | `browser/extension/background.js`       | service worker: tab group, DevTools relay, download block |
 | `browser/extension/policy.js`           | what the extension refuses, whatever the CLI asks         |
 | `browser/extension/sites.js`            | one site entry: host, `*.host`, or `host/path`            |
@@ -21,6 +27,7 @@ agent → browse.ts (CLI) → bridge (127.0.0.1:9223) → extension → a tab in
 | `browser/extension/audit.js`            | the last 200 actions, with repeats folded into one line   |
 | `browser/extension/pairing.js`          | the key exchange that pairs the bridge and the extension  |
 | `browser/extension/options.html`        | the options page: pairing and agent rules                 |
+| `browser/extension/options.css`         | the options page styles                                   |
 | `browser/extension/options.js`          | reads and writes the rules in `chrome.storage.local`      |
 | `browser/extension/managed_schema.json` | the Chrome policy keys an administrator can set           |
 | `browser/extension/icons/`              | `render.ts` draws the PNGs from `icon.svg`                |
@@ -41,4 +48,4 @@ bun run check       # format, lint, types, tests
 bun run ci:local    # the same checks on Linux in Docker
 ```
 
-Reload the extension after changing `browser/extension/`. Change the port in `browser/scripts/config.ts` and `browser/extension/background.js` together.
+Reload the extension after changing `browser/extension/`. Change the port in `browser/scripts/shared/config.ts` and `browser/extension/background.js` together.

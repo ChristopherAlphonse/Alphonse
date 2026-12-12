@@ -1,0 +1,157 @@
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { type Obj, txt } from "../../lib/value.ts";
+import { askSystem } from "../../job/commands/board.ts";
+import { ROOT, SKILL_DIR } from "../../job/state.ts";
+import { claude } from "./claude.ts";
+import {
+  compactLimits,
+  compactSetting,
+  contextPct,
+  countTurn,
+  estimate,
+  tokensOf,
+} from "./compact.ts";
+import { kiro } from "./kiro.ts";
+import { opencode } from "./opencode.ts";
+import { EFFORTS, ENGINES, MODEL_NAME, enabledEngines } from "./registry.ts";
+import { AuthBlocked, Busy, runAgent } from "./run.ts";
+import type { Driver } from "./types.ts";
+
+const ACT_MODEL = "haiku";
+const ACT_EFFORT = "low";
+const SUMMARY_MAX = 6000;
+const COMPACTED = "Compacted the earlier chat to keep it fast. A summary of it carried over.";
+const SUMMARIZE =
+  "Summarise this conversation so a new session can continue it: the goal, decisions made, job ids and files involved, and anything still open. Plain text, under 400 words. Do not run any tools.";
+
+const DRIVERS: Record<string, Driver> = { claude, opencode, kiro };
+
+export const chatKey = { value: "" };
+
+type Chosen = { engine: string; exe: string; model: string; effort: string };
+
+/** Act mode does small, mechanical board edits, so unless the user picked one, claude runs the cheapest model at low effort. */
+function choose(
+  engine0: string,
+  model0: string,
+  effort0: string,
+  act: boolean,
+): Chosen | { error: string } {
+  const [firstEnabled = "claude"] = enabledEngines();
+  const engine = engine0 in ENGINES ? engine0 : firstEnabled;
+  if (!enabledEngines().includes(engine)) {
+    return {
+      error: `${engine} is not enabled. Add it to \`engines\` in .planning/alphonse/config.json.`,
+    };
+  }
+  const cheap = act && engine === "claude";
+  const model = model0 || (cheap ? ACT_MODEL : "");
+  const effort = effort0 || (cheap ? ACT_EFFORT : "");
+  const exe = Bun.which(ENGINES[engine] ?? "");
+  if (!exe) {
+    return { error: `${ENGINES[engine]} was not found on PATH` };
+  }
+  if (model && !MODEL_NAME.test(model)) {
+    return { error: `bad model name '${model}'` };
+  }
+  return { engine, exe, model, effort };
+}
+
+function agentError(engine: string, error: unknown): Obj {
+  if (error instanceof AuthBlocked) {
+    return {
+      error: `${engine} needs you to sign in again. Alphonse will not log in or retry for you. Sign in yourself, then run: rm ${error.message}`,
+    };
+  }
+  if (error instanceof Busy) {
+    return {
+      error:
+        "another agent is running for this project (one at a time). Try again when it finishes.",
+    };
+  }
+  return { error: `chat failed: ${error instanceof Error ? error.message : String(error)}` };
+}
+
+export async function ask(
+  board: string,
+  jid: string,
+  question: string,
+  session0: string,
+  engine0: string,
+  model0: string,
+  effort0: string,
+  act: boolean,
+  boards: string[],
+  summarizing = false,
+): Promise<Obj> {
+  if (!boards.includes(board)) {
+    return { error: `no board '${board}'` };
+  }
+  const chosen = choose(engine0, model0, effort0, act);
+  if ("error" in chosen) {
+    return chosen;
+  }
+  const { engine, exe, model, effort } = chosen;
+  const driver = DRIVERS[engine] ?? opencode;
+  let session = driver.storedSession?.() ?? session0;
+  const { at, window } = compactLimits();
+  let seed = "";
+  if (!summarizing && session && compactSetting().auto_compact && (tokensOf(session) ?? 0) >= at) {
+    // Summarise inside the old session, on the cheap model for claude. If that fails, keep going in the old session.
+    const cheapClaude = engine === "claude";
+    const summary = await ask(
+      board,
+      jid,
+      SUMMARIZE,
+      session,
+      engine,
+      cheapClaude ? ACT_MODEL : "",
+      cheapClaude ? ACT_EFFORT : "",
+      false,
+      boards,
+      true,
+    );
+    seed = txt(summary["answer"]).trim().slice(0, SUMMARY_MAX);
+    if (seed) {
+      session = "";
+    }
+  }
+  session ||= driver.freshSession?.() ?? "";
+  const system =
+    askSystem(jid, board, act) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
+  const [args, stdin] = driver.args({
+    exe,
+    me: realpathSync(join(SKILL_DIR, "bin", "job")),
+    system,
+    question,
+    session,
+    model,
+    effort: EFFORTS.includes(effort) ? effort : "",
+    review: board === "review",
+  });
+  let done;
+  try {
+    done = await runAgent(engine, args, stdin, {
+      ...process.env,
+      ALPHONSE_ROOT: ROOT,
+      ALPHONSE_CHAT_KEY: chatKey.value,
+    });
+  } catch (error) {
+    return agentError(engine, error);
+  }
+  const parsed = driver.parse(done, { session, seed });
+  if ("error" in parsed) {
+    return parsed;
+  }
+  const { answer, session: sid, reported, counted = answer, model: answered } = parsed;
+  const tokens =
+    reported || (tokensOf(session) ?? estimate(system)) + estimate(question) + estimate(counted);
+  countTurn(session, sid, tokens);
+  return {
+    answer: seed ? `${COMPACTED}\n\n${answer}` : answer,
+    session: sid,
+    context_pct: contextPct(tokens, window),
+    ...(answered ? { model: answered } : {}),
+  };
+}

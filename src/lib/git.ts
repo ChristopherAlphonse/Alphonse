@@ -22,7 +22,8 @@ export function git(
   });
   // A killed git has no real exit code; reporting one would read as "no changes" to `diff --quiet` callers.
   if (result.exitedDueToTimeout) {
-    die(`git ${args[0]} timed out after ${GIT_TIMEOUT_MS / MS_PER_SECOND}s`);
+    const [subcommand] = args;
+    die(`git ${subcommand} timed out after ${GIT_TIMEOUT_MS / MS_PER_SECOND}s`);
   }
   return {
     code: result.exitCode,
@@ -33,9 +34,10 @@ export function git(
 
 export function gitOut(args: readonly string[], cwd: string): string {
   const result = git(args, cwd);
+  const [subcommand] = args;
   need(
     result.code === EXIT.ok,
-    `git ${args[0]} failed: ${result.stderr.trim().slice(-STDERR_TAIL_CHARS)}`,
+    `git ${subcommand} failed: ${result.stderr.trim().slice(-STDERR_TAIL_CHARS)}`,
   );
   return result.stdout;
 }

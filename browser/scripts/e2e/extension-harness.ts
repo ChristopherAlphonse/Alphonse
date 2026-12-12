@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EXTENSION_ORIGIN } from "../config.ts";
-import { record } from "../util.ts";
+import { EXTENSION_ORIGIN } from "../shared/config.ts";
+import { record } from "../shared/util.ts";
 
 // Runs the real extension/background.js in Bun against a stand-in `chrome`, and prints one JSON line per thing it does.
 // The test reads those lines: what the extension sent on its socket, which browser APIs it called, what it stored.
@@ -52,7 +52,7 @@ const local = {
   },
 };
 
-// One tab the user has granted: in the "Agent" group, on an ordinary page. HARNESS_TAB in attack.e2e.test.ts matches it.
+// One tab the user has granted: in the "Agent" group, on an ordinary page. HARNESS_TAB in test/attack.e2e.test.ts matches it.
 const GRANTED_TAB = 5;
 const GROUP_ID = 1;
 const keep = () => null;

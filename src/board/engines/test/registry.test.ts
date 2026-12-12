@@ -8,7 +8,18 @@ test("MODEL_NAME accepts real model ids", () => {
 });
 
 test("MODEL_NAME rejects anything that could be read as a flag or a shell fragment", () => {
-  const bad = ["", "-rf", "--model", ".hidden", "a b", "a;b", "a$(x)", "a`b`", "a\nb", "a".repeat(101)];
+  const bad = [
+    "",
+    "-rf",
+    "--model",
+    ".hidden",
+    "a b",
+    "a;b",
+    "a$(x)",
+    "a`b`",
+    "a\nb",
+    "a".repeat(101),
+  ];
   for (const name of bad) {
     expect(MODEL_NAME.test(name)).toBe(false);
   }

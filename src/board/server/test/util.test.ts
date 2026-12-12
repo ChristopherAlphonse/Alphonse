@@ -10,7 +10,9 @@ test("own reads only the table's own keys, never the prototype chain", () => {
 });
 
 test("esc escapes the five HTML characters and leaves the rest", () => {
-  expect(esc(`<a href="x">'&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&#x27;&amp;&#x27;&lt;/a&gt;");
+  expect(esc(`<a href="x">'&'</a>`)).toBe(
+    "&lt;a href=&quot;x&quot;&gt;&#x27;&amp;&#x27;&lt;/a&gt;",
+  );
   expect(esc("plain")).toBe("plain");
   expect(esc("&lt;")).toBe("&amp;lt;");
 });

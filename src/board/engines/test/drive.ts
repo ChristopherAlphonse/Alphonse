@@ -14,7 +14,11 @@ const rejection = async (work: Promise<unknown>) => {
     await work;
     return null;
   } catch (error) {
-    return { auth: error instanceof AuthBlocked, busy: error instanceof Busy, message: String(error instanceof Error ? error.message : error) };
+    return {
+      auth: error instanceof AuthBlocked,
+      busy: error instanceof Busy,
+      message: String(error instanceof Error ? error.message : error),
+    };
   }
 };
 const reply = (result: string, session: string, tokens: number) =>
@@ -63,7 +67,9 @@ out["authSecond"] = await ask("build", "j", "q", "", "claude", "", "", false, BO
 const finished = (data: object) => JSON.stringify({ type: "runFinished", data });
 const kparse = (stdout: string, code = 0, err = "", session = "") =>
   kiro.parse({ code, out: stdout, err }, { session, seed: "" });
-out["kiroOk"] = kparse(`noise\n${finished({ status: "success", finalText: " ok \n", sessionId: "k1" })}\n`);
+out["kiroOk"] = kparse(
+  `noise\n${finished({ status: "success", finalText: " ok \n", sessionId: "k1" })}\n`,
+);
 out["kiroStored"] = kiro.storedSession?.();
 out["kiroLastWins"] = kparse(
   `${finished({ status: "success", finalText: "old", sessionId: "k2" })}\n${finished({ status: "success", finalText: "new", sessionId: "k3" })}\n`,

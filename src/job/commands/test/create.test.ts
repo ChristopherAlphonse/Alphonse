@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { job, jobDir, makeRoot, readJob, removeRoot } from "./fixture.ts";
 
@@ -100,10 +100,8 @@ test("an existing id is refused and its job is left alone", () => {
 });
 
 test("create writes start and create entries to the audit log", () => {
-  const log = Bun.file(join(root, ".planning", "alphonse", "audit.log"));
-  return log.text().then((text) => {
-    expect(text).toContain('"action": "create"');
-    expect(text).toContain('"action": "create-prove"');
-    expect(text).toContain('"action": "start"');
-  });
+  const text = readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8");
+  expect(text).toContain('"action": "create"');
+  expect(text).toContain('"action": "create-prove"');
+  expect(text).toContain('"action": "start"');
 });

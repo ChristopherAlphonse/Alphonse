@@ -2,8 +2,8 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pyDumps } from "../../lib/json.ts";
 import { type Json, type Obj, obj, shquote } from "../../lib/value.ts";
-import { BIN, type Harness, JOB, ROOT, SKILL, TICK } from "../env.ts";
-import { NO_WRITE, shellPolicy } from "../policy.ts";
+import { BIN, type Harness, JOB, ROOT, SKILL, TICK } from "../core/env.ts";
+import { NO_WRITE, shellPolicy } from "../core/policy.ts";
 import { opencodePlugin } from "./opencode-plugin.ts";
 import { type Files, read } from "./shared.ts";
 

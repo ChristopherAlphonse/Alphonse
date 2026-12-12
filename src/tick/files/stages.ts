@@ -8,9 +8,9 @@ import {
   loadCatalog,
   readState,
   stageRules,
-} from "../../job/pipeline.ts";
+} from "../../job/pipeline/pipeline.ts";
 import { type Json, type Obj, isObj, strs } from "../../lib/value.ts";
-import { ROOT, SKILL, die } from "../env.ts";
+import { ROOT, SKILL, die } from "../core/env.ts";
 
 const AREA_TEXT: Record<string, string> = {
   planning: "files under .planning/",

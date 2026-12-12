@@ -1,4 +1,4 @@
-import { STAGE_RULES, stageRules } from "../../job/pipeline.ts";
+import { STAGE_RULES, stageRules } from "../../job/pipeline/pipeline.ts";
 
 /**
  * The brief for one stage. The runner, not the agent, moves the job afterwards.

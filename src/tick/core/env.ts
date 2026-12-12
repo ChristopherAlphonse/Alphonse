@@ -15,7 +15,7 @@ export type Harness = (typeof HARNESSES)[number];
 export const isHarness = (value: unknown): value is Harness =>
   HARNESSES.some((known) => known === value);
 
-import { EXIT, die as refuse } from "../lib/errors.ts";
+import { EXIT, die as refuse } from "../../lib/errors.ts";
 
 export function die(msg: string): never {
   return refuse(msg, EXIT.blocked);

@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Refused } from "../lib/errors.ts";
-import { readJson, stripJsonc } from "../lib/json.ts";
-import { type Json, type Obj, arr, isObj, obj, strs, uniq, txt } from "../lib/value.ts";
+import { Refused } from "../../lib/errors.ts";
+import { readJson, stripJsonc } from "../../lib/json.ts";
+import { type Json, type Obj, arr, isObj, obj, strs, uniq, txt } from "../../lib/value.ts";
 import { CONFIG, type Harness, POLICY_DIR, SKILL, die } from "./env.ts";
 
 const POLICY_FILES: Record<Harness, string> = {

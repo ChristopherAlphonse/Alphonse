@@ -1,7 +1,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
-import { makeWorktree } from "../repo.ts";
+import { makeWorktree } from "../repo/repo.ts";
 import { CHECKS_FILE, type Job, SPEC_FILE, fileSha, kv, repoOf, sectionItems } from "../state.ts";
 import { sourceAndTests } from "./changes.ts";
 

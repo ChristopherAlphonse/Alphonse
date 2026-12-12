@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { STAGE_RULES } from "../../job/pipeline.ts";
+import { STAGE_RULES } from "../../job/pipeline/pipeline.ts";
 import { obj, txt } from "../../lib/value.ts";
-import { BIN } from ".././env.ts";
+import { BIN } from "../core/env.ts";
 import { opencodeStageAgents, stageFiles } from ".././files/agents.ts";
 import { guardRules } from ".././files/guard.ts";
-import { WRITE_AREAS } from ".././policy.ts";
+import { WRITE_AREAS } from "../core/policy.ts";
 import { stagePrompt } from ".././run/prompt.ts";
 
 // Rules that moved out of SKILL.md into stage prompts. Dropping one from nodes/ fails here, not silently in a job.

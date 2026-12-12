@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import { SKILLS_DIR, missingSkills, pipelineSkills } from "../../job/pipeline.ts";
+import { SKILLS_DIR, missingSkills, pipelineSkills } from "../../job/pipeline/pipeline.ts";
 import { obj } from "../../lib/value.ts";
-import { CLAUDE_SETTINGS, type Harness, ROOT, SKILL, die } from "../env.ts";
+import { CLAUDE_SETTINGS, type Harness, ROOT, SKILL, die } from "../core/env.ts";
 import { GUARD_DIR } from "../files/guard.ts";
 import { policyFiles } from "../files/policy-files.ts";
 import { type Files } from "../files/shared.ts";
 import { isStamped, stampedOrphans } from "../files/stamped.ts";
-import { policyGaps } from "../gaps.ts";
+import { policyGaps } from "../core/gaps.ts";
 import { installClaudeSettings } from "./claude-settings.ts";
 import { out, readText } from "./fs-util.ts";
 import { excludeFromGit } from "./git-exclude.ts";

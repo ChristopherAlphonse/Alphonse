@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readJson } from "../../lib/json.ts";
 import { type Json, type Obj, obj } from "../../lib/value.ts";
-import { ROOT } from "../env.ts";
+import { ROOT } from "../core/env.ts";
 import { readText } from "./fs-util.ts";
 
 type Checks = Record<string, string>;

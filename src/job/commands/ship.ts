@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, need } from "../../lib/errors.ts";
-import { cleanCommitMessage, hookDepsMissing, installHookDeps } from "../commit-prep.ts";
+import { cleanCommitMessage, hookDepsMissing, installHookDeps } from "../repo/commit-prep.ts";
 import { enforce } from "../logic/enforce.ts";
 import { postState } from "../logic/human.ts";
 import { workflowOf } from "../logic/workflow.ts";
@@ -12,7 +12,7 @@ import {
   git,
   protectedHits,
   releaseWorktree,
-} from "../repo.ts";
+} from "../repo/repo.ts";
 import {
   CHECKS_FILE,
   POST_REQUEST_FILE,

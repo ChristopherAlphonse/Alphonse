@@ -1,8 +1,8 @@
 import { HTTP, Refused } from "../../lib/errors.ts";
 import { type Obj, isObj, txt } from "../../lib/value.ts";
-import { ACTIONS } from "../../job/board.ts";
+import { ACTIONS } from "../../job/commands/board.ts";
 import { asHuman } from "../../job/state.ts";
-import { removeWorktree, runSync } from "../admin.ts";
+import { removeWorktree, runSync } from "../process/admin.ts";
 import { compactSetting, setAutoCompact } from "../engines/compact.ts";
 import { ask } from "../engines/ask.ts";
 import { postByAgent } from "../engines/post.ts";

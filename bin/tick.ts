@@ -1,6 +1,6 @@
 import { EXIT, Refused } from "../src/lib/errors.ts";
-import { BLOCKED } from "../src/tick/policy.ts";
-import { die, isHarness } from "../src/tick/env.ts";
+import { BLOCKED } from "../src/tick/core/policy.ts";
+import { die, isHarness } from "../src/tick/core/env.ts";
 import { harnessFor } from "../src/tick/install/harness.ts";
 import { cmdCheck, cmdInstall, cmdPrint } from "../src/tick/install/policy.ts";
 import { cmdSetup } from "../src/tick/install/setup.ts";

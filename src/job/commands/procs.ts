@@ -1,15 +1,15 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { ProcessGone, alive, killGroup, procStart, procTable, terminate } from "../lib/compat.ts";
-import { need } from "../lib/errors.ts";
-import { obj, txt } from "../lib/value.ts";
+import { ProcessGone, alive, killGroup, procStart, procTable, terminate } from "../../lib/compat.ts";
+import { need } from "../../lib/errors.ts";
+import { obj, txt } from "../../lib/value.ts";
 
 const startOf = (value: unknown): number | string | null =>
   typeof value === "string" || typeof value === "number" ? value : null;
-import { cmdPrune } from "./commands/cleanup.ts";
-import { auditedState } from "./logic/integrity.ts";
-import { exeName } from "./owners.ts";
-import { STATE, TERMINAL, audit, auditLines, config, now } from "./state.ts";
+import { cmdPrune } from "./cleanup.ts";
+import { auditedState } from "../logic/integrity.ts";
+import { exeName } from "../owners.ts";
+import { STATE, TERMINAL, audit, auditLines, config, now } from "../state.ts";
 
 const LABEL_WIDTH = 10;
 const COMMAND_CHARS = 160;

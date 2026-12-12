@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Refused } from "../../lib/errors.ts";
 import { pyDumps, writePrivate } from "../../lib/json.ts";
 import { type Obj, parseObj } from "../../lib/value.ts";
-import { cmdPipeline, proposalSummary } from "../../job/pipecmd.ts";
+import { cmdPipeline, proposalSummary } from "../../job/pipeline/commands.ts";
 import { ROOT, asHuman } from "../../job/state.ts";
 
 const BOARD_STATE = join(ROOT, ".planning", "alphonse-board");

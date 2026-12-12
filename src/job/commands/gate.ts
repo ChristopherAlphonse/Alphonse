@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CONFIG_FILE, checkCommands } from "../lib/config.ts";
-import { EXIT, need } from "../lib/errors.ts";
-import { sourceAndTests } from "./logic/changes.ts";
-import { enforce } from "./logic/enforce.ts";
-import { justify } from "./logic/justify.ts";
-import { transitions } from "./logic/workflow.ts";
-import { fingerprint, protectedHits } from "./repo.ts";
+import { CONFIG_FILE, checkCommands } from "../../lib/config.ts";
+import { EXIT, need } from "../../lib/errors.ts";
+import { sourceAndTests } from "../logic/changes.ts";
+import { enforce } from "../logic/enforce.ts";
+import { justify } from "../logic/justify.ts";
+import { transitions } from "../logic/workflow.ts";
+import { fingerprint, protectedHits } from "../repo/repo.ts";
 import {
   CHECKS_FILE,
   type Job,
@@ -21,9 +21,9 @@ import {
   loadJob,
   repoOf,
   saveJob,
-} from "./state.ts";
-import { isObj } from "../lib/value.ts";
-import { rtk } from "../rtk.ts";
+} from "../state.ts";
+import { isObj } from "../../lib/value.ts";
+import { rtk } from "../../lib/rtk.ts";
 
 const MS_PER_SECOND = 1000;
 // A check's log keeps only its tail: the failure is at the end, and the gate file stays readable.

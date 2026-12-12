@@ -10,8 +10,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { EXIT, need } from "../lib/errors.ts";
-import { git, gitFiles, gitOut } from "../lib/git.ts";
+import { EXIT, need } from "../../lib/errors.ts";
+import { git, gitFiles, gitOut } from "../../lib/git.ts";
 import {
   ARCHIVE,
   type Job,
@@ -26,12 +26,12 @@ import {
   pathMatches,
   repoOf,
   isDir,
-} from "./state.ts";
+} from "../state.ts";
 
 const GIT_ERROR_TAIL_CHARS = 200;
 
 export { git, gitFiles, gitOut };
-export { detectStack as detectStackFiles } from "./state.ts";
+export { detectStack as detectStackFiles } from "../state.ts";
 
 export function resolveRepo(path: string): string {
   const repo = resolve(ROOT, path);

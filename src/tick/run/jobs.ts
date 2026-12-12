@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { POLICY_DIR, ROOT, die } from "../env.ts";
+import { POLICY_DIR, ROOT, die } from "../core/env.ts";
 
 const QUEUE_ERROR_CHARS = 200;
 const JOB_SCRIPT = join(POLICY_DIR, "bin", "job.ts");

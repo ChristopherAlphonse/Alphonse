@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
-import { CONFIG, type Harness } from "../env.ts";
+import { CONFIG, type Harness } from "../core/env.ts";
 
 const COMMANDS: Record<Harness, (prompt: string) => string[]> = {
   claude: (prompt) => ["claude", "-p", prompt],

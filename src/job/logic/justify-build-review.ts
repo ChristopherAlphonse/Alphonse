@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
-import { fingerprint } from "../repo.ts";
+import { fingerprint } from "../repo/repo.ts";
 import { BUILD_REVIEW_FILE, CHECKS_FILE, type Job, addLesson, kv } from "../state.ts";
 import { type Finding, reviewFindings } from "./findings.ts";
 import { type Justify, bumpRound } from "./justify-stages.ts";

@@ -11,11 +11,11 @@ import {
 } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
-import { commandOf, alive, killGroup, pidAlive, terminate } from "../lib/compat.ts";
-import { EXIT } from "../lib/errors.ts";
-import { pyDumps, writePrivate } from "../lib/json.ts";
-import { flock } from "../lib/lock.ts";
-import { exitWhenOrphaned } from "../job/owners.ts";
+import { commandOf, alive, killGroup, pidAlive, terminate } from "../../lib/compat.ts";
+import { EXIT } from "../../lib/errors.ts";
+import { pyDumps, writePrivate } from "../../lib/json.ts";
+import { flock } from "../../lib/lock.ts";
+import { exitWhenOrphaned } from "../../job/owners.ts";
 import {
   CHAT_HASH_FILE,
   HASH_FILE,
@@ -23,12 +23,12 @@ import {
   SKILL_DIR,
   STATE as JOB_STATE,
   audit,
-} from "../job/state.ts";
-import { type Obj, isObj, txt } from "../lib/value.ts";
-import { chatKey } from "./engines/ask.ts";
-import { rebuildDashboard } from "./server/dashboard.ts";
-import { handler, lastRequest } from "./server/handler.ts";
-import { secrets, token } from "./server/security.ts";
+} from "../../job/state.ts";
+import { type Obj, isObj, txt } from "../../lib/value.ts";
+import { chatKey } from "../engines/ask.ts";
+import { rebuildDashboard } from "../server/dashboard.ts";
+import { handler, lastRequest } from "../server/handler.ts";
+import { secrets, token } from "../server/security.ts";
 
 const PORT_PROBE_TIMEOUT_MS = 300;
 const TOKEN_WAIT_MS = 10_000;
@@ -163,7 +163,7 @@ export async function cmdEnsure(): Promise<void> {
     }
     const started = await startBoard();
     if (!started) {
-      throw new (await import("../lib/errors.ts")).Refused("the board could not start");
+      throw new (await import("../../lib/errors.ts")).Refused("the board could not start");
     }
     console.log(started.url);
   } finally {
@@ -250,7 +250,7 @@ export async function cmdWatch(port: string): Promise<void> {
     srv = serve(Number(port));
   }
   if (!srv) {
-    throw new (await import("../lib/errors.ts")).Refused(
+    throw new (await import("../../lib/errors.ts")).Refused(
       `no free port from ${FIRST_PORT} to ${FIRST_PORT + PORT_TRIES - 1}`,
     );
   }

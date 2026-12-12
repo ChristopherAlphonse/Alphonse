@@ -1,7 +1,7 @@
 import { pyDumps } from "../../lib/json.ts";
 import { type Json, type Obj } from "../../lib/value.ts";
-import { type Harness, SKILL } from "../env.ts";
-import { NO_WRITE, WRITE_AREAS, kiroPermissions, opencodeRules } from "../policy.ts";
+import { type Harness, SKILL } from "../core/env.ts";
+import { NO_WRITE, WRITE_AREAS, kiroPermissions, opencodeRules } from "../core/policy.ts";
 import { GUARD_DIR, guardCommand, guardRules } from "./guard.ts";
 import { type Files } from "./shared.ts";
 import { stamp } from "./stamp.ts";

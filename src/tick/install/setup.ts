@@ -11,10 +11,10 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { findOwner } from "../../job/owners.ts";
-import { SKILLS_DIR, missingSkills, pipelineSkills } from "../../job/pipeline.ts";
+import { SKILLS_DIR, missingSkills, pipelineSkills } from "../../job/pipeline/pipeline.ts";
 import { pyDumps } from "../../lib/json.ts";
 import { type Obj } from "../../lib/value.ts";
-import { BIN, CONFIG, HARNESSES, ROOT, die, isHarness } from "../env.ts";
+import { BIN, CONFIG, HARNESSES, ROOT, die, isHarness } from "../core/env.ts";
 import { detectChecks } from "./detect-checks.ts";
 import { out } from "./fs-util.ts";
 import { harnessFor } from "./harness.ts";

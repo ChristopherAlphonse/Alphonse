@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { type Obj, txt } from "../../lib/value.ts";
-import { askSystem } from "../../job/board.ts";
+import { askSystem } from "../../job/commands/board.ts";
 import { ROOT, SKILL_DIR } from "../../job/state.ts";
 import { claude } from "./claude.ts";
 import {

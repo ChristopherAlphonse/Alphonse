@@ -1,6 +1,6 @@
 import { EXIT } from "../../lib/errors.ts";
 import { pyDumps } from "../../lib/json.ts";
-import { type Harness } from "../env.ts";
+import { type Harness } from "../core/env.ts";
 import { cmdCheck } from "../install/policy.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { driveRows } from "./drive.ts";

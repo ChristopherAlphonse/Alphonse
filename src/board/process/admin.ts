@@ -9,11 +9,11 @@ import {
 } from "node:fs";
 import type { BoardStart } from "./lifecycle.ts";
 import { join } from "node:path";
-import { allJobs, audit, now, ROOT, SKILL_DIR, STATE } from "../job/state.ts";
-import { EXIT } from "../lib/errors.ts";
-import { pyDumps } from "../lib/json.ts";
-import { flock } from "../lib/lock.ts";
-import { type Obj, arr, obj, parseObj, strs, txt } from "../lib/value.ts";
+import { allJobs, audit, now, ROOT, SKILL_DIR, STATE } from "../../job/state.ts";
+import { EXIT } from "../../lib/errors.ts";
+import { pyDumps } from "../../lib/json.ts";
+import { flock } from "../../lib/lock.ts";
+import { type Obj, arr, obj, parseObj, strs, txt } from "../../lib/value.ts";
 
 const GIT_TEXT_TIMEOUT_MS = 10_000;
 const GIT_REV_TIMEOUT_MS = 5000;

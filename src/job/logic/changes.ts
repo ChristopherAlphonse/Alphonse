@@ -7,7 +7,7 @@ import {
   pathMatches,
   suffix,
 } from "../state.ts";
-import { changedFiles } from "../repo.ts";
+import { changedFiles } from "../repo/repo.ts";
 
 export function sourceAndTests(job: Job, cwd: string): [string[], string[]] {
   const cfg = config();

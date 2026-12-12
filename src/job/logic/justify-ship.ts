@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, need } from "../../lib/errors.ts";
-import { branchHasCommit, fingerprint, git } from "../repo.ts";
+import { branchHasCommit, fingerprint, git } from "../repo/repo.ts";
 import { CHECKS_FILE, kv } from "../state.ts";
 import { type Justify, bumpRound } from "./justify-stages.ts";
 

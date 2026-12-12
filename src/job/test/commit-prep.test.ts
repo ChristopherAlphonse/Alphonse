@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanCommitMessage, hookDepsMissing } from ".././commit-prep.ts";
+import { cleanCommitMessage, hookDepsMissing } from "../repo/commit-prep.ts";
 
 test("a leading STATUS line and blank lines are dropped from the message", () => {
   expect(cleanCommitMessage("STATUS: READY\n\nfeat(job): x\n\nbody\n")).toBe(

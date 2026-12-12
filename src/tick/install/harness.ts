@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readJson } from "../../lib/json.ts";
 import { isObj, txt } from "../../lib/value.ts";
-import { CONFIG, HARNESSES, type Harness, die, isHarness } from "../env.ts";
+import { CONFIG, HARNESSES, type Harness, die, isHarness } from "../core/env.ts";
 
 export function harnessFor(given?: string): Harness {
   if (given !== undefined && !isHarness(given)) {

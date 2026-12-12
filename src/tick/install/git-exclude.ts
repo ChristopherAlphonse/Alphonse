@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { EXIT } from "../../lib/errors.ts";
-import { ROOT } from "../env.ts";
+import { ROOT } from "../core/env.ts";
 import { readText, realLoose } from "./fs-util.ts";
 
 function git(args: string[]): string {

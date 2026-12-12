@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { answer, inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts";
-import { opencodeRules } from "../../policy.ts";
+import { opencodeRules } from "../../core/policy.ts";
 import { stageFiles } from "../agents.ts";
 import { stamp } from "../stamp.ts";
 import { isGeneratedAgent, isStamped } from "../stamped.ts";

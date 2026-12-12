@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { STAGE_RULES } from "../../../job/pipeline.ts";
+import { STAGE_RULES } from "../../../job/pipeline/pipeline.ts";
 import { answer, inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts";
 import { areaOf, pickModel, pipelineStages, skillText, stagePrompt } from "../stages.ts";
 

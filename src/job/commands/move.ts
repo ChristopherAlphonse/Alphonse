@@ -4,7 +4,7 @@ import { waitingOnHuman } from "../logic/human.ts";
 import { justify } from "../logic/justify.ts";
 import { justifyReview } from "../logic/justify-review.ts";
 import { transitions, workflowOf } from "../logic/workflow.ts";
-import { buildFiles, detectStackFiles, releaseWorktree, reviewFiles } from "../repo.ts";
+import { buildFiles, detectStackFiles, releaseWorktree, reviewFiles } from "../repo/repo.ts";
 import {
   BASE_REVIEWERS,
   EXTRA_REVIEWERS,

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { need } from "../../lib/errors.ts";
-import { pipeline } from "../pipeline.ts";
+import { pipeline } from "../pipeline/pipeline.ts";
 import { QUICK, compOf } from "../logic/workflow.ts";
 import {
   detectStackFiles,
@@ -9,7 +9,7 @@ import {
   resolveRepo,
   resolveReview,
   reviewFiles,
-} from "../repo.ts";
+} from "../repo/repo.ts";
 import { BASE_REVIEWERS, type Job, ROOT, audit, config, jobdir, now, saveJob } from "../state.ts";
 import { announceBoard, serialized } from "./shared.ts";
 

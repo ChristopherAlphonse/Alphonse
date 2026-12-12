@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { NO_WRITE, WRITE_AREAS } from "../../policy.ts";
+import { NO_WRITE, WRITE_AREAS } from "../../core/policy.ts";
 import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "../agents.ts";
 import { STAMP } from "../stamp.ts";
 import { areaOf, pipelineStages } from "../stages.ts";
@@ -111,9 +111,10 @@ test("claude writes one agent per stage and nothing else", () => {
 });
 
 test("opencode stage agents are subagents with web tools off and shell rules from the policy", () => {
-  const agents = opencodeAgents();
-  expect(Object.keys(agents)).toEqual(sids.map((sid) => `alphonse-${sid}`));
-  const build = agents["alphonse-build"];
+  expect(Object.keys(JSON.parse(JSON.stringify(opencodeStageAgents())))).toEqual(
+    sids.map((sid) => `alphonse-${sid}`),
+  );
+  const build = opencodeAgent("build");
   expect(build.mode).toBe("subagent");
   expect(build.description).toMatch(STAMP);
   expect(build.tools).toEqual({
@@ -126,8 +127,7 @@ test("opencode stage agents are subagents with web tools off and shell rules fro
 });
 
 test("an opencode stage agent denies every edit except its area, and the no-write files always", () => {
-  const agents = opencodeAgents();
-  const edit = agents["alphonse-build"].permission.edit;
+  const edit = opencodeAgent("build").permission.edit;
   expect(edit["*"]).toBe("deny");
   for (const glob of WRITE_AREAS["code"] ?? []) {
     expect(edit[glob]).toBe("allow");
@@ -138,7 +138,6 @@ test("an opencode stage agent denies every edit except its area, and the no-writ
 });
 
 test("a stage with a narrower area gets a narrower edit rule", () => {
-  const agents = opencodeAgents();
-  expect(agents["alphonse-review"].permission.edit["**/.worktrees/**"]).toBeUndefined();
-  expect(agents["alphonse-build"].permission.edit["**/.worktrees/**"]).toBe("allow");
+  expect(opencodeAgent("review").permission.edit["**/.worktrees/**"]).toBeUndefined();
+  expect(opencodeAgent("build").permission.edit["**/.worktrees/**"]).toBe("allow");
 });

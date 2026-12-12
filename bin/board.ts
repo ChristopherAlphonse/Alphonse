@@ -1,5 +1,5 @@
 import { EXIT, Refused } from "../src/lib/errors.ts";
-import { cmdEnsure, cmdStop, cmdWatch } from "../src/board/lifecycle.ts";
+import { cmdEnsure, cmdStop, cmdWatch } from "../src/board/process/lifecycle.ts";
 
 const [cmd, arg] = process.argv.slice(2);
 try {

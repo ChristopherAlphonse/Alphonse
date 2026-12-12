@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { CLAUDE_SETTINGS, JOB, SETUP_HOOK_MARK, TICK } from "../../env.ts";
-import { claudeRules, opencodeRules } from "../../policy.ts";
+import { CLAUDE_SETTINGS, JOB, SETUP_HOOK_MARK, TICK } from "../../core/env.ts";
+import { claudeRules, opencodeRules } from "../../core/policy.ts";
 import { answer, inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts";
 import { stageFiles } from "../agents.ts";
 import { guardFiles } from "../guard.ts";

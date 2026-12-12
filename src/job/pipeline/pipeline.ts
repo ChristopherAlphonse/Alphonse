@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { Refused, need } from "../lib/errors.ts";
-import { type Json, type Obj, arr, isArr, isObj, obj, txt } from "../lib/value.ts";
+import { Refused, need } from "../../lib/errors.ts";
+import { type Json, type Obj, arr, isArr, isObj, obj, txt } from "../../lib/value.ts";
 
 const SKILL_ROOT = resolve(import.meta.dir, "..", "..");
 export const NODES_DIR = join(SKILL_ROOT, "nodes");

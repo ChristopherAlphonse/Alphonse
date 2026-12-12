@@ -1,6 +1,6 @@
 import { need } from "../../lib/errors.ts";
 import { arr, txt } from "../../lib/value.ts";
-import { NODES, type Comp, compileState, pipeline, readState } from "../pipeline.ts";
+import { NODES, type Comp, compileState, pipeline, readState } from "../pipeline/pipeline.ts";
 import { type Job, ROOT } from "../state.ts";
 
 export const QUICK = ["spec", "build", "ship"]; // a quick build keeps the spec approval and the gate, and skips the rest

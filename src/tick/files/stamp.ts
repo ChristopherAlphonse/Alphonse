@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { NODES, STAGE_RULES, loadCatalog, pipelineBytes } from "../../job/pipeline.ts";
+import { NODES, STAGE_RULES, loadCatalog, pipelineBytes } from "../../job/pipeline/pipeline.ts";
 import { pyDumps } from "../../lib/json.ts";
-import { ROOT } from "../env.ts";
+import { ROOT } from "../core/env.ts";
 import { pipelineStages, skillText } from "./stages.ts";
 
 const GEN_VERSION = "alphonse-gen v1";

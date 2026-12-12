@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { audit } from "../../lib/time.ts";
-import { ROOT, SKILL } from "../env.ts";
+import { ROOT, SKILL } from "../core/env.ts";
 
 export const STATE = join(ROOT, ".planning", SKILL);
 

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Obj } from "../../lib/value.ts";
-import { branchHasCommit } from "../repo.ts";
+import { branchHasCommit } from "../repo/repo.ts";
 import { HUMAN_STAGES, type Job, POST_REQUEST_FILE, SPEC_FILE, fileSha, jobdir } from "../state.ts";
 
 export const specApproved = (job: Job): boolean => {

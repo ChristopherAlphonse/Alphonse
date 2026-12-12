@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { shquote } from "../../lib/value.ts";
 import { stageFiles } from ".././files/agents.ts";
-import { BLOCKED } from ".././policy.ts";
+import { BLOCKED } from "../core/policy.ts";
 
 test("shquote matches Python shlex.quote", () => {
   expect(shquote("")).toBe("''");

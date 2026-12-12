@@ -1,4 +1,4 @@
-import { type Harness } from "../env.ts";
+import { type Harness } from "../core/env.ts";
 import { runAgent } from "./agent.ts";
 import { jobCommand, jobsFingerprint, queueRows } from "./jobs.ts";
 import { stagePrompt } from "./prompt.ts";

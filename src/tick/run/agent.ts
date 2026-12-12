@@ -6,7 +6,7 @@ import { killGroup, procStart, spawnDetached } from "../../lib/compat.ts";
 import { pyDumps, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { obj } from "../../lib/value.ts";
-import { CONFIG, type Harness, ROOT, die } from "../env.ts";
+import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { STATE, log } from "./state.ts";
 import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";

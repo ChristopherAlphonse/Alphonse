@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { BLOCKED } from "../../src/tick/policy.ts";
+import { BLOCKED } from "../../src/tick/core/policy.ts";
 
 const tick = join(import.meta.dir, "..", "tick.ts");
 const run = (...args: string[]) => {

@@ -8,7 +8,7 @@ import {
   releaseHooks,
   releaseWorktree,
   worktreeDirs,
-} from "../repo.ts";
+} from "../repo/repo.ts";
 import {
   type Job,
   ROOT,

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { type Obj, txt } from "../../lib/value.ts";
-import { gitFiles, git } from "../repo.ts";
+import { gitFiles, git } from "../repo/repo.ts";
 import { type Job, auditLines } from "../state.ts";
 
 const LISTED_PATHS = 5;

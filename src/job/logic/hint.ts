@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { diffFiles } from "../repo.ts";
+import { diffFiles } from "../repo/repo.ts";
 import {
   BASE_REVIEWERS,
   type Job,

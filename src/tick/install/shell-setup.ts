@@ -2,7 +2,7 @@ import { existsSync, lstatSync, mkdirSync, symlinkSync, writeFileSync } from "no
 import { dirname, join, resolve } from "node:path";
 import { readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
-import { BIN, CONFIG } from "../env.ts";
+import { BIN, CONFIG } from "../core/env.ts";
 import { out, readText, realLoose } from "./fs-util.ts";
 
 const STOP_SCRIPT = join(BIN, "alphonse-stop");

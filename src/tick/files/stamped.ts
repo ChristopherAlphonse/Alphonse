@@ -1,8 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Json, isObj, obj, same } from "../../lib/value.ts";
-import { type Harness, ROOT, SKILL } from "../env.ts";
-import { opencodeRules } from "../policy.ts";
+import { type Harness, ROOT, SKILL } from "../core/env.ts";
+import { opencodeRules } from "../core/policy.ts";
 import { stageFiles } from "./agents.ts";
 import { type Files, read } from "./shared.ts";
 import { STAMP } from "./stamp.ts";

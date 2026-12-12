@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pyDumps, readJson } from "../../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, same, strs, uniq } from "../../lib/value.ts";
-import { CLAUDE_SETTINGS, ROOT, SETUP_HOOK_MARK, SKILL, die } from "../env.ts";
+import { CLAUDE_SETTINGS, ROOT, SETUP_HOOK_MARK, SKILL, die } from "../core/env.ts";
 import { out, readText } from "./fs-util.ts";
 
 const PERMISSION_KINDS = ["deny", "ask", "allow"];

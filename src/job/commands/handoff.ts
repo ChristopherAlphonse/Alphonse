@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Job, STATE, TERMINAL, allJobs, standingRules } from "./state.ts";
+import { type Job, STATE, TERMINAL, allJobs, standingRules } from "../state.ts";
 
 const OMITTED_NOTE_RESERVE = 200;
 const MAX_IDS_CHARS = 180;

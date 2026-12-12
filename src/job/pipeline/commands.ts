@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { need } from "../lib/errors.ts";
-import { pyDumps } from "../lib/json.ts";
-import { type Obj, arr, isObj, same, txt } from "../lib/value.ts";
-import { locked } from "../lib/lock.ts";
-import { workflowOf } from "./logic/workflow.ts";
+import { need } from "../../lib/errors.ts";
+import { pyDumps } from "../../lib/json.ts";
+import { type Obj, arr, isObj, same, txt } from "../../lib/value.ts";
+import { locked } from "../../lib/lock.ts";
+import { workflowOf } from "../logic/workflow.ts";
 import {
   BASE_ORDER,
   BUILTIN_IDS,
@@ -16,7 +16,7 @@ import {
   pipelineFile,
   readState,
 } from "./pipeline.ts";
-import { ROOT, STATE, allJobs, audit, isHuman } from "./state.ts";
+import { ROOT, STATE, allJobs, audit, isHuman } from "../state.ts";
 
 const ADD_ARGS = 3;
 const REMOVE_ARGS = 2;

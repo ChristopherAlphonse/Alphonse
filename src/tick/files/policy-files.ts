@@ -10,8 +10,8 @@ import {
   SETUP_HOOK_MARK,
   SKILL,
   TICK,
-} from "../env.ts";
-import { claudeRules, kiroPermissions, opencodeRules } from "../policy.ts";
+} from "../core/env.ts";
+import { claudeRules, kiroPermissions, opencodeRules } from "../core/policy.ts";
 import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "./agents.ts";
 import { guardFiles, kiroHooks } from "./guard.ts";
 import { type Files, read } from "./shared.ts";

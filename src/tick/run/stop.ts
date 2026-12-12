@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { commandOf, procStart, terminate } from "../../lib/compat.ts";
 import { obj } from "../../lib/value.ts";
-import { TICK } from "../env.ts";
+import { TICK } from "../core/env.ts";
 import { STATE } from "./state.ts";
 import { sleep } from "./timing.ts";
 

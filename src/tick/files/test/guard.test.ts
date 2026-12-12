@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { BIN, ROOT } from "../../env.ts";
-import { BLOCKED, NO_WRITE, WRITE_AREAS } from "../../policy.ts";
+import { BIN, ROOT } from "../../core/env.ts";
+import { BLOCKED, NO_WRITE, WRITE_AREAS } from "../../core/policy.ts";
 import { GUARD_DIR, guardCommand, guardFiles, guardRules, kiroHooks } from "../guard.ts";
 
 test("guard rules carry the shell policy, the no-write list and the write-only globs", () => {

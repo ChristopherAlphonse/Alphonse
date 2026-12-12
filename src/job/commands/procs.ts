@@ -1,6 +1,13 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { ProcessGone, alive, killGroup, procStart, procTable, terminate } from "../../lib/compat.ts";
+import {
+  ProcessGone,
+  alive,
+  killGroup,
+  procStart,
+  procTable,
+  terminate,
+} from "../../lib/compat.ts";
 import { need } from "../../lib/errors.ts";
 import { obj, txt } from "../../lib/value.ts";
 

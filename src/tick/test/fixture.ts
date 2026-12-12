@@ -53,7 +53,7 @@ export const tick = (root: string, args: string[], extra: Record<string, string>
 
 /**
  * Runs `body` in a fresh process whose project root is `root` (tick modules read the root once, at import).
- * `${SRC}`-relative paths go through `src("tick/env.ts")`; the body prints its answer as JSON on its last line.
+ * `${SRC}`-relative paths go through `src("tick/core/env.ts")`; the body prints its answer as JSON on its last line.
  */
 export function inRoot(root: string, body: string, extra: Record<string, string> = {}): Result {
   return result(

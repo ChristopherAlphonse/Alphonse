@@ -10,7 +10,7 @@
 - Act without asking on reversible steps: resolve merge conflicts (keep `main`'s side unless told otherwise), push a feature branch without force, edit files under `.planning/`. Ask first only for force-push, merging a PR, deleting work you have not read, or anything the user ruled out.
 - Vague reply ("ok", "next", "fix", "do something"): take the safest reversible default, do it, and say what you did. Don't ask which option.
 - If the user says another session is running git, stay read-only.
-- Branches: agents may create branches (`git branch`) and rebase (`git rebase`, not `-i`). Switching the checkout's branch (`git switch`, including `-c`) is the human's decision: ask first. Force-push, merge and `git checkout` stay blocked. The rules live in `policy/*` and `src/tick/policy.ts`; a guard change takes effect after `bun bin/tick install`.
+- Branches: agents may create branches (`git branch`) and rebase (`git rebase`, not `-i`). Switching the checkout's branch (`git switch`, including `-c`) is the human's decision: ask first. Force-push, merge and `git checkout` stay blocked. The rules live in `policy/*` and `src/tick/core/policy.ts`; a guard change takes effect after `bun bin/tick install`.
 - Every CLI, every time: a change to how Alphonse drives an agent covers claude, opencode and kiro together, in one table or one code path. If a CLI has no equivalent, give it an explicit entry that says so and why. Never ship a change for one CLI alone.
 - Say whose turn it is: end each reply with "done" or "waiting on you for X".
 

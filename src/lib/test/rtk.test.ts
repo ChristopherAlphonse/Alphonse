@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { rtk } from "../lib/rtk.ts";
+import { rtk } from "../rtk.ts";
 
 test("rule 1, ANSI noise: color and cursor codes are removed", () => {
   expect(rtk("\x1b[31mred\x1b[0m\n\x1b[2Kdone\n")).toBe("red\ndone");

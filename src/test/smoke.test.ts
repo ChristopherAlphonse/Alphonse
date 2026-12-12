@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
-const guard = join(import.meta.dir, "..", "bin", "guard.ts");
+const guard = join(import.meta.dir, "..", "..", "bin", "guard.ts");
 
 test("guard fails closed when its rules file is missing", () => {
   const event = JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" } });

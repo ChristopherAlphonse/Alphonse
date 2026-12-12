@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const root = join(import.meta.dir, "..");
+const root = join(import.meta.dir, "..", "..");
 const project = realpathSync(mkdtempSync(join(tmpdir(), "hook-test-")));
 mkdirSync(join(project, ".planning", "alphonse"), { recursive: true });
 writeFileSync(join(project, ".planning", "alphonse", "config.json"), '{"harness":"claude"}');

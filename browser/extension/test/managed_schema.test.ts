@@ -8,7 +8,7 @@ type Property = { type: string; title?: string; description?: string; items?: { 
 type Schema = { properties: Record<string, Property> };
 type Manifest = { storage?: { managed_schema?: string } };
 
-const here = import.meta.dir;
+const here = join(import.meta.dir, "..");
 // eslint-disable-next-line typescript/no-unsafe-type-assertion
 const schema = JSON.parse(readFileSync(join(here, "managed_schema.json"), "utf8")) as Schema;
 // eslint-disable-next-line typescript/no-unsafe-type-assertion

@@ -9,7 +9,7 @@ import { field, type Params, record } from ".././util.ts";
 
 const parse = (raw: string): Params => record(JSON.parse(raw) as unknown);
 
-const SCRIPTS = import.meta.dir;
+const SCRIPTS = join(import.meta.dir, "..");
 const STARTUP_POLLS = 100;
 const POLL_MS = 50;
 const SETTLE_MS = 1500;

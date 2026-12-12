@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const BIN = join(import.meta.dir, "..", "..", "bin");
+const BIN = join(import.meta.dir, "..", "..", "..", "bin");
 let root = "";
 
 const run = (tool: string, ...args: string[]) => {

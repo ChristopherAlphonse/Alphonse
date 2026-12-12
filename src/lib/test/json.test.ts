@@ -29,7 +29,7 @@ test("stripJsonc allows trailing commas outside strings, as the formatter writes
 
 test("the shipped opencode policy parses", () => {
   const text = readFileSync(
-    join(import.meta.dir, "..", "..", "policy", "opencode.policy.jsonc"),
+    join(import.meta.dir, "..", "..", "..", "policy", "opencode.policy.jsonc"),
     "utf8",
   );
   expect(Object.keys(Object(stripJsonc(text)))).toContain("permission");

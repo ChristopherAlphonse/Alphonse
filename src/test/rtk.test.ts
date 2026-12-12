@@ -44,7 +44,7 @@ test("lines that differ by one character are all kept, and empty input stays emp
 });
 
 test("run as a script, it filters stdin to stdout", () => {
-  const r = Bun.spawnSync([process.execPath, join(import.meta.dir, "rtk.ts")], {
+  const r = Bun.spawnSync([process.execPath, join(import.meta.dir, "..", "rtk.ts")], {
     stdin: Buffer.from("a\na\na\n\n\n\x1b[31mb\x1b[0m  \n"),
   });
   expect(r.exitCode).toBe(0);

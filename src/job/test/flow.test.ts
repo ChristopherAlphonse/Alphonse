@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const BIN = join(import.meta.dir, "..", "..", "bin");
+const BIN = join(import.meta.dir, "..", "..", "..", "bin");
 let root = "";
 let fakeBin = "";
 let host = "";

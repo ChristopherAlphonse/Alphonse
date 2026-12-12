@@ -10,7 +10,7 @@ import { elevatedFrom, record } from ".././util.ts";
 // code, installing packages or reaching the local machine. Each test reads the shipped files, so a change that
 // breaks a rule fails here even when no other test covers that code.
 
-const BROWSER = resolve(import.meta.dir, "..");
+const BROWSER = resolve(import.meta.dir, "..", "..");
 const REPO = resolve(BROWSER, "..");
 const EXTENSION = join(BROWSER, "extension");
 

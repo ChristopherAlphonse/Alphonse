@@ -3,7 +3,7 @@ import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const guard = join(import.meta.dir, "..", "bin", "guard.ts");
+const guard = join(import.meta.dir, "..", "..", "bin", "guard.ts");
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "guard-test-"))); // the guard compares real paths
 
 const rules = {

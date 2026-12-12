@@ -39,7 +39,7 @@ export type Bubble = (typeof BUBBLE)[keyof typeof BUBBLE];
 export const SELECTED_CLASS = "on";
 export const OFFLINE = "offline";
 export const BOT_DISPLAY_NAME = "Alphonse Bot";
-// Keep in step with COMPACT_AT in src/board/engines.ts; the server's answer replaces it on load.
+// Keep in step with COMPACT_AT in src/board/engines/compact.ts; the server's answer replaces it on load.
 const DEFAULT_COMPACT_AT = 50;
 
 export const askState: AskState = {

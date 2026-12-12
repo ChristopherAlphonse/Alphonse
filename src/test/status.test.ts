@@ -19,7 +19,7 @@ test("the claude status line reads the last request's size from the transcript t
     JSON.stringify({ message: { usage: { input_tokens: n, cache_read_input_tokens: n } } });
   writeFileSync(transcript, `${usage(1)}\n${usage(50_000)}\n{"no":"usage"}\n{half`);
   const r = Bun.spawnSync(
-    [process.execPath, join(import.meta.dir, "..", "bin", "status.ts"), "--claude"],
+    [process.execPath, join(import.meta.dir, "..", "..", "bin", "status.ts"), "--claude"],
     {
       stdin: new TextEncoder().encode(JSON.stringify({ cwd: root, transcript_path: transcript })),
     },

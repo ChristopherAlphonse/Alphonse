@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.27.3
+
+- fix(security): address code scanning alerts (#99)
+
 ## 1.27.2
 
 - refactor(repo): split large modules into folders and move tests beside code (#95)

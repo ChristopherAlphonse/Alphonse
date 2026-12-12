@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 
 export const SKILL = "alphonse";
 export const ROOT = realpathSync(resolve(process.env["ALPHONSE_ROOT"] || process.cwd()));
-export const POLICY_DIR = resolve(import.meta.dir, "..", "..");
+export const POLICY_DIR = resolve(import.meta.dir, "..", "..", "..");
 export const BIN = join(POLICY_DIR, "bin");
 export const TICK = realpathSync(join(BIN, "tick.ts"));
 export const JOB = realpathSync(join(BIN, "job.ts"));

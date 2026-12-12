@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { stageArgv, stagePrompt } from "./run.ts";
+import { stageArgv } from "./run/argv.ts";
+import { stagePrompt } from "./run/prompt.ts";
 
 test("the built-in harness command gets the brief as its last argument", () => {
   expect(stageArgv(undefined, "claude", "brief")).toEqual(["claude", "-p", "brief"]);

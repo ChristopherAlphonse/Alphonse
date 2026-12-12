@@ -1,0 +1,26 @@
+import { EXIT } from "../../lib/errors.ts";
+import { pyDumps } from "../../lib/json.ts";
+import { type Harness } from "../env.ts";
+import { cmdCheck } from "../install/policy.ts";
+import { customStageCommand, stageArgv } from "./argv.ts";
+import { driveRows } from "./drive.ts";
+import { Interrupted } from "./timing.ts";
+
+export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
+  cmdCheck(harness, true);
+  if (dry) {
+    process.stdout.write(`${pyDumps(stageArgv(customStageCommand(), harness, "<brief>"))}\n`);
+    return;
+  }
+  const ctl = new AbortController();
+  process.once("SIGINT", () => ctl.abort());
+  try {
+    const stalls = new Map<string, number>();
+    console.log(await driveRows(harness, stalls, ctl.signal));
+  } catch (error) {
+    if (error instanceof Interrupted) {
+      process.exit(EXIT.interrupted);
+    }
+    throw error;
+  }
+}

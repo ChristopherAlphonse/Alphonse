@@ -3,14 +3,9 @@ import { join } from "node:path";
 import { readJson } from "../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, same, strs, txt } from "../lib/value.ts";
 import { CLAUDE_SETTINGS, type Harness, ROOT, SKILL } from "./env.ts";
-import {
-  guardFiles,
-  isGeneratedAgent,
-  kiroHooks,
-  opencodeStageAgents,
-  stageFiles,
-  stampedOrphans,
-} from "./files.ts";
+import { opencodeStageAgents, stageFiles } from "./files/agents.ts";
+import { guardFiles, kiroHooks } from "./files/guard.ts";
+import { isGeneratedAgent, stampedOrphans } from "./files/stamped.ts";
 import { NO_WRITE, shellPolicy } from "./policy.ts";
 
 type Rules = ReturnType<typeof shellPolicy>;

@@ -1,15 +1,13 @@
 import { EXIT, Refused } from "../src/lib/errors.ts";
 import { BLOCKED } from "../src/tick/policy.ts";
 import { die, isHarness } from "../src/tick/env.ts";
-import { cmdLoop, cmdRun, cmdStop } from "../src/tick/run.ts";
-import {
-  cmdAlias,
-  cmdCheck,
-  cmdInstall,
-  cmdPrint,
-  cmdSetup,
-  harnessFor,
-} from "../src/tick/install.ts";
+import { harnessFor } from "../src/tick/install/harness.ts";
+import { cmdCheck, cmdInstall, cmdPrint } from "../src/tick/install/policy.ts";
+import { cmdSetup } from "../src/tick/install/setup.ts";
+import { cmdAlias } from "../src/tick/install/shell-setup.ts";
+import { cmdLoop } from "../src/tick/run/loop.ts";
+import { cmdRun } from "../src/tick/run/once.ts";
+import { cmdStop } from "../src/tick/run/stop.ts";
 
 const args = process.argv.slice(2);
 const MAX_TICK_ARGS = 2;

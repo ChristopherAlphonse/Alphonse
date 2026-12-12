@@ -74,6 +74,36 @@ function compactEnvFor(harness: Harness): Record<string, string> | undefined {
   return compactEnv;
 }
 
+/** Waits for the child; a timeout or an abort stops its whole process group. */
+async function waitForExit(
+  pid: number,
+  exited: Promise<number>,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<number> {
+  const flags = { timedOut: false, interrupted: false };
+  const stop = () => stopGroup(pid, exited);
+  const timer = setTimeout(() => {
+    flags.timedOut = true;
+    void stop();
+  }, limit);
+  const onAbort = () => {
+    flags.interrupted = true;
+    void stop();
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
+  if (signal?.aborted) {
+    onAbort();
+  }
+  const code = await exited;
+  clearTimeout(timer);
+  signal?.removeEventListener("abort", onAbort);
+  if (flags.interrupted) {
+    throw new Interrupted();
+  }
+  return flags.timedOut ? EXIT_TIMED_OUT : code;
+}
+
 export async function runAgent(
   harness: Harness,
   prompt: string,
@@ -122,27 +152,7 @@ export async function runAgent(
       }),
     );
     try {
-      const flags = { timedOut: false, interrupted: false };
-      const stop = () => stopGroup(pid, exited);
-      const timer = setTimeout(() => {
-        flags.timedOut = true;
-        void stop();
-      }, limit);
-      const onAbort = () => {
-        flags.interrupted = true;
-        void stop();
-      };
-      signal?.addEventListener("abort", onAbort, { once: true });
-      if (signal?.aborted) {
-        onAbort();
-      }
-      const code = await exited;
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", onAbort);
-      if (flags.interrupted) {
-        throw new Interrupted();
-      }
-      const result = flags.timedOut ? EXIT_TIMED_OUT : code;
+      const result = await waitForExit(pid, exited, limit, signal);
       log(harness, `exit ${result}`);
       return result;
     } finally {

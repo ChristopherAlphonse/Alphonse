@@ -8,7 +8,13 @@ agent → browse.ts (CLI) → bridge (127.0.0.1:9223) → extension → a tab in
 
 | Path                                    | Role                                                      |
 | --------------------------------------- | --------------------------------------------------------- |
-| `browser/scripts/browse.ts`             | the CLI                                                   |
+| `browser/scripts/browse.ts`             | the CLI entry: picks the command and prints its output    |
+| `browser/scripts/commands.ts`           | one handler per CLI command                               |
+| `browser/scripts/args.ts`               | the usage text and argument checks                        |
+| `browser/scripts/client.ts`             | bridge calls and DevTools sessions                        |
+| `browser/scripts/tab.ts`                | page waits, clicks, challenge warnings, the overlay       |
+| `browser/scripts/startup.ts`            | starts the bridge and guides the extension setup          |
+| `browser/scripts/format.ts`             | turns bridge answers into the text a command prints       |
 | `browser/scripts/bridge.ts`             | local relay between the CLI and the extension             |
 | `browser/scripts/events.ts`             | console and network lines from DevTools events            |
 | `browser/scripts/page.ts`               | scripts that run inside the page, including the overlay   |

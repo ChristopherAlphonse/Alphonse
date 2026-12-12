@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { STAGE_RULES } from "../job/pipeline.ts";
 import { obj, txt } from "../lib/value.ts";
 import { BIN } from "./env.ts";
-import { guardRules, opencodeStageAgents, stageFiles } from "./files.ts";
+import { opencodeStageAgents, stageFiles } from "./files/agents.ts";
+import { guardRules } from "./files/guard.ts";
 import { WRITE_AREAS } from "./policy.ts";
-import { stagePrompt } from "./run.ts";
+import { stagePrompt } from "./run/prompt.ts";
 
 // Rules that moved out of SKILL.md into stage prompts. Dropping one from nodes/ fails here, not silently in a job.
 const MOVED: [string, string][] = [

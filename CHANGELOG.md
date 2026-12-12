@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.30.1
+
+- fix: update manifest key and lockfile dependencies to specific versions
+- Update README with VS Code marketplace link
+- Update README.md
+
 ## 1.30.0
 
 - feat: update README.md with new logo and improved structure

@@ -9,7 +9,7 @@ test("isRecord accepts plain objects only", () => {
   expect(isRecord(null)).toBe(false);
   expect(isRecord([])).toBe(false);
   expect(isRecord("x")).toBe(false);
-  expect(isRecord(undefined)).toBe(false);
+  expect(isRecord(5)).toBe(false);
 });
 
 test("isStrings accepts an array of strings, empty included", () => {
@@ -17,7 +17,7 @@ test("isStrings accepts an array of strings, empty included", () => {
   expect(isStrings(["a", "b"])).toBe(true);
   expect(isStrings(["a", 1])).toBe(false);
   expect(isStrings("a")).toBe(false);
-  expect(isStrings(undefined)).toBe(false);
+  expect(isStrings({})).toBe(false);
 });
 
 test("parseRules returns the five lists", () => {

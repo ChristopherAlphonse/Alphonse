@@ -130,5 +130,7 @@ test("an event that is not an object, or whose input is not an object, fails clo
 });
 
 test("a tool that is neither shell nor write passes with any input", () => {
-  expect(run({ tool_name: "Read", tool_input: { path: "/etc/passwd" }, cwd: dir }).exitCode).toBe(0);
+  expect(run({ tool_name: "Read", tool_input: { path: "/etc/passwd" }, cwd: dir }).exitCode).toBe(
+    0,
+  );
 });

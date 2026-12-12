@@ -59,7 +59,7 @@ test("words: a backslash escapes the next character", () => {
   expect(words("a\\ b c")).toEqual(["a b", "c"]);
 });
 
-test("words: inside double quotes only \\\" and \\\\ are unescaped", () => {
+test('words: inside double quotes only \\" and \\\\ are unescaped', () => {
   expect(words(String.raw`"a\"b" "c\\d" "e\nf"`)).toEqual([`a"b`, "c\\d", "e\\nf"]);
 });
 

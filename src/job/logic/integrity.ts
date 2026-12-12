@@ -44,7 +44,7 @@ export function auditedState(jid: string, lines: Obj[] = auditLines()): Audited 
   return st;
 }
 
-function worktreeProblems(job: Job, wt: string): string[] {
+function worktreeProblems(job: CheckedJob, wt: string): string[] {
   const probs: string[] = [];
   const want = job.branch ? `refs/heads/${job.branch}` : "";
   if (git(["symbolic-ref", "-q", "HEAD"], wt).stdout.trim() !== want) {
@@ -60,7 +60,7 @@ function worktreeProblems(job: Job, wt: string): string[] {
   return probs;
 }
 
-type Audited = Pick<
+type CheckedJob = Pick<
   Job,
   "id" | "stage" | "approvals" | "commit" | "worktree" | "branch" | "review"
 >;

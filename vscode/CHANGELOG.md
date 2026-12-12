@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- refactor(repo): split large modules into folders and move tests beside code (#95)
+- Update README with VS Code marketplace link
+
 ## 0.1.3
 
 - fix: update README for terminal usage and adjust terminal location in extension

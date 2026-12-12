@@ -48,7 +48,11 @@ test("anything but a non-empty list of strings falls back to the harness command
 });
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(removeRoot));
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    removeRoot(root);
+  }
+});
 
 function configured(config: Record<string, unknown> | null): unknown {
   const root = makeRoot();

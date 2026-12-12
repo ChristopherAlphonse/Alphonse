@@ -31,16 +31,14 @@ const env = (root: string, extra: Record<string, string>) => ({
   ...extra,
 });
 
-const result = (r: ReturnType<typeof Bun.spawnSync>): Result => ({
-  code: r.exitCode,
-  out: r.stdout.toString(),
-  err: r.stderr.toString(),
+const result = (run: { exitCode: number; stdout: Buffer; stderr: Buffer }): Result => ({
+  code: run.exitCode,
+  out: run.stdout.toString(),
+  err: run.stderr.toString(),
 });
 
 export const job = (root: string, args: string[], extra: Record<string, string> = {}): Result =>
-  result(
-    Bun.spawnSync([process.execPath, JOB_BIN, ...args], { cwd: root, env: env(root, extra) }),
-  );
+  result(Bun.spawnSync([process.execPath, JOB_BIN, ...args], { cwd: root, env: env(root, extra) }));
 
 /** Runs `body` in a fresh process with the state module's human flag set, as the board does for a click. */
 export function asHuman(root: string, body: string): Result {
@@ -50,9 +48,7 @@ export function asHuman(root: string, body: string): Result {
     import { cmdUnblock } from ${JSON.stringify(join(SRC, "job", "commands", "cleanup.ts"))};
     asHuman(() => { ${body} });
   `;
-  return result(
-    Bun.spawnSync([process.execPath, "-e", code], { cwd: root, env: env(root, {}) }),
-  );
+  return result(Bun.spawnSync([process.execPath, "-e", code], { cwd: root, env: env(root, {}) }));
 }
 
 /** Makes `key` the board's chat key, the way the board does before a chat turn. */

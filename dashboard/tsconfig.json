@@ -6,6 +6,6 @@
     "allowImportingTsExtensions": true,
     "paths": { "/static/*": ["./*"] }
   },
-  "include": ["*.ts", "test/*.ts"],
+  "include": ["**/*.ts"],
   "exclude": ["dist"]
 }

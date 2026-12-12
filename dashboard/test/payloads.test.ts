@@ -11,7 +11,7 @@ import {
   parseJson,
   parseStages,
   refusalReason,
-} from "../payloads.ts";
+} from "../store/payloads.ts";
 
 const minimalJob = { id: "j1", title: "Title", stage: "build" };
 

@@ -1,6 +1,6 @@
 // Generated from mermaid.ts by scripts/build-dashboard.ts. Do not edit.
-import { createElement } from "/static/dom.js";
-import { isRecord, parseFeatureFlags, request } from "/static/payloads.js";
+import { createElement } from "/static/lib/dom.js";
+import { isRecord, parseFeatureFlags, request } from "/static/store/payloads.js";
 const framesByElement = new Map;
 const diagramsBySource = new Map;
 let availabilityPromise = null;

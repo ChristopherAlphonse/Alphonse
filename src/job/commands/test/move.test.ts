@@ -16,7 +16,13 @@ test("route sets the base reviewers plus the extras, sorted and printed", () => 
   const r = job(root, ["route", "m-1", "security,architecture"]);
   expect(r.code).toBe(0);
   expect(r.out.trim()).toBe("code,qa,test,architecture,security");
-  expect(readJob(root, "m-1").reviewers).toEqual(["code", "qa", "test", "architecture", "security"]);
+  expect(readJob(root, "m-1").reviewers).toEqual([
+    "code",
+    "qa",
+    "test",
+    "architecture",
+    "security",
+  ]);
 });
 
 test("route with no extras goes back to the base reviewers", () => {
@@ -41,7 +47,13 @@ test("progress stores two whole numbers", () => {
 });
 
 test("progress refuses anything but digits and leaves the old value", () => {
-  for (const [done, total] of [["x", "5"], ["2", ""], ["-1", "5"], ["1.5", "5"], ["2", "5 "]]) {
+  for (const [done, total] of [
+    ["x", "5"],
+    ["2", ""],
+    ["-1", "5"],
+    ["1.5", "5"],
+    ["2", "5 "],
+  ]) {
     const r = job(root, ["progress", "m-1", done ?? "", total ?? ""]);
     expect(r.code).not.toBe(0);
     expect(r.err).toContain("progress takes two whole numbers");
@@ -126,7 +138,11 @@ test("brief refuses a stage the workflow does not have and quotes it", () => {
 });
 
 test("a command on an unknown job fails without creating anything", () => {
-  for (const args of [["route", "nope", ""], ["progress", "nope", "1", "2"], ["note", "nope", "x"]]) {
+  for (const args of [
+    ["route", "nope", ""],
+    ["progress", "nope", "1", "2"],
+    ["note", "nope", "x"],
+  ]) {
     expect(job(root, args).code).not.toBe(0);
   }
   expect(existsSync(jobDir(root, "nope"))).toBe(false);

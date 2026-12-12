@@ -11,7 +11,7 @@ import {
   lineStartOffset,
   quoteForLines,
   squashQuote,
-} from "../editor-lines.ts";
+} from "../editor/lines.ts";
 
 const text = "alpha\nbeta\n\ngamma";
 

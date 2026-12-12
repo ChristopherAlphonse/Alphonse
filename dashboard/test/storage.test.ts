@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test";
 
-mock.module("/static/editor-file.js", () => ({ isDirty: () => false }));
+mock.module("/static/editor/file.js", () => ({ isDirty: () => false }));
 
 const store = new Map<string, string>();
 const localStorageStub = {
@@ -11,7 +11,7 @@ const localStorageStub = {
 const globals = globalThis as Record<string, unknown>;
 globals["window"] = { addEventListener: () => null };
 globals["localStorage"] = localStorageStub;
-const { readEditors, restoreLayout } = await import("../storage.ts");
+const { readEditors, restoreLayout } = await import("../store/storage.ts");
 delete globals["window"];
 
 beforeAll(() => {

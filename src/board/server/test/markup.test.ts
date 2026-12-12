@@ -25,3 +25,7 @@ test("favicon is a complete SVG document", () => {
   expect(svg.startsWith("<svg ")).toBe(true);
   expect(svg.endsWith("</svg>")).toBe(true);
 });
+
+test("favicon treats an object-prototype name as an unknown board", () => {
+  expect(favicon("constructor", false)).toBe(favicon("alphonse", false));
+});

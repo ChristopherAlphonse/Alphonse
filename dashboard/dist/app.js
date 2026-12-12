@@ -1,18 +1,18 @@
 // Generated from app.ts by scripts/build-dashboard.ts. Do not edit.
-import { setAvailableEngines, showComposer } from "/static/ask-engine.js";
-import { restoreChat } from "/static/ask-chat.js";
-import { initializeAsk } from "/static/ask-events.js";
-import { BOARD_DEFINITIONS } from "/static/boards.js";
-import { requireElement } from "/static/dom.js";
-import { parseBoards, parseEngines, request } from "/static/payloads.js";
-import { pollBoard, pollLoop } from "/static/poll.js";
-import { applyScale, renderAll } from "/static/render-canvas.js";
-import { leaveEditorIfOpen, openFileEditor, setEdside } from "/static/render-file.js";
-import { dropOnTabs, focusEditor, openBoard, setSidebarCollapsed } from "/static/render-nav.js";
-import { readEditors, restoreLayout } from "/static/storage.js";
-import { currentView, MIN_ZOOM, state } from "/static/state.js";
-import { initSync } from "/static/sync.js";
-import { initWorktrees } from "/static/worktrees.js";
+import { setAvailableEngines, showComposer } from "/static/ask/engine.js";
+import { restoreChat } from "/static/ask/chat.js";
+import { initializeAsk } from "/static/ask/events.js";
+import { BOARD_DEFINITIONS } from "/static/board/boards.js";
+import { requireElement } from "/static/lib/dom.js";
+import { parseBoards, parseEngines, request } from "/static/store/payloads.js";
+import { pollBoard, pollLoop } from "/static/store/poll.js";
+import { applyScale, renderAll } from "/static/render/canvas.js";
+import { leaveEditorIfOpen, openFileEditor, setEdside } from "/static/render/file.js";
+import { dropOnTabs, focusEditor, openBoard, setSidebarCollapsed } from "/static/render/nav.js";
+import { readEditors, restoreLayout } from "/static/store/storage.js";
+import { currentView, MIN_ZOOM, state } from "/static/store/state.js";
+import { initSync } from "/static/store/sync.js";
+import { initWorktrees } from "/static/board/worktrees.js";
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 1.2;
 requireElement("zoom-in").onclick = () => {

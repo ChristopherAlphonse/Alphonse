@@ -17,7 +17,7 @@ const newestMtime = (paths: string[]): bigint =>
 
 export function distStamp(): string {
   try {
-    const files = [...new Bun.Glob("*.js").scanSync(DIST_DIR)]
+    const files = [...new Bun.Glob("**/*.js").scanSync(DIST_DIR)]
       .map((file) => join(DIST_DIR, file))
       .concat(
         [...new Bun.Glob("*.css").scanSync(join(DASH_DIR, "styles"))].map((file) =>
@@ -50,7 +50,9 @@ export function rebuildDashboard(): void {
   const warn = (message: string): void =>
     console.error(`dashboard: ${message}; serving the committed dist`);
   try {
-    const srcs = [...new Bun.Glob("*.ts").scanSync(DASH_DIR)];
+    const srcs = [...new Bun.Glob("**/*.ts").scanSync(DASH_DIR)].filter(
+      (file) => !/^(dist|test)\/|\/test\//.test(file),
+    );
     const newest = newestMtime(srcs.map((file) => join(DASH_DIR, file)));
     if (!distIsStale(srcs) || failedAt === newest) {
       return;

@@ -63,7 +63,9 @@ test("approve records the spec hash and moves the job to build in one step", () 
   const after = readJob(root, "ap-1");
   expect(after.stage).toBe("build");
   expect(after.approvals.spec_sha).toBe(
-    createHash("sha256").update(readFileSync(specPath("ap-1"))).digest("hex"),
+    createHash("sha256")
+      .update(readFileSync(specPath("ap-1")))
+      .digest("hex"),
   );
   const log = readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8");
   expect(log).toContain('"actor": "human", "action": "approve", "job": "ap-1"');

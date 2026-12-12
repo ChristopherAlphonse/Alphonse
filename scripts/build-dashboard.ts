@@ -1,12 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 const dir = join(import.meta.dir, "..", "dashboard");
 const dist = join(dir, "dist");
 const check = process.argv.includes("--check");
-const sources = readdirSync(dir)
-  .filter((file) => file.endsWith(".ts"))
-  .toSorted();
+const scan = (root: string, pattern: string): string[] =>
+  [...new Bun.Glob(pattern).scanSync(root)].toSorted();
+const sources = scan(dir, "**/*.ts").filter((file) => !/^(dist|test)\/|\/test\//.test(file));
 const transpiler = new Bun.Transpiler({ loader: "ts", trimUnusedImports: false });
 const outputs = new Map<string, string>();
 let failed = false;
@@ -40,17 +40,14 @@ if (!failed) {
       );
       failed = true;
     } else {
+      mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, output);
     }
   }
 }
 
 const built = new Set(sources.map((file) => file.replace(/\.ts$/, ".js")));
-for (const name of existsSync(dist)
-  ? readdirSync(dist)
-      .filter((file) => file.endsWith(".js"))
-      .toSorted()
-  : []) {
+for (const name of existsSync(dist) ? scan(dist, "**/*.js") : []) {
   if (!built.has(name)) {
     process.stderr.write(`dist/${name} has no ${name.replace(/\.js$/, ".ts")}\n`);
     failed = true;

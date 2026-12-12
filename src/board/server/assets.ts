@@ -9,7 +9,7 @@ import { own } from "./util.ts";
 export const STATIC_PREFIX = "/static/";
 export const FRAME_PREFIX = "/frame/";
 const MAX_LIBRARY = 20_000_000;
-const SCRIPT_NAME = /^[a-z0-9][a-z0-9-]*\.js$/;
+const SCRIPT_NAME = /^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*)*\.js$/;
 const STYLE_NAME = /^styles\/[a-z0-9][a-z0-9-]*\.css$/;
 // Mermaid's SVG needs inline styles.
 const FRAME_CSP =

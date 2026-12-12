@@ -1,3 +1,5 @@
+import { own } from "./util.ts";
+
 export const TO_ROOT =
   '<!doctype html><meta http-equiv="refresh" content="0;url=/"><a href="/">Open the board</a>';
 export const STALE_META =
@@ -12,7 +14,7 @@ const GLYPH: Record<string, [string, string]> = {
 const BADGE = '<circle cx="19" cy="5" r="4" fill="#f0c36b" stroke="#161616" stroke-width="1.2"/>';
 
 export function favicon(board: string, dot: boolean): string {
-  const [color, glyph] = GLYPH[board] ?? GLYPH["alphonse"] ?? ["", ""];
+  const [color, glyph] = own(GLYPH, board) ?? GLYPH["alphonse"] ?? ["", ""];
   const stroke = `fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#161616"/><g ${stroke}>${glyph}</g>${dot ? BADGE : ""}</svg>`;
 }

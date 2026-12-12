@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import type { BoardView, Job } from "../types.ts";
+import type { BoardView, Job } from "../store/types.ts";
 import {
   currentJob,
   currentView,
@@ -8,7 +8,7 @@ import {
   isVisible,
   needsHumanCount,
   state,
-} from "../state.ts";
+} from "../store/state.ts";
 
 const needs = { action: "a", fileSummary: "f", why: "w", todo: "t" };
 

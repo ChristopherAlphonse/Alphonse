@@ -7,8 +7,15 @@ const OVERLAY_ID = "__browse_overlay";
 const REF_ATTRIBUTE = "data-browse-ref";
 const FADE_TRANSITION_MS = 400;
 const LABEL_LENGTH_MAX = 70;
+const HEX_RADIX = 16;
+const UNICODE_ESCAPE_DIGITS = 4;
 
-const quote = JSON.stringify;
+// JSON.stringify leaves "<", ">" and U+2028/9 raw, which are unsafe if the code is ever embedded in HTML or older engines.
+export const quote = (value: unknown): string =>
+  JSON.stringify(value).replace(
+    /[<>\u2028\u2029]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(HEX_RADIX).padStart(UNICODE_ESCAPE_DIGITS, "0")}`,
+  );
 
 export const cssFor = (target: string): string =>
   /^@\d+$/.test(target) ? `[${REF_ATTRIBUTE}="${target.slice(1)}"]` : target;

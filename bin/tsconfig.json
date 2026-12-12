@@ -5,5 +5,5 @@
     "types": ["bun"],
     "allowImportingTsExtensions": true
   },
-  "include": ["*.ts", "guard-lib/*.ts"]
+  "include": ["*.ts", "guard-lib/*.ts", "test/*.ts", "guard-lib/test/*.ts"]
 }

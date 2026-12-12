@@ -1,0 +1,156 @@
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../test/fixture.ts";
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    removeRoot(root);
+  }
+});
+
+type Outcome = { code: number } | { err: string };
+
+function agent(
+  config: Record<string, unknown>,
+  harness = "claude",
+  brief = "the brief",
+  prepare?: (root: string) => void,
+): { root: string; outcome: Outcome } {
+  const root = makeRoot();
+  roots.push(root);
+  writeConfig(root, { harness, ...config });
+  prepare?.(root);
+  const run = inRoot(
+    root,
+    `import { runAgent } from ${src("tick/run/agent.ts")};
+     try { console.log(JSON.stringify({ code: await runAgent(${JSON.stringify(harness)}, process.env.BRIEF) })); }
+     catch (error) { console.log(JSON.stringify({ err: error.message })); }
+     process.exit(0); // the stop grace timer would otherwise keep the process alive for 5 more seconds`,
+    { BRIEF: brief },
+  );
+  return { root, outcome: answer(run) };
+}
+
+const sh = (script: string, ...rest: string[]) => ["sh", "-c", script, ...rest];
+const auditText = (root: string) =>
+  readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8");
+
+test("runAgent returns the exit code of the command", () => {
+  expect(agent({ stage_command: sh("exit 0") }).outcome).toEqual({ code: 0 });
+  expect(agent({ stage_command: sh("exit 3") }).outcome).toEqual({ code: 3 });
+});
+
+test("a command killed by a signal reports the negated signal number", () => {
+  expect(agent({ stage_command: sh("kill -9 $$") }).outcome).toEqual({ code: -9 });
+  expect(agent({ stage_command: sh("kill -15 $$") }).outcome).toEqual({ code: -15 });
+});
+
+test("a command that outlives pass_timeout is stopped and reports 124", () => {
+  const started = Date.now();
+  const { outcome } = agent({ pass_timeout: 1, stage_command: sh("sleep 30") });
+  expect(outcome).toEqual({ code: 124 });
+  expect(Date.now() - started).toBeLessThan(15_000);
+});
+
+test("pass_timeout must be a positive whole number of seconds", () => {
+  for (const bad of [0, -5, 1.5, "10"]) {
+    const { outcome } = agent({ pass_timeout: bad, stage_command: ["true"] });
+    expect(outcome).toMatchObject({
+      err: expect.stringContaining("`pass_timeout` must be a positive number"),
+    });
+  }
+});
+
+test("a program that is not on PATH is refused by name before anything runs", () => {
+  const { root, outcome } = agent({ stage_command: ["no-such-program-xyz"] });
+  expect(outcome).toEqual({ err: "no-such-program-xyz is not on PATH" });
+  expect(existsSync(join(root, ".planning", "alphonse", "audit.log"))).toBe(false);
+});
+
+test("the brief replaces {prompt} as one argument and is never run by a shell", () => {
+  const brief = `a $(touch pwned) "quoted" ; echo x`;
+  const { root, outcome } = agent(
+    { stage_command: sh('printf %s "$0" > brief.txt', "{prompt}") },
+    "claude",
+    brief,
+  );
+  expect(outcome).toEqual({ code: 0 });
+  expect(readFileSync(join(root, "brief.txt"), "utf8")).toBe(brief);
+  expect(existsSync(join(root, "pwned"))).toBe(false);
+});
+
+test("the command runs in the project root", () => {
+  const { root } = agent({ stage_command: sh("pwd > where.txt") });
+  expect(readFileSync(join(root, "where.txt"), "utf8").trim()).toBe(root);
+});
+
+test("while the agent runs there is a record of it, and the record is gone afterwards", () => {
+  const { root } = agent({
+    stage_command: sh(
+      // the record is written just after the child starts, so wait for it
+      "for i in $(seq 50); do cat .planning/alphonse/run/*.json > seen.json 2>/dev/null && break; sleep 0.1; done",
+    ),
+  });
+  const seen = JSON.parse(readFileSync(join(root, "seen.json"), "utf8"));
+  expect(seen.harness).toBe("claude");
+  expect(seen.pgid).toBeGreaterThan(0);
+  expect(typeof seen.tick).toBe("number");
+  expect(readdirSync(join(root, ".planning", "alphonse", "run"))).toEqual(["agent.lock"]);
+});
+
+test("the pass is logged: start, the compaction setting, and the exit code", () => {
+  const { root } = agent({ stage_command: sh("exit 4") });
+  const log = auditText(root);
+  expect(log).toContain("claude: start");
+  expect(log).toContain("claude: exit 4");
+});
+
+test("claude is told to compact at compact_at percent through its own environment variable", () => {
+  const { root } = agent({
+    compact_at: 70,
+    stage_command: sh('printf %s "$CLAUDE_AUTOCOMPACT_PCT_OVERRIDE" > pct.txt'),
+  });
+  expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("70");
+  expect(auditText(root)).toContain("auto-compact on: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70");
+});
+
+test("auto_compact: false sets no compaction variable", () => {
+  const { root } = agent({
+    auto_compact: false,
+    stage_command: sh('printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt'),
+  });
+  expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("unset");
+  expect(auditText(root)).toContain("auto-compact off: no compaction setting applied");
+});
+
+test("opencode and kiro have no compaction setting to apply, and the log says so", () => {
+  for (const harness of ["opencode", "kiro"]) {
+    const { root } = agent(
+      { stage_command: sh('printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt') },
+      harness,
+    );
+    expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("unset");
+    expect(auditText(root)).toContain(
+      `${harness}: auto-compact on: no compaction setting known for this CLI`,
+    );
+  }
+});
+
+test("a harness whose login was refused earlier is blocked until the user removes the block file", () => {
+  const { outcome } = agent({ stage_command: ["true"] }, "claude", "b", (root) => {
+    const dir = join(root, ".planning", "alphonse", "run");
+    Bun.spawnSync(["mkdir", "-p", dir]);
+    writeFileSync(join(dir, "auth-claude.block"), "");
+  });
+  expect(outcome).toMatchObject({
+    err: expect.stringContaining("claude refused its login earlier"),
+  });
+  const other = agent({ stage_command: ["true"] }, "kiro", "b", (root) => {
+    const dir = join(root, ".planning", "alphonse", "run");
+    Bun.spawnSync(["mkdir", "-p", dir]);
+    writeFileSync(join(dir, "auth-claude.block"), "");
+  });
+  expect(other.outcome).toEqual({ code: 0 });
+});

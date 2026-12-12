@@ -2,6 +2,7 @@ const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&")
 
 const BARE_SUFFIX = " *";
 const RECURSIVE_DIR = "**/";
+const DOUBLE_STAR = "**";
 
 const compiled = new Map<string, RegExp>();
 const cached = (key: string, make: () => RegExp) => {
@@ -38,9 +39,9 @@ export function pathGlob(pattern: string): RegExp {
       if (pattern.startsWith(RECURSIVE_DIR, index)) {
         out += "(?:.*/)?";
         index += RECURSIVE_DIR.length;
-      } else if (pattern.startsWith("**", index)) {
+      } else if (pattern.startsWith(DOUBLE_STAR, index)) {
         out += ".*";
-        index += 2;
+        index += DOUBLE_STAR.length;
       } else if (pattern.charAt(index) === "*") {
         out += "[^/]*";
         index += 1;

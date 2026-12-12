@@ -1,0 +1,7 @@
+/* Panel width drives the canvas and ask bar through --pw */
+body.with-panel {
+  --pw: 392px;
+}
+body.side-collapsed {
+  --side-w: 56px;
+}

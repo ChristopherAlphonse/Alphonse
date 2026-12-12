@@ -1,0 +1,75 @@
+import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { validate, validateText } from "../validate-workflow-security.ts";
+
+const SHA = "a".repeat(40);
+const good = `name: ci
+on: push
+jobs:
+  build:
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@${SHA} # v4.1.0
+        with:
+          persist-credentials: false
+`;
+
+test("a pinned, commented, time-limited workflow has no issues", () => {
+  expect(validateText(good, "ci.yml")).toEqual([]);
+});
+
+test("an action pinned to a tag is reported", () => {
+  const issues = validateText(good.replace(`@${SHA}`, "@v4"), "ci.yml");
+  expect(issues).toContain("ci.yml: actions/checkout@v4 is not pinned to a commit SHA");
+});
+
+test("a pinned action without a version comment is reported", () => {
+  const issues = validateText(good.replace(" # v4.1.0", ""), "ci.yml");
+  expect(issues).toEqual(["ci.yml: action step is missing a version comment"]);
+});
+
+test("checkout must not keep credentials", () => {
+  const issues = validateText(
+    good.replace("persist-credentials: false", "fetch-depth: 0"),
+    "ci.yml",
+  );
+  expect(issues).toEqual(["ci.yml: checkout keeps the GitHub token"]);
+});
+
+test("contents: write is allowed only in the two release workflows", () => {
+  const writing = `${good}permissions:\n  contents: write\n`;
+  expect(validateText(writing, "ci.yml")).toEqual(["ci.yml: grants broad write permissions"]);
+  expect(validateText(writing, "release.yml")).toEqual([]);
+  expect(validateText(writing, "vscode-publish.yml")).toEqual([]);
+  expect(validateText(`${good}permissions: write-all\n`, "release.yml")).toEqual([
+    "release.yml: grants broad write permissions",
+  ]);
+});
+
+test("a missing timeout and an unguarded schedule are reported", () => {
+  expect(validateText(good.replace("timeout-minutes: 5", "runs-on: x"), "ci.yml")).toEqual([
+    "ci.yml: no job timeout",
+  ]);
+  expect(validateText(`on:\n  schedule:\n    - cron: "0 0 * * *"\n${good}`, "ci.yml")).toEqual([
+    "ci.yml: scheduled workflow has no concurrency group",
+  ]);
+  expect(
+    validateText(
+      `on:\n  schedule:\n    - cron: "0 0 * * *"\nconcurrency:\n  group: x\n${good}`,
+      "ci.yml",
+    ),
+  ).toEqual([]);
+});
+
+test("validate scans only yml and yaml files under .github/workflows", () => {
+  const root = mkdtempSync(join(tmpdir(), "wfsec-"));
+  expect(validate(root)).toEqual({ count: 0, issues: [] });
+  const dir = join(root, ".github", "workflows");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "a.yml"), good);
+  writeFileSync(join(dir, "b.yaml"), "name: b\n");
+  writeFileSync(join(dir, "notes.md"), "uses: x@v1");
+  expect(validate(root)).toEqual({ count: 2, issues: ["b.yaml: no job timeout"] });
+});

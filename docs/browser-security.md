@@ -2,7 +2,7 @@
 
 Objective: an agent using the browser tool can never turn browser access into code execution, package installation or access to the local machine. The browser itself is on the network; what is kept offline is the tool's code and every path from a web page to Windows.
 
-`browser/scripts/security.test.ts` checks each rule below against the shipped files, and `browser/scripts/attack.e2e.test.ts` attacks a running bridge and the real extension code. Both run in `bun run check`.
+`browser/scripts/test/security.test.ts` checks each rule below against the shipped files, and `browser/scripts/test/attack.e2e.test.ts` attacks a running bridge and the real extension code. Both run in `bun run check`.
 
 ## What enforces each rule
 

@@ -15,12 +15,13 @@ export function bumpFor(commits: Commit[]): "major" | "minor" | "patch" | null {
     if (!match) {
       continue;
     }
-    if (match[2] || /^BREAKING[ -]CHANGE:/m.test(body)) {
+    const [, type = "", breaking] = match;
+    if (breaking || /^BREAKING[ -]CHANGE:/m.test(body)) {
       return "major";
     }
-    if (match[1] === "feat") {
+    if (type === "feat") {
       bump = "minor";
-    } else if (PATCH_TYPES.has(match[1] ?? "") && bump === null) {
+    } else if (PATCH_TYPES.has(type) && bump === null) {
       bump = "patch";
     }
   }

@@ -16,12 +16,12 @@ function agent(
   config: Record<string, unknown>,
   harness = "claude",
   brief = "the brief",
-  prepare: (root: string) => void = () => {},
+  prepare?: (root: string) => void,
 ): { root: string; outcome: Outcome } {
   const root = makeRoot();
   roots.push(root);
   writeConfig(root, { harness, ...config });
-  prepare(root);
+  prepare?.(root);
   const run = inRoot(
     root,
     `import { runAgent } from ${src("tick/run/agent.ts")};

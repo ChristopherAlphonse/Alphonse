@@ -13,7 +13,11 @@ import { inRoot, makeRoot, removeRoot, src, writeConfig } from "../../test/fixtu
 
 const BIN = join(import.meta.dir, "..", "..", "..", "..", "bin");
 const dirs: string[] = [];
-afterEach(() => dirs.splice(0).forEach(removeRoot));
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    removeRoot(dir);
+  }
+});
 const newDir = () => {
   const dir = makeRoot();
   dirs.push(dir);

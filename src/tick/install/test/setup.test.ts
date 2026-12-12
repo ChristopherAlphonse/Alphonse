@@ -13,7 +13,11 @@ import { makeRoot, removeRoot, tick, writeConfig } from "../../test/fixture.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..", "..");
 const dirs: string[] = [];
-afterEach(() => dirs.splice(0).forEach(removeRoot));
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    removeRoot(dir);
+  }
+});
 const newDir = (opts: { harness?: string; git?: boolean } = {}) => {
   const dir = makeRoot(opts);
   dirs.push(dir);

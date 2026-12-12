@@ -33,7 +33,10 @@ test("isGeneratedAgent needs the alphonse- name prefix and a stamped description
 });
 
 test("a markdown agent is ours only when its front matter description carries the stamp", () => {
-  const ours = put("a.md", `---\nname: alphonse-x\ndescription: Alphonse x. ${MARK}\n---\n\nbody\n`);
+  const ours = put(
+    "a.md",
+    `---\nname: alphonse-x\ndescription: Alphonse x. ${MARK}\n---\n\nbody\n`,
+  );
   const stampInBody = put("b.md", `---\nname: alphonse-x\ndescription: mine\n---\n\n${MARK}\n`);
   const noFront = put("c.md", `description: Alphonse x. ${MARK}\n`);
   expect(isStamped(ours)).toBe(true);
@@ -66,7 +69,9 @@ test("opencode.jsonc with a foreign key, other permissions, a hand-made agent or
   expect(isStamped(put("a/opencode.jsonc", opencodeCfg({ model: "x" })))).toBe(false);
   expect(isStamped(put("b/opencode.jsonc", JSON.stringify({ permissions: [] })))).toBe(false);
   expect(
-    isStamped(put("c/opencode.jsonc", opencodeCfg({}, { "alphonse-build": { description: "mine" } }))),
+    isStamped(
+      put("c/opencode.jsonc", opencodeCfg({}, { "alphonse-build": { description: "mine" } })),
+    ),
   ).toBe(false);
   expect(isStamped(put("d/opencode.jsonc", opencodeCfg({}, { mine: { description: MARK } })))).toBe(
     false,

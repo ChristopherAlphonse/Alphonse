@@ -24,7 +24,6 @@ test("the plugin is valid JavaScript with a default export", () => {
   expect(code).toContain("export default");
 });
 
-
 type Hook = (event: never) => unknown;
 type Setup = { setup(ctx: object): Promise<void> };
 
@@ -49,7 +48,11 @@ async function load(name: string, guard: string, job: string) {
   writeFileSync(jobPath, job);
   writeFileSync(
     pluginPath,
-    opencodePlugin(JSON.stringify(guardPath), JSON.stringify("rules.json"), JSON.stringify(jobPath)),
+    opencodePlugin(
+      JSON.stringify(guardPath),
+      JSON.stringify("rules.json"),
+      JSON.stringify(jobPath),
+    ),
   );
   const mod: { default: Setup } = await import(pluginPath);
   const hooks = new Map<string, Hook>();
@@ -84,7 +87,11 @@ test("a guard that prints nothing still blocks, with the fail-closed message", a
 });
 
 test("the open jobs go into the system prompt once at session start and again on compaction", async () => {
-  const hooks = await load("handoff", "", 'console.log("OPEN JOBS: " + Date.now() + Math.random());');
+  const hooks = await load(
+    "handoff",
+    "",
+    'console.log("OPEN JOBS: " + Date.now() + Math.random());',
+  );
   const system: { type: string; text: string }[] = [];
   (hooks.get("context") as Hook)({ system } as never);
   expect(system).toHaveLength(1);

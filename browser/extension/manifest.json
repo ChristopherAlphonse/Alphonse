@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Alphonse bridge",
-  "version": "1.27.0",
+  "version": "1.27.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA19taXA8Ez87cniRu82ro5FYcDYcsYVPMcAO7h0/G77GhoOBekeOYPmE2vBJaH4ElgyETGWlQhomP68jMVlY7WNJTwQwH6pQYxQ3YIFsV/jx5T05uHkWB9TPZ/R9he0N4/3OjsE4dBFm3JZCISmiuZlvqwXw+acHC8XWer//Xm915Fu14qe4MljbD+bOqSgPiWgvwPs7eGuMwVjYWy1yRVxQZgxFfff2zTXL+ShExH4DT/9XxVchtnYObcHzZ+9W7qiI1jq0oZqDVDpKXoTNGakLfmUmDRhftQWB1c5gzCNufMWZvWVu63pqjOr84YJxDiLNww2UuxwMLBVJSdxw8/wIDAQAB",
   "description": "Lets a local shell agent drive the tabs you grant it, in your real Chrome.",
   "permissions": [

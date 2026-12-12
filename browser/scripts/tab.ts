@@ -20,7 +20,7 @@ const MOUSE_STEPS = [
 ] as const;
 
 let cachedAgent: string | undefined;
-const agent = () => (cachedAgent ??= agentName());
+export const agent = () => (cachedAgent ??= agentName());
 
 export async function waitLoaded(tab: string): Promise<void> {
   await sleep(NAVIGATION_SETTLE_MS);

@@ -25,8 +25,10 @@ import {
   audit,
 } from "../job/state.ts";
 import { type Obj, isObj, txt } from "../lib/value.ts";
-import { chatKey } from "./engines.ts";
-import { handler, lastRequest, rebuildDashboard, secrets, token } from "./server.ts";
+import { chatKey } from "./engines/ask.ts";
+import { rebuildDashboard } from "./server/dashboard.ts";
+import { handler, lastRequest } from "./server/handler.ts";
+import { secrets, token } from "./server/security.ts";
 
 const PORT_PROBE_TIMEOUT_MS = 300;
 const TOKEN_WAIT_MS = 10_000;

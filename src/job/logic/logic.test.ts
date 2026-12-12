@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Job } from "../state.ts";
+import { reviewFindings } from "./findings.ts";
 import { auditedState, integrityProblems } from "./integrity.ts";
 
 const lines = [
@@ -28,4 +32,23 @@ test("integrityProblems names each mismatch with the audit log", () => {
     "spec approval in job.json does not match a human approval in the audit log",
     "commit in job.json does not match a human commit in the audit log",
   ]);
+});
+
+test("reviewFindings blocks only on verified blocker or major findings", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "findings-")), "build-review.md");
+  writeFileSync(
+    path,
+    [
+      "- [blocker] a.ts:4 broken VERIFIED (read)",
+      "- [major] b.ts:9 bad VERIFIED (ran) [ASSUMPTION]",
+      "- [minor] c.ts:1 nit VERIFIED (read)",
+      "not a finding",
+    ].join("\n"),
+  );
+  expect(reviewFindings(path).map((finding) => [finding.file, finding.blocks])).toEqual([
+    ["a.ts", true],
+    ["b.ts", false],
+    ["c.ts", false],
+  ]);
+  expect(reviewFindings("/nonexistent/x.md")).toEqual([]);
 });

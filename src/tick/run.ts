@@ -16,7 +16,7 @@ import { commandOf, killGroup, procStart, spawnDetached, terminate } from "../li
 import { EXIT } from "../lib/errors.ts";
 import { pyDumps, readJson } from "../lib/json.ts";
 import { LockBusy, flock } from "../lib/lock.ts";
-import { compactSetting } from "../board/engines.ts";
+import { compactSetting } from "../board/engines/compact.ts";
 import { STAGE_RULES, stageRules } from "../job/pipeline.ts";
 import { audit } from "../lib/time.ts";
 import { obj } from "../lib/value.ts";

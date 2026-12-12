@@ -140,11 +140,7 @@ export function installClaudeSettings(fragment: Obj): void {
   const side = join(ROOT, ".claude", "hooks", `${SKILL}-managed.json`);
   unmergeSharedSettings(side);
   const before = readText(path);
-  const [merged, added] = mergeClaudeSettings(
-    parseExisting(path, before),
-    fragment,
-    readObj(side),
-  );
+  const [merged, added] = mergeClaudeSettings(parseExisting(path, before), fragment, readObj(side));
   const text = json(merged);
   if (text !== before) {
     mkdirSync(dirname(path), { recursive: true });

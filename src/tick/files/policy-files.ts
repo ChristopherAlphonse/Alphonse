@@ -23,14 +23,14 @@ const KIRO_PROMPT =
   "Use the alphonse skill. Run one pass and stop. Plain git commit and push are allowed; never force-push, merge, or create a PR or MR.";
 
 const json = (value: Json): string => `${pyDumps(value, { indent: 2 })}\n`;
-const setupCommand = (command: string) => ({ type: "command", command });
+const commandHook = (command: string) => ({ type: "command", command });
 
 function claudeHooks(guardHooks: Json | null): Json {
   // Hooks skip the guard, so a guard older than the skill cannot block its own refresh.
-  const setup = setupCommand(`${SETUP_HOOK_MARK}${shquote(TICK)} setup claude > /dev/null`);
-  const handoff = setupCommand(`${SETUP_HOOK_MARK}${shquote(JOB)} handoff`);
+  const setup = commandHook(`${SETUP_HOOK_MARK}${shquote(TICK)} setup claude > /dev/null`);
+  const handoff = commandHook(`${SETUP_HOOK_MARK}${shquote(JOB)} handoff`);
   // A bad pipeline.json edit fails in the same turn: exit 2 sends the problems back to the agent.
-  const pipelineCheck = setupCommand(
+  const pipelineCheck = commandHook(
     `grep -q 'alphonse/pipeline.json' || exit 0; ${SETUP_HOOK_MARK}${shquote(JOB)} pipeline check >&2 || exit 2`,
   );
   return {
@@ -47,7 +47,7 @@ function claudePolicyFiles(): Files {
     allow: claudeRules("allow"),
   };
   const [files, guardHooks] = guardFiles("claude");
-  const status = setupCommand(`bun ${shquote(join(ROOT, GENERATED_STATUS))} --claude`);
+  const status = commandHook(`bun ${shquote(join(ROOT, GENERATED_STATUS))} --claude`);
   files[GENERATED_STATUS] = read(join(BIN, "status.ts"));
   return {
     [CLAUDE_SETTINGS]: json({

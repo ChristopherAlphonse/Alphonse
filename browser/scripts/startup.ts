@@ -1,7 +1,13 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { BRIDGE_PIDFILE, BRIDGE_START_POLLS, BRIDGE_START_POLL_MS, PROTOCOL_VERSION, STATE_DIR } from "./config.ts";
+import {
+  BRIDGE_PIDFILE,
+  BRIDGE_START_POLLS,
+  BRIDGE_START_POLL_MS,
+  PROTOCOL_VERSION,
+  STATE_DIR,
+} from "./config.ts";
 import { bridgeReady, forgetToken } from "./client.ts";
 import { refuseElevated, sleep } from "./util.ts";
 

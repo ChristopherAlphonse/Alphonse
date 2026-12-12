@@ -52,7 +52,7 @@ const local = {
   },
 };
 
-// One tab the user has granted: in the "Agent" group, on an ordinary page. HARNESS_TAB in attack.e2e.test.ts matches it.
+// One tab the user has granted: in the "Agent" group, on an ordinary page. HARNESS_TAB in test/attack.e2e.test.ts matches it.
 const GRANTED_TAB = 5;
 const GROUP_ID = 1;
 const keep = () => null;

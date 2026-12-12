@@ -369,7 +369,7 @@ test("approving a spec without its ticket branch is refused with the reason in t
 test("Post comments on a finished review job asks the agent once and queue shows it until posted.md exists", async () => {
   git(root, "switch", "-qc", "feature/FL-9");
   writeFileSync(join(root, "b.ts"), "export {};\n");
-  git(root, "add", "-A");
+  git(root, "add", "b.ts"); // -A would commit the live board's watch.json, and switching back to main would delete it
   git(root, "commit", "-qm", "b");
   git(root, "switch", "-q", "main");
   expect(job("create", "pc-1", "Review", "--review", "main", "feature/FL-9").code).toBe(0);

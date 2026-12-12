@@ -85,6 +85,8 @@ test("serveFrame lets the page be framed by the board and sandboxes the script",
   );
   const res = serveFrame("mermaid.html", ok);
   expect(res.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+  expect(res.headers.get("content-security-policy")).toContain("sandbox allow-scripts");
+  expect(res.headers.get("content-security-policy")).toContain("style-src 'unsafe-inline'");
   expect(await res.text()).toContain("<");
 });
 

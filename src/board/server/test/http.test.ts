@@ -25,6 +25,12 @@ test("send lets extra headers override the defaults", () => {
   expect(res.headers.get("x-extra")).toBe("1");
 });
 
+test("send keeps the CSP a reply brings and adds the page CSP only when none is given", () => {
+  const own = send(200, "x", HTML, { "Content-Security-Policy": "sandbox" });
+  expect(own.headers.get("content-security-policy")).toBe("sandbox");
+  expect(send(200, "x", HTML).headers.get("content-security-policy")).toContain("frame-ancestors");
+});
+
 test("send passes bytes through unchanged", async () => {
   const bytes = new Uint8Array([0, 255, 10]);
   expect(new Uint8Array(await send(200, bytes).arrayBuffer())).toEqual(bytes);

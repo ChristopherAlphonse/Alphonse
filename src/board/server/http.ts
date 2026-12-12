@@ -26,7 +26,7 @@ export function send(
     "Referrer-Policy": "no-referrer",
     ...extra,
   };
-  if (ctype.startsWith("text/html")) {
+  if (ctype.startsWith("text/html") && !("Content-Security-Policy" in headers)) {
     headers["Content-Security-Policy"] = CSP;
   }
   return new Response(body, { status: code, headers });

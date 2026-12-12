@@ -32,11 +32,40 @@ function job(id: string, stage: string, waiting = false): Job {
     : { ...fields, needs: null, needsHuman: false };
 }
 
+const definition: BoardDefinition = {
+  id: "main",
+  label: "Main",
+  blurb: "",
+  icon: "",
+  stages: [],
+  lane: "",
+  columns: 1,
+  homeStage: "",
+  doneLabel: "",
+  intro: "",
+  kind: "",
+  stats: () => [],
+  place: () => null,
+  humanActionPath: () => "",
+  statusBits: () => [],
+};
+
 function view(
   jobs: Job[],
   filter: BoardView["filter"] = "all",
-): Pick<BoardView, "jobs" | "filter"> {
-  return { jobs, filter };
+  openId: string | null = null,
+): BoardView {
+  return {
+    definition,
+    jobs,
+    filter,
+    openId,
+    zoomOverride: null,
+    payloadSignature: "",
+    session: "",
+    builtInStages: [],
+    proposal: null,
+  };
 }
 
 afterEach(() => {

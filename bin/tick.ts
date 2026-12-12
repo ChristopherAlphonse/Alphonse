@@ -12,6 +12,7 @@ import {
 } from "../src/tick/install.ts";
 
 const args = process.argv.slice(2);
+const MAX_TICK_ARGS = 2;
 const [cmd, arg] = args;
 const DEFAULT_LOOP_SECONDS = 15;
 
@@ -21,7 +22,7 @@ const USAGE =
 async function main(): Promise<void> {
   if (
     args.length >= 1 &&
-    args.length <= 2 &&
+    args.length <= MAX_TICK_ARGS &&
     (cmd === "install" || cmd === "check" || cmd === "print")
   ) {
     const harness = harnessFor(arg);
@@ -36,12 +37,13 @@ async function main(): Promise<void> {
     cmdAlias();
   } else if (cmd === "stop" && args.length === 1) {
     await cmdStop();
-  } else if (cmd === "setup" && args.length <= 2) {
+  } else if (cmd === "setup" && args.length <= MAX_TICK_ARGS) {
     cmdSetup(arg);
   } else if (cmd === "loop") {
     const rest = args.slice(1);
+    const [firstWord] = rest;
     const given =
-      rest[0] !== undefined && !/^\d+$/.test(rest[0]) && rest[0] !== "--once"
+      firstWord !== undefined && !/^\d+$/.test(firstWord) && firstWord !== "--once"
         ? rest.shift()
         : undefined;
     const nums = rest.filter((word) => word !== "--once");
@@ -52,9 +54,10 @@ async function main(): Promise<void> {
     ) {
       die("usage: tick loop [harness] [seconds] [--once]");
     }
+    const [seconds] = nums;
     await cmdLoop(
       harnessFor(given),
-      nums[0] ? Number(nums[0]) : DEFAULT_LOOP_SECONDS,
+      seconds ? Number(seconds) : DEFAULT_LOOP_SECONDS,
       rest.includes("--once"),
     );
   } else if (cmd === "list" && args.length === 1) {

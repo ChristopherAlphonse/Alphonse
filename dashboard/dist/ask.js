@@ -271,8 +271,9 @@ export function initializeAsk(newDependencies) {
 export async function requestAnswer(question) {
   const askDependencies = requireDependencies();
   const boardView = askDependencies.getView();
-  requireElement(ELEMENT.question).textContent = `${boardView.definition.label}: ${question.split(`
-`)[0] ?? ""}`;
+  const [firstLine = ""] = question.split(`
+`);
+  requireElement(ELEMENT.question).textContent = `${boardView.definition.label}: ${firstLine}`;
   appendChatBubble(BUBBLE.me, question);
   try {
     const requestBody = {
@@ -345,5 +346,5 @@ export function showEngine() {
 export function setAvailableEngines(engineNames, modelsByEngine) {
   state.modelsByEngine = modelsByEngine;
   state.availableEngines = engineNames;
-  state.selectedEngine = engineNames[0] ?? "";
+  [state.selectedEngine = ""] = engineNames;
 }

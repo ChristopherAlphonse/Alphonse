@@ -48,19 +48,20 @@ const UNSAFE_FLAGS: Record<string, Unsafe> = {
     long: ["--delete", "--force", "--sign", "--annotate", "--local-user"],
   },
 };
+const GIT_WORDS = 2; // `git` and its subcommand name the rule
 const SED_PRINT = /^[\w$]+,[\w$]+p$/; // the only sed script allowed: print a range, never `w`, `e`, `r` or `;`
 
 export function checkFlags(segment: string) {
-  const commandWords = words(segment);
-  if (!commandWords.length) {
+  const [firstWord, ...restWords] = words(segment);
+  if (firstWord === undefined) {
     return;
   }
-  const command = basename(commandWords[0] ?? "");
-  commandWords[0] = command;
+  const command = basename(firstWord);
+  const commandWords = [command, ...restWords];
   const git = command === "git";
-  const name = git ? commandWords.slice(0, 2).join(" ") : command;
+  const name = git ? commandWords.slice(0, GIT_WORDS).join(" ") : command;
   const spec = Object.hasOwn(UNSAFE_FLAGS, name) ? UNSAFE_FLAGS[name] : undefined;
-  const args = git ? commandWords.slice(2) : commandWords.slice(1);
+  const args = git ? commandWords.slice(GIT_WORDS) : commandWords.slice(1);
   if (spec) {
     for (const arg of args) {
       const short =
@@ -77,7 +78,8 @@ export function checkFlags(segment: string) {
     }
   }
   const plain = args.filter((arg) => !arg.startsWith("-"));
-  if (name === "sed" && !SED_PRINT.test(plain[0] ?? "")) {
+  const [firstPlain = ""] = plain;
+  if (name === "sed" && !SED_PRINT.test(firstPlain)) {
     block(`\`${segment}\`: sed may only print a line range, like sed -n '1,20p' FILE`);
   }
   if (name === "uniq" && plain.length > 1) {

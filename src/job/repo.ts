@@ -101,8 +101,8 @@ export function diffFiles(job: Job): string[] {
 
 /** A build job works on feature/<TICKET>. It must already exist: the alphonse never creates a branch. */
 function ticketBranchName(jid: string): string {
-  const match = /^[a-z]+-\d+(?=-|$)/.exec(jid);
-  return `feature/${(match ? match[0] : jid).toUpperCase()}`;
+  const [ticket = jid] = /^[a-z]+-\d+(?=-|$)/.exec(jid) ?? [];
+  return `feature/${ticket.toUpperCase()}`;
 }
 
 const branchExists = (name: string, repo: string): boolean =>
@@ -185,7 +185,8 @@ export function fingerprint(cwd: string): string {
       ["read-tree", "HEAD"],
       ["add", "-A"],
     ]) {
-      need(git(args, cwd, env).code === EXIT.ok, `git ${args[0]} failed`);
+      const [subcommand] = args;
+      need(git(args, cwd, env).code === EXIT.ok, `git ${subcommand} failed`);
     }
     return git(["write-tree"], cwd, env).stdout.trim();
   } finally {

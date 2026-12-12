@@ -11,7 +11,8 @@ function pointAt(points, index) {
   return point;
 }
 function routeWithRoundedCorners(points, radius = DEFAULT_CORNER_RADIUS) {
-  let pathData = `M${points[0][0]},${points[0][1]}`;
+  const [[startX, startY]] = points;
+  let pathData = `M${startX},${startY}`;
   for (let pointIndex = 1;pointIndex < points.length - 1; pointIndex++) {
     const [previousX, previousY] = pointAt(points, pointIndex - 1);
     const [cornerX, cornerY] = pointAt(points, pointIndex);
@@ -21,8 +22,8 @@ function routeWithRoundedCorners(points, radius = DEFAULT_CORNER_RADIUS) {
     const cornerRadius = Math.min(radius, incomingLength / 2, outgoingLength / 2);
     pathData += ` L${cornerX - (cornerX - previousX) / incomingLength * cornerRadius},${cornerY - (cornerY - previousY) / incomingLength * cornerRadius} Q${cornerX},${cornerY} ${cornerX + (nextX - cornerX) / outgoingLength * cornerRadius},${cornerY + (nextY - cornerY) / outgoingLength * cornerRadius}`;
   }
-  const lastPoint = pointAt(points, points.length - 1);
-  return `${pathData} L${lastPoint[0]},${lastPoint[1]}`;
+  const [lastX, lastY] = pointAt(points, points.length - 1);
+  return `${pathData} L${lastX},${lastY}`;
 }
 export function drawWires(svg, lanes, scale) {
   const base = lanes.getBoundingClientRect();
@@ -70,10 +71,8 @@ export function drawWires(svg, lanes, scale) {
         [toBounds.left, toCenterY]
       ];
       wireShapes.push(createSvgElement("path", { [SVG_PATH_DATA]: routeWithRoundedCorners(wireRoute) }, `wire${isLit}`));
-      for (const [endpointX, endpointY] of [
-        wireRoute[0],
-        pointAt(wireRoute, wireRoute.length - 1)
-      ]) {
+      const [firstPoint] = wireRoute;
+      for (const [endpointX, endpointY] of [firstPoint, pointAt(wireRoute, wireRoute.length - 1)]) {
         wireShapes.push(createSvgElement("circle", { cx: String(endpointX), cy: String(endpointY), [SVG_RADIUS]: "4.5" }, `port${isLit}`));
       }
     }

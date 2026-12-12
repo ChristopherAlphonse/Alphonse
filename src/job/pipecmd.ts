@@ -263,7 +263,9 @@ function propose(op: string, args: string[]): void {
     move: [MOVE_ARGS, MOVE_ARGS],
   };
   const range = arity[op];
-  need(range && range[0] <= args.length && args.length <= range[1], PROPOSE_USAGE);
+  need(range, PROPOSE_USAGE);
+  const [minArgs, maxArgs] = range;
+  need(minArgs <= args.length && args.length <= maxArgs, PROPOSE_USAGE);
   const ops: Record<string, (snapshot: State, wf: string, sid: string, after: string) => State> = {
     add: opAdd,
     remove: opRemove,
@@ -271,7 +273,8 @@ function propose(op: string, args: string[]): void {
   };
   const run = ops[op];
   need(run, PROPOSE_USAGE);
-  const next = run(state, args[0] ?? "", args[1] ?? "", args[2] ?? "");
+  const [wf = "", sid = "", after = ""] = args;
+  const next = run(state, wf, sid, after);
   const errs = checkState(next);
   need(!errs.length, errs.join("; "));
   writePrivateText(
@@ -349,6 +352,7 @@ export function cmdPipeline(...args: string[]): void {
       return sub === "apply" ? apply() : clear();
     }
     need(sub === "propose" && rest.length, PROPOSE_USAGE);
-    return propose(rest[0] ?? "", rest.slice(1));
+    const [op = "", ...opArgs] = rest;
+    return propose(op, opArgs);
   });
 }

@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { BoardStart } from "./lifecycle.ts";
 import {
   appendFileSync,
   existsSync,
@@ -308,7 +309,7 @@ export type Ctx = {
   port: number;
   shutdown: () => void;
   stale: () => boolean;
-  startBoard: () => Promise<[number, number, string] | null>;
+  startBoard: () => Promise<BoardStart | null>;
 };
 
 type Reply = Response | Promise<Response>;

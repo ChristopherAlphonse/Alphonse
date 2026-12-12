@@ -134,8 +134,9 @@ export async function runAgent(
   signal?: AbortSignal,
 ): Promise<number> {
   const argv = stageArgv(customStageCommand(), harness, prompt);
-  if (!Bun.which(argv[0] ?? "")) {
-    die(`${argv[0]} is not on PATH`);
+  const [program = "", ...programArgs] = argv;
+  if (!Bun.which(program)) {
+    die(`${program} is not on PATH`);
   }
   const limit = passTimeout() * MS_PER_SECOND;
   log(harness, "start");
@@ -162,12 +163,12 @@ export async function runAgent(
   flock(slot, lockPath);
   try {
     // Its own process group, so a timeout also stops every agent the pass started.
-    const child = spawnDetached([argv[0] ?? "", ...argv.slice(1)], {
+    const child = spawnDetached([program, ...programArgs], {
       cwd: ROOT,
       stdio: "inherit",
       env: { ...process.env, ...compactEnv },
     });
-    const pid = child.pid ?? die(`${argv[0]} did not start`);
+    const pid = child.pid ?? die(`${program} did not start`);
     const exited = new Promise<number>((resolve) => {
       child.on("exit", (code, sig) => {
         // eslint-disable-next-line typescript/no-unnecessary-condition -- a signalled child reports null at runtime
@@ -273,11 +274,11 @@ async function driveRows(
   stalls: Map<string, number>,
   signal: AbortSignal,
 ): Promise<string> {
-  const rows = queueRows().filter((row) => row[0] === "run");
+  const rows = queueRows().filter(([action]) => action === "run");
   if (!rows.length) {
     return "idle: nothing to run";
   }
-  const ids = rows.map((row) => row[1] ?? "").join(", ");
+  const ids = rows.map(([, jobId]) => jobId ?? "").join(", ");
   const before = jobsFingerprint();
   if ((stalls.get(before) ?? 0) >= STALL_LIMIT) {
     return `stalled: ${ids} made no progress in ${STALL_LIMIT} passes, look at the board`;
@@ -309,7 +310,10 @@ function alertUnmanaged(seen: Set<string>): Set<string> {
     jobCommand("procs")
       .out.split("\n")
       .filter((line) => line.startsWith("UNMANAGED"))
-      .map((line) => line.split(/\s+/)[2] ?? ""),
+      .map((line) => {
+        const [, , pid = ""] = line.split(/\s+/);
+        return pid;
+      }),
   );
   const fresh = [...now].filter((pid) => !seen.has(pid)).sort();
   if (fresh.length) {

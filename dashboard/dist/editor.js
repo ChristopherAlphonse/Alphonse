@@ -179,9 +179,10 @@ class EditorSession {
     };
     this.schedulePreview();
     this.renderStatus();
-    this.selectLineRange(this.selectedLines[0], this.selectedLines[1], false);
+    this.selectLineRange(...this.selectedLines, false);
   }
   state() {
+    const [pendingEditorScroll, pendingPreviewScroll] = this.pendingScroll;
     return {
       draft: this.commentInput.value,
       hidden: this.root.classList.contains("edside-off"),
@@ -189,8 +190,8 @@ class EditorSession {
       threads: this.commentThreads,
       unsaved: this.isDirty() ? this.textArea.value : null,
       base: this.base,
-      editorScroll: this.root.hidden ? this.pendingScroll[0] : this.textArea.scrollTop,
-      previewScroll: this.root.hidden ? this.pendingScroll[1] : this.previewPane.scrollTop
+      editorScroll: this.root.hidden ? pendingEditorScroll : this.textArea.scrollTop,
+      previewScroll: this.root.hidden ? pendingPreviewScroll : this.previewPane.scrollTop
     };
   }
   restoreState(saved) {
@@ -203,7 +204,7 @@ class EditorSession {
     this.commentInput.value = saved.draft;
     this.root.classList.add("edside-off");
     this.selectedLines = saved.lines;
-    this.selectionAnchorLine = saved.lines[0];
+    [this.selectionAnchorLine] = saved.lines;
     for (const thread of saved.threads) {
       this.commentThreads.push({
         ...thread,
@@ -225,8 +226,9 @@ class EditorSession {
       },
       show: () => {
         this.root.hidden = false;
-        this.textArea.scrollTop = this.pendingScroll[0];
-        this.previewPane.scrollTop = this.pendingScroll[1];
+        const [editorScroll, previewScroll] = this.pendingScroll;
+        this.textArea.scrollTop = editorScroll;
+        this.previewPane.scrollTop = previewScroll;
         this.textArea.focus({ preventScroll: true });
       }
     };
@@ -363,12 +365,12 @@ class EditorSession {
       this.visibleLineCount = currentLineCount;
       this.lineNumbers.replaceChildren(...this.createLineButtons());
     }
+    const [firstLine, lastLine] = this.selectedLines;
     for (const lineButton of this.lineNumbers.children) {
       const lineNumber = Number(lineButton instanceof HTMLElement ? lineButton.dataset["n"] : undefined);
-      lineButton.classList.toggle("on", lineNumber >= this.selectedLines[0] && lineNumber <= this.selectedLines[1]);
+      lineButton.classList.toggle("on", lineNumber >= firstLine && lineNumber <= lastLine);
       lineButton.classList.toggle("cmt", this.hasCommentOnLine(lineNumber));
     }
-    const [firstLine, lastLine] = this.selectedLines;
     this.selectedRangeLabel.textContent = `${this.dependencies.fileName}:${formatLineRange(firstLine, lastLine)}`;
     this.selectedQuote.textContent = this.quoteForLines(firstLine, lastLine);
     this.dependencies.persist();
@@ -423,7 +425,7 @@ class EditorSession {
       lineAtPosition(this.textArea.value, start),
       lineAtPosition(this.textArea.value, last)
     ];
-    this.selectionAnchorLine = this.selectedLines[0];
+    [this.selectionAnchorLine] = this.selectedLines;
     if (start !== end) {
       this.openCommentPane();
     }
@@ -557,13 +559,14 @@ export function parseEditorState(raw) {
     return null;
   }
   const { draft, hidden, lines, threads, unsaved, base, editorScroll, previewScroll } = raw;
-  if (typeof draft !== "string" || typeof hidden !== "boolean" || !Array.isArray(lines) || !isLineNumber(lines[0]) || !isLineNumber(lines[1]) || !Array.isArray(threads) || unsaved !== null && typeof unsaved !== "string" || typeof base !== "string" || !isFiniteNumber(editorScroll) || !isFiniteNumber(previewScroll)) {
+  const [startLine, endLine] = Array.isArray(lines) ? lines : [];
+  if (typeof draft !== "string" || typeof hidden !== "boolean" || !isLineNumber(startLine) || !isLineNumber(endLine) || !Array.isArray(threads) || unsaved !== null && typeof unsaved !== "string" || typeof base !== "string" || !isFiniteNumber(editorScroll) || !isFiniteNumber(previewScroll)) {
     return null;
   }
   return {
     draft,
     hidden,
-    lines: [lines[0], lines[1]],
+    lines: [startLine, endLine],
     threads: threads.map(parseThread).filter((thread) => thread !== null),
     unsaved,
     base,

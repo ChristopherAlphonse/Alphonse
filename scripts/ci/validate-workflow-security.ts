@@ -4,7 +4,7 @@ import path from "node:path";
 
 export function validateText(text: string, name: string): string[] {
   const issues: string[] = [];
-  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((match) => match[1] ?? "");
+  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map(([, target = ""]) => target);
 
   for (const ref of uses) {
     if (!/@[0-9a-f]{40}$/.test(ref)) {

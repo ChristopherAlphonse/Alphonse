@@ -19,7 +19,8 @@ export function nameFrom(programs: string[]): string | undefined {
   for (const program of programs) {
     const hit = AGENTS.find(([pattern]) => pattern.test(program));
     if (hit) {
-      return hit[1];
+      const [, name] = hit;
+      return name;
     }
   }
   return undefined;
@@ -48,7 +49,7 @@ function processTable(): Map<number, Process> {
 /** A script run by node or bun shows as "node" or "bun". Its own name is the first argument. */
 function scriptName(pid: number): string | undefined {
   const { stdout } = spawnSync("ps", ["-o", "args=", "-p", String(pid)], { encoding: "utf8" });
-  const script = stdout.trim().split(/\s+/)[1];
+  const [, script] = stdout.trim().split(/\s+/);
   return script ? basename(script) : undefined;
 }
 

@@ -265,7 +265,8 @@ export function guardFiles(harness: Harness): [Files, Json | null] {
 export function kiroHooks(): Obj {
   const setup = `bun ${shquote(TICK)} setup kiro > /dev/null`;
   const handoff = `bun ${shquote(JOB)} handoff`; // its output is the new session's first context
-  return { ...obj(guardFiles("kiro")[1]), agentSpawn: [{ command: setup }, { command: handoff }] };
+  const [, guardHooks] = guardFiles("kiro");
+  return { ...obj(guardHooks), agentSpawn: [{ command: setup }, { command: handoff }] };
 }
 
 function kiroStageFiles(): Files {
@@ -388,9 +389,10 @@ export function policyFiles(harness: Harness): Files {
   }
   if (harness === "opencode") {
     const cfg = { permissions: opencodeRules(), agent: opencodeStageAgents() };
+    const [opencodeGuardFiles] = guardFiles("opencode");
     return {
       "opencode.jsonc": `${pyDumps(cfg, { indent: 2 })}\n`,
-      ...guardFiles("opencode")[0],
+      ...opencodeGuardFiles,
     };
   }
   const agent: Json = {
@@ -402,9 +404,10 @@ export function policyFiles(harness: Harness): Files {
     hooks: kiroHooks(),
     permissions: kiroPermissions(null),
   };
+  const [kiroGuardFiles] = guardFiles("kiro");
   return {
     [`.kiro/agents/${SKILL}.json`]: `${pyDumps(agent, { indent: 2 })}\n`,
-    ...guardFiles("kiro")[0],
+    ...kiroGuardFiles,
     ...kiroStageFiles(),
   };
 }
@@ -441,7 +444,7 @@ export function isStamped(path: string): boolean {
     return false;
   }
   if (path.endsWith(".md")) {
-    const head = src.startsWith("---\n") ? (src.split("\n---\n")[0] ?? "") : "";
+    const [head = ""] = src.startsWith("---\n") ? src.split("\n---\n") : [];
     return head.split("\n").some((line) => line.startsWith("description: ") && STAMP.test(line));
   }
   if (path.endsWith("/opencode.jsonc")) {

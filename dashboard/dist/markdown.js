@@ -6,6 +6,7 @@ const INLINE_PATTERN = new RegExp([
   /\*([^*\s][^*]{0,1999})\*/,
   /\[([^\]]{1,2000})\]\((\S{1,2000}?)\)/
 ].map((part) => part.source).join("|"), "g");
+const TABLE_HEADER_LINES = 2;
 const LIST_ITEM_PATTERN = /^\s*([-*+]|\d+[.)])\s+/;
 const BLOCK_START_PATTERN = /^(#{1,6}\s|`{3}|~{3}|\s*>)/;
 const HTTP_URL_PATTERN = /^https?:\/\//i;
@@ -99,7 +100,7 @@ function readTableBlock(lines, lineIndex) {
   };
   const table = createElement("table");
   table.append(rowOf(lineAt(lines, lineIndex), "th"));
-  lineIndex += 2;
+  lineIndex += TABLE_HEADER_LINES;
   while (lineIndex < lines.length && lineAt(lines, lineIndex).includes("|") && lineAt(lines, lineIndex).trim()) {
     table.append(rowOf(lineAt(lines, lineIndex++), "td"));
   }
@@ -150,14 +151,14 @@ export function renderMarkdown(sourceText, lineOffset = 0, quoteDepth = 0) {
       lineIndex++;
       continue;
     }
-    const fence = /^(`{3,}|~{3,})/.exec(line)?.[1];
-    const headingMatch = fence === undefined ? /^(#{1,6})\s(.*)$/.exec(line) : null;
+    const [, fence] = /^(`{3,}|~{3,})/.exec(line) ?? [];
+    const headingMatch = fence === undefined ? /^(?<hashes>#{1,6})\s(?<title>.*)$/.exec(line) : null;
     if (fence !== undefined) {
       [node, lineIndex] = readCodeBlock(lines, lineIndex, fence);
     } else if (headingMatch) {
-      const level = Math.min(headingMatch[1]?.length ?? 1, HEADING_TAGS.length);
+      const level = Math.min(headingMatch.groups?.["hashes"]?.length ?? 1, HEADING_TAGS.length);
       const heading = createElement(HEADING_TAGS[level - 1] ?? "h4");
-      appendInline((headingMatch[2] ?? "").trimStart(), heading);
+      appendInline((headingMatch.groups?.["title"] ?? "").trimStart(), heading);
       node = heading;
       lineIndex++;
     } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {

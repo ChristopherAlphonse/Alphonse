@@ -96,7 +96,8 @@ function coverageCheck(
   if (!nums.length) {
     return ["coverage", false, "coverage printed no percentage", log];
   }
-  const got = Number(nums.at(-1)?.[1]);
+  const [, lastPercent] = nums.at(-1) ?? [];
+  const got = Number(lastPercent);
   return [
     "coverage",
     got >= low,

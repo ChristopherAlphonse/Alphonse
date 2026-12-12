@@ -206,11 +206,11 @@ export function kv(path: string): Record<string, string> {
       }
       continue;
     }
-    const match = /^([A-Z][A-Z0-9_ -]*):\s*(.*)/.exec(line);
+    const match = /^(?<key>[A-Z][A-Z0-9_ -]*):\s*(?<value>.*)/.exec(line);
     if (!match) {
       break;
     }
-    out[(match[1] ?? "").trim()] = (match[2] ?? "").trim();
+    out[(match.groups?.["key"] ?? "").trim()] = (match.groups?.["value"] ?? "").trim();
   }
   return out;
 }

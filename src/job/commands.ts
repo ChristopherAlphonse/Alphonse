@@ -150,86 +150,119 @@ export function announceBoard(): void {
   }
 }
 
+const CREATE_USAGE =
+  "usage: create <id> <title> [--repo DIR] [--quick | --full | --review BASE HEAD | --investigate | --prove]";
+
+interface CreateArgs {
+  repo: string | null;
+  quick: boolean;
+  full: boolean;
+  investigate: boolean;
+  prove: boolean;
+  reviewArgs: string[];
+}
+
+function firstStage(order: string[] | undefined, fallback: string): string {
+  const [first = fallback] = order ?? [];
+  return first;
+}
+
+function parseCreateArgs(given: string[]): CreateArgs {
+  let opts = [...given];
+  let repo: string | null = null;
+  const lastOpt = opts.at(-1);
+  const quick = lastOpt === "--quick";
+  const full = lastOpt === "--full";
+  opts = quick || full ? opts.slice(0, -1) : opts;
+  const onlyOpt = opts.length === 1 ? opts.join() : undefined;
+  const investigate = onlyOpt === "--investigate";
+  const prove = onlyOpt === "--prove";
+  const [flag, repoDir, ...afterRepo] = opts;
+  if (flag === "--repo") {
+    need(repoDir !== undefined, CREATE_USAGE);
+    repo = resolveRepo(repoDir);
+    opts = afterRepo;
+  }
+  const [reviewFlag] = opts;
+  need(
+    investigate ||
+      prove ||
+      ((opts.length === 0 || opts.length === REVIEW_OPTS) &&
+        (!opts.length || reviewFlag === "--review")),
+    CREATE_USAGE,
+  );
+  need(
+    !(quick || full) || !opts.length,
+    "--quick and --full are for a build job, not a review or prove job",
+  );
+  return { repo, quick, full, investigate, prove, reviewArgs: investigate || prove ? [] : opts };
+}
+
+function newJob(jid: string, title: string, repo: string | null, prove: boolean): Job {
+  return {
+    id: jid,
+    title,
+    stage: firstStage(pipeline(ROOT)[prove ? "prove" : "build"]?.order, "shape"),
+    round: 0,
+    round_limit: config().max_rounds,
+    reviewers: [...BASE_REVIEWERS],
+    polished: false,
+    approvals: {},
+    progress: [0, 0],
+    stack: [],
+    branch: null,
+    worktree: null,
+    commit: null,
+    tip: null,
+    started: now(),
+    ended: null,
+    note: "",
+    repo,
+  };
+}
+
+function attachReview(job: Job, review: NonNullable<Job["review"]>, dir: string): void {
+  job.stage = firstStage(pipeline(ROOT)["review"]?.order, "scope");
+  job.round = 1;
+  job.review = review;
+  try {
+    job.stack = detectStackFiles(reviewFiles(job));
+    if (review.mode !== "investigate") {
+      makeWorktree(job);
+    }
+  } catch (err) {
+    rmSync(dir, { recursive: true, force: true });
+    throw err;
+  }
+}
+
 export function cmdCreate(jid: string, title: string, ...given: string[]): void {
   serialized(() => {
-    const usage =
-      "usage: create <id> <title> [--repo DIR] [--quick | --full | --review BASE HEAD | --investigate | --prove]";
-    let opts = [...given];
-    let repo: string | null = null;
-    const quick = opts.at(-1) === "--quick";
-    const full = opts.at(-1) === "--full";
-    opts = quick || full ? opts.slice(0, -1) : opts;
-    const investigate = opts.length === 1 && opts[0] === "--investigate";
-    const prove = opts.length === 1 && opts[0] === "--prove";
-    if (opts[0] === "--repo") {
-      need(opts.length >= 2, usage);
-      repo = resolveRepo(opts[1] ?? "");
-      opts = opts.slice(2);
-    }
-    need(
-      investigate ||
-        prove ||
-        ((opts.length === 0 || opts.length === REVIEW_OPTS) &&
-          (!opts.length || opts[0] === "--review")),
-      usage,
-    );
-    need(
-      !(quick || full) || !opts.length,
-      "--quick and --full are for a build job, not a review or prove job",
-    );
+    const { repo, quick, full, investigate, prove, reviewArgs } = parseCreateArgs(given);
     let review: Job["review"] | null = null;
     if (investigate) {
       review = { mode: "investigate", base_ref: "", head_ref: "", base: "", head: "" };
-    } else if (!prove && opts.length) {
-      review = resolveReview(opts[1] ?? "", opts[2] ?? "", repo ?? ROOT);
+    } else if (reviewArgs.length) {
+      const [, base, head] = reviewArgs;
+      review = resolveReview(base ?? "", head ?? "", repo ?? ROOT);
     }
     const dir = jobdir(jid);
     need(!existsSync(dir), `${jid} exists`);
     mkdirSync(dir, { recursive: true });
-    const job: Job = {
-      id: jid,
-      title,
-      stage: pipeline(ROOT)[prove ? "prove" : "build"]?.order[0] ?? "shape",
-      round: 0,
-      round_limit: config().max_rounds,
-      reviewers: [...BASE_REVIEWERS],
-      polished: false,
-      approvals: {},
-      progress: [0, 0],
-      stack: [],
-      branch: null,
-      worktree: null,
-      commit: null,
-      tip: null,
-      started: now(),
-      ended: null,
-      note: "",
-      repo,
-    };
+    const job = newJob(jid, title, repo, prove);
     if (prove) {
       job.prove = true;
     }
     if (quick) {
       job.route = "quick";
-      job.stage = QUICK[0] ?? "spec";
+      job.stage = firstStage(QUICK, "spec");
     } else if (!(full || prove || review)) {
       // shape and spec overlap, so a build starts at spec with the shape decisions at the top; --full keeps shape.
       job.route = "lean";
-      job.stage = compOf(job).order[0] ?? "spec";
+      job.stage = firstStage(compOf(job).order, "spec");
     }
     if (review) {
-      job.stage = pipeline(ROOT)["review"]?.order[0] ?? "scope";
-      job.round = 1;
-      job.review = review;
-      try {
-        job.stack = detectStackFiles(reviewFiles(job));
-        if (!investigate) {
-          makeWorktree(job);
-        }
-      } catch (err) {
-        rmSync(dir, { recursive: true, force: true });
-        throw err;
-      }
+      attachReview(job, review, dir);
     }
     saveJob(job);
     let action = prove ? "create-prove" : "create";
@@ -461,7 +494,8 @@ export function cmdStanding(...args: string[]): void {
       Number(text) >= 1 &&
       Number(text) <= rules.length
     ) {
-      text = rules.splice(Number(text) - 1, 1)[0] ?? "";
+      const [removed = ""] = rules.splice(Number(text) - 1, 1);
+      text = removed;
     } else {
       die("usage: standing | standing add <text> | standing rm <number>");
     }

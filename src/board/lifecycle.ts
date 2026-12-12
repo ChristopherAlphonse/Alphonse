@@ -93,8 +93,15 @@ function readWatch(): Obj {
   }
 }
 
-export async function startBoard(): Promise<[number, number, string] | null> {
-  const child = spawn(process.execPath, [OWN[0] ?? "", "watch", "auto"], {
+export interface BoardStart {
+  pid: number;
+  port: number;
+  url: string;
+}
+
+export async function startBoard(): Promise<BoardStart | null> {
+  const [boardScript = ""] = OWN;
+  const child = spawn(process.execPath, [boardScript, "watch", "auto"], {
     cwd: ROOT,
     env: { ...process.env, ALPHONSE_ROOT: ROOT },
     detached: true,
@@ -115,7 +122,7 @@ export async function startBoard(): Promise<[number, number, string] | null> {
       done(buf);
     });
   });
-  const match = /^watch: (127\.0\.0\.1:(\d+)\/\?c=\S+)/.exec(line);
+  const match = /^watch: (?<url>127\.0\.0\.1:(?<port>\d+)\/\?c=\S+)/.exec(line);
   child.stdout.destroy();
   if (!match || !child.pid) {
     child.kill();
@@ -126,12 +133,12 @@ export async function startBoard(): Promise<[number, number, string] | null> {
     join(state, WATCH_FILE),
     pyDumps({
       pid: child.pid,
-      port: Number(match[2]),
-      url: match[1] ?? "",
+      port: Number(match.groups?.["port"]),
+      url: match.groups?.["url"] ?? "",
       fingerprint: fingerprint(),
     }),
   );
-  return [child.pid, Number(match[2]), match[1] ?? ""];
+  return { pid: child.pid, port: Number(match.groups?.["port"]), url: match.groups?.["url"] ?? "" };
 }
 
 export async function cmdEnsure(): Promise<void> {
@@ -156,7 +163,7 @@ export async function cmdEnsure(): Promise<void> {
     if (!started) {
       throw new (await import("../lib/errors.ts")).Refused("the board could not start");
     }
-    console.log(started[2]);
+    console.log(started.url);
   } finally {
     closeSync(fd);
   }

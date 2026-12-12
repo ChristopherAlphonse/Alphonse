@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
 } from "node:fs";
+import type { BoardStart } from "./lifecycle.ts";
 import { join } from "node:path";
 import { allJobs, audit, now, ROOT, SKILL_DIR, STATE } from "../job/state.ts";
 import { EXIT } from "../lib/errors.ts";
@@ -115,7 +116,7 @@ export async function syncStatus(boardStale: boolean): Promise<Obj> {
 
 export async function runSync(
   boardStale: () => boolean,
-  startBoard: () => Promise<[number, number, string] | null>,
+  startBoard: () => Promise<BoardStart | null>,
   retire: () => void,
 ): Promise<Obj> {
   if (syncing) {
@@ -142,7 +143,7 @@ export async function runSync(
       mkdirSync(boardState, { recursive: true });
       const lockPath = join(boardState, "watch.lock");
       const fd = openSync(lockPath, "w");
-      let started: [number, number, string] | null;
+      let started: BoardStart | null;
       try {
         flock(fd, lockPath);
         started = await startBoard();
@@ -150,7 +151,7 @@ export async function runSync(
         closeSync(fd);
       }
       if (started) {
-        entry["restart_url"] = `http://${started[2]}`;
+        entry["restart_url"] = `http://${started.url}`;
         setTimeout(retire, RETIRE_DELAY_MS);
       } else {
         entry["ok"] = false;
@@ -296,7 +297,8 @@ export async function worktreeReport(): Promise<Obj> {
       .map((job) => [real(job.worktree ?? ""), { id: job.id, stage: job.stage }]),
   );
   const base = await defaultBase();
-  const mainPath = entries[0] ? real(entries[0].path) : "";
+  const [mainEntry] = entries;
+  const mainPath = mainEntry ? real(mainEntry.path) : "";
   const rows = await Promise.all(entries.map((entry) => inspect(entry, base, jobs, mainPath)));
   const report: Obj = {
     base,

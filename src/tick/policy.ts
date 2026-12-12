@@ -69,7 +69,8 @@ function bashPattern(rule: unknown, file: string): string {
   if (!match) {
     die(`${file}: only Bash(...) rules belong here, got ${JSON.stringify(rule)}`);
   }
-  return match[1] ?? "";
+  const [, pattern = ""] = match;
+  return pattern;
 }
 
 function loadPolicy(harness: Harness): Rules {

@@ -102,11 +102,12 @@ async function start() {
     ...[...state.viewsByBoardId.keys()].filter((id) => !savedLayout?.order.includes(id))
   ];
   state.openBoardIds = (savedLayout?.openTabs ?? []).filter((id) => state.viewsByBoardId.has(id));
-  const firstBoardId = state.boardOrder[0];
+  const [firstBoardId] = state.boardOrder;
   if (!state.openBoardIds.length && firstBoardId !== undefined) {
     state.openBoardIds = [firstBoardId];
   }
-  state.activeBoardId = savedLayout && state.openBoardIds.includes(savedLayout.active) ? savedLayout.active : state.openBoardIds[0] ?? null;
+  const [firstOpenBoardId = null] = state.openBoardIds;
+  state.activeBoardId = savedLayout && state.openBoardIds.includes(savedLayout.active) ? savedLayout.active : firstOpenBoardId;
   document.body.classList.add("with-panel");
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
   setEdside(savedLayout?.edside ?? true);

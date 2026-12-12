@@ -238,7 +238,8 @@ function detectChecks(): Json {
     }
   }
   const keys = Object.keys(found);
-  if (keys.length === 1 && keys[0] === "test") {
+  const [onlyKey] = keys;
+  if (keys.length === 1 && onlyKey === "test") {
     return found["test"] ?? "";
   }
   return keys.length ? found : "";

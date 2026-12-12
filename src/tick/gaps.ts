@@ -40,9 +40,8 @@ function guardGaps(harness: Harness, hooksNow: Json | undefined): string[] {
   let have: boolean;
   if (harness === "claude") {
     // the settings file also holds the project's own hooks
-    have =
-      isObj(hooksNow) &&
-      arr(hooksNow["PreToolUse"]).some((hook) => same(hook, arr(obj(hooks)["PreToolUse"])[0]));
+    const [expectedHook] = arr(obj(hooks)["PreToolUse"]);
+    have = isObj(hooksNow) && arr(hooksNow["PreToolUse"]).some((hook) => same(hook, expectedHook));
   } else if (harness === "kiro") {
     have = isObj(hooksNow) && same(hooksNow["preToolUse"], obj(hooks)["preToolUse"]);
   } else {

@@ -109,7 +109,7 @@ export function cmdStopProc(pid: string): void {
   need(/^\d+$/.test(pid), "stop-proc takes a pid");
   const { table, rows } = scanAgents();
   need(
-    rows.some((row) => row[0] === "UNMANAGED" && row[1] === Number(pid)),
+    rows.some(([label, rowPid]) => label === "UNMANAGED" && rowPid === Number(pid)),
     `${pid} is not a listed UNMANAGED agent process`,
   );
   const victims: number[] = [];
@@ -205,13 +205,15 @@ function stageSpans(lines: ReturnType<typeof auditLines>): [string, string, numb
       continue;
     }
     const stage = auditedState(jid, [entry]).stage;
-    if (stage && entry["action"] !== "now" && entered.get(jid)?.[0] === stage) {
+    const [enteredStage] = entered.get(jid) ?? [];
+    if (stage && entry["action"] !== "now" && enteredStage === stage) {
       continue; // `create` then `start` name the same first stage
     }
     if (entry["action"] === "now" || stage) {
       const was = entered.get(jid);
       if (was) {
-        spans.push([jid, was[0], secs(txt(entry["ts"])) - was[1]]);
+        const [wasStage, wasSince] = was;
+        spans.push([jid, wasStage, secs(txt(entry["ts"])) - wasSince]);
       }
       if (stage && !TERMINAL.has(stage)) {
         entered.set(jid, [stage, secs(txt(entry["ts"]))]);

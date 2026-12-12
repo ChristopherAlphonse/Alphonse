@@ -26,6 +26,11 @@ const BUILD_STAGES: Stage[] = [
   { id: "ready", label: "Ready", blurb: "Commit on the branch." },
 ];
 
+function tasksLabel(progress: Job["progress"]): string {
+  const [completedCount, totalCount] = progress ?? [];
+  return totalCount ? `${completedCount}/${totalCount}` : "-";
+}
+
 const PROVE_STAGES: Stage[] = [
   { id: "prove", label: "Prove", blurb: "Run it for real and write the UAT." },
   { id: "ready", label: "Ready", blurb: "UAT written. Nothing was edited." },
@@ -94,7 +99,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     kind: "Build job",
     stats: (job) => [
       [job.round ? `${job.round}/${job.roundLimit ?? "?"}` : "-", "round"],
-      [job.progress?.[1] ? `${job.progress[0]}/${job.progress[1]}` : "-", "tasks"],
+      [tasksLabel(job.progress), "tasks"],
       [job.files.length, "files"],
     ],
     place: (job) => job.branch ?? job.worktree,

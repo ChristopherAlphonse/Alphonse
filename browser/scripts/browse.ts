@@ -222,12 +222,14 @@ const isAlive = (pidFile: string): boolean => {
   }
 };
 
-const startInBackground = (command: string) =>
-  spawn(process.execPath, [process.argv[1] ?? "", command], {
+const startInBackground = (command: string) => {
+  const [, scriptPath = ""] = process.argv;
+  spawn(process.execPath, [scriptPath, command], {
     detached: true,
     stdio: "ignore",
     env: process.env,
   }).unref();
+};
 
 async function ensureBridge(): Promise<void> {
   mkdirSync(STATE_DIR, { recursive: true });
@@ -275,7 +277,8 @@ const commands: Record<string, Command> = {
     return offerExtensionSetup();
   },
   async pair(args) {
-    if (args[0] === "--revoke") {
+    const [pairFlag] = args;
+    if (pairFlag === "--revoke") {
       return bridgeCall({ op: "unpair" });
     }
     const before = (await bridgeReady())?.keyId ?? null;
@@ -498,7 +501,8 @@ const commands: Record<string, Command> = {
   async scroll(args) {
     const tab = arg(args, 0, "TAB");
     await show(tab, "Scrolling");
-    return evaluate(tab, page.scrollTo(args[1] ?? "down"));
+    const [, direction = "down"] = args;
+    return evaluate(tab, page.scrollTo(direction));
   },
   async wait(args) {
     const tab = arg(args, 0, "TAB");
@@ -517,12 +521,19 @@ const commands: Record<string, Command> = {
       `${target} did not appear in ${(ELEMENT_WAIT_POLLS * ELEMENT_WAIT_POLL_MS) / MS_PER_SECOND}s`,
     );
   },
-  console: (args) => eventsFor(arg(args, 0, "TAB"), ["console"], args[1]),
-  network: (args) => eventsFor(arg(args, 0, "TAB"), ["net"], args[1]),
+  console: (args) => {
+    const [, pattern] = args;
+    return eventsFor(arg(args, 0, "TAB"), ["console"], pattern);
+  },
+  network: (args) => {
+    const [, pattern] = args;
+    return eventsFor(arg(args, 0, "TAB"), ["net"], pattern);
+  },
   async shot(args) {
     const tab = arg(args, 0, "TAB");
     const file = arg(args, 1, "FILE");
-    if (args[2] !== "--overlay") {
+    const [, , overlayFlag] = args;
+    if (overlayFlag !== "--overlay") {
       await evaluate(tab, page.removeOverlay());
     }
     const { data } = await cdp<{ data: string }>(tab, "Page.captureScreenshot", {
@@ -558,8 +569,7 @@ try {
     console.log(typeof output === "string" ? output : JSON.stringify(output));
   }
 } catch (error) {
-  console.error(
-    `error: ${(error instanceof Error ? error.message : String(error)).split("\n")[0]}`,
-  );
+  const [firstLine] = (error instanceof Error ? error.message : String(error)).split("\n");
+  console.error(`error: ${firstLine}`);
   process.exit(EXIT_FAILURE);
 }

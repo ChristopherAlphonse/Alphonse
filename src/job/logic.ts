@@ -88,7 +88,8 @@ export function hintFor(job: Job): string {
   const forward = [...(transitions(job)[job.stage] ?? [])]
     .filter((stage) => !["build", "needs-human", "rejected"].includes(stage))
     .sort();
-  let out = hint + (hint && forward.length ? ` | on success advance to: ${forward[0]}` : "");
+  const [nextStage] = forward;
+  let out = hint + (hint && forward.length ? ` | on success advance to: ${nextStage}` : "");
   if (stack) {
     out += ` | suggested stack skills (file -> skill, from this job's diff; load the one for the file you edit): ${stack}`;
   } else if (hint && job.stage === "build" && !job.review) {
@@ -258,7 +259,7 @@ const revParse = (ref: string, cwd: string): string => {
   return res.stdout.trim();
 };
 
-const FINDING = /^\s*[-*]\s+\[(blocker|major|minor|nit)\]\s+`?([^\s`:]+):(\d+)/i;
+const FINDING = /^\s*[-*]\s+\[(?<severity>blocker|major|minor|nit)\]\s+`?(?<file>[^\s`:]+):(\d+)/i;
 
 /** Findings in build-review.md: `- [blocker] path/file.py:42 what is wrong ... VERIFIED (read)`. */
 function reviewFindings(
@@ -268,11 +269,11 @@ function reviewFindings(
   for (const line of existsSync(path) ? readFileSync(path, "utf8").split(/\r?\n/) : []) {
     const match = FINDING.exec(line);
     if (match) {
-      const sev = (match[1] ?? "").toLowerCase();
+      const sev = (match.groups?.["severity"] ?? "").toLowerCase();
       const verified = /VERIFIED \((read|ran)\)/.test(line) && !line.includes("[ASSUMPTION]");
       out.push({
         severity: sev,
-        file: match[2] ?? "",
+        file: match.groups?.["file"] ?? "",
         text: line.trim().slice(2).trim(),
         blocks: (sev === "blocker" || sev === "major") && verified,
       });
@@ -430,9 +431,11 @@ export function auditedState(
     } else if (action in AUDIT_STAGE) {
       st.stage = AUDIT_STAGE[action] ?? null;
     } else if (action === "advance") {
-      st.stage = detail.split(" -> ")[1] ?? null;
+      const [, advancedTo] = detail.split(" -> ");
+      st.stage = advancedTo ?? null;
     } else if (action === "unblock") {
-      st.stage = /-> (\S+?);/.exec(detail)?.[1] ?? "build";
+      const [, unblockedTo] = /-> (\S+?);/.exec(detail) ?? [];
+      st.stage = unblockedTo ?? "build";
     } else if (action === "approve" && human) {
       st.spec = true;
     } else if (action === "commit" && human) {
@@ -484,7 +487,8 @@ export function specForward(job: Job): string {
     tos.length === 1,
     `spec has no single forward stage: ${tos.length ? `[${tos.join(", ")}]` : "none"}`,
   );
-  return tos[0] ?? "";
+  const [forwardStage = ""] = tos;
+  return forwardStage;
 }
 
 /** Fail closed: any mismatch parks the job on the user and stops the caller. */

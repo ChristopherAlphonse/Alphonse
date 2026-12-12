@@ -25,8 +25,6 @@ export function assertPosix(what: string): void {
 // field 22 of /proc/<pid>/stat, counted after the closing paren of the command name
 const STARTTIME_FIELD = 19;
 const PS_TIMEOUT_MS = 5000;
-const PGID_GROUP = 3;
-const COMMAND_GROUP = 4;
 const errCode = (error: unknown) =>
   error instanceof Error && "code" in error ? error.code : undefined;
 
@@ -91,10 +89,11 @@ export function procTable(): Map<number, ProcRow> {
   for (const line of out.split("\n")) {
     const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s*(.*)$/.exec(line);
     if (match) {
-      rows.set(Number(match[1]), {
-        ppid: Number(match[2]),
-        pgid: Number(match[PGID_GROUP]),
-        command: match[COMMAND_GROUP] ?? "",
+      const [, pid = "", ppid = "", pgid = "", command = ""] = match;
+      rows.set(Number(pid), {
+        ppid: Number(ppid),
+        pgid: Number(pgid),
+        command,
       });
     }
   }

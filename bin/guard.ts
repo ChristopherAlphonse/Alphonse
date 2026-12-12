@@ -47,7 +47,8 @@ function checkShell(rules: Rules, cwd: string, command: string) {
     }
   }
   for (const match of command.matchAll(REDIRECT)) {
-    const target = (match[1] ?? "").replace(/^["']+|["']+$/g, "");
+    const [, redirectTarget = ""] = match;
+    const target = redirectTarget.replace(/^["']+|["']+$/g, "");
     if (target.includes("$")) {
       block(`a redirect to ${target}, which the guard cannot resolve`);
     }
@@ -58,7 +59,8 @@ function checkShell(rules: Rules, cwd: string, command: string) {
 }
 
 function main() {
-  const rules = parseRules(JSON.parse(readFileSync(process.argv[2] ?? "", "utf8")));
+  const [, , rulesPath = ""] = process.argv;
+  const rules = parseRules(JSON.parse(readFileSync(rulesPath, "utf8")));
   const event: unknown = JSON.parse(readFileSync(0, "utf8"));
   if (!isRecord(event)) {
     throw new TypeError("bad event");

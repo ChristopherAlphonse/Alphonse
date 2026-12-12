@@ -390,7 +390,8 @@ export async function ask(
   if (!boards.includes(board)) {
     return { error: `no board '${board}'` };
   }
-  const engine = engine0 in ENGINES ? engine0 : (enabledEngines()[0] ?? "claude");
+  const [firstEnabled = "claude"] = enabledEngines();
+  const engine = engine0 in ENGINES ? engine0 : firstEnabled;
   if (!enabledEngines().includes(engine)) {
     return {
       error: `${engine} is not enabled. Add it to \`engines\` in .planning/alphonse/config.json.`,
@@ -482,7 +483,7 @@ export async function ask(
     const tokens = used(txt(parsed["result"]), reported);
     countTurn(session, sid, tokens);
     // claude reports which model answered; that is how the board can show what "default" means.
-    const answeredModel = Object.keys(obj(parsed["modelUsage"]))[0] ?? "";
+    const [answeredModel = ""] = Object.keys(obj(parsed["modelUsage"]));
     return { answer: note(txt(parsed["result"])), session: sid, ...extra(tokens), ...(answeredModel ? { model: answeredModel } : {}) };
   } // oxfmt-ignore
   if (engine === "kiro") {

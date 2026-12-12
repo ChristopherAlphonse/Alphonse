@@ -5,10 +5,9 @@ const COMMIT_HOOK_TIMEOUT_MS = 300_000;
 const FAILURE_TAIL_CHARS = 400;
 
 export function cleanCommitMessage(text: string): string {
-  const lines = text.split("\n");
-  while (lines.length && /^\s*(STATUS:.*)?$/.test(lines[0] ?? "")) {
-    lines.shift();
-  }
+  const allLines = text.split("\n");
+  const firstKept = allLines.findIndex((line) => !/^\s*(STATUS:.*)?$/.test(line));
+  const lines = firstKept === -1 ? [] : allLines.slice(firstKept);
   return `${lines.join("\n").trimEnd()}\n`;
 }
 

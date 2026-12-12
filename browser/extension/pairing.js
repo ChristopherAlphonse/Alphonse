@@ -15,9 +15,10 @@ const hex = (bytes) =>
 const fromHex = (text) =>
   new Uint8Array(text.match(/../g).map((pair) => Number.parseInt(pair, HEX)));
 
+// The alphabet has 32 symbols, so masking 5 bits of a random byte is unbiased (a modulo by a non-power of 2 would not be).
 export function newCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
-  return [...bytes].map((byte) => ALPHABET[byte % ALPHABET.length]).join("");
+  return [...bytes].map((byte) => ALPHABET[byte & (ALPHABET.length - 1)]).join("");
 }
 
 export function formatCode(code) {

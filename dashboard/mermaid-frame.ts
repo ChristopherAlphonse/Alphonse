@@ -48,8 +48,23 @@ function reportToParent(message: object): void {
   parent.postMessage(message, "*");
 }
 
+// The markup may come from the parent's cache, so parse it as SVG and drop anything that can run script.
 function showDiagram(svgMarkup: string): void {
-  document.body.innerHTML = svgMarkup;
+  const svg = new DOMParser().parseFromString(svgMarkup, "image/svg+xml").documentElement;
+  if (svg.localName !== "svg") {
+    throw new Error("the diagram is not valid SVG");
+  }
+  for (const element of svg.querySelectorAll("script, foreignObject")) {
+    element.remove();
+  }
+  for (const element of [svg, ...svg.querySelectorAll("*")]) {
+    for (const { name } of Array.from(element.attributes)) {
+      if (name.startsWith("on")) {
+        element.removeAttribute(name);
+      }
+    }
+  }
+  document.body.replaceChildren(document.importNode(svg, true));
   reportToParent({ type: "drawn", svg: svgMarkup, height: document.documentElement.scrollHeight });
 }
 

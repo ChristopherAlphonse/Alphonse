@@ -1,5 +1,5 @@
 import { sendCommentToAgent } from "/static/editor-comments.js";
-import { renderStatus, requestEditorClose, saveFile } from "/static/editor-file.js";
+import { renderStatus, saveFile } from "/static/editor-file.js";
 import { schedulePreview, wirePreviewSelection, wireScrollSync } from "/static/editor-preview.js";
 import {
   closeCommentPane,

@@ -48,12 +48,18 @@ function finishedRun(stdout: string): Finished | null {
 }
 
 function parse(done: Done, state: { session: string; seed: string }): Parsed {
-  const { session, answer, error } = finishedRun(done.out) ?? { session: "", answer: "", error: "" };
+  const { session, answer, error } = finishedRun(done.out) ?? {
+    session: "",
+    answer: "",
+    error: "",
+  };
   if (done.code || error || !answer) {
     if (state.session || state.seed) {
       saveSession("");
     }
-    return { error: tail(error || done.err.trim() || done.out.trim() || `kiro exited ${done.code}`) };
+    return {
+      error: tail(error || done.err.trim() || done.out.trim() || `kiro exited ${done.code}`),
+    };
   }
   saveSession(session);
   return { answer: answer.trim(), counted: answer, session };
@@ -65,7 +71,8 @@ export const kiro: Driver = {
       exe,
       "chat",
       "--v3",
-      ...["--output-format", "stream-json"],
+      "--output-format",
+      "stream-json",
       "--trust-tools=execute_bash,fs_read",
       ...(session ? ["--resume-id", session] : []),
       ...(model ? ["--model", model] : []),

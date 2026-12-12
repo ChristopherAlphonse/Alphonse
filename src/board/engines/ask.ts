@@ -4,7 +4,14 @@ import { type Obj, txt } from "../../lib/value.ts";
 import { askSystem } from "../../job/board.ts";
 import { ROOT, SKILL_DIR } from "../../job/state.ts";
 import { claude } from "./claude.ts";
-import { compactLimits, compactSetting, contextPct, countTurn, estimate, tokensOf } from "./compact.ts";
+import {
+  compactLimits,
+  compactSetting,
+  contextPct,
+  countTurn,
+  estimate,
+  tokensOf,
+} from "./compact.ts";
 import { kiro } from "./kiro.ts";
 import { opencode } from "./opencode.ts";
 import { EFFORTS, ENGINES, MODEL_NAME, enabledEngines } from "./registry.ts";
@@ -25,7 +32,12 @@ export const chatKey = { value: "" };
 type Chosen = { engine: string; exe: string; model: string; effort: string };
 
 /** Act mode does small, mechanical board edits, so unless the user picked one, claude runs the cheapest model at low effort. */
-function choose(engine0: string, model0: string, effort0: string, act: boolean): Chosen | Obj {
+function choose(
+  engine0: string,
+  model0: string,
+  effort0: string,
+  act: boolean,
+): Chosen | { error: string } {
   const [firstEnabled = "claude"] = enabledEngines();
   const engine = engine0 in ENGINES ? engine0 : firstEnabled;
   if (!enabledEngines().includes(engine)) {
@@ -77,7 +89,7 @@ export async function ask(
     return { error: `no board '${board}'` };
   }
   const chosen = choose(engine0, model0, effort0, act);
-  if (!("engine" in chosen)) {
+  if ("error" in chosen) {
     return chosen;
   }
   const { engine, exe, model, effort } = chosen;

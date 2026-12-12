@@ -19,7 +19,12 @@ export function distStamp(): string {
   try {
     const files = [...new Bun.Glob("*.js").scanSync(DIST_DIR)]
       .map((file) => join(DIST_DIR, file))
-      .concat(join(DASH_DIR, "dashboard.css"), join(DASH_DIR, "index.html"));
+      .concat(
+        [...new Bun.Glob("*.css").scanSync(join(DASH_DIR, "styles"))].map((file) =>
+          join(DASH_DIR, "styles", file),
+        ),
+        join(DASH_DIR, "index.html"),
+      );
     return String(newestMtime(files));
   } catch {
     return "";

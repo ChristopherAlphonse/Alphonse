@@ -1,4 +1,11 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
@@ -29,10 +36,7 @@ function ensureZshenvPath(home: string): void {
     ...PATH_CANDIDATES.filter(({ path }) => existsSync(path(home))).map(({ dir }) => dir),
   ];
   const newline = !text || text.endsWith("\n") ? "" : "\n";
-  writeFileSync(
-    zshenv,
-    `${text}${newline}export PATH="${dirs.join(":")}:$PATH"  ${ZSHENV_MARK}\n`,
-  );
+  writeFileSync(zshenv, `${text}${newline}export PATH="${dirs.join(":")}:$PATH"  ${ZSHENV_MARK}\n`);
   out(`alias: added ${dirs.join(", ")} to PATH in ${zshenv}`);
 }
 

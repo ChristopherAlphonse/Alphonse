@@ -63,10 +63,7 @@ export function syncSelectionFromCaret(ctx) {
   const end = textArea.selectionEnd;
   const last = end > start && textArea.value[end - 1] === `
 ` ? end - 1 : end;
-  ctx.selectedLines = [
-    lineAtPosition(textArea.value, start),
-    lineAtPosition(textArea.value, last)
-  ];
+  ctx.selectedLines = [lineAtPosition(textArea.value, start), lineAtPosition(textArea.value, last)];
   [ctx.anchorLine] = ctx.selectedLines;
   if (start !== end) {
     openCommentPane(ctx);

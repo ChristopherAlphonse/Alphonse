@@ -1,5 +1,5 @@
 // Generated from storage.ts by scripts/build-dashboard.ts. Do not edit.
-import { parseEditorState } from "/static/editor.js";
+import { parseEditorState } from "/static/editor-state.js";
 import { isRecord, isStringArray } from "/static/payloads.js";
 import { state } from "/static/state.js";
 const PERSIST_DEBOUNCE_MS = 250;

@@ -1,7 +1,7 @@
 // Generated from render-file.ts by scripts/build-dashboard.ts. Do not edit.
-import { requestAnswer } from "/static/ask.js";
+import { requestAnswer } from "/static/ask-transport.js";
 import { requireElement } from "/static/dom.js";
-import { openEditor } from "/static/editor.js";
+import { openEditor } from "/static/editor-session.js";
 import { request } from "/static/payloads.js";
 import { persistEditors, saveLayout } from "/static/storage.js";
 import { currentView, editorKeyFor, state } from "/static/state.js";

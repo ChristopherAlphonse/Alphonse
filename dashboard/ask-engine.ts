@@ -30,7 +30,6 @@ function pickEngine(engineName: string): void {
 }
 
 export function showEngine(): void {
-  requireDependencies();
   requireElement(ELEMENT.engines).replaceChildren(
     ...askState.availableEngines.map((engineName) =>
       createEngineButton(engineName, () => pickEngine(engineName)),

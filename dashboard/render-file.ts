@@ -1,4 +1,4 @@
-import { requestAnswer } from "/static/ask.js";
+import { requestAnswer } from "/static/ask-transport.js";
 import { requireElement } from "/static/dom.js";
 import { openEditor } from "/static/editor-session.js";
 import { request } from "/static/payloads.js";

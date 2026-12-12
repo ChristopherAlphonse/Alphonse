@@ -135,7 +135,10 @@ export function showActDefaults(): void {
 }
 
 export function setModelOptions(modelNames: string[]): void {
-  selectMenus.model.options = modelNames.map((modelName) => ({ value: modelName, label: modelName }));
+  selectMenus.model.options = modelNames.map((modelName) => ({
+    value: modelName,
+    label: modelName,
+  }));
   if (!selectMenus.model.options.some((option) => option.value === selectMenus.model.value)) {
     selectMenus.model.value = "";
   }

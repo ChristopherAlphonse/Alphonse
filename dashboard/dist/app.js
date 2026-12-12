@@ -1,5 +1,7 @@
 // Generated from app.ts by scripts/build-dashboard.ts. Do not edit.
-import { initializeAsk, restoreChat, setAvailableEngines, showComposer } from "/static/ask.js";
+import { setAvailableEngines, showComposer } from "/static/ask-engine.js";
+import { restoreChat } from "/static/ask-chat.js";
+import { initializeAsk } from "/static/ask-events.js";
 import { BOARD_DEFINITIONS } from "/static/boards.js";
 import { requireElement } from "/static/dom.js";
 import { parseBoards, parseEngines, request } from "/static/payloads.js";

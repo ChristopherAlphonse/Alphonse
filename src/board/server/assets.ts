@@ -10,7 +10,7 @@ export const STATIC_PREFIX = "/static/";
 export const FRAME_PREFIX = "/frame/";
 const MAX_LIBRARY = 20_000_000;
 const SCRIPT_NAME = /^[a-z0-9][a-z0-9-]*\.js$/;
-const STATIC_CSS: Record<string, string> = { "dashboard.css": "text/css" };
+const STYLE_NAME = /^styles\/[a-z0-9][a-z0-9-]*\.css$/;
 // Mermaid's SVG needs inline styles.
 const FRAME_CSP =
   "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; sandbox allow-scripts";
@@ -39,9 +39,9 @@ export function serveStatic(name: string, access: Access): Response {
   if (!(access.hostOk && access.sessionOk)) {
     return forbidden();
   }
-  const css = own(STATIC_CSS, name);
-  if (css) {
-    return send(HTTP.ok, readFileSync(join(DASH_DIR, name)), css);
+  const style = join(DASH_DIR, name);
+  if (STYLE_NAME.test(name) && existsSync(style)) {
+    return send(HTTP.ok, readFileSync(style), "text/css");
   }
   const script = join(DIST_DIR, name);
   return SCRIPT_NAME.test(name) && existsSync(script)

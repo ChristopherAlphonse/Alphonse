@@ -21,7 +21,9 @@ test("realLoose resolves symlinks in the part that exists and keeps the part tha
   mkdirSync(join(dir, "real"));
   symlinkSync(join(dir, "real"), join(dir, "link"));
   expect(realLoose(join(dir, "link"))).toBe(join(dir, "real"));
-  expect(realLoose(join(dir, "link", "new", "file.txt"))).toBe(join(dir, "real", "new", "file.txt"));
+  expect(realLoose(join(dir, "link", "new", "file.txt"))).toBe(
+    join(dir, "real", "new", "file.txt"),
+  );
 });
 
 test("realLoose leaves an existing plain path as it is", () => {

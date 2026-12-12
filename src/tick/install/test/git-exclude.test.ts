@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts";
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(removeRoot));
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    removeRoot(root);
+  }
+});
 
 function exclude(root: string, rels: string[]): void {
   const run = inRoot(

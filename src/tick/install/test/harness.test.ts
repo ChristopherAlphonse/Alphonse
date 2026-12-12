@@ -2,7 +2,11 @@ import { afterEach, expect, test } from "bun:test";
 import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../test/fixture.ts";
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(removeRoot));
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    removeRoot(root);
+  }
+});
 
 type Outcome = { ok: string } | { err: string };
 

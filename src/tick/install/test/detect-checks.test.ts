@@ -4,7 +4,11 @@ import { dirname, join } from "node:path";
 import { answer, inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts";
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(removeRoot));
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    removeRoot(root);
+  }
+});
 
 function detect(files: Record<string, string>): unknown {
   const root = makeRoot();

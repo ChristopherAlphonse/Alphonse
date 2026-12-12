@@ -6,10 +6,10 @@ import {
   NAVIGATION_SETTLE_MS,
   PAGE_LOAD_POLLS,
   PAGE_LOAD_POLL_MS,
-} from "./config.ts";
+} from "../shared/config.ts";
 import { challengeWarning, classifyChallenge, probeFrom, probeScript } from "./challenge.ts";
 import { evaluate, evaluateIn, type Send } from "./client.ts";
-import { field, logFailure, record, sleep } from "./util.ts";
+import { field, logFailure, record, sleep } from "../shared/util.ts";
 import * as page from "./page.ts";
 
 export const MS_PER_SECOND = 1000;

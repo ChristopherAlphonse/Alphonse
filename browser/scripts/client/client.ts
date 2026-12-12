@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { BRIDGE_CALL_TIMEOUT_MS, BRIDGE_HOST, BRIDGE_PORT, TOKEN_FILE } from "./config.ts";
-import type { EventKind } from "./events.ts";
-import { field, record } from "./util.ts";
+import { BRIDGE_CALL_TIMEOUT_MS, BRIDGE_HOST, BRIDGE_PORT, TOKEN_FILE } from "../shared/config.ts";
+import type { EventKind } from "../bridge/events.ts";
+import { field, record } from "../shared/util.ts";
 
 export type Send = <Result = unknown>(method: string, params?: object) => Promise<Result>;
 export type EvalOutcome = {

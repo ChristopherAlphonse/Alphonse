@@ -1,4 +1,4 @@
-import { HANDOFF_TIMEOUT_S } from "./config.ts";
+import { HANDOFF_TIMEOUT_S } from "../shared/config.ts";
 
 export const USAGE = `usage: browse.ts <command>
   launch                     start the bridge and report whether the extension in your real Chrome is connected

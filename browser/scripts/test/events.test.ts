@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { EventStore, Tracker } from ".././events.ts";
+import { EventStore, Tracker } from "../bridge/events.ts";
 
 test("a response line carries the method and URL of its request", () => {
   const tracker = new Tracker();

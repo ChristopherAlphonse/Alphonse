@@ -1,4 +1,4 @@
-import { field } from "./util.ts";
+import { field } from "../shared/util.ts";
 
 export type Tab = { id: string; title: string; url: string };
 export type Frame = { id: string; url: string; depth: number };

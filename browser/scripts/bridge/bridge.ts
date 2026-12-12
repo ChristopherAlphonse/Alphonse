@@ -13,8 +13,8 @@ import {
   PROTOCOL_VERSION,
   STATE_DIR,
   TOKEN_FILE,
-} from "./config.ts";
-import { formatCode, type Handshake } from "../extension/pairing.js";
+} from "../shared/config.ts";
+import { formatCode, type Handshake } from "../../extension/pairing.js";
 import { EventStore, Tracker, type EventKind } from "./events.ts";
 import { BridgeHandshake, PairingStore } from "./pairing.ts";
 import {
@@ -25,7 +25,7 @@ import {
   text,
   writePrivate,
   type Params,
-} from "./util.ts";
+} from "../shared/util.ts";
 
 const MS_PER_SECOND = 1000;
 

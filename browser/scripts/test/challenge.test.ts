@@ -7,7 +7,7 @@ import {
   classifyChallenge,
   probeFrom,
   probeScript,
-} from ".././challenge.ts";
+} from "../client/challenge.ts";
 
 const page = (fields: Partial<Probe>): Probe => ({
   url: "https://shop.example/",

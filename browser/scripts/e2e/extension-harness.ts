@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EXTENSION_ORIGIN } from "../config.ts";
-import { record } from "../util.ts";
+import { EXTENSION_ORIGIN } from "../shared/config.ts";
+import { record } from "../shared/util.ts";
 
 // Runs the real extension/background.js in Bun against a stand-in `chrome`, and prints one JSON line per thing it does.
 // The test reads those lines: what the extension sent on its socket, which browser APIs it called, what it stored.

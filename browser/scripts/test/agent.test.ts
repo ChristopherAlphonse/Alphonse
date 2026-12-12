@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { nameFrom } from ".././agent.ts";
+import { nameFrom } from "../client/agent.ts";
 
 test("names the nearest agent among the programs above us", () => {
   expect(nameFrom(["zsh", "claude", "zsh"])).toBe("Claude Code");

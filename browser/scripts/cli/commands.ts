@@ -1,4 +1,4 @@
-import { runBridge } from "./bridge.ts";
+import { runBridge } from "../bridge/bridge.ts";
 import { arg, intArg } from "./args.ts";
 import {
   bridgeCall,
@@ -10,7 +10,7 @@ import {
   session,
   valueOf,
   type EvalOutcome,
-} from "./client.ts";
+} from "../client/client.ts";
 import {
   ELEMENT_WAIT_POLLS,
   ELEMENT_WAIT_POLL_MS,
@@ -20,7 +20,7 @@ import {
   HANDOFF_TIMEOUT_S,
   PAIRING_CODE_TTL_MS,
   PAIRING_WAIT_POLL_MS,
-} from "./config.ts";
+} from "../shared/config.ts";
 import {
   formatBody,
   formatFrames,
@@ -29,10 +29,10 @@ import {
   type Frame,
   type Tab,
 } from "./format.ts";
-import { offerExtensionSetup } from "./startup.ts";
-import { agent, clickIn, MS_PER_SECOND, show, waitLoaded, warnOnChallenge } from "./tab.ts";
-import { logFailure, record, sleep } from "./util.ts";
-import * as page from "./page.ts";
+import { offerExtensionSetup } from "../client/startup.ts";
+import { agent, clickIn, MS_PER_SECOND, show, waitLoaded, warnOnChallenge } from "../client/tab.ts";
+import { logFailure, record, sleep } from "../shared/util.ts";
+import * as page from "../client/page.ts";
 
 const MS_PER_MINUTE = 60_000;
 const SCREENSHOT_FORMAT = "png";

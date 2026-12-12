@@ -1,5 +1,5 @@
-import { field, record, text, type Params } from "./util.ts";
-import { EVENTS_KEPT, EVENT_LINES_PER_QUERY, REQUESTS_TRACKED_MAX } from "./config.ts";
+import { field, record, text, type Params } from "../shared/util.ts";
+import { EVENTS_KEPT, EVENT_LINES_PER_QUERY, REQUESTS_TRACKED_MAX } from "../shared/config.ts";
 
 export type EventKind = "console" | "net";
 export type Line = { kind: EventKind; text: string };

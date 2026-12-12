@@ -7,9 +7,9 @@ import {
   BRIDGE_START_POLL_MS,
   PROTOCOL_VERSION,
   STATE_DIR,
-} from "./config.ts";
+} from "../shared/config.ts";
 import { bridgeReady, forgetToken } from "./client.ts";
-import { refuseElevated, sleep } from "./util.ts";
+import { refuseElevated, sleep } from "../shared/util.ts";
 
 const isAlive = (pidFile: string): boolean => {
   try {
@@ -52,7 +52,7 @@ export async function ensureBridge(): Promise<void> {
 }
 
 export function offerExtensionSetup(): string {
-  const folder = resolve(import.meta.dir, "../extension");
+  const folder = resolve(import.meta.dir, "../../extension");
   if (process.platform === "darwin") {
     spawn("open", ["-a", "Google Chrome", `${"chrome:"}//extensions`], { stdio: "ignore" }).unref();
     spawn("pbcopy").stdin.end(folder);

@@ -1,4 +1,4 @@
-import { CURSOR_GLIDE_MS, OVERLAY_FADE_DELAY_MS, SCROLL_PAGE_FRACTION } from "./config.ts";
+import { CURSOR_GLIDE_MS, OVERLAY_FADE_DELAY_MS, SCROLL_PAGE_FRACTION } from "../shared/config.ts";
 
 const BLUE = "#1a73e8";
 const GLOW = "rgba(66,133,244,.55)";

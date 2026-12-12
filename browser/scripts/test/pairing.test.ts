@@ -8,9 +8,9 @@ import {
   type Handshake,
   normalizeCode,
 } from "../../extension/pairing.js";
-import { parseHandshake } from ".././bridge.ts";
-import { PAIRING_CODE_TTL_MS, PAIRING_FAILURES_MAX } from ".././config.ts";
-import { BridgeHandshake, PairingStore } from ".././pairing.ts";
+import { parseHandshake } from "../bridge/bridge.ts";
+import { PAIRING_CODE_TTL_MS, PAIRING_FAILURES_MAX } from "../shared/config.ts";
+import { BridgeHandshake, PairingStore } from "../bridge/pairing.ts";
 
 type Outcome = {
   bridgeTrusted: boolean;

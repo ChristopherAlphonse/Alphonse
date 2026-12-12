@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Relay } from ".././bridge.ts";
+import { Relay } from "../bridge/bridge.ts";
 
 const fakeSocket = () => {
   const sent: string[] = [];

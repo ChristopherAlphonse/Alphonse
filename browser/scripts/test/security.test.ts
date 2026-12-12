@@ -3,8 +3,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 // @ts-expect-error plain JS module shared with the extension
 import { DEFAULT_SETTINGS } from "../../extension/policy.js";
-import { parseRequest } from ".././bridge.ts";
-import { elevatedFrom, record } from ".././util.ts";
+import { parseRequest } from "../bridge/bridge.ts";
+import { elevatedFrom, record } from "../shared/util.ts";
 
 // The acceptance criteria for one objective: an agent using the browser can never turn that access into running
 // code, installing packages or reaching the local machine. Each test reads the shipped files, so a change that
@@ -163,7 +163,7 @@ describe("no path from the agent to the machine", () => {
     expect(programs.filter((program) => !ALLOWED_PROGRAMS.has(program.trim()))).toEqual([]);
     expect(
       findings(
-        [...extensionCode, join(BROWSER, "scripts", "bridge.ts")],
+        [...extensionCode, join(BROWSER, "scripts", "bridge", "bridge.ts")],
         /child_process|Bun\.spawn/,
       ),
     ).toEqual([]);
@@ -227,7 +227,7 @@ describe("no path from the agent to the machine", () => {
     expect(elevatedFrom("Mandatory Label\\Medium Mandatory Level Label S-1-16-8192")).toBe(false);
     expect(elevatedFrom("Mandatory Label\\High Mandatory Level Label S-1-16-12288")).toBe(true);
     expect(elevatedFrom("Mandatory Label\\System Mandatory Level Label S-1-16-16384")).toBe(true);
-    expect(source(join(BROWSER, "scripts", "bridge.ts"))).toMatch(
+    expect(source(join(BROWSER, "scripts", "bridge", "bridge.ts"))).toMatch(
       /export function runBridge\(\): void \{\s*refuseElevated\(\);/,
     );
   });

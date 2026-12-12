@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 export const SRC = join(import.meta.dir, "..", "..");
 const TICK_BIN = join(SRC, "..", "bin", "tick.ts");
+const JOB_BIN = join(SRC, "..", "bin", "job.ts");
 
 export type Result = { code: number; out: string; err: string };
 
@@ -50,6 +51,9 @@ export const tick = (root: string, args: string[], extra: Record<string, string>
   result(
     Bun.spawnSync([process.execPath, TICK_BIN, ...args], { cwd: root, env: env(root, extra) }),
   );
+
+export const jobCli = (root: string, args: string[]): Result =>
+  result(Bun.spawnSync([process.execPath, JOB_BIN, ...args], { cwd: root, env: env(root, {}) }));
 
 /**
  * Runs `body` in a fresh process whose project root is `root` (tick modules read the root once, at import).

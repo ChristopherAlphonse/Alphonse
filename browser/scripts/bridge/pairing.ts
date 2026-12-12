@@ -10,9 +10,9 @@ import {
   publicJwk,
   sameText,
   sharedBits,
-} from "../extension/pairing.js";
-import { PAIRING_CODE_TTL_MS, PAIRING_FAILURES_MAX } from "./config.ts";
-import { writePrivate } from "./util.ts";
+} from "../../extension/pairing.js";
+import { PAIRING_CODE_TTL_MS, PAIRING_FAILURES_MAX } from "../shared/config.ts";
+import { writePrivate } from "../shared/util.ts";
 
 const KEY_ID_CHARS = 12;
 

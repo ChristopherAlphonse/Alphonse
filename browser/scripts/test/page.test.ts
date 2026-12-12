@@ -13,7 +13,7 @@ import {
   overlay,
   removeHandoffCard,
   wantsChecked,
-} from ".././page.ts";
+} from "../client/page.ts";
 
 test("an @N ref becomes an attribute selector, anything else passes through", () => {
   expect(cssFor("@3")).toBe('[data-browse-ref="3"]');

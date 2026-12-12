@@ -3,9 +3,9 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ExtensionHandshake, type Handshake, normalizeCode } from "../../extension/pairing.js";
-import { parseHandshake } from ".././bridge.ts";
-import { EXTENSION_ORIGIN, PAIRING_FAILURES_MAX } from ".././config.ts";
-import { field, type Params, record } from ".././util.ts";
+import { parseHandshake } from "../bridge/bridge.ts";
+import { EXTENSION_ORIGIN, PAIRING_FAILURES_MAX } from "../shared/config.ts";
+import { field, type Params, record } from "../shared/util.ts";
 
 const parse = (raw: string): Params => record(JSON.parse(raw) as unknown);
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
-import { USAGE } from "./args.ts";
-import { commands } from "./commands.ts";
-import { ensureBridge } from "./startup.ts";
+import { USAGE } from "./cli/args.ts";
+import { commands } from "./cli/commands.ts";
+import { ensureBridge } from "./client/startup.ts";
 
 const EXIT_USAGE = 2;
 const EXIT_FAILURE = 1;

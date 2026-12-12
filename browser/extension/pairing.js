@@ -3,6 +3,7 @@ const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 // 12 symbols of 5 bits: a squatter that records one pairing attempt must search 2^60 codes offline within the code's lifetime.
 export const CODE_LENGTH = 12;
 const CODE_GROUP = 4;
+const BYTE_TO_SYMBOL_SHIFT = 3;
 const NONCE_BYTES = 32;
 const KEY_BITS = 256;
 const HKDF_INFO = "alphonse-browse pairing v1";
@@ -15,9 +16,10 @@ const hex = (bytes) =>
 const fromHex = (text) =>
   new Uint8Array(text.match(/../g).map((pair) => Number.parseInt(pair, HEX)));
 
+// 256 byte values / 8 = exactly 32 symbols, so every symbol is equally likely (no modulo bias).
 export function newCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
-  return [...bytes].map((byte) => ALPHABET[byte % ALPHABET.length]).join("");
+  return [...bytes].map((byte) => ALPHABET[byte >> BYTE_TO_SYMBOL_SHIFT]).join("");
 }
 
 export function formatCode(code) {

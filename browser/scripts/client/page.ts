@@ -8,7 +8,15 @@ const REF_ATTRIBUTE = "data-browse-ref";
 const FADE_TRANSITION_MS = 400;
 const LABEL_LENGTH_MAX = 70;
 
-const quote = JSON.stringify;
+const HEX = 16;
+const UNICODE_ESCAPE_DIGITS = 4;
+
+// JSON.stringify leaves < > and U+2028/9 raw, which would end a script early if this code is ever embedded in HTML.
+export const quote = (value: unknown): string =>
+  JSON.stringify(value).replace(
+    /[<>\u2028\u2029]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(HEX).padStart(UNICODE_ESCAPE_DIGITS, "0")}`,
+  );
 
 export const cssFor = (target: string): string =>
   /^@\d+$/.test(target) ? `[${REF_ATTRIBUTE}="${target.slice(1)}"]` : target;

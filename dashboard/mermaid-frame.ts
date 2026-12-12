@@ -49,7 +49,22 @@ function reportToParent(message: object): void {
 }
 
 function showDiagram(svgMarkup: string): void {
-  document.body.innerHTML = svgMarkup;
+  const parsed = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
+  if (parsed.querySelector("parsererror")) {
+    throw new Error("the diagram is not valid SVG");
+  }
+  for (const element of parsed.querySelectorAll("*")) {
+    if (element.localName === "script") {
+      element.remove();
+      continue;
+    }
+    for (const attribute of [...element.attributes]) {
+      if (attribute.name.toLowerCase().startsWith("on")) {
+        element.removeAttribute(attribute.name);
+      }
+    }
+  }
+  document.body.replaceChildren(document.importNode(parsed.documentElement, true));
   reportToParent({ type: "drawn", svg: svgMarkup, height: document.documentElement.scrollHeight });
 }
 

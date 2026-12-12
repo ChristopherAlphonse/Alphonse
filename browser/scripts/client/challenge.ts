@@ -1,3 +1,5 @@
+import { quote } from "./page.ts";
+
 export type ChallengeKind = "automatic" | "interactive" | "blocked";
 export type Challenge = { vendor: string; kind: ChallengeKind };
 export type Probe = {
@@ -30,7 +32,7 @@ export const probeScript = (): string => `(() => {
     title: document.title,
     text: (document.body ? document.body.innerText : "").slice(0, ${TEXT_CHARS}),
     frames: [...document.querySelectorAll("iframe")].filter(visible).map((f) => f.src).filter(Boolean).slice(0, ${FRAMES_MAX}),
-    marks: ${JSON.stringify(MARKS)}.filter((s) => [...document.querySelectorAll(s)].some(visible)),
+    marks: ${quote(MARKS)}.filter((s) => [...document.querySelectorAll(s)].some(visible)),
   };
 })()`;
 

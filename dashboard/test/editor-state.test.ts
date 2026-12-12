@@ -7,7 +7,7 @@ const { parseEditorState } = await import("../editor-state.ts");
 const valid = {
   draft: "d",
   hidden: true,
-  lines: [2, 4],
+  lines: [2, 4] as [number, number],
   threads: [{ firstLine: 1, lastLine: 2, quote: "q", note: "n", answer: "a" }],
   unsaved: null,
   base: "b",

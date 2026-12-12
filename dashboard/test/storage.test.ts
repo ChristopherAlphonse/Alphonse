@@ -9,7 +9,7 @@ const localStorageStub = {
 };
 // storage.ts registers a pagehide listener on import, so `window` must exist while it loads.
 const globals = globalThis as Record<string, unknown>;
-globals["window"] = { addEventListener: () => undefined };
+globals["window"] = { addEventListener: () => null };
 globals["localStorage"] = localStorageStub;
 const { readEditors, restoreLayout } = await import("../storage.ts");
 delete globals["window"];
@@ -25,7 +25,7 @@ beforeEach(() => store.clear());
 const editorState = {
   draft: "",
   hidden: false,
-  lines: [1, 1],
+  lines: [1, 1] as [number, number],
   threads: [],
   unsaved: null,
   base: "b",

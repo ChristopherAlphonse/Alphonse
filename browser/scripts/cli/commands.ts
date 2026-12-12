@@ -115,7 +115,7 @@ export const commands: Record<string, Command> = {
 
     const inPage = await evaluate(
       tab,
-      `(() => { const u = new URL(${JSON.stringify(url)}, location.href);
+      `(() => { const u = new URL(${page.quote(url)}, location.href);
         if (!/^https?:$/.test(location.protocol) || u.origin !== location.origin) {
           return false;
         }
@@ -286,7 +286,7 @@ export const commands: Record<string, Command> = {
       return "ok";
     }
     for (let poll = 0; poll < ELEMENT_WAIT_POLLS; poll++) {
-      if (await evaluate(tab, `!!document.querySelector(${JSON.stringify(page.cssFor(target))})`)) {
+      if (await evaluate(tab, `!!document.querySelector(${page.quote(page.cssFor(target))})`)) {
         return "found";
       }
       await sleep(ELEMENT_WAIT_POLL_MS);

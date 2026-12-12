@@ -60,7 +60,12 @@ function worktreeProblems(job: Job, wt: string): string[] {
   return probs;
 }
 
-export function integrityProblems(job: Job, lines?: Obj[]): string[] {
+type Audited = Pick<
+  Job,
+  "id" | "stage" | "approvals" | "commit" | "worktree" | "branch" | "review"
+>;
+
+export function integrityProblems(job: CheckedJob, lines?: Obj[]): string[] {
   const probs: string[] = [];
   const audited = auditedState(job.id, lines);
   if (audited.stage !== job.stage) {

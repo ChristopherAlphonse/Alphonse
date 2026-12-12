@@ -23,7 +23,7 @@ function reconcileApprovedSpec(job: Job): void {
     if (!(err instanceof Refused)) {
       throw err;
     }
-    return park(job, `spec approved but could not start build: ${err.message}`);
+    park(job, `spec approved but could not start build: ${err.message}`);
   }
   job.stage = real;
   saveJob(job);

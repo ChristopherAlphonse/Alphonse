@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Job } from "../state.ts";
 import { reviewFindings } from "./findings.ts";
 import { auditedState, integrityProblems } from "./integrity.ts";
 
@@ -26,7 +25,14 @@ test("auditedState replays the audit log per job", () => {
 });
 
 test("integrityProblems names each mismatch with the audit log", () => {
-  const job = { id: "a", stage: "build", approvals: {}, commit: null, worktree: null } as Job;
+  const job = {
+    id: "a",
+    stage: "build",
+    approvals: {},
+    commit: null,
+    worktree: null,
+    branch: null,
+  };
   expect(integrityProblems(job, lines)).toEqual([
     "job.json says build but the audit log says spec",
     "spec approval in job.json does not match a human approval in the audit log",

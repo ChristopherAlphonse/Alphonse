@@ -1,7 +1,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
-import { compactSetting } from "../../board/engines.ts";
+import { compactSetting } from "../../board/engines/compact.ts";
 import { killGroup, procStart, spawnDetached } from "../../lib/compat.ts";
 import { pyDumps, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
@@ -56,6 +56,7 @@ function exitCodeOf(code: number | null, sig: NodeJS.Signals | null): number {
   if (code !== null) {
     return code;
   }
+  // eslint-disable-next-line typescript/no-unnecessary-condition -- signals has no entry for an unknown signal at runtime
   return -(sig ? (osConstants.signals[sig] ?? UNKNOWN_SIGNAL) : UNKNOWN_SIGNAL);
 }
 
@@ -137,7 +138,6 @@ export async function runAgent(
     });
     const pid = child.pid ?? die(`${program} did not start`);
     const exited = new Promise<number>((resolve) => {
-      // eslint-disable-next-line typescript/no-unnecessary-condition -- a signalled child reports null at runtime
       child.on("exit", (code, sig) => resolve(exitCodeOf(code, sig)));
     });
     // `job cleanup` reads this to stop an agent group whose tick died. Removed on any exit from this pass.

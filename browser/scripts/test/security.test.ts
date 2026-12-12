@@ -233,7 +233,7 @@ describe("no path from the agent to the machine", () => {
   });
 
   test("an unreadable token on Windows counts as elevated, never as safe", () => {
-    const util = source(join(BROWSER, "scripts", "util.ts"));
+    const util = source(join(BROWSER, "scripts", "shared", "util.ts"));
     expect(util).toMatch(/spawnSync\(windowsWhoami\(\)/);
     expect(util).toMatch(/run\.status !== 0 \|\|/);
   });

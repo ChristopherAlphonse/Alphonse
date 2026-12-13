@@ -71,7 +71,8 @@ export function openEditor(deps) {
   refreshAction(ctx);
   wireEvents(ctx);
   startFilePoll(ctx);
-  document.body.append(els.root, els.fab);
+  els.root.append(els.fab);
+  document.body.append(els.root);
   schedulePreview(ctx);
   renderStatus(ctx);
   selectLineRange(ctx, ...ctx.selectedLines, false);

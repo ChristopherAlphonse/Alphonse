@@ -49,7 +49,8 @@ export function parseRun(raw) {
       agent: text(event["agent"]),
       kind: text(event["kind"]),
       title: text(event["title"]),
-      body: text(event["body"])
+      body: text(event["body"]),
+      ref: text(event["ref"])
     }))
   };
 }
@@ -94,4 +95,52 @@ export function sumTokens(list) {
     cacheWrite: sum.cacheWrite + (tokens?.cacheWrite ?? 0),
     output: sum.output + (tokens?.output ?? 0)
   }), { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
+}
+const SUMMARY_KEYS = [
+  "description",
+  "command",
+  "file_path",
+  "path",
+  "pattern",
+  "query",
+  "url",
+  "prompt"
+];
+export function toolSummary(body) {
+  let input;
+  try {
+    input = JSON.parse(body);
+  } catch {
+    return body.split(`
+`).find((line) => line.trim() && line.trim() !== "{")?.trim() ?? "";
+  }
+  if (!isRecord(input)) {
+    return text(input);
+  }
+  const key = SUMMARY_KEYS.find((name) => typeof input[name] === "string" && input[name]);
+  const first = Object.values(input).find((value) => typeof value === "string" && value);
+  return text(key ? input[key] : first).split(`
+`)[0] ?? "";
+}
+export function steps(events) {
+  const list = [];
+  const open = [];
+  for (const event of events) {
+    if (event.kind === "text") {
+      list.push({ call: null, output: null, text: event });
+    } else if (event.kind === "tool") {
+      const step = { call: event, output: null, text: null };
+      list.push(step);
+      open.push(step);
+    } else {
+      const index = open.findIndex((step) => step.call?.agent === event.agent && (event.ref ? step.call.ref === event.ref : true));
+      const [match] = index < 0 ? [] : open.splice(index, 1);
+      if (match) {
+        match.output = event;
+      } else {
+        list.push({ call: null, output: event, text: null });
+      }
+    }
+  }
+  return list;
 }

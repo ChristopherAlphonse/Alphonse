@@ -177,7 +177,12 @@ export function toolSummary(body: string): string {
   try {
     input = JSON.parse(body);
   } catch {
-    return body.split("\n").find((line) => line.trim() && line.trim() !== "{")?.trim() ?? "";
+    return (
+      body
+        .split("\n")
+        .find((line) => line.trim() && line.trim() !== "{")
+        ?.trim() ?? ""
+    );
   }
   if (!isRecord(input)) {
     return text(input);

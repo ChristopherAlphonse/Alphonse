@@ -174,7 +174,10 @@ function claudeReader(): (event: Obj, reader: Reader) => void {
               txt(input["description"]) || txt(input["subagent_type"]) || "subagent";
           }
           reader.events.push(
-            withRef({ agent, kind: "tool", title: txt(part["name"]), body: show(input) }, part["id"]),
+            withRef(
+              { agent, kind: "tool", title: txt(part["name"]), body: show(input) },
+              part["id"],
+            ),
           );
         }
       }

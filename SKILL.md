@@ -33,14 +33,14 @@ Pass the user's notes on with `JOB brief <id> <stage> <text>`.
 Hand the stages to the loop (start it every time, in the target project root), then stop:
 
 ```bash
-pgrep -fl "tick loop" || nohup TICK loop <harness> > .planning/alphonse/loop.log 2>&1 &
+nohup TICK loop <harness> > .planning/alphonse/loop.log 2>&1 &
 ```
 
-Naming Alphonse authorizes the loop: start it, never ask. Only if the user has said "no loop" this session, run one pass instead with `TICK <harness>`. Never spawn a stage agent from this session yourself: each pass starts a fresh CLI process, so it sees stage agents that setup installed after this session began.
+Naming Alphonse authorizes the loop: start it, never ask. The loop takes a per-project lock, so a second start in the same project exits on its own; a loop running in another project does not count. Only if the user has said "no loop" this session, run one pass instead with `TICK <harness>`. Never spawn a stage agent from this session yourself: each pass starts a fresh CLI process, so it sees stage agents that setup installed after this session began.
 
 ## Waiting on the user
 
-Approve spec, Commit locally and Unblock are the user's, on the board. Never run their CLI equivalents. When a job waits on one, run `JOB wait` once. On `RESUME: <ids>`, run `JOB queue`. On `STILL WAITING`, end with the board link and the action needed. Never loop on `JOB wait`.
+Approve spec, Commit locally and Unblock are the user's, on the board. Never run their CLI equivalents. A `commit-push` stage in the pipeline is not Commit locally: the user added it, and the loop runs it like any other stage. When a job waits on one, run `JOB wait` once. On `RESUME: <ids>`, run `JOB queue`. On `STILL WAITING`, end with the board link and the action needed. Never loop on `JOB wait`.
 
 The Post comments button on a finished review job starts a kiro run that posts `comments.md` once through the forge MCP tool and writes `posted.md`. If that run cannot start or fails, the click stays as a `post` row in `JOB queue`. That click is the say-so: post `comments.md` once (check the MR's existing discussions first), then write `posted.md` with the links. The TICK loop skips `post` rows, so the session that sees one does it.
 

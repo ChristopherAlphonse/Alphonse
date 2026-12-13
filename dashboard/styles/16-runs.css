@@ -82,16 +82,53 @@
   font-size: 14px;
   font-weight: 600;
 }
+.ss-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 160px;
+}
 .ss-select {
-  max-width: 150px;
-  padding: 3px 8px;
-  border: 1px solid var(--hair-2);
-  border-radius: 8px;
-  background: var(--bg);
+  appearance: none;
+  -webkit-appearance: none;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 26px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--raise);
   color: var(--text-2);
   font: inherit;
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.ss-select:hover {
+  background: var(--raise-2);
+  color: var(--text);
+}
+.ss-select:focus-visible {
+  outline: 2px solid rgba(122, 167, 255, 0.5);
+  outline-offset: 2px;
+}
+.ss-select option {
+  background: var(--surface);
+  color: var(--text);
+}
+.ss-picker-icon {
+  position: absolute;
+  right: 9px;
+  width: 11px;
+  height: 11px;
+  color: var(--text-3);
+  transform: rotate(90deg);
+  pointer-events: none;
 }
 .ss-caption {
   margin-top: 2px;

@@ -188,11 +188,12 @@ export function claudeRules(kind: keyof Rules): string[] {
   if (kind === "deny") {
     rules.push(
       ...GIT_WRITES.flatMap((verb) => [`Bash(git * ${verb} *)`, `Bash(git * ${verb})`]),
-      ...NO_WRITE.map((glob) => `Edit(${glob})`),
+      ...NO_WRITE.flatMap((glob) => [`Edit(${glob})`, `Write(${glob})`]),
     );
   }
   if (kind === "allow") {
-    rules.push("Edit");
+    // Claude Code 2.1+ no longer lets an Edit rule cover Write; under `-p` an unlisted Write is refused.
+    rules.push("Edit", "Write");
   }
   return uniq(rules);
 }

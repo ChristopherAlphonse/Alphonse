@@ -16,6 +16,7 @@ import {
   TERMINAL,
   allJobs,
   audit,
+  dropGateLogs,
   config,
   loadJob,
   now,
@@ -81,6 +82,7 @@ export function cmdRetire(jid: string): void {
     job.ended = now();
     saveJob(job);
     audit("retire", jid, `${cur} -> rejected`);
+    dropGateLogs(jid);
     releaseWorktree(job);
     saveJob(job);
     console.log(`${jid}: ${cur} -> rejected`);

@@ -17,7 +17,7 @@ A stage on the board is a node. Order is free within a few rules the checks need
 ## Where things live (in the user's project)
 
 - `.planning/alphonse/jobs/<id>/job.json`: job state. Only `bin/job` writes it. Never edit it.
-- `.planning/alphonse/jobs/<id>/`: files each stage writes (`shape.md`, `spec.md`, `build.md`, `round-N/checks.md`, `polish.md`, `uat.md` (prove jobs), `pr-body.md`, `commit.md`, and for reviews `round-N/review-<name>.md`, `reconcile.md`, `scope.md`, `verified.md`, `report.md`, `comments.md`).
+- `.planning/alphonse/jobs/<id>/`: files each stage writes (`shape.md`, `spec.md`, `round-N/checks.md` (written by the gate), `build-review.md`, `lessons.md`, `uat.md` (prove jobs), `pr-body.md` (its `Title:` line is the commit message), and for reviews `round-N/review-<name>.md`, `reconcile.md`, `scope.md`, `verified.md`, `report.md`, `comments.md`).
 - `.planning/alphonse/audit.log`: one line per state change. Read it to answer "what happened".
 - `.planning/alphonse/config.json`: gate `checks`, `max_rounds`, concurrency, protected paths.
 - `.planning/alphonse-board/chat.jsonl`: this chat, saved. Page restores it on load.
@@ -28,9 +28,9 @@ A job made with `create <id> <title> --repo <dir>` works in that git repo instea
 
 ## How a job moves
 
-Each stage writes a file whose first line says how it went (`STATUS: READY`, `VERDICT: CHANGES`, `GATE: PASS`). `bin/job advance` reads that line and refuses an illegal move. A gate passes on a command's output, never on an agent saying "done". A job failing `max_rounds` times parks itself as `needs-human`.
+Each stage writes a file whose first line says how it went (`STATUS: READY`, `VERDICT: CHANGES`, `GATE: PASS`), except build, polish and custom stages, which report with `job status` into job.json and write no file. `bin/job advance` reads that line and refuses an illegal move. A gate passes on a command's output, never on an agent saying "done". A job failing `max_rounds` times parks itself as `needs-human`.
 
-Three moves belong to the user, as board buttons, and nothing you run can do them: **Approve spec**, **Commit locally**, **Unblock**. Say which button the user needs and why. Plain `git commit` and `git push` are allowed; they are not the buttons. A `commit-push` stage is not a button either: the TICK loop runs it. If a job sits in it with no `commit-push.md`, no loop is running for this project.
+Three moves belong to the user, as board buttons, and nothing you run can do them: **Approve spec**, **Commit locally**, **Unblock**. Say which button the user needs and why. Plain `git commit` and `git push` are allowed; they are not the buttons. A `commit-push` stage is not a button either: the TICK loop runs it. If a job sits in it and never moves, no loop is running for this project.
 
 ## What you can change
 

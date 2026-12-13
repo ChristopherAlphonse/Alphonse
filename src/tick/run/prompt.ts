@@ -6,7 +6,7 @@ import { STAGE_RULES, stageRules } from "../../job/pipeline/pipeline.ts";
  */
 export function stagePrompt(id: string, stage: string, hint: string): string {
   return [
-    "Write the stage's files in the job folder with the STATUS line first.",
+    "Write only the files your stage names in the job folder, each with its STATUS line first; a stage that reports with `job status` writes no file.",
     "Do not move the job, approve it, or use the board: the runner moves it after you finish.",
     STAGE_RULES,
     `Stage ${stage}: ${hint}`,

@@ -5,7 +5,7 @@ import { stagePrompt } from "../prompt.ts";
 test("the brief is the fixed rules, then the stage and its hint, then the stage's own rules, then the job", () => {
   const prompt = stagePrompt("jb-1", "build", "do the build");
   const at = (text: string) => prompt.indexOf(text);
-  expect(at("Write the stage's files")).toBe(0);
+  expect(at("Write only the files your stage names")).toBe(0);
   expect(at("Do not move the job")).toBeGreaterThan(at("Write the stage's files"));
   expect(at(STAGE_RULES)).toBeGreaterThan(at("Do not move the job"));
   expect(at("Stage build: do the build")).toBeGreaterThan(at(STAGE_RULES));
@@ -25,7 +25,7 @@ test("each part is separated by one space and the whole brief is one line per pa
   expect(prompt).not.toMatch(/ {2}/);
   expect(
     prompt.startsWith(
-      "Write the stage's files in the job folder with the STATUS line first. Do not move",
+      "Write only the files your stage names in the job folder, each with its STATUS line first; a stage that reports with `job status` writes no file. Do not move",
     ),
   ).toBe(true);
 });

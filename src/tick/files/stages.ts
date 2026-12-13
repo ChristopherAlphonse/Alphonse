@@ -18,6 +18,8 @@ const AREA_TEXT: Record<string, string> = {
   notes: "your own notes in the job folder under .planning/alphonse/jobs/",
 };
 
+const PR_STAGES = new Set(["commit-push", "ship"]);
+
 const text = (value: Json | undefined): string => (typeof value === "string" ? value : "");
 
 export const node = (sid: string): Obj => NODES[sid] ?? loadCatalog()[sid] ?? {};
@@ -86,7 +88,10 @@ export function stagePrompt({ sid, skill, brief }: Stage, area: string): string 
   }
   parts.push(
     `You may write only ${AREA_TEXT[area]}. Everything else is read-only.`,
-    "Plain git commit, git push, git branch and git rebase are allowed; ask the human before git switch; never force-push, merge, or open a PR or MR, and never use the network beyond a plain push.",
+    "Each shell call starts in the project root, not where the last one left off, so run git as `cd <worktree> && git ...` in one command.",
+    PR_STAGES.has(sid)
+      ? "Plain git commit, git push, git branch and git rebase are allowed, and you may open or update the job's PR or MR with `gh pr create` or `glab mr create`, using pr-body.md without its status lines as the body; ask the human before git switch; never force-push or merge, and never use the network beyond a plain push and that PR or MR."
+      : "Plain git commit, git push, git branch and git rebase are allowed; ask the human before git switch; never force-push, merge, or open a PR or MR, and never use the network beyond a plain push.",
     "Write the stage's file with its status line first, then reply with one line.",
   );
   return parts.join(" ");

@@ -97,13 +97,13 @@ export function sumTokens(list) {
   }), { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
 }
 const SUMMARY_KEYS = [
-  "description",
   "command",
   "file_path",
   "path",
   "pattern",
   "query",
   "url",
+  "description",
   "prompt"
 ];
 export function toolSummary(body) {

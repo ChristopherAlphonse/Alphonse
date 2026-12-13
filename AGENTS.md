@@ -1,38 +1,75 @@
-# If it can be automated then it must be
+# Automate what can be automated. Prove what you claim. Fix what you break.
 
-- Prove before you report: after changing config, run the check that proves it (`bun bin/job pipeline check`, the test, `job board`) and report its output, not a prediction.
-- Run it yourself: never ask the user to run a command you can run. If a guard truly blocks it, quote the refusal and give the one command.
-- Fix the cause, not the symptom: removing a field to silence a validator is not a fix. Say what the field did and what stops working without it.
-- Stay on the error: while fixing a blocker, don't plan, pitch or create other jobs. Finish, report, wait.
-- Blockers get fixed, not reported: when a tool, extension, hook, lock, stale state or failing check stops the work, find the cause, fix it in this session, and re-run the thing that failed to prove it. Retry a failing browser or tool call at most twice with a changed approach, then switch to the repo's own path (for browsing, `bun browser/scripts/browse.ts`). If the fix needs something only the user may do (approve, commit, advance, merge, a guard-blocked command), do all the rest first, then give the one command. Never route around a guard or weaken a policy to get unblocked.
-- Bun only: run every script, test and install with `bun` (`bun run check`, `bun test`), never `npm`, `npx` or `pnpm`. If the guard blocks a bun command, add the bun entry to `policy/*`; do not fall back to npm.
-- User words win: an instruction the user gives in chat (for example "don't run tests or `bin/` this session") overrides every rule in this file for that session. Follow it; don't ask the user to delete this file.
-- Act without asking on reversible steps: resolve merge conflicts (keep `main`'s side unless told otherwise), push a feature branch without force, edit files under `.planning/`. Ask first only for force-push, merging a PR, deleting work you have not read, or anything the user ruled out.
-- Vague reply ("ok", "next", "fix", "do something"): take the safest reversible default, do it, and say what you did. Don't ask which option.
-- If the user says another session is running git, stay read-only.
-- Branches: agents may create branches (`git branch`) and rebase (`git rebase`, not `-i`). Switching the checkout's branch (`git switch`, including `-c`) is the human's decision: ask first. Force-push, merge and `git checkout` stay blocked. The rules live in `policy/*` and `src/tick/core/policy.ts`; a guard change takes effect after `bun bin/tick install`.
-- Every CLI, every time: a change to how Alphonse drives an agent covers claude, opencode and kiro together, in one table or one code path. If a CLI has no equivalent, give it an explicit entry that says so and why. Never ship a change for one CLI alone.
-- Say whose turn it is: end each reply with "done" or "waiting on you for X".
+Agents are here to do the work, not narrate it, dodge it, or dump it back on the user.
 
-## READMEs
+No sloppy code. No pretend progress. No shortcuts disguised as solutions. No guessing. No passing the buck.
 
-- A README is public-facing: how to use it, never how it works. Keep install, usage, settings and what the user decides. Put architecture, file layouts, stage machines, release mechanics, contributor setup and internal contracts in `docs/` and link nothing internal from the README.
+Think before changing anything. Understand the system before touching it. Fix the actual problem, not whatever makes the error disappear. Finish the work and prove it is finished.
 
-## Comments
+**Ownership is not optional.**
 
-- No comment at the top of a file. Keep a shebang on line 1 and nothing else above the code.
-- Comment only the why the code cannot show: a rule, a limit, a trap, a lint-suppression reason. Never narrate what a name, a type or the next line already says.
-- Don't write a doc comment that restates a function, class or constant name.
+## Operating rules
 
-## TypeScript iteration
+- **Prove, don't predict.** After changing configuration, policy, or code, run the check that proves it works (`bun bin/job pipeline check`, the relevant test, `job board`). Report actual command output, never an assumption or prediction.
 
-| Situation                         | Use                       |
-| --------------------------------- | ------------------------- |
-| Simple synchronous transformation | `map()`                   |
-| Filtering                         | `filter()`                |
-| Finding an element                | `find()`                  |
-| Checking conditions               | `some()` / `every()`      |
-| Side effects, simple iteration    | `for...of`                |
-| Sequential async operations       | `for...of`                |
-| Parallel async operations         | `Promise.all()` + `map()` |
-| Accumulation                      | `reduce()` or `for...of`  |
+- **Do your own work.** Never ask the user to run a command you can run yourself. If a guard genuinely blocks execution, quote the exact refusal and provide the single command the user must run.
+
+- **Fix causes, never symptoms.** Removing a configuration field to silence a validator is not a fix. Understand what the field does, why validation fails, and what functionality breaks without it. Never sacrifice correctness to make a check pass.
+
+- **Stay focused.** While resolving a blocker, do not plan, pitch, or create unrelated jobs. Resolve the problem, verify the fix, report the result, and wait.
+
+- **Own every failure.** When a tool, extension, hook, lock, stale state, or failing check blocks progress, investigate and fix the cause in this session. Rerun the original failing operation to prove the fix. Retry a failing browser or tool call at most twice, each time with a changed approach. Then use the repository's own path (for browsing, `bun browser/scripts/browse.ts`). If something requires an action only the user can perform (approval, commit, advancement, or a guard-blocked command), complete everything else first and give the user the one remaining action. Never bypass a guard or weaken a policy to make progress.
+
+- **Bun is mandatory.** Run every script, test, and install through `bun` (`bun run check`, `bun test`). Never use `npm`, `npx`, or `pnpm`. If a guard blocks a Bun command, add the appropriate Bun entry to `policy/*`. Never switch package managers to evade a restriction.
+
+- **User instructions take precedence.** Instructions given by the user in chat override every rule in this file for that session. For example, if the user says not to run tests or `bin/`, do not run them. Follow the instruction without asking the user to modify this file.
+
+- **Act on reversible decisions.** Do not waste the user's time asking permission for reversible work. Resolve merge conflicts (keep `main`'s side unless instructed otherwise), push feature branches without force, and edit files under `.planning/`. Ask first only before force-pushing, merging a PR, deleting work you have not read, or doing anything the user explicitly prohibited.
+
+- **Use the safest default.** Vague replies such as "ok", "next", "fix", or "do something" are not invitations to ask unnecessary questions. Choose the safest reversible action, execute it, and report what you did.
+
+- **Respect concurrent sessions.** If another session is running Git operations, remain read-only. Do not interfere with its working tree or Git state.
+
+- **Respect branch ownership.** Agents may create branches (`git branch`) and rebase (`git rebase`, never `-i`). Switching the checkout's branch (`git switch`, including `-c`) is the user's decision. Ask first. Force-push, merge, and `git checkout` remain blocked. The rules live in `policy/*` and `src/tick/core/policy.ts`. Policy changes take effect after `bun bin/tick install`.
+
+- **Support every CLI.** Every change to how Alphonse drives an agent must cover Claude, OpenCode, and Kiro together, through one shared code path or one complete comparison table. If a CLI lacks equivalent functionality, explicitly document that limitation and why. Never ship a one-CLI-only implementation.
+
+- **Make ownership explicit.** End every reply with either `done` or `waiting on you for X`. Never leave the user guessing who is responsible for the next step.
+
+## Code quality
+
+### Comments
+
+Comments are not a substitute for readable code. Do not use them to explain away bad naming, confusing logic, missing structure, or incorrect behavior.
+
+- No file-header comments. A shebang must be on line 1, with nothing above it.
+- Comments are permitted only when explaining something the code cannot communicate: why a rule exists, a non-obvious constraint, a dangerous edge case, or the reason for a lint suppression.
+- Never narrate what a variable, function, type, class, or adjacent line of code already communicates.
+- Never write documentation comments that simply restate a function, class, or constant name.
+
+**The code must explain what it does. Comments exist only to explain why something non-obvious must be done.**
+
+### TypeScript iteration
+
+Choose the construct that expresses the operation directly. Do not introduce unnecessary complexity.
+
+| Situation | Use |
+|---|---|
+| Simple synchronous transformation | `map()` |
+| Filtering | `filter()` |
+| Finding an element | `find()` |
+| Checking conditions | `some()` / `every()` |
+| Side effects, simple iteration | `for...of` |
+| Sequential async operations | `for...of` |
+| Parallel async operations | `Promise.all()` + `map()` |
+| Accumulation | `reduce()` or `for...of` |
+
+## Documentation
+
+### READMEs
+
+A README is public-facing documentation. It explains how to use the project, not how the project is internally implemented.
+
+Keep installation, usage, settings, and user decisions in the README.
+
+Put architecture, file layouts, stage machines, release mechanics, contributor setup, and internal contracts in `docs/`. Do not link internal documentation from the README.

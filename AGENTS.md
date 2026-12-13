@@ -53,16 +53,16 @@ Comments are not a substitute for readable code. Do not use them to explain away
 
 Choose the construct that expresses the operation directly. Do not introduce unnecessary complexity.
 
-| Situation | Use |
-|---|---|
-| Simple synchronous transformation | `map()` |
-| Filtering | `filter()` |
-| Finding an element | `find()` |
-| Checking conditions | `some()` / `every()` |
-| Side effects, simple iteration | `for...of` |
-| Sequential async operations | `for...of` |
-| Parallel async operations | `Promise.all()` + `map()` |
-| Accumulation | `reduce()` or `for...of` |
+| Situation                         | Use                       |
+| --------------------------------- | ------------------------- |
+| Simple synchronous transformation | `map()`                   |
+| Filtering                         | `filter()`                |
+| Finding an element                | `find()`                  |
+| Checking conditions               | `some()` / `every()`      |
+| Side effects, simple iteration    | `for...of`                |
+| Sequential async operations       | `for...of`                |
+| Parallel async operations         | `Promise.all()` + `map()` |
+| Accumulation                      | `reduce()` or `for...of`  |
 
 ## Documentation
 

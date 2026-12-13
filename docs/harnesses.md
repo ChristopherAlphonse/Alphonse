@@ -35,14 +35,23 @@ Change `harness` in `config.json`, then run `bin/tick setup`.
 
 ## Agent runs
 
-Every agent Alphonse starts (stage passes, the startup probe, board chat, comment posting) writes its CLI's event stream to `.planning/alphonse/runs/<start>-<pid>.jsonl`. The first line names the source, harness, job and stage, and the last line has the exit code. The newest 200 files are kept. `src/job/runs.ts` turns each CLI's events into one transcript shape, which the board's Runs view shows (`/api/runs`, `/api/run?id=`). After a stage pass, tick still prints the agent's final answer to stdout, so `loop.log` reads as it did before.
+Every agent Alphonse starts (stage passes, the startup probe, board chat, comment posting) writes its CLI's event stream to `.planning/alphonse/runs/<start>-<pid>.jsonl`. The first line names the source, harness, job, stage, pid and cwd, and the last line has the exit code. The newest 200 files are kept. After a stage pass, tick still prints the agent's final answer to stdout, so `loop.log` reads as it did before.
 
-|                                           | Claude                                                                                              | OpenCode                                                   | Kiro                                                                 |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------- |
-| Stage flags                               | `-p --output-format stream-json --verbose`                                                          | `run --format json`                                        | `chat --v3 --output-format stream-json` (implies `--no-interactive`) |
-| Text, tool calls, tool results            | yes                                                                                                 | yes                                                        | yes (ACP `agent_message_chunk`, `tool_call`, `tool_call_update`)     |
-| Subagents                                 | tagged by the Agent call's `parent_tool_use_id`                                                     | events from another `sessionID`, when the CLI streams them | not separated: kiro streams no subagent id                           |
-| Tokens (in, cache read, cache write, out) | the `result` event's `modelUsage`; while running, the sum of stream usage, counted once per message | the sum of each `step_finish`; reasoning counts as out     | not reported: kiro streams credits and context percent only          |
-| Board chat                                | stream-json                                                                                         | plain text: one text event per line                        | stream-json                                                          |
+`src/job/runs.ts` turns each CLI's events into one transcript shape: events (`text`, `tool`, `result`, `error`, each tagged with its agent) plus a worker list with each subagent's label, status (`live`, `done`, `failed`) and tokens. An unchanged run file is not parsed twice. The board's Sessions view reads it through:
 
-A custom `stage_command` is recorded as plain text, one event per line. Kiro comment posting runs without `--output-format`, so it is recorded as plain text as well.
+| Route | Returns |
+| --- | --- |
+| `/api/runs?job=` | the newest 60 run summaries, for one job when `job` is given |
+| `/api/run?id=` | one run with its events and workers |
+| `/api/tick-log` | the last 400 lines of `loop.log` |
+| `/api/audit?job=` | the last 300 `audit.log` entries, for one job when `job` is given |
+
+| | Claude | OpenCode | Kiro |
+| --- | --- | --- | --- |
+| Stage flags | `-p --output-format stream-json --verbose` | `run --format json` | `chat --v3 --output-format stream-json` (implies `--no-interactive`) |
+| Text, tool calls, tool results | yes | yes | yes (ACP `agent_message_chunk`, `tool_call`, `tool_call_update`) |
+| Workers (subagents) | from `task_started`, with status from `task_updated` and `task_notification`. Steps the stream leaves out are read from `$CLAUDE_CONFIG_DIR` (default `~/.claude`) `/projects/<cwd, non-alphanumerics as "-">/<session>/subagents/agent-<task_id>.jsonl` | listed by the child session id in the subagent tool's metadata. Its steps are not streamed (checked on opencode 2.4.5), so the worker shows no events | not separated: kiro streams no subagent id |
+| Tokens (in, cache read, cache write, out) | the `result` event's `modelUsage`; while running, stream usage counted once per message. Per worker from its own messages | the sum of each `step_finish`; reasoning counts as out | not reported: kiro streams credits and context percent only |
+| Board chat | stream-json | plain text: one text event per line | stream-json |
+
+A custom `stage_command` is recorded as plain text, one event per line. Kiro comment posting runs without `--output-format`, so it is recorded as plain text as well. A worker with no status event of its own ends as its run did.

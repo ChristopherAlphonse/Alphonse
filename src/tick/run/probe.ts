@@ -1,0 +1,67 @@
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { pyDumps, readJson } from "../../lib/json.ts";
+import { obj } from "../../lib/value.ts";
+import { type Harness, die } from "../core/env.ts";
+import { runAgent } from "./agent.ts";
+import { customStageCommand, stageArgv } from "./argv.ts";
+import { STATE, log } from "./state.ts";
+
+const SKILLS_HOME: Record<Harness, string> = {
+  claude: ".claude/skills",
+  opencode: ".config/opencode/skills",
+  kiro: ".kiro/skills",
+};
+
+function cliVersion(harness: Harness): string {
+  const [program = ""] = stageArgv(customStageCommand(), harness, "");
+  if (!Bun.which(program)) {
+    die(`${program} is not on PATH`);
+  }
+  const result = Bun.spawnSync([program, "--version"]);
+  return result.stdout.toString().trim() || `${program} (no version)`;
+}
+
+export async function probeCli(harness: Harness, signal?: AbortSignal): Promise<void> {
+  const version = cliVersion(harness);
+  const record = join(STATE, "probe.json");
+  const seen = existsSync(record) ? obj(readJson(record)) : {};
+  if (seen[harness] === version) {
+    return;
+  }
+  const source = join(homedir(), SKILLS_HOME[harness], "alphonse", "SKILL.md");
+  const want = existsSync(source)
+    ? (readFileSync(source, "utf8")
+        .split("\n")
+        .find((line) => line.startsWith("description:")) ?? "")
+    : "";
+  const dir = join(STATE, "probe");
+  const target = join(dir, "out.txt");
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const prompt = want
+    ? `Read the file ${source} and write the line of it that starts with description: to ${target}, exactly, nothing else. Do nothing more.`
+    : `Write the word ok to ${target}, exactly, nothing else. Do nothing more.`;
+  log(harness, `probe: ${version}`);
+  const code = await runAgent(harness, prompt, signal);
+  const got = existsSync(target) ? readFileSync(target, "utf8").trim() : null;
+  rmSync(dir, { recursive: true, force: true });
+  if (code !== 0 && got === null) {
+    die(
+      `${version} exited with code ${code} before the permission check finished. See its output above.`,
+    );
+  }
+  if (got === null) {
+    die(
+      `${version}: a stage agent could not write a file, so every stage would stall. Its permission rules changed: fix them in src/tick/core/policy.ts, run \`tick install\`, then start the loop again.`,
+    );
+  }
+  if (got !== (want || "ok")) {
+    die(
+      `${version}: a stage agent could not read ${source}, so stages cannot use their skills. Its permission rules changed: fix them in src/tick/files/policy-files.ts, run \`tick install\`, then start the loop again.`,
+    );
+  }
+  writeFileSync(record, pyDumps({ ...seen, [harness]: version }));
+  log(harness, `probe ok: ${version}`);
+}

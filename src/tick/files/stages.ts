@@ -90,9 +90,9 @@ export function stagePrompt({ sid, skill, brief }: Stage, area: string): string 
     `You may write only ${AREA_TEXT[area]}. Everything else is read-only.`,
     "Each shell call starts in the project root, not where the last one left off, so run git as `cd <worktree> && git ...` in one command.",
     PR_STAGES.has(sid)
-      ? "Plain git commit, git push, git branch and git rebase are allowed, and you may open or update the job's PR or MR with `gh pr create` or `glab mr create`, using pr-body.md without its status lines as the body; ask the human before git switch; never force-push or merge, and never use the network beyond a plain push and that PR or MR."
+      ? 'Plain git commit, git push, git branch and git rebase are allowed, and you may open or update the job\'s PR or MR only after pr-body.md is written: copy it without its status lines to a temporary file and pass that file with `gh pr create --body-file` or `glab mr create --description "$(cat <file>)"`, never an empty body; ask the human before git switch; never force-push or merge, and never use the network beyond a plain push and that PR or MR.'
       : "Plain git commit, git push, git branch and git rebase are allowed; ask the human before git switch; never force-push, merge, or open a PR or MR, and never use the network beyond a plain push.",
-    "Write the stage's file with its status line first, then reply with one line.",
+    "Write only the files your stage names, each with its status line first; a stage that reports with `job status` writes no file. Then reply with one line.",
   );
   return parts.join(" ");
 }

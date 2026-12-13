@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -109,25 +110,27 @@ test("a quick job goes spec, build, gate, ship, ready, with approval and commit 
   expect(stage("fl-1")).toBe("build"); // approving the spec moves the job on
   const wt = join(root, ".worktrees", "fl-1");
   expect(existsSync(wt)).toBe(true);
-  writeFileSync(join(dir("fl-1"), "build.md"), "STATUS: READY\nNO-TESTS: docs only\n\nbuilt\n");
+  expect(job("status", "fl-1", "DONE").code).not.toBe(0); // build takes READY or BLOCKED
+  expect(job("advance", "fl-1", "gate").code).not.toBe(0); // no outcome reported yet
+  expect(job("status", "fl-1", "READY", "docs only").code).toBe(0);
   writeFileSync(join(wt, "new.ts"), "export const x = 1;\n");
   expect(job("advance", "fl-1", "gate").code).toBe(0);
   const gate = job("gate", "fl-1");
   expect(gate.out).toContain("GATE: PASS");
   expect(stage("fl-1")).toBe("ship"); // the gate moved the job on by itself
-  writeFileSync(join(dir("fl-1"), "pr-body.md"), "body\n");
-  writeFileSync(join(dir("fl-1"), "commit.md"), "feat: x\n");
+  writeFileSync(join(dir("fl-1"), "pr-body.md"), "STATUS: READY\n\nTitle: feat: x\n\nbody\n");
   expect((await post("/api/build/commit", { id: "fl-1" })).status).toBe(200);
   expect(git(wt, "log", "--oneline", "-1").stdout.toString()).toContain("feat: x");
   expect(job("advance", "fl-1", "ready").code).toBe(0);
   expect(stage("fl-1")).toBe("ready");
+  expect(readdirSync(dir("fl-1")).filter((name) => name.startsWith("round-"))).toEqual([]);
 });
 
 test("a failing gate blocks ship and sends the job back to build", async () => {
   expect(job("create", "fl-2", "Fails", "--quick").code).toBe(0);
   writeFileSync(join(dir("fl-2"), "spec.md"), "STATUS: READY\n\nspec\n");
   await post("/api/build/approve", { id: "fl-2" });
-  writeFileSync(join(dir("fl-2"), "build.md"), "STATUS: READY\nNO-TESTS: docs only\n\nbuilt\n");
+  expect(job("status", "fl-2", "READY", "docs only").code).toBe(0);
   writeFileSync(join(root, ".worktrees", "fl-2", "b.ts"), "export const y = 2;\n");
   setChecks("echo boom; exit 1");
   expect(job("advance", "fl-2", "gate").code).toBe(0);
@@ -141,6 +144,7 @@ test("a failing gate blocks ship and sends the job back to build", async () => {
     ),
   ).toBe(true);
   expect(stage("fl-2")).toBe("build"); // the gate sent it back by itself
+  expect(job("advance", "fl-2", "gate").code).not.toBe(0); // last round's READY does not carry over
   expect(job("advance", "fl-2", "ship").code).not.toBe(0); // a failed gate does not pass the job on
 });
 
@@ -148,7 +152,7 @@ const gateWith = async (id: string, checks: string, coverage?: Coverage) => {
   expect(job("create", id, "Gate", "--quick").code).toBe(0);
   writeFileSync(join(dir(id), "spec.md"), "STATUS: READY\n\nspec\n");
   await post("/api/build/approve", { id });
-  writeFileSync(join(dir(id), "build.md"), "STATUS: READY\nNO-TESTS: docs only\n\nbuilt\n");
+  expect(job("status", id, "READY", "docs only").code).toBe(0);
   writeFileSync(join(root, ".worktrees", id, "c.ts"), "export const z = 3;\n");
   setChecks(checks, coverage);
   expect(job("advance", id, "gate").code).toBe(0);

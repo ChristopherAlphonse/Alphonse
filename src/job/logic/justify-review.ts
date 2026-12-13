@@ -39,7 +39,7 @@ export function justifyReview(job: Job, cur: string, to: string): string {
   const dir = jobdir(job.id);
   const roundDir = join(dir, "round-1");
   if (cur in compOf(job).custom) {
-    return fromCustom(dir, cur, to);
+    return fromCustom(job, cur, to);
   }
   if (to === "needs-human") {
     need(kv(join(dir, "blocked.md"))["STATUS"] === "BLOCKED", "blocked.md needs STATUS: BLOCKED");

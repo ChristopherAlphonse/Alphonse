@@ -5,14 +5,16 @@ import { CHECKS_FILE, type Job, jobdir, kv } from "../state.ts";
 import { needsYou, postState, waitingOnHuman } from "./human.ts";
 import { stageSkill, workflowOf } from "./workflow.ts";
 
-const walkMd = (dir: string): string[] => {
+const HIDDEN = new Set([CHECKS_FILE, "build.md", "polish.md", "commit.md", "commit-push.md"]);
+
+export const jobFiles = (dir: string): string[] => {
   const out: string[] = [];
   const go = (cur: string) => {
     for (const name of readdirSync(cur)) {
       const path = join(cur, name);
       if (statSync(path).isDirectory()) {
         go(path);
-      } else if (name.endsWith(".md")) {
+      } else if (name.endsWith(".md") && !HIDDEN.has(name)) {
         out.push(relative(dir, path));
       }
     }
@@ -46,7 +48,7 @@ export function snapshot(job: Job): Obj {
     report: kv(join(dir, job.prove ? "uat.md" : "report.md")),
     gate: kv(join(roundDir, CHECKS_FILE))["GATE"] ?? null,
     reviews: job.review ? reviewVerdicts(job, roundDir) : {},
-    files: existsSync(dir) ? walkMd(dir) : [],
+    files: existsSync(dir) ? jobFiles(dir) : [],
     needs_human: waiting,
     needs: needsYou(job),
     stage_skill: stageSkill(job),

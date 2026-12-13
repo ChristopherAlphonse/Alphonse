@@ -8,12 +8,12 @@ stateDiagram-v2
     shape --> spec: shape.md says READY
     shape --> rejected: rejection.md
     spec --> build: you approve the spec
-    build --> gate: build.md says READY
+    build --> gate: job status READY
     gate --> build_review: GATE PASS
     gate --> build: GATE FAIL
     build_review --> polish: VERDICT PASS
     build_review --> build: CHANGES (a verified blocker)
-    polish --> gate: polish.md says DONE
+    polish --> gate: job status DONE
     polish --> build: REWORK
     gate --> ship: GATE PASS after polish
     ship --> ready: a commit exists (your click or an agent)

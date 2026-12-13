@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
-import { type Job, jobdir, kv } from "../state.ts";
+import { type Job, jobdir } from "../state.ts";
 import { fromBuildReview } from "./justify-build-review.ts";
 import { fromShip } from "./justify-ship.ts";
 import {
@@ -10,6 +10,7 @@ import {
   fromPolish,
   fromShape,
   fromSpec,
+  outcome,
 } from "./justify-stages.ts";
 import { compOf } from "./workflow.ts";
 
@@ -23,12 +24,13 @@ const JUSTIFY_FROM: Record<string, Justify> = {
   ship: fromShip,
 };
 
-export function fromCustom(dir: string, cur: string, to: string): string {
-  const status = kv(join(dir, `${cur}.md`))["STATUS"];
+export function fromCustom(job: Job, cur: string, to: string): string {
+  const status = outcome(job, cur);
   if (to === "needs-human") {
-    need(status === "BLOCKED", `${cur}.md needs STATUS: BLOCKED`);
+    need(status === "BLOCKED", "run `job status <id> BLOCKED <why>` first");
+    job.note = job.outcome?.why || job.note;
   } else {
-    need(status === "READY", `${cur}.md needs STATUS: READY`);
+    need(status === "READY", "run `job status <id> READY` first");
   }
   return to;
 }
@@ -39,7 +41,7 @@ export function justify(job: Job, cur: string, to: string): string {
   const roundDir = join(dir, `round-${job.round}`);
   let real: string;
   if (cur in compOf(job).custom) {
-    real = fromCustom(dir, cur, to);
+    real = fromCustom(job, cur, to);
   } else {
     real = JUSTIFY_FROM[cur]?.(job, dir, roundDir, to) ?? to;
   }

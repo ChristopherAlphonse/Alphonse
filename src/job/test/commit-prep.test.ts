@@ -2,24 +2,16 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanCommitMessage, hookDepsMissing } from "../repo/commit-prep.ts";
+import { commitTitle, hookDepsMissing } from "../repo/commit-prep.ts";
 
-test("a leading STATUS line and blank lines are dropped from the message", () => {
-  expect(cleanCommitMessage("STATUS: READY\n\nfeat(job): x\n\nbody\n")).toBe(
-    "feat(job): x\n\nbody\n",
-  );
-});
-
-test("a plain message is left as it is", () => {
-  expect(cleanCommitMessage("fix: y\n")).toBe("fix: y\n");
-});
-
-test("a STATUS line inside the body is kept", () => {
-  expect(cleanCommitMessage("fix: y\n\nSTATUS: READY\n")).toBe("fix: y\n\nSTATUS: READY\n");
-});
-
-test("a message that was only a STATUS line comes out empty", () => {
-  expect(cleanCommitMessage("STATUS: READY").trim()).toBe("");
+test("the commit message is the Title line of pr-body.md", () => {
+  const dir = mkdtempSync(join(tmpdir(), "alphonse-title-"));
+  const body = join(dir, "pr-body.md");
+  expect(commitTitle(body)).toBe("");
+  writeFileSync(body, "STATUS: READY\n\nTitle: feat(job): x \n\n## Summary\n\nTitle: not this\n");
+  expect(commitTitle(body)).toBe("feat(job): x");
+  writeFileSync(body, "STATUS: READY\n\nTitle:\n");
+  expect(commitTitle(body)).toBe("");
 });
 
 function worktree(files: string[]): string {

@@ -126,3 +126,20 @@ test("link-skills keeps a real folder or a foreign link that is already there", 
   expect(lstatSync(join(home, ".claude", "skills", "alphonse")).isDirectory()).toBe(true);
   expect(readlinkSync(join(home, ".kiro", "skills", "browser"))).toBe("/elsewhere");
 });
+
+test("link-skills moves a link that points at another Alphonse checkout", () => {
+  const home = newDir();
+  const old = newDir();
+  mkdirSync(join(old, "bin"));
+  mkdirSync(join(old, "browser"));
+  writeFileSync(join(old, "bin", "tick.ts"), "");
+  writeFileSync(join(old, "SKILL.md"), "---\nname: alphonse\n---\n");
+  mkdirSync(join(home, ".kiro", "skills"), { recursive: true });
+  symlinkSync(old, join(home, ".kiro", "skills", "alphonse"));
+  symlinkSync(join(old, "browser"), join(home, ".kiro", "skills", "browser"));
+  const run = call("cmdLinkSkills", home);
+  expect(run.out.match(/skills: moved/g)).toHaveLength(2);
+  expect(readlinkSync(join(home, ".kiro", "skills", "alphonse"))).toBe(join(BIN, ".."));
+  expect(readlinkSync(join(home, ".kiro", "skills", "browser"))).toBe(join(BIN, "..", "browser"));
+  expect(call("cmdLinkSkills", home).out).toBe("");
+});

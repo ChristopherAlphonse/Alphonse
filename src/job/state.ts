@@ -7,6 +7,7 @@ import {
   readdirSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -88,6 +89,8 @@ export type Job = {
   activity?: { ts: string; text: string }[];
   review_blockers?: { file: string; text: string }[];
   review_job?: string;
+  outcome?: { stage: string; status: string; why: string };
+  no_tests?: string;
   [extra: string]: unknown;
 };
 
@@ -239,6 +242,17 @@ export function firstErrors(out: string, keep = DEFAULT_ERROR_LINES): string[] {
     .filter(Boolean);
   const hits = lines.filter((line) => /error|fail|assert|exception|traceback|refused/i.test(line));
   return (hits.length ? hits : lines.slice(-keep)).slice(0, keep);
+}
+
+export function dropGateLogs(jid: string): void {
+  const dir = jobdir(jid);
+  for (const round of readdirSync(dir).filter((name) => /^round-\d+$/.test(name))) {
+    const roundDir = join(dir, round);
+    rmSync(join(roundDir, CHECKS_FILE), { force: true });
+    if (!readdirSync(roundDir).length) {
+      rmSync(roundDir, { recursive: true });
+    }
+  }
 }
 
 export function addLesson(jid: string, title: string, items: string[]): void {

@@ -1,12 +1,14 @@
 #!/usr/bin/env bun
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { resolve } from "node:path";
 import { block } from "./guard-lib/block.ts";
 import { checkFlags } from "./guard-lib/flags.ts";
 import { anyMatch, shellGlob } from "./guard-lib/glob.ts";
 import { checkPush } from "./guard-lib/git.ts";
 import { checkWrite, checkWrites } from "./guard-lib/paths.ts";
 import { isRecord, parseRules, type Rules } from "./guard-lib/rules.ts";
-import { splitCommands } from "./guard-lib/shell.ts";
+import { splitCommands, words } from "./guard-lib/shell.ts";
 
 const SHELL_TOOLS = new Set(["execute_bash", "Bash", "bash", "shell"]);
 const WRITE_TOOLS = new Set([
@@ -26,7 +28,8 @@ const WRITE_TOOLS = new Set([
 const FD_DUP = /\d*>&\d+-?/g; // `2>&1` is not a second command
 const REDIRECT = />>?\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g;
 
-function checkShell(rules: Rules, cwd: string, command: string) {
+function checkShell(rules: Rules, startCwd: string, command: string) {
+  let cwd = startCwd;
   const segments = splitCommands(command.replace(FD_DUP, ""));
   if (!segments.length) {
     block("an empty command");
@@ -40,6 +43,10 @@ function checkShell(rules: Rules, cwd: string, command: string) {
     }
   }
   for (const segment of segments) {
+    const [verb, target, ...rest] = words(segment);
+    if (verb === "cd" && target && !rest.length && !target.includes("$")) {
+      cwd = resolve(cwd, target.replace(/^~(?=\/|$)/, homedir()));
+    }
     checkPush(segment, cwd);
     checkFlags(segment);
     if (!anyMatch(rules.allow, segment, shellGlob)) {
@@ -53,7 +60,7 @@ function checkShell(rules: Rules, cwd: string, command: string) {
       block(`a redirect to ${target}, which the guard cannot resolve`);
     }
     if (!["/dev/null", "&1", "&2"].includes(target)) {
-      checkWrite(rules, cwd, target);
+      checkWrite(rules, startCwd, target);
     }
   }
 }

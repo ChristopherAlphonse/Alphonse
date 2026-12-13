@@ -30,7 +30,7 @@ A job made with `create <id> <title> --repo <dir>` works in that git repo instea
 
 Each stage writes a file whose first line says how it went (`STATUS: READY`, `VERDICT: CHANGES`, `GATE: PASS`). `bin/job advance` reads that line and refuses an illegal move. A gate passes on a command's output, never on an agent saying "done". A job failing `max_rounds` times parks itself as `needs-human`.
 
-Three moves belong to the user, as board buttons, and nothing you run can do them: **Approve spec**, **Commit locally**, **Unblock**. Say which button the user needs and why. Plain `git commit` and `git push` are allowed; they are not the buttons.
+Three moves belong to the user, as board buttons, and nothing you run can do them: **Approve spec**, **Commit locally**, **Unblock**. Say which button the user needs and why. Plain `git commit` and `git push` are allowed; they are not the buttons. A `commit-push` stage is not a button either: the TICK loop runs it. If a job sits in it with no `commit-push.md`, no loop is running for this project.
 
 ## What you can change
 

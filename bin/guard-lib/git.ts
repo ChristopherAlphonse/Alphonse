@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { block } from "./block.ts";
 import { isRecord } from "./rules.ts";
 import { words } from "./shell.ts";
@@ -149,7 +149,7 @@ function checkReview(
   }
 }
 
-/** Read `git push` as git does: `-uf` and `+ref` force, `:ref` and `--prune` delete. A glob cannot see `-uf`. */
+
 export function checkPush(segment: string, cwd: string) {
   const commandWords = words(segment);
   const at = commandWords.findIndex((word) => word === "push" || word === "commit");
@@ -157,8 +157,10 @@ export function checkPush(segment: string, cwd: string) {
     return;
   }
   const verb = commandWords[at] ?? "";
-  checkTrunk(segment, commandWords, at, verb, cwd);
-  checkReview(segment, commandWords, at, verb, cwd);
+  const dashC = commandWords.slice(0, at).lastIndexOf("-C");
+  const dir = dashC >= 0 ? resolve(cwd, commandWords[dashC + 1] ?? ".") : cwd;
+  checkTrunk(segment, commandWords, at, verb, dir);
+  checkReview(segment, commandWords, at, verb, dir);
   if (verb === "commit") {
     return;
   }

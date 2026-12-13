@@ -5,7 +5,7 @@ import { type Json, type Obj, arr, isObj, obj, same, strs, uniq } from "../../li
 import { CLAUDE_SETTINGS, ROOT, SETUP_HOOK_MARK, SKILL, die } from "../core/env.ts";
 import { out, readText } from "./fs-util.ts";
 
-const PERMISSION_KINDS = ["deny", "ask", "allow"];
+const PERMISSION_KINDS = ["deny", "ask", "allow", "additionalDirectories"];
 
 const isAlphonseCommand = (text: Json | undefined): boolean =>
   typeof text === "string" &&

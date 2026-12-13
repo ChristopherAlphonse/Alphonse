@@ -84,7 +84,6 @@ export function closeEditor(ctx) {
   window.clearTimeout(ctx.previewTimer);
   window.clearInterval(ctx.pollTimer);
   ctx.els.root.remove();
-  ctx.els.fab.remove();
   ctx.deps.closed();
 }
 export function requestEditorClose(ctx) {

@@ -103,7 +103,6 @@ export function closeEditor(ctx: EditorContext): void {
   window.clearTimeout(ctx.previewTimer);
   window.clearInterval(ctx.pollTimer);
   ctx.els.root.remove();
-  ctx.els.fab.remove();
   ctx.deps.closed();
 }
 

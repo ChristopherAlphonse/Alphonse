@@ -72,6 +72,27 @@ test("each area says where the agent may write", () => {
   expect(stagePrompt(stage, "code")).toContain("never force-push, merge");
 });
 
+test("every stage is told to cd into the worktree in the same command as git", () => {
+  for (const sid of ["build", "commit-push", "review"]) {
+    expect(stagePrompt({ sid, skill: "", brief: "" }, "code")).toContain(
+      "run git as `cd <worktree> && git ...` in one command",
+    );
+  }
+});
+
+test("only commit-push and ship may open the PR or MR", () => {
+  for (const sid of ["commit-push", "ship"]) {
+    const prompt = stagePrompt({ sid, skill: "", brief: "" }, "notes");
+    expect(prompt).toContain("you may open or update the job's PR or MR with `gh pr create`");
+    expect(prompt).toContain("never force-push or merge");
+  }
+  for (const sid of ["build", "polish", "review"]) {
+    expect(stagePrompt({ sid, skill: "", brief: "" }, "code")).toContain(
+      "never force-push, merge, or open a PR or MR",
+    );
+  }
+});
+
 let root = "";
 beforeAll(() => {
   root = makeRoot();

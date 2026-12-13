@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="/static/styles/13-comment-modal.css" />
     <link rel="stylesheet" href="/static/styles/14-mermaid.css" />
     <link rel="stylesheet" href="/static/styles/15-pipeline-change.css" />
+    <link rel="stylesheet" href="/static/styles/16-runs.css" />
   </head>
   <body>
     <nav id="top">
@@ -45,6 +46,7 @@
       <div class="brand"><b>Alphonse</b><span id="meta">connecting</span></div>
       <div id="boardtabs" role="tablist" aria-label="Open boards"></div>
       <div id="filters" role="tablist"></div>
+      <button id="runs-btn" type="button" title="Agent runs"></button>
       <button id="wt-btn" type="button" hidden title="Every worktree in this repository"></button>
       <button
         id="sync-btn"
@@ -58,6 +60,7 @@
     </nav>
     <div id="sync-pop" hidden></div>
     <div id="wt-pop" hidden></div>
+    <div id="runs-pop" hidden></div>
     <aside id="side" aria-label="Boards">
       <div class="sidehead">Boards</div>
       <div id="boardlist"></div>

@@ -1,9 +1,18 @@
 import { spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { killGroup, procStart } from "../../lib/compat.ts";
 import { pyDumps } from "../../lib/json.ts";
 import { LockBusy, flock } from "../../lib/lock.ts";
+import { closeRun, openRun, type RunLabel } from "../../job/runs.ts";
 import { ROOT, STATE, audit, now } from "../../job/state.ts";
 import type { Done } from "./types.ts";
 
@@ -40,13 +49,14 @@ function waitForExit(child: ReturnType<typeof spawn>, pid: number): Promise<numb
 }
 
 async function runChild(
-  engine: string,
+  label: RunLabel,
   args: string[],
   stdin: string | null,
   env: Env,
   run: string,
   block: string,
 ): Promise<Done> {
+  const engine = label.harness;
   const [exe = "", ...rest] = args;
   const child = spawn(exe, rest, {
     cwd: ROOT,
@@ -56,6 +66,7 @@ async function runChild(
   });
   const pid = child.pid ?? 0;
   const rec = join(run, `${process.pid}-${pid}.json`);
+  const runPath = openRun(label, pid);
   writeFileSync(
     rec,
     pyDumps({
@@ -69,7 +80,10 @@ async function runChild(
   try {
     let out = "";
     let err = "";
-    child.stdout?.on("data", (chunk: Buffer) => (out += chunk.toString()));
+    child.stdout?.on("data", (chunk: Buffer) => {
+      out += chunk.toString();
+      appendFileSync(runPath, chunk);
+    });
     child.stderr?.on("data", (chunk: Buffer) => (err += chunk.toString()));
     if (stdin !== null) {
       // An agent that exits before reading its prompt closes the pipe; without a handler that EPIPE kills the board.
@@ -78,7 +92,11 @@ async function runChild(
       );
       child.stdin?.end(stdin);
     }
-    const code = await waitForExit(child, pid);
+    const code = await waitForExit(child, pid).catch((error: unknown) => {
+      closeRun(runPath, UNKNOWN_EXIT);
+      throw error;
+    });
+    closeRun(runPath, code);
     audit("agent", "", `${engine} pgid ${pid} exit ${code}`);
     if (code && AUTH_FAILURE.test(`${out}\n${err}`)) {
       writeFileSync(block, `${engine} refused its login on ${now()}\n`);
@@ -91,11 +109,12 @@ async function runChild(
 
 /** The one place the board starts a CLI. One agent at a time per project, shared with tick passes. */
 export async function runAgent(
-  engine: string,
+  label: RunLabel,
   args: string[],
   stdin: string | null,
   env: Env,
 ): Promise<Done> {
+  const engine = label.harness;
   const run = join(STATE, "run");
   mkdirSync(run, { recursive: true });
   const block = join(run, `auth-${engine}.block`);
@@ -110,7 +129,7 @@ export async function runAgent(
     } catch (error) {
       throw error instanceof LockBusy ? new Busy() : error;
     }
-    return await runChild(engine, args, stdin, env, run, block);
+    return await runChild(label, args, stdin, env, run, block);
   } finally {
     closeSync(slot);
   }

@@ -12,6 +12,7 @@ import { readEditors, restoreLayout } from "/static/store/storage.js";
 import { currentView, MIN_ZOOM, state } from "/static/store/state.js";
 import { initSync } from "/static/store/sync.js";
 import { initWorktrees } from "/static/board/worktrees.js";
+import { initRuns } from "/static/board/runs.js";
 
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 1.2;
@@ -143,6 +144,7 @@ async function start(): Promise<void> {
   }
   initSync();
   initWorktrees();
+  initRuns();
   pollLoop();
 }
 

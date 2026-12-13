@@ -8,7 +8,8 @@ import { enabledEngines } from "../registry.ts";
 import { AuthBlocked, Busy, runAgent } from "../run.ts";
 
 const sh = (script: string): string[] => ["sh", "-c", script];
-const run = (engine: string, script: string) => runAgent(engine, sh(script), null, process.env);
+const run = (engine: string, script: string) =>
+  runAgent({ source: "test", harness: engine }, sh(script), null, process.env);
 const rejection = async (work: Promise<unknown>) => {
   try {
     await work;

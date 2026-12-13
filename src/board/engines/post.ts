@@ -38,7 +38,7 @@ export async function postByAgent(jid: string): Promise<void> {
       return;
     }
     const done = await runAgent(
-      "kiro",
+      { source: "post", harness: "kiro", job: jid },
       [exe, "chat", "--v3", "--no-interactive", `--trust-tools=${POST_TOOLS}`, postPrompt(jid)],
       null,
       { ...process.env, ALPHONSE_ROOT: ROOT },

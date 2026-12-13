@@ -1,0 +1,239 @@
+/* Agent runs: every stage, chat and probe agent, with its tool calls, subagents and tokens */
+#runs-btn {
+  position: relative;
+  height: 34px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text-2);
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0 12px 0 10px;
+  flex: none;
+  font-size: 12.5px;
+}
+#runs-btn:hover {
+  background: var(--raise);
+  color: var(--text);
+}
+#runs-btn svg {
+  width: 18px;
+  height: 18px;
+}
+#runs-btn.runs-live::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acc);
+}
+#runs-pop {
+  position: fixed;
+  inset: 60px 20px 20px;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--hair-2);
+  border-radius: var(--r-panel);
+  box-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.6);
+}
+#runs-pop[hidden] {
+  display: none;
+}
+#runs-pop .runs-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 18px;
+}
+#runs-pop .runs-close:hover {
+  background: var(--raise);
+  color: var(--text);
+}
+.runs-list,
+.runs-detail {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card);
+  background: var(--bg);
+  border: 1px solid var(--hair);
+}
+.runs-list {
+  overflow: auto;
+  padding-bottom: 8px;
+}
+.runs-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--hair);
+}
+.runs-head small {
+  color: var(--text-3);
+}
+.runs-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.runs-tokens b {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--raise);
+  color: var(--text);
+  font-weight: 500;
+}
+.runs-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: center;
+  margin: 2px 8px 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.runs-row:hover,
+.runs-row.on {
+  background: var(--raise);
+}
+.runs-row small {
+  grid-column: 2;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.runs-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.runs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+.runs-dot.ok {
+  background: var(--ok);
+}
+.runs-dot.live {
+  background: var(--acc);
+}
+.runs-dot.stopped {
+  background: var(--warn);
+}
+.runs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px 0;
+}
+.runs-chips button {
+  border: 1px solid var(--hair-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.runs-chips button.on {
+  background: var(--on);
+  color: var(--on-text);
+}
+.runs-events {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 20px;
+}
+.runs-ev {
+  border-radius: 10px;
+  background: var(--raise);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.runs-text {
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.runs-ev summary {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 12px;
+  cursor: pointer;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.runs-ev summary span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-3);
+}
+.runs-ev pre {
+  margin: 0;
+  padding: 8px 12px 10px;
+  max-height: 360px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--hair);
+}
+.runs-tool summary b {
+  color: var(--acc);
+}
+.runs-error summary b {
+  color: var(--bad);
+}
+.runs-result,
+.runs-error {
+  background: var(--surface);
+}
+.runs-agent {
+  align-self: flex-start;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(122, 167, 255, 0.16);
+  color: var(--acc);
+  font-family: var(--sans);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.runs-text .runs-agent {
+  display: inline-block;
+  margin-bottom: 4px;
+}
+.runs-empty {
+  padding: 14px;
+  color: var(--text-3);
+}

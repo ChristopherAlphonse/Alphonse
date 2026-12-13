@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.33.0
+
+- feat(job): report stage outcomes in job.json instead of status files (#106)
+- feat(stage-prompt): enhance stage prompts to allow PR/MR for specific stages and clarify git command usage
+- fix(styles): update box-shadow color for lit nodes and jobchip icons
+- fix(dashboard): hide comment button with its editor
+- chore(autosave): update 3 files across 2 areas
+- chore(autosave): update board files
+- chore(autosave): update 6 files across 3 areas
+- chore(autosave): update 3 files across 3 areas
+- docs(autosave): update docs harnesses
+- chore(autosave): update 2 files across 2 areas
+- chore(autosave): update 8 files across 5 areas
+- chore(autosave): update board files
+- chore(autosave): update 3 files across 2 areas
+- chore(autosave): update 2 files across 2 areas
+- chore(autosave): update 28 files across 16 areas
+
 ## 1.32.0
 
 - feat: add support for 'oxlint' command in policy files and enhance file generation notices

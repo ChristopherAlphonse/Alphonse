@@ -3,7 +3,7 @@ import { type Json, type Obj } from "../../lib/value.ts";
 import { type Harness, SKILL } from "../core/env.ts";
 import { NO_WRITE, WRITE_AREAS, kiroPermissions, opencodeRules } from "../core/policy.ts";
 import { GUARD_DIR, guardCommand, guardRules } from "./guard.ts";
-import { type Files } from "./shared.ts";
+import { type Files, withNotices } from "./shared.ts";
 import { stamp } from "./stamp.ts";
 import { areaOf, pickModel, pipelineStages, stagePrompt } from "./stages.ts";
 
@@ -117,4 +117,4 @@ const STAGE_FILES: Record<Harness, () => Files> = {
   opencode: () => ({}),
 };
 
-export const stageFiles = (harness: Harness): Files => STAGE_FILES[harness]();
+export const stageFiles = (harness: Harness): Files => withNotices(STAGE_FILES[harness]());

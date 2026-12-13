@@ -199,6 +199,7 @@
       "npm test *": "allow",
       "npm run test*": "allow",
       "npm run lint*": "allow",
+      "npm run oxlint*": "allow",
       "npm run typecheck*": "allow",
       "npm run type-check*": "allow",
       "npm run check*": "allow",

@@ -204,6 +204,7 @@
           "npm test *",
           "npm run test*",
           "npm run lint*",
+          "npm run oxlint*",
           "npm run typecheck*",
           "npm run type-check*",
           "npm run check*",

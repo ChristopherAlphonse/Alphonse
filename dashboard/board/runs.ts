@@ -1,131 +1,42 @@
 import { createButton, createElement, createIcon, requireElement } from "/static/lib/dom.js";
-import { isRecord, request } from "/static/store/payloads.js";
+import { request } from "/static/store/payloads.js";
+import {
+  duration,
+  parseAudit,
+  parseRun,
+  short,
+  status,
+  sumTokens,
+  text,
+  type AuditLine,
+  type Run,
+  type RunEvent,
+  type Tokens,
+} from "/static/board/sessions-data.js";
 
-interface Tokens {
-  input: number;
-  cacheRead: number;
-  cacheWrite: number;
-  output: number;
-}
-
-interface RunEvent {
-  agent: string;
-  kind: string;
-  title: string;
-  body: string;
-}
-
-interface Run {
-  id: string;
-  source: string;
-  harness: string;
-  job: string;
-  stage: string;
-  start: string;
-  end: string;
-  exit: number | null;
-  live: boolean;
-  model: string;
-  tokens: Tokens | null;
-  agents: Record<string, string>;
-  events: RunEvent[];
-}
+type View = "run" | "tick" | "audit";
 
 const REFRESH_MS = 3000;
 const NEAR_BOTTOM_PX = 80;
 const PREVIEW_CHARS = 140;
-const MS_PER_SECOND = 1000;
-const SECONDS_PER_MINUTE = 60;
-const THOUSAND = 1000;
-const MILLION = 1_000_000;
-const RUNS_ICON = ["M4 6h16", "M4 12h10", "M4 18h7", "M17 15l3 3-3 3"];
+const ICON = ["M4 6h16", "M4 12h10", "M4 18h7", "M17 15l3 3-3 3"];
+const STAGE_SOURCES = new Set(["stage", "probe"]);
 let runs: Run[] = [];
+let job = "";
+let view: View = "run";
 let selected = "";
 let detail: Run | null = null;
 let agentFilter = "";
+let tickLines: string[] = [];
+let audit: AuditLine[] = [];
 let timer = 0;
 
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
-const count = (value: unknown): number => (typeof value === "number" ? value : 0);
+const scoped = (): Run[] => runs.filter((run) => !job || run.job === job);
 
-function parseTokens(raw: unknown): Tokens | null {
-  return isRecord(raw)
-    ? {
-        input: count(raw["input"]),
-        cacheRead: count(raw["cacheRead"]),
-        cacheWrite: count(raw["cacheWrite"]),
-        output: count(raw["output"]),
-      }
-    : null;
-}
-
-function parseRun(raw: unknown): Run | null {
-  if (!isRecord(raw)) {
-    return null;
-  }
-  const agents = isRecord(raw["agents"]) ? raw["agents"] : {};
-  const events = Array.isArray(raw["events"]) ? raw["events"] : [];
-  return {
-    id: text(raw["id"]),
-    source: text(raw["source"]),
-    harness: text(raw["harness"]),
-    job: text(raw["job"]),
-    stage: text(raw["stage"]),
-    start: text(raw["start"]),
-    end: text(raw["end"]),
-    exit: typeof raw["exit"] === "number" ? raw["exit"] : null,
-    live: raw["live"] === true,
-    model: text(raw["model"]),
-    tokens: parseTokens(raw["tokens"]),
-    agents: Object.fromEntries(Object.entries(agents).map(([id, label]) => [id, text(label)])),
-    events: events.filter(isRecord).map((event) => ({
-      agent: text(event["agent"]),
-      kind: text(event["kind"]),
-      title: text(event["title"]),
-      body: text(event["body"]),
-    })),
-  };
-}
-
-function short(value: number): string {
-  if (value >= MILLION) {
-    return `${(value / MILLION).toFixed(1)}M`;
-  }
-  return value >= THOUSAND ? `${Math.round(value / THOUSAND)}k` : String(value);
-}
-
-function duration(run: Run): string {
-  const start = Date.parse(run.start);
-  const end = run.end ? Date.parse(run.end) : Date.now();
-  if (Number.isNaN(start) || Number.isNaN(end)) {
-    return "";
-  }
-  const seconds = Math.max(0, Math.round((end - start) / MS_PER_SECOND));
-  const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
-  return minutes ? `${minutes}m ${seconds % SECONDS_PER_MINUTE}s` : `${seconds}s`;
-}
-
-function title(run: Run): string {
-  if (run.source === "stage") {
-    return `${run.job} · ${run.stage}`;
-  }
-  return run.job ? `${run.source} · ${run.job}` : run.source;
-}
-
-function status(run: Run): string {
-  if (run.live) {
-    return "live";
-  }
-  if (run.exit === null) {
-    return "stopped";
-  }
-  return run.exit === 0 ? "ok" : `exit ${run.exit}`;
-}
-
-function tokenChips(tokens: Tokens | null, harness: string): HTMLElement {
+function tokenChips(tokens: Tokens | null, missing: string): HTMLElement {
   const row = createElement("div", "runs-tokens");
   if (!tokens) {
-    row.append(createElement("span", "", `${harness} reports no token counts`));
+    row.append(createElement("span", "", missing));
     return row;
   }
   for (const [label, value] of [
@@ -139,69 +50,124 @@ function tokenChips(tokens: Tokens | null, harness: string): HTMLElement {
   return row;
 }
 
-function totals(): Tokens {
-  return runs.reduce<Tokens>(
-    (sum, run) => ({
-      input: sum.input + (run.tokens?.input ?? 0),
-      cacheRead: sum.cacheRead + (run.tokens?.cacheRead ?? 0),
-      cacheWrite: sum.cacheWrite + (run.tokens?.cacheWrite ?? 0),
-      output: sum.output + (run.tokens?.output ?? 0),
-    }),
-    { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
-  );
+function runTitle(run: Run): string {
+  const what = STAGE_SOURCES.has(run.source) ? run.stage || run.source : run.source;
+  return job || !run.job ? what : `${what} · ${run.job}`;
 }
 
-function renderList(): HTMLElement {
-  const list = createElement("div", "runs-list");
-  const head = createElement("div", "runs-head");
-  head.append(
-    createElement("b", "", `Runs (${runs.length})`),
-    createElement("small", "", "Tokens across these runs"),
-    tokenChips(totals(), ""),
-  );
-  list.append(head);
-  if (!runs.length) {
-    list.append(
-      createElement(
-        "p",
-        "runs-empty",
-        "No agent runs recorded yet. They appear here once tick or chat starts an agent.",
-      ),
-    );
+function pick(next: View, id = ""): void {
+  view = next;
+  if (id && id !== selected) {
+    selected = id;
+    agentFilter = "";
+    detail = null;
   }
-  for (const run of runs) {
-    const row = createButton("", `runs-row${run.id === selected ? " on" : ""}`, () => {
-      selected = run.id;
-      agentFilter = "";
-      void refreshDetail(true);
+  void refresh();
+}
+
+function section(label: string, rows: HTMLElement[]): HTMLElement[] {
+  return rows.length ? [createElement("div", "runs-section", label), ...rows] : [];
+}
+
+function runRow(run: Run): HTMLElement {
+  const on = view === "run" && run.id === selected;
+  const row = createButton("", `runs-row${on ? " on" : ""}`, () => pick("run", run.id));
+  const total = run.tokens;
+  row.append(
+    createElement("span", `runs-dot ${status(run).split(" ")[0] ?? ""}`),
+    createElement("span", "runs-title", runTitle(run)),
+    createElement(
+      "small",
+      "",
+      [
+        run.harness,
+        status(run),
+        duration(run),
+        Object.keys(run.agents).length ? `${Object.keys(run.agents).length} workers` : "",
+        total ? `${short(total.input + total.cacheRead + total.cacheWrite)} in · ${short(total.output)} out` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ),
+  );
+  return row;
+}
+
+function workerRows(): HTMLElement[] {
+  if (view !== "run" || !detail) {
+    return [];
+  }
+  return Object.entries(detail.agents).map(([id, agent], index) => {
+    const row = createButton("", `runs-row${agentFilter === id ? " on" : ""}`, () => {
+      agentFilter = agentFilter === id ? "" : id;
+      render();
     });
-    const subagents = Object.keys(run.agents).length;
     row.append(
-      createElement("span", `runs-dot ${status(run).split(" ")[0] ?? ""}`),
-      createElement("span", "runs-title", title(run)),
+      createElement("span", `runs-dot ${agent.status === "done" ? "ok" : agent.status}`),
+      createElement("span", "runs-title", `#${index + 1} ${agent.label}`),
       createElement(
         "small",
         "",
-        [
-          run.harness,
-          status(run),
-          duration(run),
-          subagents ? `${subagents} subagents` : "",
-          run.tokens
-            ? `${short(run.tokens.input + run.tokens.cacheRead + run.tokens.cacheWrite)} in · ${short(run.tokens.output)} out`
-            : "",
-        ]
+        [agent.status, agent.tokens ? `${short(agent.tokens.input + agent.tokens.cacheRead + agent.tokens.cacheWrite)} in · ${short(agent.tokens.output)} out` : ""]
           .filter(Boolean)
           .join(" · "),
       ),
     );
-    list.append(row);
+    return row;
+  });
+}
+
+function systemRow(label: string, target: View, hint: string): HTMLElement {
+  const row = createButton("", `runs-row${view === target ? " on" : ""}`, () => pick(target));
+  row.append(createElement("span", "runs-dot sys"), createElement("span", "runs-title", label), createElement("small", "", hint));
+  return row;
+}
+
+function renderList(): HTMLElement {
+  const list = createElement("div", "runs-list");
+  const jobs = [...new Set(runs.map((run) => run.job).filter(Boolean))];
+  const select = createElement("select", "runs-job");
+  select.setAttribute("aria-label", "Job");
+  for (const value of ["", ...jobs]) {
+    const option = createElement("option", "", value || "All jobs");
+    option.value = value;
+    option.selected = value === job;
+    select.append(option);
+  }
+  select.onchange = () => {
+    job = select.value;
+    selected = scoped()[0]?.id ?? "";
+    detail = null;
+    agentFilter = "";
+    void refresh();
+  };
+  const head = createElement("div", "runs-head");
+  head.append(
+    createElement("b", "", "Sessions"),
+    select,
+    createElement("small", "", "Tokens, all runs shown"),
+    tokenChips(sumTokens(scoped().map((run) => run.tokens)), ""),
+  );
+  const stageRuns = scoped().filter((run) => STAGE_SOURCES.has(run.source));
+  const chatRuns = scoped().filter((run) => !STAGE_SOURCES.has(run.source));
+  list.append(
+    head,
+    ...section("Stage agents", stageRuns.map(runRow)),
+    ...section(`Workers${detail ? ` · ${runTitle(detail)}` : ""}`, workerRows()),
+    ...section("Chat", chatRuns.map(runRow)),
+    ...section("System", [
+      systemRow("Tick log", "tick", "loop.log, the tick CLI's output"),
+      systemRow("Audit events", "audit", job ? `audit.log for ${job}` : "audit.log"),
+    ]),
+  );
+  if (!scoped().length) {
+    list.append(createElement("p", "runs-empty", "No agent runs recorded yet. They appear once tick or chat starts an agent."));
   }
   return list;
 }
 
 function renderEvent(event: RunEvent, run: Run): HTMLElement {
-  const agent = event.agent === "main" ? "" : (run.agents[event.agent] ?? event.agent);
+  const agent = event.agent === "main" ? "" : (run.agents[event.agent]?.label ?? event.agent);
   const tag = agent ? createElement("span", "runs-agent", agent) : null;
   if (event.kind === "text") {
     const block = createElement("div", "runs-ev runs-text");
@@ -220,146 +186,140 @@ function renderEvent(event: RunEvent, run: Run): HTMLElement {
   return block;
 }
 
-function renderDetail(): HTMLElement {
-  const pane = createElement("div", "runs-detail");
+function runPane(): HTMLElement[] {
   if (!detail) {
-    pane.append(createElement("p", "runs-empty", "Pick a run to see what its agent did."));
-    return pane;
+    return [createElement("p", "runs-empty", "Pick a run to see what its agent did.")];
   }
   const run = detail;
+  const worker = agentFilter ? run.agents[agentFilter] : undefined;
   const head = createElement("div", "runs-head");
   head.append(
-    createElement("b", "", title(run)),
+    createElement("b", "", worker ? `${runTitle(run)} · ${worker.label}` : runTitle(run)),
     createElement(
       "small",
       "",
-      [
-        run.harness,
-        run.model,
-        status(run),
-        duration(run),
-        run.start.replace("T", " ").replace("Z", " UTC"),
-      ]
+      [run.harness, run.model, worker?.status ?? status(run), duration(run), run.start.replace("T", " ").replace("Z", " UTC")]
         .filter(Boolean)
         .join(" · "),
     ),
-    tokenChips(run.tokens, run.harness),
+    tokenChips(worker ? worker.tokens : run.tokens, `${run.harness} reports no token counts`),
   );
-  const chips = createElement("div", "runs-chips");
-  for (const [id, label] of [["", "All"], ["main", "Main agent"], ...Object.entries(run.agents)]) {
-    chips.append(
-      createButton(label ?? id ?? "", agentFilter === id ? "on" : "", () => {
-        agentFilter = id ?? "";
-        render();
-      }),
-    );
-  }
   const events = createElement("div", "runs-events");
   const shown = run.events.filter((event) => !agentFilter || event.agent === agentFilter);
   events.append(...shown.map((event) => renderEvent(event, run)));
   if (!shown.length) {
-    events.append(
-      createElement(
-        "p",
-        "runs-empty",
-        run.live ? "Waiting for the agent's first event." : "No events recorded.",
-      ),
-    );
+    events.append(createElement("p", "runs-empty", run.live ? "Waiting for the agent's first event." : "No events recorded."));
   }
-  pane.append(head, ...(Object.keys(run.agents).length ? [chips] : []), events);
-  return pane;
+  return [head, events];
 }
+
+function tickPane(): HTMLElement[] {
+  const head = createElement("div", "runs-head");
+  head.append(createElement("b", "", "Tick log"), createElement("small", "", "The last 400 lines of .planning/alphonse/loop.log"));
+  const events = createElement("div", "runs-events");
+  events.append(createElement("pre", "runs-log", tickLines.join("\n") || "loop.log is empty or missing: the tick loop has not run here."));
+  return [head, events];
+}
+
+function auditPane(): HTMLElement[] {
+  const head = createElement("div", "runs-head");
+  head.append(createElement("b", "", "Audit events"), createElement("small", "", "Who moved what, newest last"));
+  const events = createElement("div", "runs-events");
+  for (const line of audit) {
+    const row = createElement("div", "runs-audit");
+    row.append(
+      createElement("small", "", line.ts.replace("T", " ").replace("Z", "")),
+      createElement("b", "", `${line.actor} · ${line.action}`),
+      createElement("span", "", [line.job, line.detail].filter(Boolean).join(": ")),
+    );
+    events.append(row);
+  }
+  if (!audit.length) {
+    events.append(createElement("p", "runs-empty", "No audit events."));
+  }
+  return [head, events];
+}
+
+const PANES: Record<View, () => HTMLElement[]> = { run: runPane, tick: tickPane, audit: auditPane };
 
 function render(): void {
   const popover = requireElement("runs-pop");
-  const oldEvents = popover.querySelector(".runs-events");
-  const stick =
-    !oldEvents ||
-    oldEvents.scrollHeight - oldEvents.scrollTop - oldEvents.clientHeight < NEAR_BOTTOM_PX;
-  const oldTop = oldEvents?.scrollTop ?? 0;
-  const openTools = new Set(
+  const old = popover.querySelector(".runs-events");
+  const stick = !old || old.scrollHeight - old.scrollTop - old.clientHeight < NEAR_BOTTOM_PX;
+  const oldTop = old?.scrollTop ?? 0;
+  const open = new Set(
     [...popover.querySelectorAll(".runs-events details")].flatMap((node, index) =>
       node instanceof HTMLDetailsElement && node.open ? [index] : [],
     ),
   );
   const close = createButton("×", "runs-close", () => toggle(false));
   close.setAttribute("aria-label", "Close");
-  popover.replaceChildren(close, renderList(), renderDetail());
-  const events = popover.querySelector(".runs-events");
+  const pane = createElement("div", "runs-detail");
+  pane.append(...PANES[view]());
+  popover.replaceChildren(close, renderList(), pane);
   for (const [index, node] of [...popover.querySelectorAll(".runs-events details")].entries()) {
-    if (node instanceof HTMLDetailsElement && openTools.has(index)) {
+    if (node instanceof HTMLDetailsElement && open.has(index)) {
       node.open = true;
     }
   }
+  const events = popover.querySelector(".runs-events");
   if (events) {
     events.scrollTop = stick ? events.scrollHeight : oldTop;
   }
 }
 
 async function fetchJson(path: string): Promise<unknown> {
-  const response = await request(path);
-  return response.ok ? ((await response.json()) as unknown) : null;
-}
-
-async function refreshDetail(reset = false): Promise<void> {
-  if (!selected) {
-    detail = null;
-  } else {
-    try {
-      detail = parseRun(await fetchJson(`/api/run?id=${encodeURIComponent(selected)}`));
-    } catch {
-      detail = null;
-    }
+  try {
+    const response = await request(path);
+    return response.ok ? ((await response.json()) as unknown) : null;
+  } catch {
+    return null;
   }
-  if (reset) {
-    requireElement("runs-pop").querySelector(".runs-events")?.remove();
-  }
-  render();
 }
 
 async function refresh(): Promise<void> {
-  try {
-    const body = await fetchJson("/api/runs");
-    runs = Array.isArray(body) ? body.map(parseRun).filter((run): run is Run => run !== null) : [];
-  } catch {
-    runs = [];
-  }
-  selected ||= runs[0]?.id ?? "";
-  const button = requireElement("runs-btn");
+  const body = await fetchJson("/api/runs");
+  runs = Array.isArray(body) ? body.map(parseRun).filter((run): run is Run => run !== null) : [];
+  selected ||= scoped()[0]?.id ?? "";
   const live = runs.filter((run) => run.live).length;
+  const button = requireElement("runs-btn");
   button.classList.toggle("runs-live", live > 0);
-  button.title = live ? `${live} agent running now` : "Agent runs";
-  if (
-    !detail ||
-    detail.id !== selected ||
-    detail.live ||
-    runs.find((run) => run.id === selected)?.live
-  ) {
-    await refreshDetail();
+  button.title = live ? `${live} agent running now` : "Sessions: every agent run";
+  if (view === "run") {
+    const listed = runs.find((run) => run.id === selected);
+    if (selected && (!detail || detail.id !== selected || detail.live || listed?.live)) {
+      detail = parseRun(await fetchJson(`/api/run?id=${encodeURIComponent(selected)}`));
+    }
+  } else if (view === "tick") {
+    const lines = await fetchJson("/api/tick-log");
+    tickLines = Array.isArray(lines) ? lines.map(text) : [];
   } else {
+    audit = parseAudit(await fetchJson(`/api/audit?job=${encodeURIComponent(job)}`));
+  }
+  if (!requireElement("runs-pop").hidden) {
     render();
   }
 }
 
 function toggle(open: boolean): void {
-  const popover = requireElement("runs-pop");
-  popover.hidden = !open;
+  requireElement("runs-pop").hidden = !open;
   window.clearInterval(timer);
   if (open) {
     requireElement("wt-pop").hidden = true;
     requireElement("sync-pop").hidden = true;
-    void refresh();
     timer = window.setInterval(() => void refresh(), REFRESH_MS);
   }
+  void refresh();
 }
 
 export function initRuns(): void {
   const button = requireElement("runs-btn");
-  button.replaceChildren(createIcon(RUNS_ICON), createElement("span", "wt-label", "Runs"));
+  button.replaceChildren(createIcon(ICON), createElement("span", "wt-label", "Sessions"));
   button.onclick = () => toggle(requireElement("runs-pop").hidden === true);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !requireElement("runs-pop").hidden) {
       toggle(false);
     }
   });
+  void refresh();
 }

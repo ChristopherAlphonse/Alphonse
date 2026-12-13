@@ -271,7 +271,7 @@ function callRow(step: Step, run: Run): HTMLElement {
   const failed = output?.kind === "error";
   const block = createElement("details", `ss-call${failed ? " failed" : ""}`);
   const summary = createElement("summary");
-  const agent = call && call.agent !== "main" ? run.agents[call.agent]?.label : "";
+  const agent = call && call.agent !== "main" && !agentFilter ? run.agents[call.agent]?.label : "";
   const orphan = failed ? "error" : "output";
   summary.append(
     icon("chevron", "ss-chevron"),
@@ -300,7 +300,7 @@ function callRow(step: Step, run: Run): HTMLElement {
 function messageRow(step: Step, run: Run): HTMLElement {
   const event = step.text;
   const bubble = createElement("div", "ss-msg");
-  if (event && event.agent !== "main") {
+  if (event && event.agent !== "main" && !agentFilter) {
     bubble.append(createElement("span", "ss-agent", run.agents[event.agent]?.label ?? event.agent));
   }
   bubble.append(createElement("div", "ss-msg-text", event?.body ?? ""));

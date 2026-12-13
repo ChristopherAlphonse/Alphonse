@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.32.0
+
+- feat: add support for 'oxlint' command in policy files and enhance file generation notices
+
 ## 1.31.0
 
 - refactor: improve clarity in SKILL.md and update git command handling in guard scripts

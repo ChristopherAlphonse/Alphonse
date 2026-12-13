@@ -431,3 +431,25 @@ ${end(0)}
     all: 2,
   });
 });
+
+test("opencode: a background subagent is listed by its child session id, with its description", () => {
+  const run = read(
+    {
+      "2026-12-13T10-00-00Z-6.jsonl": `${head("opencode")}\n${lines({
+        type: "tool_use",
+        sessionID: "ses_a",
+        part: {
+          tool: "subagent",
+          state: {
+            status: "completed",
+            input: { agent: "general", description: "Run echo hi" },
+            output: "working in the background",
+            metadata: { metadata: { sessionID: "ses_kid", status: "running" } },
+          },
+        },
+      })}\n${end(0)}\n`,
+    },
+    `console.log(JSON.stringify(runDetail("2026-12-13T10-00-00Z-6").agents));`,
+  );
+  expect(run).toEqual({ ses_kid: { label: "Run echo hi", status: "done", tokens: null } });
+});

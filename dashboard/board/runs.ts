@@ -17,6 +17,7 @@ import {
 type View = "run" | "tick" | "audit";
 
 const REFRESH_MS = 3000;
+const IDLE_REFRESH_MS = 15_000;
 const NEAR_BOTTOM_PX = 80;
 const PREVIEW_CHARS = 140;
 const ICON = ["M4 6h16", "M4 12h10", "M4 18h7", "M17 15l3 3-3 3"];
@@ -84,7 +85,9 @@ function runRow(run: Run): HTMLElement {
         status(run),
         duration(run),
         Object.keys(run.agents).length ? `${Object.keys(run.agents).length} workers` : "",
-        total ? `${short(total.input + total.cacheRead + total.cacheWrite)} in · ${short(total.output)} out` : "",
+        total
+          ? `${short(total.input + total.cacheRead + total.cacheWrite)} in · ${short(total.output)} out`
+          : "",
       ]
         .filter(Boolean)
         .join(" · "),
@@ -108,7 +111,12 @@ function workerRows(): HTMLElement[] {
       createElement(
         "small",
         "",
-        [agent.status, agent.tokens ? `${short(agent.tokens.input + agent.tokens.cacheRead + agent.tokens.cacheWrite)} in · ${short(agent.tokens.output)} out` : ""]
+        [
+          agent.status,
+          agent.tokens
+            ? `${short(agent.tokens.input + agent.tokens.cacheRead + agent.tokens.cacheWrite)} in · ${short(agent.tokens.output)} out`
+            : "",
+        ]
           .filter(Boolean)
           .join(" · "),
       ),
@@ -119,7 +127,11 @@ function workerRows(): HTMLElement[] {
 
 function systemRow(label: string, target: View, hint: string): HTMLElement {
   const row = createButton("", `runs-row${view === target ? " on" : ""}`, () => pick(target));
-  row.append(createElement("span", "runs-dot sys"), createElement("span", "runs-title", label), createElement("small", "", hint));
+  row.append(
+    createElement("span", "runs-dot sys"),
+    createElement("span", "runs-title", label),
+    createElement("small", "", hint),
+  );
   return row;
 }
 
@@ -161,7 +173,13 @@ function renderList(): HTMLElement {
     ]),
   );
   if (!scoped().length) {
-    list.append(createElement("p", "runs-empty", "No agent runs recorded yet. They appear once tick or chat starts an agent."));
+    list.append(
+      createElement(
+        "p",
+        "runs-empty",
+        "No agent runs recorded yet. They appear once tick or chat starts an agent.",
+      ),
+    );
   }
   return list;
 }
@@ -198,7 +216,13 @@ function runPane(): HTMLElement[] {
     createElement(
       "small",
       "",
-      [run.harness, run.model, worker?.status ?? status(run), duration(run), run.start.replace("T", " ").replace("Z", " UTC")]
+      [
+        run.harness,
+        run.model,
+        worker?.status ?? status(run),
+        duration(run),
+        run.start.replace("T", " ").replace("Z", " UTC"),
+      ]
         .filter(Boolean)
         .join(" · "),
     ),
@@ -208,22 +232,40 @@ function runPane(): HTMLElement[] {
   const shown = run.events.filter((event) => !agentFilter || event.agent === agentFilter);
   events.append(...shown.map((event) => renderEvent(event, run)));
   if (!shown.length) {
-    events.append(createElement("p", "runs-empty", run.live ? "Waiting for the agent's first event." : "No events recorded."));
+    events.append(
+      createElement(
+        "p",
+        "runs-empty",
+        run.live ? "Waiting for the agent's first event." : "No events recorded.",
+      ),
+    );
   }
   return [head, events];
 }
 
 function tickPane(): HTMLElement[] {
   const head = createElement("div", "runs-head");
-  head.append(createElement("b", "", "Tick log"), createElement("small", "", "The last 400 lines of .planning/alphonse/loop.log"));
+  head.append(
+    createElement("b", "", "Tick log"),
+    createElement("small", "", "The last 400 lines of .planning/alphonse/loop.log"),
+  );
   const events = createElement("div", "runs-events");
-  events.append(createElement("pre", "runs-log", tickLines.join("\n") || "loop.log is empty or missing: the tick loop has not run here."));
+  events.append(
+    createElement(
+      "pre",
+      "runs-log",
+      tickLines.join("\n") || "loop.log is empty or missing: the tick loop has not run here.",
+    ),
+  );
   return [head, events];
 }
 
 function auditPane(): HTMLElement[] {
   const head = createElement("div", "runs-head");
-  head.append(createElement("b", "", "Audit events"), createElement("small", "", "Who moved what, newest last"));
+  head.append(
+    createElement("b", "", "Audit events"),
+    createElement("small", "", "Who moved what, newest last"),
+  );
   const events = createElement("div", "runs-events");
   for (const line of audit) {
     const row = createElement("div", "runs-audit");
@@ -285,6 +327,9 @@ async function refresh(): Promise<void> {
   const button = requireElement("runs-btn");
   button.classList.toggle("runs-live", live > 0);
   button.title = live ? `${live} agent running now` : "Sessions: every agent run";
+  if (requireElement("runs-pop").hidden) {
+    return;
+  }
   if (view === "run") {
     const listed = runs.find((run) => run.id === selected);
     if (selected && (!detail || detail.id !== selected || detail.live || listed?.live)) {
@@ -296,9 +341,7 @@ async function refresh(): Promise<void> {
   } else {
     audit = parseAudit(await fetchJson(`/api/audit?job=${encodeURIComponent(job)}`));
   }
-  if (!requireElement("runs-pop").hidden) {
-    render();
-  }
+  render();
 }
 
 function toggle(open: boolean): void {
@@ -322,4 +365,10 @@ export function initRuns(): void {
     }
   });
   void refresh();
+  // Keeps the live dot on the button current while the view is closed.
+  window.setInterval(() => {
+    if (requireElement("runs-pop").hidden) {
+      void refresh();
+    }
+  }, IDLE_REFRESH_MS);
 }

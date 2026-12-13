@@ -117,7 +117,10 @@ const TASK_STATUS: Record<string, Agent["status"]> = {
 function claudeStatus(event: Obj, reader: Reader): void {
   const task = txt(event["task_id"]);
   // Background shell tasks report through the same events; only agent tasks are subagents.
-  if (event["subtype"] === "task_started" && txt(event["task_type"] ?? "local_agent").endsWith("agent")) {
+  if (
+    event["subtype"] === "task_started" &&
+    txt(event["task_type"] ?? "local_agent").endsWith("agent")
+  ) {
     const tool = txt(event["tool_use_id"]);
     reader.tasks.set(task, tool);
     agentOf(reader, tool, txt(event["description"]) || "subagent");
@@ -211,8 +214,7 @@ function claudeReader(): (event: Obj, reader: Reader) => void {
   };
 }
 
-const claudeHome = (): string =>
-  process.env["CLAUDE_CONFIG_DIR"] || join(homedir(), ".claude");
+const claudeHome = (): string => process.env["CLAUDE_CONFIG_DIR"] || join(homedir(), ".claude");
 
 /**
  * claude does not always stream a subagent's own steps; it keeps them in
@@ -223,7 +225,13 @@ function mergeClaudeSubagents(
   cwd: string,
   read: (event: Obj, reader: Reader) => void,
 ): void {
-  const dir = join(claudeHome(), "projects", cwd.replace(/[^A-Za-z0-9]/g, "-"), reader.session, "subagents");
+  const dir = join(
+    claudeHome(),
+    "projects",
+    cwd.replace(/[^A-Za-z0-9]/g, "-"),
+    reader.session,
+    "subagents",
+  );
   for (const [task, tool] of reader.tasks) {
     const file = join(dir, `agent-${task}.jsonl`);
     const streamed = reader.events.some((event) => event.agent === tool);
@@ -255,6 +263,11 @@ function opencodeReader(): (event: Obj, reader: Reader) => void {
       reader.events.push({ agent, kind: "text", title: "", body: clip(reader.final) });
     } else if (event["type"] === "tool_use") {
       const state = obj(part["state"]);
+      // A subagent runs in the background; only its session id streams, not its steps.
+      const child = txt(obj(obj(state["metadata"])["metadata"])["sessionID"]);
+      if (child) {
+        agentOf(reader, child, txt(obj(state["input"])["description"]) || "subagent");
+      }
       reader.events.push({
         agent,
         kind: "tool",

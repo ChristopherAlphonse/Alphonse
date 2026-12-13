@@ -196,12 +196,14 @@ test("claude: subagent events are tagged with their Agent call, and the result's
       kind: "tool",
       title: "Agent",
       body: JSON.stringify({ description: "Check the tests" }, null, 2),
+      ref: "tu1",
     },
     {
       agent: "tu1",
       kind: "tool",
       title: "Bash",
       body: JSON.stringify({ command: "bun test" }, null, 2),
+      ref: "tu2",
     },
     { agent: "tu1", kind: "text", title: "", body: "all pass" },
     { agent: "tu1", kind: "error", title: "", body: "1 fail" },
@@ -356,7 +358,7 @@ const SUBAGENT = lines(
   {
     type: "user",
     isSidechain: true,
-    message: { content: [{ type: "tool_result", content: "STATUS: READY" }] },
+    message: { content: [{ type: "tool_result", tool_use_id: "r1", content: "STATUS: READY" }] },
   },
   {
     type: "assistant",
@@ -396,8 +398,9 @@ test("claude: a subagent's steps come from its own transcript when the stream le
       kind: "tool",
       title: "Read",
       body: JSON.stringify({ file_path: "spec.md" }, null, 2),
+      ref: "r1",
     },
-    { agent: "tuA", kind: "result", title: "", body: "STATUS: READY" },
+    { agent: "tuA", kind: "result", title: "", body: "STATUS: READY", ref: "r1" },
     { agent: "tuA", kind: "text", title: "", body: "The spec is ready." },
   ]);
   expect(run.tokens).toEqual({ input: 6, cacheRead: 250, cacheWrite: 50, output: 26 });

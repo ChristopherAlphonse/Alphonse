@@ -132,3 +132,33 @@ test("a tool that is neither shell nor write passes with any input", () => {
     0,
   );
 });
+
+test("cd into a worktree before a commit checks the worktree's branch", () => {
+  const sh = (cwd: string, command: string) =>
+    expect(Bun.spawnSync(["sh", "-c", command], { cwd }).exitCode).toBe(0);
+  const root = join(dir, "root");
+  sh(dir, "git init -q -b main root");
+  sh(root, "git -c user.email=a@b -c user.name=a commit -q --allow-empty -m x");
+  sh(root, "git worktree add -q -b feature/x wt");
+  writeFileSync(
+    rulesFile.replace("rules", "git-rules"),
+    JSON.stringify({
+      deny: [],
+      ask: [],
+      allow: ["cd*", "git commit*"],
+      no_write: [],
+      write_only: [],
+    }),
+  );
+  const check = (command: string) =>
+    Bun.spawnSync(["bun", guard, rulesFile.replace("rules", "git-rules")], {
+      cwd: root,
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: root }),
+      ),
+    });
+  expect(check("cd wt && git commit -m x").exitCode).toBe(0);
+  const onMain = check("git commit -m x");
+  expect(onMain.exitCode).toBe(2);
+  expect(onMain.stderr.toString()).toContain("commits to main");
+});

@@ -128,6 +128,16 @@ test("committing on main or master blocks, on a detached HEAD it does not", () =
   expect(reason("git commit -m x", main)).toBeNull();
 });
 
+test("git -C reads the branch of the named directory, not the session's", () => {
+  const main = join(sandbox, "dash-c-main");
+  mkdirSync(main);
+  git(main, "init -q -b main");
+  git(main, "-c user.email=a@b -c user.name=a commit -q --allow-empty -m x");
+  expect(reason(`git -C ${repo} commit -m x`, main)).toBeNull();
+  expect(reason(`git -C ${repo} push origin feature`, main)).toBeNull();
+  expect(reason(`git -C ${main} commit -m x`, repo)).toContain("commits to main");
+});
+
 test("outside a git repo a commit or push has no branch to check", () => {
   expect(reason("git commit -m x", sandbox)).toBeNull();
   expect(reason("git push origin feature", sandbox)).toBeNull();

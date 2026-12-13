@@ -8,7 +8,6 @@ import { Interrupted } from "./timing.ts";
 const STALL_LIMIT = 2;
 const HELD_ERROR_CHARS = 160;
 
-
 export async function driveRows(
   harness: Harness,
   stalls: Map<string, number>,

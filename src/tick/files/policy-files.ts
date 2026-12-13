@@ -1,6 +1,8 @@
-import { join } from "node:path";
+import { existsSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import { pyDumps } from "../../lib/json.ts";
-import { type Json, obj, shquote } from "../../lib/value.ts";
+import { type Json, obj, shquote, uniq } from "../../lib/value.ts";
 import {
   BIN,
   CLAUDE_SETTINGS,
@@ -12,6 +14,7 @@ import {
   TICK,
 } from "../core/env.ts";
 import { claudeRules, kiroPermissions, opencodeRules } from "../core/policy.ts";
+import { realLoose } from "../install/fs-util.ts";
 import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "./agents.ts";
 import { guardFiles, kiroHooks } from "./guard.ts";
 import { type Files, read } from "./shared.ts";
@@ -26,10 +29,9 @@ const json = (value: Json): string => `${pyDumps(value, { indent: 2 })}\n`;
 const commandHook = (command: string) => ({ type: "command", command });
 
 function claudeHooks(guardHooks: Json | null): Json {
-  // Hooks skip the guard, so a guard older than the skill cannot block its own refresh.
   const setup = commandHook(`${SETUP_HOOK_MARK}${shquote(TICK)} setup claude > /dev/null`);
   const handoff = commandHook(`${SETUP_HOOK_MARK}${shquote(JOB)} handoff`);
-  // A bad pipeline.json edit fails in the same turn: exit 2 sends the problems back to the agent.
+
   const pipelineCheck = commandHook(
     `grep -q 'alphonse/pipeline.json' || exit 0; ${SETUP_HOOK_MARK}${shquote(JOB)} pipeline check >&2 || exit 2`,
   );
@@ -40,11 +42,20 @@ function claudeHooks(guardHooks: Json | null): Json {
   };
 }
 
+function skillDirs(): string[] {
+  const dir = join(homedir(), ".claude", "skills");
+  if (!existsSync(dir)) {
+    return [];
+  }
+  return uniq([dir, ...readdirSync(dir).map((name) => dirname(realLoose(join(dir, name))))]);
+}
+
 function claudePolicyFiles(): Files {
   const perms = {
     deny: claudeRules("deny"),
     ask: claudeRules("ask"),
     allow: claudeRules("allow"),
+    additionalDirectories: skillDirs(),
   };
   const [files, guardHooks] = guardFiles("claude");
   const status = commandHook(`bun ${shquote(join(ROOT, GENERATED_STATUS))} --claude`);

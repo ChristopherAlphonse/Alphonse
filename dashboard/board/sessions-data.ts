@@ -71,7 +71,11 @@ function parseAgents(raw: unknown): Record<string, Agent> {
     Object.entries(raw).map(([id, agent]) => [
       id,
       isRecord(agent)
-        ? { label: text(agent["label"]), status: text(agent["status"]), tokens: parseTokens(agent["tokens"]) }
+        ? {
+            label: text(agent["label"]),
+            status: text(agent["status"]),
+            tokens: parseTokens(agent["tokens"]),
+          }
         : { label: text(agent), status: "", tokens: null },
     ]),
   );

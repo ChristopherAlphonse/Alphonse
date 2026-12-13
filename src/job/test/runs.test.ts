@@ -293,14 +293,48 @@ const TASKS = lines(
     parent_tool_use_id: null,
     message: {
       id: "m1",
-      usage: { input_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: 1 },
-      content: [{ type: "tool_use", id: "tuA", name: "Agent", input: { description: "Read the spec" } }],
+      usage: {
+        input_tokens: 1,
+        cache_read_input_tokens: 0,
+        cache_creation_input_tokens: 0,
+        output_tokens: 1,
+      },
+      content: [
+        { type: "tool_use", id: "tuA", name: "Agent", input: { description: "Read the spec" } },
+      ],
     },
   },
-  { type: "system", subtype: "task_started", task_id: "aaa111", tool_use_id: "tuA", description: "Read the spec", task_type: "local_agent" },
-  { type: "system", subtype: "task_started", task_id: "bbb222", tool_use_id: "tuB", description: "npm test", task_type: "local_bash" },
-  { type: "system", subtype: "task_started", task_id: "../x", tool_use_id: "tuC", description: "Bad id", task_type: "local_agent" },
-  { type: "system", subtype: "task_notification", task_id: "aaa111", tool_use_id: "tuA", status: "completed" },
+  {
+    type: "system",
+    subtype: "task_started",
+    task_id: "aaa111",
+    tool_use_id: "tuA",
+    description: "Read the spec",
+    task_type: "local_agent",
+  },
+  {
+    type: "system",
+    subtype: "task_started",
+    task_id: "bbb222",
+    tool_use_id: "tuB",
+    description: "npm test",
+    task_type: "local_bash",
+  },
+  {
+    type: "system",
+    subtype: "task_started",
+    task_id: "../x",
+    tool_use_id: "tuC",
+    description: "Bad id",
+    task_type: "local_agent",
+  },
+  {
+    type: "system",
+    subtype: "task_notification",
+    task_id: "aaa111",
+    tool_use_id: "tuA",
+    status: "completed",
+  },
 );
 
 const SUBAGENT = lines(
@@ -310,7 +344,12 @@ const SUBAGENT = lines(
     isSidechain: true,
     message: {
       id: "s1",
-      usage: { input_tokens: 4, cache_read_input_tokens: 100, cache_creation_input_tokens: 50, output_tokens: 20 },
+      usage: {
+        input_tokens: 4,
+        cache_read_input_tokens: 100,
+        cache_creation_input_tokens: 50,
+        output_tokens: 20,
+      },
       content: [{ type: "tool_use", id: "r1", name: "Read", input: { file_path: "spec.md" } }],
     },
   },
@@ -324,7 +363,12 @@ const SUBAGENT = lines(
     isSidechain: true,
     message: {
       id: "s2",
-      usage: { input_tokens: 1, cache_read_input_tokens: 150, cache_creation_input_tokens: 0, output_tokens: 5 },
+      usage: {
+        input_tokens: 1,
+        cache_read_input_tokens: 150,
+        cache_creation_input_tokens: 0,
+        output_tokens: 5,
+      },
       content: [{ type: "text", text: "The spec is ready." }],
     },
   },
@@ -347,7 +391,12 @@ test("claude: a subagent's steps come from its own transcript when the stream le
     tuC: { label: "Bad id", status: "live", tokens: null },
   });
   expect(run.events.filter((event: { agent: string }) => event.agent === "tuA")).toEqual([
-    { agent: "tuA", kind: "tool", title: "Read", body: JSON.stringify({ file_path: "spec.md" }, null, 2) },
+    {
+      agent: "tuA",
+      kind: "tool",
+      title: "Read",
+      body: JSON.stringify({ file_path: "spec.md" }, null, 2),
+    },
     { agent: "tuA", kind: "result", title: "", body: "STATUS: READY" },
     { agent: "tuA", kind: "text", title: "", body: "The spec is ready." },
   ]);

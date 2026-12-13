@@ -18,6 +18,7 @@ export interface RunEvent {
   kind: string;
   title: string;
   body: string;
+  ref: string;
 }
 
 export interface Run {
@@ -104,6 +105,7 @@ export function parseRun(raw: unknown): Run | null {
       kind: text(event["kind"]),
       title: text(event["title"]),
       body: text(event["body"]),
+      ref: text(event["ref"]),
     })),
   };
 }
@@ -156,4 +158,64 @@ export function sumTokens(list: (Tokens | null)[]): Tokens {
     }),
     { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
   );
+}
+
+const SUMMARY_KEYS = [
+  "description",
+  "command",
+  "file_path",
+  "path",
+  "pattern",
+  "query",
+  "url",
+  "prompt",
+];
+
+/** One readable line for a tool call: its command, file or description instead of raw JSON. */
+export function toolSummary(body: string): string {
+  let input: unknown;
+  try {
+    input = JSON.parse(body);
+  } catch {
+    return body.split("\n").find((line) => line.trim() && line.trim() !== "{")?.trim() ?? "";
+  }
+  if (!isRecord(input)) {
+    return text(input);
+  }
+  const key = SUMMARY_KEYS.find((name) => typeof input[name] === "string" && input[name]);
+  const first = Object.values(input).find((value) => typeof value === "string" && value);
+  return text(key ? input[key] : first).split("\n")[0] ?? "";
+}
+
+export interface Step {
+  call: RunEvent | null;
+  output: RunEvent | null;
+  text: RunEvent | null;
+}
+
+/** Pairs each result with its call (by ref, else the agent's oldest open call), so a call and its output are one row. */
+export function steps(events: RunEvent[]): Step[] {
+  const list: Step[] = [];
+  const open: Step[] = [];
+  for (const event of events) {
+    if (event.kind === "text") {
+      list.push({ call: null, output: null, text: event });
+    } else if (event.kind === "tool") {
+      const step = { call: event, output: null, text: null };
+      list.push(step);
+      open.push(step);
+    } else {
+      const index = open.findIndex(
+        (step) =>
+          step.call?.agent === event.agent && (event.ref ? step.call.ref === event.ref : true),
+      );
+      const [match] = index < 0 ? [] : open.splice(index, 1);
+      if (match) {
+        match.output = event;
+      } else {
+        list.push({ call: null, output: event, text: null });
+      }
+    }
+  }
+  return list;
 }

@@ -36,7 +36,7 @@ Hand the stages to the loop (start it every time, in the target project root), t
 pgrep -fl "tick loop" || nohup TICK loop <harness> > .planning/alphonse/loop.log 2>&1 &
 ```
 
-Naming Alphonse authorizes the loop: start it, never ask. Only if the user has said "no loop" this session, run one pass instead: `JOB prune`, `JOB queue`, then for each `run` row spawn `alphonse-<stage>` (OpenCode: `agent.alphonse-<stage>`; Kiro: `kiro-cli chat --v3 --no-interactive --agent alphonse-<stage>`) with its queue hint and `USER NOTE`, then `JOB advance <id> <stage>` from the queue's `on success advance to:`. If an advance is refused twice, the stage is BLOCKED.
+Naming Alphonse authorizes the loop: start it, never ask. Only if the user has said "no loop" this session, run one pass instead with `TICK <harness>`. Never spawn a stage agent from this session yourself: each pass starts a fresh CLI process, so it sees stage agents that setup installed after this session began.
 
 ## Waiting on the user
 

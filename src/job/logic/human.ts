@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Obj } from "../../lib/value.ts";
+import { commitTitle } from "../repo/commit-prep.ts";
 import { branchHasCommit } from "../repo/repo.ts";
 import { HUMAN_STAGES, type Job, POST_REQUEST_FILE, SPEC_FILE, fileSha, jobdir } from "../state.ts";
 
@@ -22,12 +23,7 @@ export function waitingOnHuman(job: Job): boolean {
     return existsSync(join(dir, SPEC_FILE)) && !specApproved(job);
   }
   if (stage === "ship") {
-    return (
-      existsSync(join(dir, "pr-body.md")) &&
-      existsSync(join(dir, "commit.md")) &&
-      !job.commit &&
-      !branchHasCommit(job)
-    );
+    return Boolean(commitTitle(join(dir, "pr-body.md"))) && !job.commit && !branchHasCommit(job);
   }
   return false;
 }
@@ -53,9 +49,9 @@ const APPROVE_SPEC: Obj = {
 
 const COMMIT_LOCALLY: Obj = {
   action: "Commit locally",
-  files: "pr-body.md and commit.md",
-  why: "The gate passed and the PR body and commit message are written. The branch still has no commit.",
-  todo: "Read pr-body.md and commit.md under Files, then commit the branch or click Commit locally.",
+  files: "pr-body.md",
+  why: "The gate passed and the PR body is written; its Title line becomes the commit message. The branch still has no commit.",
+  todo: "Read pr-body.md under Files, then commit the branch or click Commit locally.",
 };
 
 export function needsYou(job: Job): Obj | null {

@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, need } from "../../lib/errors.ts";
-import { cleanCommitMessage, hookDepsMissing, installHookDeps } from "../repo/commit-prep.ts";
+import { commitTitle, hookDepsMissing, installHookDeps } from "../repo/commit-prep.ts";
 import { enforce } from "../logic/enforce.ts";
 import { postState } from "../logic/human.ts";
 import { workflowOf } from "../logic/workflow.ts";
@@ -18,6 +18,7 @@ import {
   POST_REQUEST_FILE,
   audit,
   baseOf,
+  dropGateLogs,
   jobdir,
   kv,
   loadJob,
@@ -38,12 +39,8 @@ export function cmdCommit(jid: string): void {
     need(job.stage === "ship", `${jid} is at ${job.stage}`);
     need(!job.commit, "already committed");
     need(!branchHasCommit(job), "the branch already holds a commit");
-    need(existsSync(join(dir, "pr-body.md")), "pr-body.md missing");
-    const msg = join(dir, "commit.md");
-    need(existsSync(msg), "commit.md missing or empty");
-    const message = cleanCommitMessage(readFileSync(msg, "utf8"));
-    need(message.trim(), "commit.md missing or empty");
-    writeFileSync(msg, message);
+    const title = commitTitle(join(dir, "pr-body.md"));
+    need(title, "pr-body.md needs a `Title: type(scope): subject` line");
     const cwd = job.worktree;
     need(cwd, "no worktree");
     if (hookDepsMissing(cwd)) {
@@ -59,7 +56,7 @@ export function cmdCommit(jid: string): void {
     const hits = protectedHits(cwd, baseOf(job));
     need(!hits.length, `protected paths touched: ${hits.join(", ")}`);
     need(git(["add", "-A"], cwd).code === EXIT.ok, "git add failed");
-    const res = git(["commit", "-F", msg], cwd);
+    const res = git(["commit", "-m", title], cwd);
     need(
       res.code === EXIT.ok,
       `git commit refused: ${(res.stdout + res.stderr).trim().slice(-COMMIT_ERROR_CHARS)}`,
@@ -134,6 +131,7 @@ export function cmdClose(jid: string): void {
     job.ended = now();
     saveJob(job);
     audit("close", jid, `${job.commit} committed on the branch`);
+    dropGateLogs(jid);
     releaseWorktree(job);
     saveJob(job);
     dropMergedBranch(job);

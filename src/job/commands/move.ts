@@ -3,13 +3,14 @@ import { enforce } from "../logic/enforce.ts";
 import { waitingOnHuman } from "../logic/human.ts";
 import { justify } from "../logic/justify.ts";
 import { justifyReview } from "../logic/justify-review.ts";
-import { transitions, workflowOf } from "../logic/workflow.ts";
+import { compOf, transitions, workflowOf } from "../logic/workflow.ts";
 import { buildFiles, detectStackFiles, releaseWorktree, reviewFiles } from "../repo/repo.ts";
 import {
   BASE_REVIEWERS,
   EXTRA_REVIEWERS,
   TERMINAL,
   audit,
+  dropGateLogs,
   loadJob,
   now,
   saveJob,
@@ -39,6 +40,7 @@ function applyMove(jid: string, to: string): void {
     job.parked_from = cur;
   }
   job.stage = real;
+  delete job.outcome;
   if (cur === "build" && job.worktree) {
     job.stack = detectStackFiles(buildFiles(job));
   }
@@ -48,6 +50,7 @@ function applyMove(jid: string, to: string): void {
   saveJob(job);
   audit("advance", jid, `${cur} -> ${real}`);
   if (TERMINAL.has(real)) {
+    dropGateLogs(jid);
     releaseWorktree(job);
     saveJob(job);
   }
@@ -105,6 +108,24 @@ export function cmdRoute(jid: string, extras: string): void {
     saveJob(job);
     audit("route", jid, job.reviewers.join(","));
     console.log(job.reviewers.join(","));
+  });
+}
+
+const STATUSES: Record<string, string[]> = {
+  build: ["READY", "BLOCKED"],
+  polish: ["DONE", "REWORK"],
+};
+
+export function cmdStatus(jid: string, status: string, ...why: string[]): void {
+  serialized(() => {
+    const job = loadJob(jid);
+    const allowed =
+      STATUSES[job.stage] ?? (job.stage in compOf(job).custom ? ["READY", "BLOCKED"] : []);
+    need(allowed.length, `${job.stage} reports its outcome in its own file, not with job status`);
+    need(allowed.includes(status), `${job.stage} takes ${allowed.join(" or ")}`);
+    job.outcome = { stage: job.stage, status, why: why.join(" ").trim() };
+    saveJob(job);
+    audit("status", jid, `${job.stage} ${status}${job.outcome.why ? `: ${job.outcome.why}` : ""}`);
   });
 }
 

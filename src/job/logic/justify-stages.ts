@@ -2,8 +2,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
 import { makeWorktree } from "../repo/repo.ts";
-import { CHECKS_FILE, type Job, SPEC_FILE, fileSha, kv, repoOf, sectionItems } from "../state.ts";
-import { sourceAndTests } from "./changes.ts";
+import { CHECKS_FILE, type Job, SPEC_FILE, addLesson, fileSha, kv } from "../state.ts";
 
 export type Justify = (job: Job, dir: string, roundDir: string, to: string) => string;
 
@@ -33,20 +32,20 @@ export const fromSpec: Justify = (job, dir, _roundDir, to) => {
   return to;
 };
 
-export const fromBuild: Justify = (job, dir, _roundDir, to) => {
-  const build = kv(join(dir, "build.md"));
+export const outcome = (job: Job, stage: string): string =>
+  job.outcome?.stage === stage ? job.outcome.status : "";
+
+const reportWith = (status: string): string => `run \`job status <id> ${status}\` first`;
+
+export const fromBuild: Justify = (job, _dir, _roundDir, to) => {
+  const status = outcome(job, "build");
   if (to === "gate") {
-    need(build["STATUS"] === "READY", "build.md needs STATUS: READY");
-    const [src] = sourceAndTests(job, job.worktree || repoOf(job));
-    if (src.length && !build["NO-TESTS"]) {
-      need(
-        sectionItems(join(dir, "build.md"), "Tests added").length,
-        "build.md needs a `## Tests added` section listing each test and the claim it covers, or `NO-TESTS: <reason>` under the STATUS line",
-      );
-    }
+    need(status === "READY", reportWith("READY"));
+    job.no_tests = job.outcome?.why ?? "";
     job.gate_for = "build";
   } else if (to === "needs-human") {
-    need(build["STATUS"] === "BLOCKED", "build.md needs STATUS: BLOCKED");
+    need(status === "BLOCKED", reportWith("BLOCKED <why>"));
+    job.note = job.outcome?.why || job.note;
   }
   return to;
 };
@@ -62,10 +61,10 @@ export const fromGate: Justify = (job, _dir, roundDir, to) => {
   return to;
 };
 
-export const fromPolish: Justify = (job, dir, roundDir, to) => {
-  const status = kv(join(dir, "polish.md"))["STATUS"];
+export const fromPolish: Justify = (job, _dir, roundDir, to) => {
+  const status = outcome(job, "polish");
   if (to === "gate") {
-    need(status === "DONE", "polish.md needs STATUS: DONE");
+    need(status === "DONE", reportWith("DONE"));
     job.polished = true;
     job.gate_for = "polish";
     try {
@@ -74,7 +73,8 @@ export const fromPolish: Justify = (job, dir, roundDir, to) => {
       console.log("logic: cannot remove checks file", err);
     }
   } else if (to === "build") {
-    need(status === "REWORK", "polish.md needs STATUS: REWORK");
+    need(status === "REWORK", reportWith("REWORK <why>"));
+    addLesson(job.id, `Round ${job.round}: polish sent it back`, [job.outcome?.why ?? ""]);
     return bumpRound(job);
   }
   return to;

@@ -3,7 +3,13 @@ import { cmdBoard, cmdWatch } from "../src/job/commands/board.ts";
 import { cmdAct } from "../src/job/commands/approve.ts";
 import { cmdPrune, cmdRetire } from "../src/job/commands/cleanup.ts";
 import { cmdCreate } from "../src/job/commands/create.ts";
-import { cmdAdvance, cmdProgress, cmdRoute, cmdStack } from "../src/job/commands/move.ts";
+import {
+  cmdAdvance,
+  cmdProgress,
+  cmdRoute,
+  cmdStack,
+  cmdStatus,
+} from "../src/job/commands/move.ts";
 import { cmdBrief, cmdEdit, cmdNote, cmdStanding } from "../src/job/commands/notes.ts";
 import { cmdQueue, cmdWait } from "../src/job/commands/queue.ts";
 import { cmdClose } from "../src/job/commands/ship.ts";
@@ -23,6 +29,7 @@ const COMMANDS: Record<string, Fn> = {
   board: cmdBoard,
   route: cmdRoute,
   progress: cmdProgress,
+  status: cmdStatus,
   note: cmdNote,
   queue: cmdQueue,
   serve: cmdWatch,
@@ -42,7 +49,7 @@ const COMMANDS: Record<string, Fn> = {
   retire: cmdRetire,
 };
 // These take a rest parameter and check the extra arguments themselves.
-const VARIADIC = new Set(["create", "pipeline", "standing"]);
+const VARIADIC = new Set(["create", "pipeline", "standing", "status"]);
 const HUMAN_ONLY = new Set(["approve", "commit", "unblock", "review-branch", "post-comments"]);
 const DEFAULT_ARG: Record<string, string> = { serve: "8765", watch: "8766", wait: "90" };
 

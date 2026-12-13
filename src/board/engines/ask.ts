@@ -132,7 +132,7 @@ export async function ask(
   });
   let done;
   try {
-    done = await runAgent(engine, args, stdin, {
+    done = await runAgent({ source: "chat", harness: engine, job: jid }, args, stdin, {
       ...process.env,
       ALPHONSE_ROOT: ROOT,
       ALPHONSE_CHAT_KEY: chatKey.value,

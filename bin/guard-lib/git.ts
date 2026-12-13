@@ -149,7 +149,6 @@ function checkReview(
   }
 }
 
-
 export function checkPush(segment: string, cwd: string) {
   const commandWords = words(segment);
   const at = commandWords.findIndex((word) => word === "push" || word === "commit");

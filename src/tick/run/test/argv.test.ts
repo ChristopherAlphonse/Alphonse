@@ -3,13 +3,27 @@ import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../te
 import { stageArgv } from "../argv.ts";
 
 test("each harness has its own command with the brief as the last argument", () => {
-  expect(stageArgv(undefined, "claude", "B")).toEqual(["claude", "-p", "B"]);
-  expect(stageArgv(undefined, "opencode", "B")).toEqual(["opencode", "run", "B"]);
+  expect(stageArgv(undefined, "claude", "B")).toEqual([
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "B",
+  ]);
+  expect(stageArgv(undefined, "opencode", "B")).toEqual([
+    "opencode",
+    "run",
+    "--format",
+    "json",
+    "B",
+  ]);
   expect(stageArgv(undefined, "kiro", "B")).toEqual([
     "kiro-cli",
     "chat",
     "--v3",
-    "--no-interactive",
+    "--output-format",
+    "stream-json",
     "--agent",
     "alphonse",
     "B",
@@ -18,7 +32,7 @@ test("each harness has its own command with the brief as the last argument", () 
 
 test("the brief is passed as it is, with spaces, quotes and newlines intact", () => {
   const brief = `line one\nline "two" $HOME 'three'`;
-  expect(stageArgv(undefined, "claude", brief)[2]).toBe(brief);
+  expect(stageArgv(undefined, "claude", brief).at(-1)).toBe(brief);
 });
 
 test("{prompt} is replaced everywhere it appears, in every argument", () => {
@@ -43,7 +57,14 @@ test("the custom command given in config is not changed", () => {
 
 test("anything but a non-empty list of strings falls back to the harness command", () => {
   for (const bad of [undefined, null, "claude -p", 3, {}, [], ["ok", 3], [null]]) {
-    expect(stageArgv(bad, "claude", "b")).toEqual(["claude", "-p", "b"]);
+    expect(stageArgv(bad, "claude", "b")).toEqual([
+      "claude",
+      "-p",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "b",
+    ]);
   }
 });
 

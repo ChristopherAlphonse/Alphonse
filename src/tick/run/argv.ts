@@ -4,9 +4,19 @@ import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness } from "../core/env.ts";
 
 const COMMANDS: Record<Harness, (prompt: string) => string[]> = {
-  claude: (prompt) => ["claude", "-p", prompt],
-  opencode: (prompt) => ["opencode", "run", prompt],
-  kiro: (prompt) => ["kiro-cli", "chat", "--v3", "--no-interactive", "--agent", "alphonse", prompt],
+  claude: (prompt) => ["claude", "-p", "--output-format", "stream-json", "--verbose", prompt],
+  opencode: (prompt) => ["opencode", "run", "--format", "json", prompt],
+  // stream-json implies --no-interactive.
+  kiro: (prompt) => [
+    "kiro-cli",
+    "chat",
+    "--v3",
+    "--output-format",
+    "stream-json",
+    "--agent",
+    "alphonse",
+    prompt,
+  ],
 };
 
 /**

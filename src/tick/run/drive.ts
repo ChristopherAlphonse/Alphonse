@@ -32,7 +32,12 @@ export async function driveRows(
       done.push(`${id} gate ${jobCommand("gate", id).code}`);
       continue;
     }
-    const code = await runAgent(harness, stagePrompt(id, stage, hint), signal);
+    const code = await runAgent(
+      harness,
+      stagePrompt(id, stage, hint),
+      { source: "stage", job: id, stage },
+      signal,
+    );
     const moved = jobCommand("advance", id, "auto");
     const outcome =
       moved.code === 0 ? moved.out.trim() : `held (${moved.err.trim().slice(-HELD_ERROR_CHARS)})`;

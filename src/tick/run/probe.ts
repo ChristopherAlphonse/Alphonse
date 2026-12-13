@@ -44,7 +44,7 @@ export async function probeCli(harness: Harness, signal?: AbortSignal): Promise<
     ? `Read the file ${source} and write the line of it that starts with description: to ${target}, exactly, nothing else. Do nothing more.`
     : `Write the word ok to ${target}, exactly, nothing else. Do nothing more.`;
   log(harness, `probe: ${version}`);
-  const code = await runAgent(harness, prompt, signal);
+  const code = await runAgent(harness, prompt, { source: "probe" }, signal);
   const got = existsSync(target) ? readFileSync(target, "utf8").trim() : null;
   rmSync(dir, { recursive: true, force: true });
   if (code !== 0 && got === null) {

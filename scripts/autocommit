@@ -322,7 +322,8 @@ cmd_start() {
     return 0
   fi
 
-  rm -f "$STOP_FILE"
+  rm -f "$PID_FILE" "$STOP_FILE"
+  rm -rf "$LOCK_DIR"
 
   echo "Autocommit running every ${interval}s in this terminal. Ctrl+C or closing the terminal stops it; auto-stops after 30 minutes."
   echo "Logs: $LOG_DIR"
@@ -333,6 +334,7 @@ cmd_stop() {
   if ! running; then
     echo "Autocommit is not running"
     rm -f "$PID_FILE" "$STOP_FILE"
+    rm -rf "$LOCK_DIR"
     return 0
   fi
 

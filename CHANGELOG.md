@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.31.0
+
+- refactor: improve clarity in SKILL.md and update git command handling in guard scripts
+- feat: add check for browser name in SKILL.md during installation
+- feat: implement probeCli function for skill version checking and add tests
+- refactor: update AGENTS.md for clarity and structure
+- feat: enhance policy rules to include additional directories for skills
+- fix: update loop authorization instructions for clarity
+
 ## 1.30.3
 
 - fix(security): address code scanning alerts (#99)

@@ -4,7 +4,7 @@ import { type Json, isObj, obj, same } from "../../lib/value.ts";
 import { type Harness, ROOT, SKILL } from "../core/env.ts";
 import { opencodeRules } from "../core/policy.ts";
 import { stageFiles } from "./agents.ts";
-import { type Files, read } from "./shared.ts";
+import { type Files, NOTICE_LINE, read } from "./shared.ts";
 import { STAMP } from "./stamp.ts";
 
 const AGENT_GLOB: Partial<Record<Harness, [string, string]>> = {
@@ -20,7 +20,8 @@ export const isGeneratedAgent = (name: string, agent: Json | undefined): boolean
 function opencodeIsOurs(src: string): boolean {
   let cfg: Json;
   try {
-    cfg = JSON.parse(src); // plain JSON only: a file with comments was edited by hand
+    // only our notice line may precede the JSON: any other comment means it was edited by hand
+    cfg = JSON.parse(src.startsWith(NOTICE_LINE) ? src.slice(NOTICE_LINE.length) : src);
   } catch {
     return false;
   }

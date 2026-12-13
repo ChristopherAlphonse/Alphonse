@@ -204,7 +204,9 @@ function sidebar(): HTMLElement {
     void refresh();
   };
   const title = createElement("div", "ss-side-title");
-  title.append(createElement("span", "", "Sessions"), select);
+  const picker = createElement("label", "ss-picker");
+  picker.append(select, icon("chevron", "ss-picker-icon"));
+  title.append(createElement("span", "", "Sessions"), picker);
   head.append(
     title,
     createElement("div", "ss-caption", "Task total"),

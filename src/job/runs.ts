@@ -25,7 +25,10 @@ const TASK_ID = /^[a-z0-9]+$/;
 
 export type RunLabel = { source: string; harness: string; job?: string; stage?: string };
 export type Tokens = { input: number; cacheRead: number; cacheWrite: number; output: number };
-export type RunEvent = { agent: string; kind: string; title: string; body: string };
+/** `ref` ties a tool call to its result, so the board can show them as one row. */
+export type RunEvent = { agent: string; kind: string; title: string; body: string; ref?: string };
+const withRef = (event: RunEvent, ref: unknown): RunEvent =>
+  txt(ref) ? { ...event, ref: txt(ref) } : event;
 export type Agent = { label: string; status: "live" | "done" | "failed"; tokens: Tokens | null };
 export type RunSummary = RunLabel & {
   id: string;
@@ -170,19 +173,26 @@ function claudeReader(): (event: Obj, reader: Reader) => void {
             agentOf(reader, txt(part["id"])).label =
               txt(input["description"]) || txt(input["subagent_type"]) || "subagent";
           }
-          reader.events.push({ agent, kind: "tool", title: txt(part["name"]), body: show(input) });
+          reader.events.push(
+            withRef({ agent, kind: "tool", title: txt(part["name"]), body: show(input) }, part["id"]),
+          );
         }
       }
     }
     if (event["type"] === "user") {
       for (const part of arr(message["content"]).map(obj)) {
         if (part["type"] === "tool_result") {
-          reader.events.push({
-            agent,
-            kind: part["is_error"] ? "error" : "result",
-            title: "",
-            body: clip(textOf(part["content"])),
-          });
+          reader.events.push(
+            withRef(
+              {
+                agent,
+                kind: part["is_error"] ? "error" : "result",
+                title: "",
+                body: clip(textOf(part["content"])),
+              },
+              part["tool_use_id"],
+            ),
+          );
         }
       }
     }
@@ -268,18 +278,19 @@ function opencodeReader(): (event: Obj, reader: Reader) => void {
       if (child) {
         agentOf(reader, child, txt(obj(state["input"])["description"]) || "subagent");
       }
-      reader.events.push({
-        agent,
-        kind: "tool",
-        title: txt(part["tool"]),
-        body: show(state["input"]),
-      });
-      reader.events.push({
-        agent,
-        kind: state["status"] === "error" ? "error" : "result",
-        title: "",
-        body: show(state["output"] ?? state["error"]),
-      });
+      const ref = part["callID"] ?? part["id"];
+      reader.events.push(
+        withRef({ agent, kind: "tool", title: txt(part["tool"]), body: show(state["input"]) }, ref),
+        withRef(
+          {
+            agent,
+            kind: state["status"] === "error" ? "error" : "result",
+            title: "",
+            body: show(state["output"] ?? state["error"]),
+          },
+          ref,
+        ),
+      );
     } else if (event["type"] === "step_finish") {
       const tokens = obj(part["tokens"]);
       const cache = obj(tokens["cache"]);
@@ -310,22 +321,32 @@ function kiroReader(): (event: Obj, reader: Reader) => void {
         reader.events.push({ agent: "main", kind: "text", title: "", body: chunk });
       }
     } else if (kind === "tool_call") {
-      reader.events.push({
-        agent: "main",
-        kind: "tool",
-        title: txt(update["title"] ?? update["kind"]),
-        body: show(update["rawInput"] ?? ""),
-      });
+      reader.events.push(
+        withRef(
+          {
+            agent: "main",
+            kind: "tool",
+            title: txt(update["title"] ?? update["kind"]),
+            body: show(update["rawInput"] ?? ""),
+          },
+          update["toolCallId"],
+        ),
+      );
     } else if (
       kind === "tool_call_update" &&
       (update["status"] === "completed" || update["status"] === "failed")
     ) {
-      reader.events.push({
-        agent: "main",
-        kind: update["status"] === "failed" ? "error" : "result",
-        title: "",
-        body: clip(textOf(update["content"]) || show(update["rawOutput"] ?? "")),
-      });
+      reader.events.push(
+        withRef(
+          {
+            agent: "main",
+            kind: update["status"] === "failed" ? "error" : "result",
+            title: "",
+            body: clip(textOf(update["content"]) || show(update["rawOutput"] ?? "")),
+          },
+          update["toolCallId"],
+        ),
+      );
     } else if (event["type"] === "runFinished") {
       reader.final = txt(data["finalText"]);
     } else if (event["type"] === "runError") {

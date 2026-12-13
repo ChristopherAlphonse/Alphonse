@@ -371,10 +371,12 @@ export const NODES = loadNodes();
 
 export const STAGE_RULES = readFileSync(join(NODES_DIR, "rules.md"), "utf8").trim();
 
+export const JOB_BIN = join(SKILL_ROOT, "bin", "job");
+
 export const stageRules = (sid: string): string =>
   txt(NODES[sid]?.["on_demand"] ?? "")
     .replaceAll("{skills}", SKILLS_DIR)
-    .replaceAll("{job}", join(SKILL_ROOT, "bin", "job"));
+    .replaceAll("{job}", JOB_BIN);
 
 export function pipelineSkills(root: string): string[] {
   const stages = readState(root).stages.filter(isObj);
@@ -407,7 +409,7 @@ export type Comp = {
 
 const customHint = (custom: Obj): string => {
   const skill = custom["skill"] ? `${txt(custom["skill"])} -> ` : "";
-  return `${custom["brief"] ? `${txt(custom["brief"])}: ` : ""}${skill}${txt(custom["id"])}.md (STATUS: READY, or STATUS: BLOCKED if you cannot go on)`;
+  return `${custom["brief"] ? `${txt(custom["brief"])}: ` : ""}${skill}no file: \`${JOB_BIN} status <id> READY\`, or \`${JOB_BIN} status <id> BLOCKED <why>\` if you cannot go on`;
 };
 
 export function compileState(state: State): Record<string, Comp> {

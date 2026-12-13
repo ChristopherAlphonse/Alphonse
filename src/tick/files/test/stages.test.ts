@@ -83,7 +83,8 @@ test("every stage is told to cd into the worktree in the same command as git", (
 test("only commit-push and ship may open the PR or MR", () => {
   for (const sid of ["commit-push", "ship"]) {
     const prompt = stagePrompt({ sid, skill: "", brief: "" }, "notes");
-    expect(prompt).toContain("you may open or update the job's PR or MR with `gh pr create`");
+    expect(prompt).toContain("only after pr-body.md is written");
+    expect(prompt).toContain("`gh pr create --body-file`");
     expect(prompt).toContain("never force-push or merge");
   }
   for (const sid of ["build", "polish", "review"]) {

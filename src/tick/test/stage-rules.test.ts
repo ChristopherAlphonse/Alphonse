@@ -16,7 +16,7 @@ const MOVED: [string, string][] = [
   ["build", "lessons.md"],
   ["build", "progress <id> <done> <total>"],
   ["build-review", "a new finding cannot send the work back"],
-  ["ship", "never a STATUS line"],
+  ["ship", "Write no commit.md"],
   ["ship", "GH013"],
   ["scope", "Boundary map"],
   ["scope", "oldest supported release"],

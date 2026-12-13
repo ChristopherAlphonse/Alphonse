@@ -17,7 +17,6 @@ import {
   config,
   firstErrors,
   jobdir,
-  kv,
   loadJob,
   repoOf,
   saveJob,
@@ -60,15 +59,14 @@ function testsTouched(job: Job, cwd: string): Result {
       `source files changed: ${src.length}, test files changed: ${tests.length}`,
     ];
   }
-  const why = kv(join(jobdir(job.id), "build.md"))["NO-TESTS"];
-  if (why) {
-    return ["tests-touched", true, "", `no test changed; build.md says why: ${why}`];
+  if (job.no_tests) {
+    return ["tests-touched", true, "", `no test changed; build said why: ${job.no_tests}`];
   }
   return [
     "tests-touched",
     false,
     "no tests changed",
-    `source changed but no test did: ${src.slice(0, SOURCE_FILES_SHOWN).join(", ")}\nAdd or change a test, or put \`NO-TESTS: <reason>\` under the STATUS line of build.md.`,
+    `source changed but no test did: ${src.slice(0, SOURCE_FILES_SHOWN).join(", ")}\nAdd or change a test, or have build report \`job status <id> READY <why no test fits>\`.`,
   ];
 }
 

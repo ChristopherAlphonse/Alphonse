@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
@@ -57,7 +57,15 @@ export function cmdAlias(): void {
   out(`alias: linked ${link}. Open a new terminal tab to use alphonse-stop.`);
 }
 
-/** Link this skill and its browser skill into each agent's skills folder that exists. A different link or folder already there is the user's: leave it. */
+const isAlphonseCopy = (dir: string): boolean =>
+  existsSync(join(dir, "bin", "tick.ts")) &&
+  /^name: alphonse$/m.test(readText(join(dir, "SKILL.md")) ?? "");
+
+/**
+ * Link this skill and its browser skill into each agent's skills folder that exists.
+ * A link to another Alphonse checkout is moved here, so the copy that ran setup is the one agents load.
+ * A real folder, or a link to anything else, is the user's: leave it.
+ */
 export function cmdLinkSkills(): void {
   const home = homeDir();
   const root = resolve(BIN, "..");
@@ -69,10 +77,20 @@ export function cmdLinkSkills(): void {
     }
     for (const [name, target] of Object.entries(links)) {
       const link = join(base, name);
-      if (lstatSync(link, { throwIfNoEntry: false })) {
-        if (realLoose(link) !== realLoose(target)) {
-          out(`skills: ${link} is not this skill's, left alone.`);
+      const present = lstatSync(link, { throwIfNoEntry: false });
+      if (present) {
+        const current = realLoose(link);
+        if (current === realLoose(target)) {
+          continue;
         }
+        const copy = name === "alphonse" ? current : dirname(current);
+        if (!present.isSymbolicLink() || !isAlphonseCopy(copy)) {
+          out(`skills: ${link} is not this skill's, left alone.`);
+          continue;
+        }
+        unlinkSync(link);
+        symlinkSync(target, link);
+        out(`skills: moved ${link} from ${current} to ${target}`);
         continue;
       }
       symlinkSync(target, link);

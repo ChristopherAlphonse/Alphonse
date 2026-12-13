@@ -61,7 +61,7 @@
 }
 .node.lit {
   box-shadow:
-    0 0 0 1px var(--ok),
+    0 0 0 1px var(--acc),
     0 12px 32px -20px rgba(0, 0, 0, 0.7);
 }
 .node.hold {
@@ -109,7 +109,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ok);
+  background: var(--acc);
   flex: none;
 }
 .jobchip.hold i {

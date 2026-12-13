@@ -126,3 +126,15 @@ test("the favicon needs the host and draws the dot badge on request", async () =
 test("a request for a path under /static/ never falls through to the API", async () => {
   expect((await call(req("GET", "/static/api/boards", TRUSTED))).status).toBe(403);
 });
+
+test("the sessions routes need a trusted request and answer lists; a bad run id is 404", async () => {
+  for (const path of ["/api/runs", "/api/runs?job=x", "/api/tick-log", "/api/audit?job=x"]) {
+    expect((await call(req("GET", path, HOST))).status).toBe(403);
+    const res = await call(req("GET", path, TRUSTED));
+    expect(res.status).toBe(200);
+    expect(Array.isArray(await res.json())).toBe(true);
+  }
+  for (const id of ["", "../../audit", "2026-01-01T00-00-00Z-1"]) {
+    expect((await call(req("GET", `/api/run?id=${id}`, TRUSTED))).status).toBe(404);
+  }
+});

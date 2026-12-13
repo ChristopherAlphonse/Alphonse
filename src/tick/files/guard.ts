@@ -5,7 +5,7 @@ import { type Json, type Obj, obj, shquote } from "../../lib/value.ts";
 import { BIN, type Harness, JOB, ROOT, SKILL, TICK } from "../core/env.ts";
 import { NO_WRITE, shellPolicy } from "../core/policy.ts";
 import { opencodePlugin } from "./opencode-plugin.ts";
-import { type Files, read } from "./shared.ts";
+import { type Files, read, withNotices } from "./shared.ts";
 
 export const GUARD_DIR: Record<Harness, string> = {
   kiro: ".kiro/hooks",
@@ -63,7 +63,8 @@ export function guardFiles(harness: Harness): [Files, Json | null] {
     [`${base}.ts`]: read(join(BIN, "guard.ts")),
     [`${base}.json`]: guardRules(harness, null),
   };
-  return GUARD_WIRING[harness](guardCommand(harness, `${base}.json`), base, files);
+  const [wired, hooks] = GUARD_WIRING[harness](guardCommand(harness, `${base}.json`), base, files);
+  return [withNotices(wired), hooks];
 }
 
 export function kiroHooks(): Obj {

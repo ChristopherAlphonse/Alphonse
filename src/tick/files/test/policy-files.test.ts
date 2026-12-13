@@ -5,6 +5,7 @@ import { answer, inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts
 import { stageFiles } from "../agents.ts";
 import { guardFiles } from "../guard.ts";
 import { policyFiles } from "../policy-files.ts";
+import { GENERATED_NOTICE, NOTICE_LINE } from "../shared.ts";
 
 test("every file a policy writes ends with a newline and is the same on a second call", () => {
   for (const harness of ["claude", "opencode", "kiro"] as const) {
@@ -58,9 +59,30 @@ test("claude also writes the guard, the status script and every stage agent", ()
   }
 });
 
+test("every generated file that allows comments opens with the do-not-edit notice", () => {
+  for (const harness of ["claude", "opencode", "kiro"] as const) {
+    for (const [rel, text] of Object.entries(policyFiles(harness))) {
+      if (rel.endsWith(".json")) {
+        expect(text).not.toContain(GENERATED_NOTICE);
+        continue;
+      }
+      const lines = text.split("\n");
+      if (rel.endsWith(".md")) {
+        expect(lines[0]).toBe("---");
+        expect(lines[lines.indexOf("---", 1) + 1]).toBe(`<!-- ${GENERATED_NOTICE} -->`);
+      } else {
+        const first = lines[0]?.startsWith("#!") ? 1 : 0;
+        expect(lines[first]).toBe(`// ${GENERATED_NOTICE}`);
+      }
+    }
+  }
+});
+
 test("opencode.jsonc holds only the permissions and the agents, which is what marks it as ours", () => {
   const files = policyFiles("opencode");
-  const cfg = JSON.parse(files["opencode.jsonc"] ?? "{}");
+  const text = files["opencode.jsonc"] ?? "";
+  expect(text.startsWith(NOTICE_LINE)).toBe(true);
+  const cfg = JSON.parse(text.slice(NOTICE_LINE.length));
   expect(Object.keys(cfg).sort()).toEqual(["agent", "permissions"]);
   expect(cfg.permissions).toEqual(opencodeRules());
   expect(Object.keys(cfg.agent).every((name) => name.startsWith("alphonse-"))).toBe(true);

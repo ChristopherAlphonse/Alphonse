@@ -17,7 +17,7 @@ import { claudeRules, kiroPermissions, opencodeRules } from "../core/policy.ts";
 import { realLoose } from "../install/fs-util.ts";
 import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "./agents.ts";
 import { guardFiles, kiroHooks } from "./guard.ts";
-import { type Files, read } from "./shared.ts";
+import { type Files, read, withNotices } from "./shared.ts";
 
 const GENERATED_STATUS = `.claude/hooks/${SKILL}-status.ts`;
 const KIRO_DESCRIPTION =
@@ -101,4 +101,4 @@ const POLICY_FILES: Record<Harness, () => Files> = {
   opencode: opencodePolicyFiles,
 };
 
-export const policyFiles = (harness: Harness): Files => POLICY_FILES[harness]();
+export const policyFiles = (harness: Harness): Files => withNotices(POLICY_FILES[harness]());

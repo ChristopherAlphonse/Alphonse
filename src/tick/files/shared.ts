@@ -8,7 +8,6 @@ export const GENERATED_NOTICE =
 export const NOTICE_LINE = `// ${GENERATED_NOTICE}\n`;
 const MD_COMMENT = `<!-- ${GENERATED_NOTICE} -->\n`;
 
-
 function withNotice(rel: string, text: string): string {
   if (text.includes(GENERATED_NOTICE)) {
     return text;

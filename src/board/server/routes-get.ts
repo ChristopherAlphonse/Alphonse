@@ -4,6 +4,7 @@ import { txt } from "../../lib/value.ts";
 import { snapshot } from "../../job/logic/snapshot.ts";
 import { BASE_ORDER, pipeline } from "../../job/pipeline/pipeline.ts";
 import { proposalSummary } from "../../job/pipeline/commands.ts";
+import { listRuns, runDetail } from "../../job/runs.ts";
 import { ROOT, allJobs } from "../../job/state.ts";
 import { syncStatus, worktreeReport } from "../process/admin.ts";
 import { compactSetting } from "../engines/compact.ts";
@@ -41,6 +42,7 @@ const GET_API: Record<string, (ctx: Ctx) => Reply> = {
   "/api/features": () => jsonRes(HTTP.ok, { mermaid: mermaidLibrary() !== null }),
   "/api/engines": () => jsonRes(HTTP.ok, modelChoices()),
   "/api/compact": () => jsonRes(HTTP.ok, compactSetting()),
+  "/api/runs": () => jsonRes(HTTP.ok, JSON.stringify(listRuns())),
 };
 
 function stages({ board }: BoardGet): Response {
@@ -99,6 +101,10 @@ export function handleGet(ctx: Ctx, url: URL, access: Access): Reply {
   }
   if (!access.trusted) {
     return forbidden();
+  }
+  if (path === "/api/run") {
+    const run = runDetail(query.get("id") ?? "");
+    return run ? jsonRes(HTTP.ok, JSON.stringify(run)) : notFound();
   }
   const route = own(GET_API, path);
   if (route) {

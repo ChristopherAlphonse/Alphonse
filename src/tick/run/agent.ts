@@ -1,4 +1,5 @@
 import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { closeRun, openRun, runFinalText, type RunLabel } from "../../job/runs.ts";
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
 import { compactSetting } from "../../board/engines/compact.ts";
@@ -108,6 +109,7 @@ async function waitForExit(
 export async function runAgent(
   harness: Harness,
   prompt: string,
+  label: Omit<RunLabel, "harness">,
   signal?: AbortSignal,
 ): Promise<number> {
   const argv = stageArgv(customStageCommand(), harness, prompt);
@@ -129,11 +131,14 @@ export async function runAgent(
   const lockPath = join(dir, "agent.lock");
   const slot = openSync(lockPath, "w");
   flock(slot, lockPath);
+  // The CLI's event stream goes to the board's Runs view; its final answer still goes to stdout.
+  const runPath = openRun({ ...label, harness }, process.pid);
+  const runOut = openSync(runPath, "a");
   try {
     // Its own process group, so a timeout also stops every agent the pass started.
     const child = spawnDetached([program, ...programArgs], {
       cwd: ROOT,
-      stdio: "inherit",
+      stdio: ["inherit", runOut, "inherit"],
       env: { ...process.env, ...compactEnv },
     });
     const pid = child.pid ?? die(`${program} did not start`);
@@ -154,11 +159,14 @@ export async function runAgent(
     try {
       const result = await waitForExit(pid, exited, limit, signal);
       log(harness, `exit ${result}`);
+      closeRun(runPath, result);
+      process.stdout.write(`${runFinalText(runPath)}\n`);
       return result;
     } finally {
       rmSync(rec, { force: true });
     }
   } finally {
+    closeSync(runOut);
     closeSync(slot);
   }
 }

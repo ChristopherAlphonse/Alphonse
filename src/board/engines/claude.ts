@@ -1,4 +1,4 @@
-import { obj, txt } from "../../lib/value.ts";
+import { obj, parseObj, txt } from "../../lib/value.ts";
 import { ERROR_TAIL_CHARS, MAX_QUESTION_CHARS, tail, type Driver, type Turn } from "./types.ts";
 
 const USAGE_KEYS = [
@@ -27,7 +27,8 @@ function args({ exe, me, system, session, model, effort, review }: Turn): string
     exe,
     "-p",
     "--output-format",
-    "json",
+    "stream-json",
+    "--verbose",
     "--append-system-prompt",
     system,
     "--strict-mcp-config",
@@ -48,13 +49,14 @@ function args({ exe, me, system, session, model, effort, review }: Turn): string
 export const claude: Driver = {
   args: (turn) => [args(turn), turn.question.slice(0, MAX_QUESTION_CHARS)],
   parse(done) {
-    let out: unknown;
-    try {
-      out = JSON.parse(done.out);
-    } catch {
+    const result = done.out
+      .split("\n")
+      .map(parseObj)
+      .findLast((event) => event?.["type"] === "result");
+    const parsed = result ?? parseObj(done.out.trim());
+    if (!parsed) {
       return { error: tail((done.err || done.out).trim()) || "claude returned nothing" };
     }
-    const parsed = obj(out);
     const answer = txt(parsed["result"]);
     if (parsed["is_error"]) {
       return { error: (answer || "claude reported an error").slice(0, ERROR_TAIL_CHARS) };

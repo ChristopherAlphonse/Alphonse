@@ -3,8 +3,21 @@ import { stageArgv } from ".././run/argv.ts";
 import { stagePrompt } from ".././run/prompt.ts";
 
 test("the built-in harness command gets the brief as its last argument", () => {
-  expect(stageArgv(undefined, "claude", "brief")).toEqual(["claude", "-p", "brief"]);
-  expect(stageArgv(undefined, "opencode", "brief")).toEqual(["opencode", "run", "brief"]);
+  expect(stageArgv(undefined, "claude", "brief")).toEqual([
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "brief",
+  ]);
+  expect(stageArgv(undefined, "opencode", "brief")).toEqual([
+    "opencode",
+    "run",
+    "--format",
+    "json",
+    "brief",
+  ]);
 });
 
 test("stage_command runs any CLI, with {prompt} replaced by the brief", () => {

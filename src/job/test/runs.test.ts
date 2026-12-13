@@ -1,4 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { answer, inRoot, makeRoot, removeRoot, src } from "../../tick/test/fixture.ts";
 
 const roots: string[] = [];
@@ -129,9 +131,19 @@ const KIRO = lines(
   },
 );
 
-function read(files: Record<string, string>, body: string): ReturnType<typeof answer> {
+function read(
+  files: Record<string, string>,
+  body: string,
+  subagents: Record<string, string> = {},
+): ReturnType<typeof answer> {
   const root = makeRoot();
   roots.push(root);
+  const claude = join(root, "claude-home");
+  for (const [name, text] of Object.entries(subagents)) {
+    const dir = join(claude, "projects", "-w-proj", "sess-1", "subagents");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
   return answer(
     inRoot(
       root,
@@ -143,6 +155,7 @@ function read(files: Record<string, string>, body: string): ReturnType<typeof an
          writeFileSync(join(RUNS_DIR, name), text);
        }
        ${body}`,
+      { CLAUDE_CONFIG_DIR: claude },
     ),
   );
 }
@@ -271,4 +284,101 @@ test("the list is newest first without events, a dead pid without an end line is
   ]);
   expect(out.bad).toBeNull();
   expect(out.missing).toBeNull();
+});
+
+const TASKS = lines(
+  { type: "system", subtype: "init", model: "claude-opus-5-5", session_id: "sess-1" },
+  {
+    type: "assistant",
+    parent_tool_use_id: null,
+    message: {
+      id: "m1",
+      usage: { input_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: 1 },
+      content: [{ type: "tool_use", id: "tuA", name: "Agent", input: { description: "Read the spec" } }],
+    },
+  },
+  { type: "system", subtype: "task_started", task_id: "aaa111", tool_use_id: "tuA", description: "Read the spec", task_type: "local_agent" },
+  { type: "system", subtype: "task_started", task_id: "bbb222", tool_use_id: "tuB", description: "npm test", task_type: "local_bash" },
+  { type: "system", subtype: "task_started", task_id: "../x", tool_use_id: "tuC", description: "Bad id", task_type: "local_agent" },
+  { type: "system", subtype: "task_notification", task_id: "aaa111", tool_use_id: "tuA", status: "completed" },
+);
+
+const SUBAGENT = lines(
+  { type: "user", isSidechain: true, message: { content: "Read the spec" } },
+  {
+    type: "assistant",
+    isSidechain: true,
+    message: {
+      id: "s1",
+      usage: { input_tokens: 4, cache_read_input_tokens: 100, cache_creation_input_tokens: 50, output_tokens: 20 },
+      content: [{ type: "tool_use", id: "r1", name: "Read", input: { file_path: "spec.md" } }],
+    },
+  },
+  {
+    type: "user",
+    isSidechain: true,
+    message: { content: [{ type: "tool_result", content: "STATUS: READY" }] },
+  },
+  {
+    type: "assistant",
+    isSidechain: true,
+    message: {
+      id: "s2",
+      usage: { input_tokens: 1, cache_read_input_tokens: 150, cache_creation_input_tokens: 0, output_tokens: 5 },
+      content: [{ type: "text", text: "The spec is ready." }],
+    },
+  },
+);
+
+test("claude: a subagent's steps come from its own transcript when the stream left them out", () => {
+  const run = read(
+    {
+      "2026-12-13T10-00-00Z-5.jsonl": `${head("claude", { pid: process.pid, cwd: "/w/proj" })}\n${TASKS}\n`,
+    },
+    `console.log(JSON.stringify(runDetail("2026-12-13T10-00-00Z-5")));`,
+    { "agent-aaa111.jsonl": SUBAGENT, "agent-..%2Fx.jsonl": SUBAGENT },
+  );
+  expect(run.agents).toEqual({
+    tuA: {
+      label: "Read the spec",
+      status: "done",
+      tokens: { input: 5, cacheRead: 250, cacheWrite: 50, output: 25 },
+    },
+    tuC: { label: "Bad id", status: "live", tokens: null },
+  });
+  expect(run.events.filter((event: { agent: string }) => event.agent === "tuA")).toEqual([
+    { agent: "tuA", kind: "tool", title: "Read", body: JSON.stringify({ file_path: "spec.md" }, null, 2) },
+    { agent: "tuA", kind: "result", title: "", body: "STATUS: READY" },
+    { agent: "tuA", kind: "text", title: "", body: "The spec is ready." },
+  ]);
+  expect(run.tokens).toEqual({ input: 6, cacheRead: 250, cacheWrite: 50, output: 26 });
+});
+
+test("the list filters by job and re-reads a run file only after it changes", () => {
+  const out = read(
+    {
+      "2026-12-13T09-00-00Z-1.jsonl": `${head("claude", { job: "fx-a" })}\n${end(0)}\n`,
+      "2026-12-13T10-00-00Z-1.jsonl": `${head("claude", { job: "fx-b" })}\n${end(0)}\n`,
+    },
+    `const first = listRuns("fx-a");
+     const again = listRuns("fx-a");
+     const path = join(RUNS_DIR, "2026-12-13T09-00-00Z-1.jsonl");
+     writeFileSync(path, ${JSON.stringify(`${head("claude", { job: "fx-a" })}
+${CLAUDE_RESULT}
+${end(0)}
+`)});
+     const changed = listRuns("fx-a");
+     console.log(JSON.stringify({
+       jobs: first.map((run) => run.job),
+       same: first[0] === again[0],
+       tokens: changed[0].tokens,
+       all: listRuns().length,
+     }));`,
+  );
+  expect(out).toEqual({
+    jobs: ["fx-a"],
+    same: true,
+    tokens: { input: 11, cacheRead: 2000, cacheWrite: 800, output: 99 },
+    all: 2,
+  });
 });

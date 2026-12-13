@@ -1,11 +1,12 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { HTTP } from "../../lib/errors.ts";
 import { txt } from "../../lib/value.ts";
 import { snapshot } from "../../job/logic/snapshot.ts";
 import { BASE_ORDER, pipeline } from "../../job/pipeline/pipeline.ts";
 import { proposalSummary } from "../../job/pipeline/commands.ts";
 import { listRuns, runDetail } from "../../job/runs.ts";
-import { ROOT, allJobs } from "../../job/state.ts";
+import { ROOT, STATE, allJobs, auditLines } from "../../job/state.ts";
 import { syncStatus, worktreeReport } from "../process/admin.ts";
 import { compactSetting } from "../engines/compact.ts";
 import { modelChoices } from "../engines/models.ts";
@@ -42,7 +43,28 @@ const GET_API: Record<string, (ctx: Ctx) => Reply> = {
   "/api/features": () => jsonRes(HTTP.ok, { mermaid: mermaidLibrary() !== null }),
   "/api/engines": () => jsonRes(HTTP.ok, modelChoices()),
   "/api/compact": () => jsonRes(HTTP.ok, compactSetting()),
-  "/api/runs": () => jsonRes(HTTP.ok, JSON.stringify(listRuns())),
+};
+
+const TICK_LOG_LINES = 400;
+const AUDIT_LINES = 300;
+
+function tickLog(): string[] {
+  const path = join(STATE, "loop.log");
+  return existsSync(path) ? readFileSync(path, "utf8").split("\n").slice(-TICK_LOG_LINES) : [];
+}
+
+const QUERY_API: Record<string, (query: URLSearchParams) => Reply> = {
+  "/api/runs": (query) => jsonRes(HTTP.ok, JSON.stringify(listRuns(query.get("job") ?? ""))),
+  "/api/run": (query) => {
+    const run = runDetail(query.get("id") ?? "");
+    return run ? jsonRes(HTTP.ok, JSON.stringify(run)) : notFound();
+  },
+  "/api/tick-log": () => jsonRes(HTTP.ok, JSON.stringify(tickLog())),
+  "/api/audit": (query) => {
+    const job = query.get("job") ?? "";
+    const lines = auditLines().filter((line) => !job || line["job"] === job);
+    return jsonRes(HTTP.ok, JSON.stringify(lines.slice(-AUDIT_LINES)));
+  },
 };
 
 function stages({ board }: BoardGet): Response {
@@ -102,9 +124,9 @@ export function handleGet(ctx: Ctx, url: URL, access: Access): Reply {
   if (!access.trusted) {
     return forbidden();
   }
-  if (path === "/api/run") {
-    const run = runDetail(query.get("id") ?? "");
-    return run ? jsonRes(HTTP.ok, JSON.stringify(run)) : notFound();
+  const queried = own(QUERY_API, path);
+  if (queried) {
+    return queried(query);
   }
   const route = own(GET_API, path);
   if (route) {

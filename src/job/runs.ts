@@ -5,12 +5,14 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { now } from "../lib/time.ts";
 import { arr, obj, parseObj, txt, type Obj } from "../lib/value.ts";
-import { STATE } from "./state.ts";
+import { ROOT, STATE } from "./state.ts";
 
 export const RUNS_DIR = join(STATE, "runs");
 const KEEP_RUNS = 200;
@@ -19,10 +21,12 @@ const MAX_EVENTS = 3000;
 const MAX_BODY = 6000;
 const SESSION_TAIL = 6;
 const RUN_ID = /^[0-9TZ-]+-\d+$/;
+const TASK_ID = /^[a-z0-9]+$/;
 
 export type RunLabel = { source: string; harness: string; job?: string; stage?: string };
 export type Tokens = { input: number; cacheRead: number; cacheWrite: number; output: number };
 export type RunEvent = { agent: string; kind: string; title: string; body: string };
+export type Agent = { label: string; status: "live" | "done" | "failed"; tokens: Tokens | null };
 export type RunSummary = RunLabel & {
   id: string;
   start: string;
@@ -31,7 +35,7 @@ export type RunSummary = RunLabel & {
   live: boolean;
   model: string;
   tokens: Tokens | null;
-  agents: Record<string, string>;
+  agents: Record<string, Agent>;
 };
 
 export function openRun(label: RunLabel, pid: number): string {
@@ -42,7 +46,8 @@ export function openRun(label: RunLabel, pid: number): string {
   }
   const start = now();
   const path = join(RUNS_DIR, `${start.replaceAll(":", "-")}-${pid}.jsonl`);
-  writeFileSync(path, `${JSON.stringify({ alphonse: "run", ...label, pid, start })}\n`);
+  // cwd names the folder claude keeps subagent transcripts in.
+  writeFileSync(path, `${JSON.stringify({ alphonse: "run", ...label, pid, start, cwd: ROOT })}\n`);
   return path;
 }
 
@@ -69,51 +74,89 @@ function textOf(content: unknown): string {
 
 type Reader = {
   events: RunEvent[];
-  agents: Record<string, string>;
-  tokens: Tokens | null;
+  agents: Record<string, Agent>;
+  /** Every agent's stream usage; a reported total replaces it. */
+  streamed: Tokens | null;
+  reported: Tokens | null;
   model: string;
   final: string;
+  session: string;
+  tasks: Map<string, string>;
 };
 
-function addTokens(
-  reader: Reader,
-  input: number,
-  cacheRead: number,
-  cacheWrite: number,
-  output: number,
-): void {
-  const total = reader.tokens ?? { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
-  reader.tokens = {
-    input: total.input + input,
-    cacheRead: total.cacheRead + cacheRead,
-    cacheWrite: total.cacheWrite + cacheWrite,
-    output: total.output + output,
+function plus(total: Tokens | null, add: Tokens): Tokens {
+  const base = total ?? { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
+  return {
+    input: base.input + add.input,
+    cacheRead: base.cacheRead + add.cacheRead,
+    cacheWrite: base.cacheWrite + add.cacheWrite,
+    output: base.output + add.output,
   };
+}
+
+function agentOf(reader: Reader, id: string, label = "subagent"): Agent {
+  reader.agents[id] ??= { label, status: "live", tokens: null };
+  return reader.agents[id];
+}
+
+function countTokens(reader: Reader, agent: string, add: Tokens): void {
+  reader.streamed = plus(reader.streamed, add);
+  if (agent !== "main") {
+    const sub = agentOf(reader, agent);
+    sub.tokens = plus(sub.tokens, add);
+  }
+}
+
+const TASK_STATUS: Record<string, Agent["status"]> = {
+  completed: "done",
+  failed: "failed",
+  killed: "failed",
+  stopped: "failed",
+};
+
+function claudeStatus(event: Obj, reader: Reader): void {
+  const task = txt(event["task_id"]);
+  // Background shell tasks report through the same events; only agent tasks are subagents.
+  if (event["subtype"] === "task_started" && txt(event["task_type"] ?? "local_agent").endsWith("agent")) {
+    const tool = txt(event["tool_use_id"]);
+    reader.tasks.set(task, tool);
+    agentOf(reader, tool, txt(event["description"]) || "subagent");
+    return;
+  }
+  const tool = txt(event["tool_use_id"]) || reader.tasks.get(task) || "";
+  const status = TASK_STATUS[txt(event["status"] ?? obj(event["patch"])["status"])];
+  const agent = reader.agents[tool];
+  if (agent && status) {
+    agent.status = status;
+  }
 }
 
 /** claude -p --output-format stream-json --verbose: subagent events carry the Agent tool call's id. */
 function claudeReader(): (event: Obj, reader: Reader) => void {
   const counted = new Set<string>();
-  let reported = false;
   return (event, reader) => {
     const agent = txt(event["parent_tool_use_id"]) || "main";
     const message = obj(event["message"]);
-    if (event["type"] === "system" && event["subtype"] === "init" && !reader.model) {
-      reader.model = txt(event["model"]);
+    if (event["type"] === "system") {
+      if (event["subtype"] === "init") {
+        reader.model ||= txt(event["model"]);
+        reader.session ||= txt(event["session_id"]);
+      } else if (txt(event["subtype"]).startsWith("task_")) {
+        claudeStatus(event, reader);
+      }
     }
     if (event["type"] === "assistant") {
       const id = txt(message["id"]);
       const usage = obj(message["usage"]);
       // One API message arrives once per content block, each carrying the same usage.
-      if (!reported && id && !counted.has(id)) {
+      if (id && !counted.has(id)) {
         counted.add(id);
-        addTokens(
-          reader,
-          num(usage["input_tokens"]),
-          num(usage["cache_read_input_tokens"]),
-          num(usage["cache_creation_input_tokens"]),
-          num(usage["output_tokens"]),
-        );
+        countTokens(reader, agent, {
+          input: num(usage["input_tokens"]),
+          cacheRead: num(usage["cache_read_input_tokens"]),
+          cacheWrite: num(usage["cache_creation_input_tokens"]),
+          output: num(usage["output_tokens"]),
+        });
       }
       for (const part of arr(message["content"]).map(obj)) {
         if (part["type"] === "text") {
@@ -121,7 +164,7 @@ function claudeReader(): (event: Obj, reader: Reader) => void {
         } else if (part["type"] === "tool_use") {
           const input = obj(part["input"]);
           if (part["name"] === "Agent" || part["name"] === "Task") {
-            reader.agents[txt(part["id"])] =
+            agentOf(reader, txt(part["id"])).label =
               txt(input["description"]) || txt(input["subagent_type"]) || "subagent";
           }
           reader.events.push({ agent, kind: "tool", title: txt(part["name"]), body: show(input) });
@@ -144,17 +187,16 @@ function claudeReader(): (event: Obj, reader: Reader) => void {
       // Stream usage holds early output counts; modelUsage is the run's real total, subagents included.
       const models = Object.values(obj(event["modelUsage"])).map(obj);
       if (models.length) {
-        reported = true;
-        reader.tokens = null;
-        for (const used of models) {
-          addTokens(
-            reader,
-            num(used["inputTokens"]),
-            num(used["cacheReadInputTokens"]),
-            num(used["cacheCreationInputTokens"]),
-            num(used["outputTokens"]),
-          );
-        }
+        reader.reported = models.reduce<Tokens | null>(
+          (total, used) =>
+            plus(total, {
+              input: num(used["inputTokens"]),
+              cacheRead: num(used["cacheReadInputTokens"]),
+              cacheWrite: num(used["cacheCreationInputTokens"]),
+              output: num(used["outputTokens"]),
+            }),
+          null,
+        );
       }
       reader.final = txt(event["result"]);
       if (event["is_error"]) {
@@ -169,6 +211,34 @@ function claudeReader(): (event: Obj, reader: Reader) => void {
   };
 }
 
+const claudeHome = (): string =>
+  process.env["CLAUDE_CONFIG_DIR"] || join(homedir(), ".claude");
+
+/**
+ * claude does not always stream a subagent's own steps; it keeps them in
+ * <config>/projects/<cwd, every non-alphanumeric as "-">/<session>/subagents/agent-<task>.jsonl.
+ */
+function mergeClaudeSubagents(
+  reader: Reader,
+  cwd: string,
+  read: (event: Obj, reader: Reader) => void,
+): void {
+  const dir = join(claudeHome(), "projects", cwd.replace(/[^A-Za-z0-9]/g, "-"), reader.session, "subagents");
+  for (const [task, tool] of reader.tasks) {
+    const file = join(dir, `agent-${task}.jsonl`);
+    const streamed = reader.events.some((event) => event.agent === tool);
+    if (!reader.session || !TASK_ID.test(task) || streamed || !existsSync(file)) {
+      continue;
+    }
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      const event = parseObj(line);
+      if (event && (event["type"] === "assistant" || event["type"] === "user")) {
+        read({ ...event, parent_tool_use_id: tool }, reader);
+      }
+    }
+  }
+}
+
 /** opencode run --format json: tokens arrive per step; another session id is a subagent's. */
 function opencodeReader(): (event: Obj, reader: Reader) => void {
   let main = "";
@@ -178,7 +248,7 @@ function opencodeReader(): (event: Obj, reader: Reader) => void {
     main ||= session;
     const agent = session && session !== main ? session : "main";
     if (agent !== "main") {
-      reader.agents[agent] ??= `session ${session.slice(-SESSION_TAIL)}`;
+      agentOf(reader, agent, `session ${session.slice(-SESSION_TAIL)}`);
     }
     if (event["type"] === "text") {
       reader.final = txt(part["text"]);
@@ -200,13 +270,12 @@ function opencodeReader(): (event: Obj, reader: Reader) => void {
     } else if (event["type"] === "step_finish") {
       const tokens = obj(part["tokens"]);
       const cache = obj(tokens["cache"]);
-      addTokens(
-        reader,
-        num(tokens["input"]),
-        num(cache["read"]),
-        num(cache["write"]),
-        num(tokens["output"]) + num(tokens["reasoning"]),
-      );
+      countTokens(reader, agent, {
+        input: num(tokens["input"]),
+        cacheRead: num(cache["read"]),
+        cacheWrite: num(cache["write"]),
+        output: num(tokens["output"]) + num(tokens["reasoning"]),
+      });
     } else if (event["type"] === "error") {
       reader.events.push({ agent, kind: "error", title: "", body: show(event["error"] ?? event) });
     }
@@ -281,7 +350,16 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
   const meta = parseObj(head) ?? {};
   const harness = txt(meta["harness"]);
   const read = READERS[harness]?.() ?? null;
-  const reader: Reader = { events: [], agents: {}, tokens: null, model: "", final: "" };
+  const reader: Reader = {
+    events: [],
+    agents: {},
+    streamed: null,
+    reported: null,
+    model: "",
+    final: "",
+    session: "",
+    tasks: new Map(),
+  };
   let end: Obj = {};
   for (const line of lines) {
     if (!line.trim()) {
@@ -298,6 +376,17 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
       reader.events.push({ agent: "main", kind: "text", title: "", body: clip(line) });
     }
   }
+  if (harness === "claude" && read) {
+    mergeClaudeSubagents(reader, txt(meta["cwd"]) || ROOT, read);
+  }
+  const ended = "end" in end;
+  if (ended) {
+    // A subagent with no status of its own ends as its run did.
+    const outcome = end["exit"] === 0 ? "done" : "failed";
+    for (const agent of Object.values(reader.agents)) {
+      agent.status = agent.status === "live" ? outcome : agent.status;
+    }
+  }
   return {
     id,
     source: txt(meta["source"]),
@@ -307,9 +396,9 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     start: txt(meta["start"]),
     end: txt(end["end"]),
     exit: typeof end["exit"] === "number" ? end["exit"] : null,
-    live: !("end" in end) && alive(meta["pid"]),
+    live: !ended && alive(meta["pid"]),
     model: reader.model,
-    tokens: reader.tokens,
+    tokens: reader.reported ?? reader.streamed,
     agents: reader.agents,
     events: reader.events.slice(-MAX_EVENTS),
     final: reader.final,
@@ -325,23 +414,42 @@ export function runFinalText(path: string): string {
   return readRun(id)?.final ?? "";
 }
 
-export function listRuns(): RunSummary[] {
+const summaries = new Map<string, { size: number; mtimeMs: number; summary: RunSummary }>();
+
+/** A file that has not changed is not parsed again; a run with no end line may still be live. */
+function summaryOf(name: string): RunSummary | null {
+  const { size, mtimeMs } = statSync(join(RUNS_DIR, name));
+  const cached = summaries.get(name);
+  if (cached && cached.size === size && cached.mtimeMs === mtimeMs && !cached.summary.live) {
+    return cached.summary;
+  }
+  const run = readRun(name.slice(0, -".jsonl".length));
+  if (!run) {
+    return null;
+  }
+  const { events: _events, final: _final, ...summary } = run;
+  summaries.set(name, { size, mtimeMs, summary });
+  return summary;
+}
+
+export function listRuns(job = ""): RunSummary[] {
   if (!existsSync(RUNS_DIR)) {
     return [];
   }
-  return readdirSync(RUNS_DIR)
-    .filter((name) => name.endsWith(".jsonl"))
+  const names = readdirSync(RUNS_DIR).filter((name) => name.endsWith(".jsonl"));
+  for (const name of summaries.keys()) {
+    if (!names.includes(name)) {
+      summaries.delete(name);
+    }
+  }
+  return names
     .toSorted()
-    .slice(-LIST_RUNS)
     .toReversed()
     .flatMap((name) => {
-      const run = readRun(name.slice(0, -".jsonl".length));
-      if (!run) {
-        return [];
-      }
-      const { events: _events, final: _final, ...summary } = run;
-      return [summary];
-    });
+      const summary = summaryOf(name);
+      return summary && (!job || summary.job === job) ? [summary] : [];
+    })
+    .slice(0, LIST_RUNS);
 }
 
 export function runDetail(id: string): (RunSummary & { events: RunEvent[] }) | null {

@@ -169,7 +169,13 @@ test("claude: subagent events are tagged with their Agent call, and the result's
     `console.log(JSON.stringify(runDetail("2026-12-13T10-00-00Z-1")));`,
   );
   expect(run.model).toBe("claude-opus-5-5");
-  expect(run.agents).toEqual({ tu1: "Check the tests" });
+  expect(run.agents).toEqual({
+    tu1: {
+      label: "Check the tests",
+      status: "done",
+      tokens: { input: 3, cacheRead: 0, cacheWrite: 300, output: 1 },
+    },
+  });
   expect(run.tokens).toEqual({ input: 11, cacheRead: 2000, cacheWrite: 800, output: 99 });
   expect(run.events).toEqual([
     {
@@ -205,7 +211,13 @@ test("opencode: tokens add up per step, reasoning counts as output, another sess
     `console.log(JSON.stringify(runDetail("2026-12-13T10-00-00Z-3")));`,
   );
   expect(run.tokens).toEqual({ input: 110, cacheRead: 40, cacheWrite: 1, output: 10 });
-  expect(run.agents).toEqual({ ses_child9: "session child9" });
+  expect(run.agents).toEqual({
+    ses_child9: {
+      label: "session child9",
+      status: "done",
+      tokens: { input: 10, cacheRead: 0, cacheWrite: 0, output: 3 },
+    },
+  });
   expect(
     run.events.map((event: { kind: string; agent: string }) => `${event.agent}:${event.kind}`),
   ).toEqual(["main:tool", "main:result", "ses_child9:text"]);

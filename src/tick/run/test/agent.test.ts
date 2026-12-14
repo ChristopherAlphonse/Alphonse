@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../test/fixture.ts";
 
@@ -125,17 +125,27 @@ test("auto_compact: false sets no compaction variable", () => {
   expect(auditText(root)).toContain("auto-compact off: no compaction setting applied");
 });
 
-test("opencode and kiro have no compaction setting to apply, and the log says so", () => {
-  for (const harness of ["opencode", "kiro"]) {
-    const { root } = agent(
-      { stage_command: sh('printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt') },
-      harness,
-    );
-    expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("unset");
-    expect(auditText(root)).toContain(
-      `${harness}: auto-compact on: no compaction setting known for this CLI`,
-    );
-  }
+test("kiro is told to compact at compact_at percent through the project's cli.json, keeping its other keys", () => {
+  const { root } = agent({ compact_at: 65, stage_command: sh("true") }, "kiro", "b", (dir) => {
+    mkdirSync(join(dir, ".kiro", "settings"), { recursive: true });
+    writeFileSync(join(dir, ".kiro", "settings", "cli.json"), '{"chat.showThinking":"expanded"}');
+  });
+  expect(JSON.parse(readFileSync(join(root, ".kiro", "settings", "cli.json"), "utf8"))).toEqual({
+    "chat.showThinking": "expanded",
+    "compaction.autoCompactionThreshold": 65,
+  });
+  expect(auditText(root)).toContain("kiro: auto-compact on: compaction.autoCompactionThreshold=65");
+});
+
+test("opencode has no compaction setting to apply, and the log says so", () => {
+  const { root } = agent(
+    { stage_command: sh('printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt') },
+    "opencode",
+  );
+  expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("unset");
+  expect(auditText(root)).toContain(
+    "opencode: auto-compact on: no compaction setting known for this CLI",
+  );
 });
 
 test("a harness whose login was refused earlier is blocked until the user removes the block file", () => {

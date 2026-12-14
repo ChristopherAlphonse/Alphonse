@@ -1,63 +1,103 @@
-import { requireElement } from "@/lib/dom.ts";
-import { parseAskResponse } from "@/store/payloads.ts";
-import type { BoardView } from "@/store/types.ts";
-import { appendChatBubble } from "@/ask/chat.ts";
-import { showCompact } from "@/ask/compact.ts";
-import { selectMenus } from "@/ask/menu.ts";
 import {
-  API,
-  askState,
   BOT_DISPLAY_NAME,
-  BUBBLE,
-  ELEMENT,
+  bubble,
+  bubblesFromTurns,
   OFFLINE,
-  requireDependencies,
-} from "@/ask/state.ts";
+  questionHeading,
+} from "@/ask/options.ts";
+import { ask, askState } from "@/ask/store.ts";
+import { isRecord, parseAskResponse, parseChatTurns, request } from "@/store/payloads.ts";
+import { pollBoard } from "@/store/poll.ts";
+import { currentView, state } from "@/store/state.ts";
 
+const API = { ask: "/api/ask", chat: "/api/chat", compact: "/api/compact" } as const;
 const ASK_REQUEST_TIMEOUT_MS = 310_000;
 
-function buildAskBody(boardView: BoardView, question: string) {
-  return {
-    board: boardView.definition.id,
-    id: boardView.openId ?? "",
-    question,
-    session: boardView.session,
-    engine: askState.selectedEngine,
-    model: selectMenus.model.value,
-    effort: selectMenus.effort.value,
-  };
-}
-
 export async function requestAnswer(question: string): Promise<string> {
-  const askDependencies = requireDependencies();
-  const boardView = askDependencies.getView();
-  const [firstLine = ""] = question.split("\n");
-  requireElement(ELEMENT.question).textContent = `${boardView.definition.label}: ${firstLine}`;
-  appendChatBubble(BUBBLE.me, question);
+  const boardView = currentView();
+  ask.ask(questionHeading(boardView.definition.label, question));
+  ask.append([bubble("me", question)], true);
+  const { engine, model, effort } = askState();
   try {
-    const response = await askDependencies.request(API.ask, {
+    const response = await request(API.ask, {
       method: "POST",
-      body: JSON.stringify(buildAskBody(boardView, question)),
+      body: JSON.stringify({
+        board: boardView.definition.id,
+        id: boardView.openId ?? "",
+        question,
+        session: boardView.session,
+        engine,
+        model,
+        effort,
+      }),
       timeoutMs: ASK_REQUEST_TIMEOUT_MS,
     });
-    const payload: unknown = await response.json();
-    const reply = parseAskResponse(payload);
+    const reply = parseAskResponse((await response.json()) as unknown);
     boardView.session = reply.session ?? boardView.session;
     if (reply.contextPct !== undefined) {
-      askState.contextPct = reply.contextPct;
-      showCompact();
+      ask.setContextPct(reply.contextPct);
     }
     const answerText = reply.error ?? reply.answer ?? "";
-    appendChatBubble(
-      reply.error ? BUBBLE.err : BUBBLE.bot,
-      answerText,
+    ask.append(
+      [bubble(reply.error ? "err" : "bot", answerText, reply.error ? "" : BOT_DISPLAY_NAME)],
       true,
-      reply.error ? "" : BOT_DISPLAY_NAME,
     );
-    await askDependencies.pollBoard(boardView.definition.id);
+    await pollBoard(boardView.definition.id);
     return answerText;
   } catch {
-    appendChatBubble(BUBBLE.err, OFFLINE);
+    ask.append([bubble("err", OFFLINE)], true);
     return OFFLINE;
+  }
+}
+
+export async function restoreChat(): Promise<void> {
+  try {
+    const response = await request(API.chat);
+    if (!response.ok) {
+      return;
+    }
+    const turns = parseChatTurns((await response.json()) as unknown);
+    const last = turns.at(-1);
+    const label = last ? (state.viewsByBoardId.get(last.board)?.definition.label ?? "") : "";
+    ask.restore(bubblesFromTurns(turns), last ? questionHeading(label, last.question) : "");
+  } catch {
+    // the log is a convenience; the board works without it
+  }
+}
+
+function applyCompact(payload: unknown): void {
+  if (!isRecord(payload)) {
+    return;
+  }
+  const { autoCompact, compactAt } = askState();
+  const { auto_compact: on, compact_at: at } = payload;
+  ask.setCompact(
+    typeof on === "boolean" ? on : autoCompact,
+    typeof at === "number" ? at : compactAt,
+  );
+}
+
+export async function loadCompact(): Promise<void> {
+  try {
+    const response = await request(API.compact);
+    if (response.ok) {
+      applyCompact(await response.json());
+    }
+  } catch {
+    // the button keeps its default until the server answers
+  }
+}
+
+export async function toggleCompact(): Promise<void> {
+  try {
+    const response = await request(API.compact, {
+      method: "POST",
+      body: JSON.stringify({ on: !askState().autoCompact }),
+    });
+    if (response.ok) {
+      applyCompact(await response.json());
+    }
+  } catch {
+    // offline: the button keeps showing the saved value
   }
 }

@@ -1,6 +1,6 @@
-import { setAvailableEngines, showComposer } from "@/ask/engine.ts";
-import { restoreChat } from "@/ask/chat.ts";
-import { initializeAsk } from "@/ask/events.ts";
+import { initAsk } from "@/ask/index.tsx";
+import { ask } from "@/ask/store.ts";
+import { restoreChat } from "@/ask/transport.ts";
 import { BOARD_DEFINITIONS } from "@/board/boards.ts";
 import { requireElement } from "@/lib/dom.ts";
 import { parseBoards, parseEngines, request } from "@/store/payloads.ts";
@@ -66,12 +66,7 @@ window.addEventListener("resize", applyScale);
 
 async function start(): Promise<void> {
   mountBoardViews();
-  initializeAsk({
-    request,
-    getView: currentView,
-    viewsByBoardId: state.viewsByBoardId,
-    pollBoard,
-  });
+  initAsk();
   try {
     const response = await request("/api/boards");
     if (!response.ok) {
@@ -116,7 +111,6 @@ async function start(): Promise<void> {
   document.body.classList.add("with-panel");
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
   setEdside(savedLayout?.edside ?? true);
-  showComposer();
   void restoreChat();
   try {
     const response = await request("/api/engines");
@@ -124,7 +118,7 @@ async function start(): Promise<void> {
       throw new Error(`status ${response.status}`);
     }
     const modelsByEngine = parseEngines((await response.json()) as unknown);
-    setAvailableEngines(Object.keys(modelsByEngine), modelsByEngine);
+    ask.setEngines(Object.keys(modelsByEngine), modelsByEngine);
   } catch {
     // no engine buttons until the server lists one
   }

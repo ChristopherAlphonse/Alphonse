@@ -1,5 +1,4 @@
 import { flushSync } from "react-dom";
-import { showEngine } from "@/ask/engine.ts";
 import { drawWires } from "@/board/wires.ts";
 import { requireElement } from "@/lib/dom.ts";
 import { renderTabs } from "@/render/nav.ts";
@@ -12,7 +11,6 @@ const CANVAS_VERTICAL_PADDING = 200;
 export function renderAll(): void {
   flushSync(stateChanged);
   renderTabs();
-  showEngine();
   for (const editor of state.editorsByKey.values()) {
     editor.refresh();
   }

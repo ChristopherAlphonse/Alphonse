@@ -42,14 +42,15 @@ export function installPopoverDismiss(): void {
   });
   document.addEventListener("click", (event) => {
     const target = event.target;
-    if (!(target instanceof Node)) {
+    if (!(target instanceof Node) || !target.isConnected) {
       return;
     }
-    const inside = ["sync-pop", "wt-pop", "sync-btn", "wt-btn"].some((id) =>
-      requireElement(id).contains(target),
-    );
-    if (!inside) {
+    const within = (ids: string[]) => ids.some((id) => requireElement(id).contains(target));
+    if (!within(["sync-pop", "wt-pop", "sync-btn", "wt-btn"])) {
       update({ worktrees: false, sync: false });
+    }
+    if (!within(["runs-pop", "runs-btn"])) {
+      update({ runs: false });
     }
   });
 }

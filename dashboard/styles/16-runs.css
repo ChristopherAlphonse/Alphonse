@@ -36,10 +36,14 @@
 
 #runs-pop {
   position: fixed;
-  inset: 64px 0 0 0;
+  inset: 64px 0 0 auto;
+  width: min(1120px, calc(100vw - 48px));
   z-index: 8;
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  border-left: 1px solid var(--hair);
+  box-shadow: -16px 0 32px rgb(0 0 0 / 0.12);
   background: var(--bg);
   color: var(--text);
   border-top: 1px solid var(--hair);
@@ -47,6 +51,32 @@
 }
 #runs-pop[hidden] {
   display: none;
+}
+.ss-drawer-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--hair);
+}
+.ss-back,
+.ss-clear {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.ss-back:hover,
+.ss-clear:hover:not(:disabled) {
+  background: var(--raise);
+}
+.ss-clear {
+  margin-left: auto;
 }
 .ss-icon {
   width: 16px;
@@ -519,8 +549,9 @@
 }
 @media (max-width: 900px) {
   #runs-pop {
+    width: 100vw;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 38%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 38%) minmax(0, 1fr);
   }
   .ss-side {
     border-right: 0;

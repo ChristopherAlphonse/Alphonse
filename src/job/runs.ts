@@ -481,14 +481,20 @@ function summaryOf(name: string): RunSummary | null {
   return summary;
 }
 
-export function clearPreviousSessions(): number {
+function earlierRunFiles(): string[] {
   if (!existsSync(RUNS_DIR)) {
-    return 0;
+    return [];
   }
   const current = sessionRunIds(currentSession());
-  const removed = readdirSync(RUNS_DIR)
+  return readdirSync(RUNS_DIR)
     .filter((name) => name.endsWith(".jsonl") && !current.has(runIdOf(name)))
     .filter((name) => !summaryOf(name)?.live);
+}
+
+export const earlierRunCount = (): number => earlierRunFiles().length;
+
+export function clearPreviousSessions(): number {
+  const removed = earlierRunFiles();
   for (const name of removed) {
     rmSync(join(RUNS_DIR, name), { force: true });
     summaries.delete(name);

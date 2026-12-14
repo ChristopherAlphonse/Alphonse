@@ -4,6 +4,7 @@ import { RunsIcon } from "@/board/runs/icons.tsx";
 import { AuditPane, TickPane } from "@/board/runs/log-panes.tsx";
 import { RunPane } from "@/board/runs/run-pane.tsx";
 import { RunsSidebar } from "@/board/runs/sidebar.tsx";
+import { useEarlierSessions } from "@/board/runs/use-earlier-sessions.ts";
 import { runsInJob, useRunsData, type View } from "@/board/runs/use-runs-data.ts";
 import { popovers, showPopover, usePopover } from "@/lib/popovers.ts";
 
@@ -14,6 +15,7 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
   const [selected, setSelected] = useState("");
   const [agentFilter, setAgentFilter] = useState("");
   const { runs, detail, tickLines, audit } = useRunsData({ open, view, job, selected });
+  const { earlierRuns, clearing, clear } = useEarlierSessions(open);
 
   const scoped = runsInJob(runs, job);
   const current = selected || scoped[0]?.id || "";
@@ -80,6 +82,23 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
         </>,
         button,
       )}
+      <header className="ss-drawer-head">
+        <button type="button" className="ss-back" onClick={close}>
+          <span aria-hidden="true">←</span> Back to the board
+        </button>
+        {earlierRuns > 0 && (
+          <button
+            type="button"
+            className="ss-clear"
+            disabled={clearing}
+            onClick={() => void clear()}
+          >
+            {clearing
+              ? "Deleting…"
+              : `Delete ${earlierRuns} ${earlierRuns === 1 ? "run" : "runs"} from earlier sessions`}
+          </button>
+        )}
+      </header>
       <RunsSidebar
         runs={runs}
         scoped={scoped}

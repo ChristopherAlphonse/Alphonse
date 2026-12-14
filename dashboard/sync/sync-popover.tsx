@@ -96,15 +96,9 @@ export function SyncPopover({
     button.setAttribute("aria-label", spoken);
     button.setAttribute("aria-live", "polite");
     button.disabled = mode === "running";
-    const runsUpdate = mode === "outdated" || mode === "failed";
-    button.onclick = runsUpdate ? () => void runSync() : popovers.toggleSync;
-    if (runsUpdate) {
-      button.removeAttribute("aria-haspopup");
-      button.removeAttribute("aria-expanded");
-    } else {
-      button.setAttribute("aria-haspopup", "dialog");
-      button.setAttribute("aria-expanded", String(open));
-    }
+    button.onclick = popovers.toggleSync;
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-expanded", String(open));
   });
 
   if (!status || !mode) {

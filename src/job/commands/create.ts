@@ -5,7 +5,7 @@ import { QUICK, compOf } from "../logic/workflow.ts";
 import {
   detectStackFiles,
   makeWorktree,
-  missingTicketBranch,
+  prepareTicketBranch,
   resolveRepo,
   resolveReview,
   reviewFiles,
@@ -146,14 +146,13 @@ export function cmdCreate(jid: string, title: string, ...given: string[]): void 
     if (review) {
       attachReview(job, review, dir);
     }
+    if (plan.kind === "build") {
+      prepareTicketBranch(job, repo ?? ROOT);
+    }
     saveJob(job);
     auditCreate(plan, job);
     audit("start", jid, job.stage);
     console.log(jid);
-    const missing = plan.kind === "build" ? missingTicketBranch(jid, repo ?? ROOT) : null;
-    if (missing) {
-      console.error(`before you approve the spec, create the branch: git branch ${missing}`);
-    }
     announceBoard();
   });
 }

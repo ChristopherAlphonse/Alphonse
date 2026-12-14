@@ -1,93 +1,38 @@
-import { renderThreads, sendCommentToAgent } from "/static/editor/comments.js";
-import { buildEditorElements, buildHeader } from "/static/editor/dom.js";
-import { wireEvents } from "/static/editor/events.js";
-import {
-  isDirty,
-  renderStatus,
-  requestEditorClose,
-  saveFile,
-  startFilePoll,
-} from "/static/editor/file.js";
-import { schedulePreview } from "/static/editor/preview.js";
-import { selectLineRange } from "/static/editor/selection.js";
-import { currentState, restoreState } from "/static/editor/state.js";
-import type { EditorContext, EditorDependencies, EditorHandle } from "/static/editor/types.js";
-import { createButton } from "/static/lib/dom.js";
-
-function createContext(deps: EditorDependencies): EditorContext {
-  const ctx: EditorContext = {
-    deps,
-    els: buildEditorElements(deps, () => void sendCommentToAgent(ctx)),
-    actionButton: createButton("", "go"),
-    threads: [],
-    base: deps.base,
-    savedText: deps.text,
-    selectedLines: [1, 1],
-    anchorLine: 1,
-    visibleLineCount: 0,
-    wasDirty: false,
-    closed: false,
-    saving: false,
-    previewTimer: 0,
-    pollTimer: 0,
-    pendingScroll: [0, 0],
-  };
-  return ctx;
-}
-
-function refreshAction({ deps, actionButton }: EditorContext): void {
-  const pending = deps.action?.() ?? null;
-  actionButton.hidden = pending === null;
-  actionButton.textContent = pending?.label ?? "";
-  actionButton.onclick = pending ? () => void pending.run() : null;
-}
-
-function showEditor(ctx: EditorContext): void {
-  const { root, textArea, previewPane } = ctx.els;
-  const [editorScroll, previewScroll] = ctx.pendingScroll;
-  root.hidden = false;
-  textArea.scrollTop = editorScroll;
-  previewPane.scrollTop = previewScroll;
-  textArea.focus({ preventScroll: true });
-}
-
-function createHandle(ctx: EditorContext): EditorHandle {
-  return {
-    root: ctx.els.root,
-    dirty: () => isDirty(ctx),
-    state: () => currentState(ctx),
-    requestClose: () => requestEditorClose(ctx),
-    refresh: () => refreshAction(ctx),
-    hide: () => {
-      ctx.els.root.hidden = true;
-    },
-    show: () => showEditor(ctx),
-  };
-}
+import { createElement, createRef } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { Editor } from "@/editor/editor.tsx";
+import { SIDE_OFF_CLASS } from "@/editor/markup.ts";
+import type { EditorApi, EditorDependencies, EditorHandle } from "@/editor/types.ts";
 
 export function openEditor(deps: EditorDependencies): EditorHandle {
-  const ctx = createContext(deps);
-  const { els } = ctx;
-  restoreState(ctx, deps.initial);
-  if (deps.initial) {
-    renderThreads(ctx);
-  }
-  els.root.prepend(
-    buildHeader(
-      deps,
-      els.statusLabel,
-      ctx.actionButton,
-      () => void saveFile(ctx),
-      () => requestEditorClose(ctx),
-    ),
+  const container = document.createElement("div");
+  container.className = `ed ${SIDE_OFF_CLASS}`;
+  container.hidden = true;
+  document.body.append(container);
+  const root = createRoot(container);
+  const api = createRef<EditorApi>();
+  const close = () => {
+    root.unmount();
+    container.remove();
+    deps.closed();
+  };
+  flushSync(() =>
+    root.render(createElement(Editor, { deps, container, onClose: close, ref: api })),
   );
-  refreshAction(ctx);
-  wireEvents(ctx);
-  startFilePoll(ctx);
-  els.root.append(els.fab);
-  document.body.append(els.root);
-  schedulePreview(ctx);
-  renderStatus(ctx);
-  selectLineRange(ctx, ...ctx.selectedLines, false);
-  return createHandle(ctx);
+  const editor = (): EditorApi => {
+    if (!api.current) {
+      throw new Error(`the editor for ${deps.fileName} is closed`);
+    }
+    return api.current;
+  };
+  return {
+    root: container,
+    dirty: () => api.current?.dirty() ?? false,
+    state: () => editor().state(),
+    requestClose: () => api.current?.requestClose(),
+    refresh: () => api.current?.refresh(),
+    hide: () => api.current?.hide(),
+    show: () => api.current?.show(),
+  };
 }

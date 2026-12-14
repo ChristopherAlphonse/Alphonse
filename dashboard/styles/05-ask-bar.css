@@ -7,6 +7,7 @@
   width: min(720px, max(300px, calc(100vw - var(--side-w) - var(--pw) - 300px)));
   z-index: 7;
   transition: left 0.25s;
+  container: ask / inline-size;
 }
 #ask-sheet {
   margin-bottom: 10px;
@@ -128,8 +129,17 @@
 }
 #ask-opts {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+}
+@container ask (max-width: 480px) {
+  #ask-opts .chev {
+    display: none;
+  }
+  #ask-opts #ask-send {
+    margin-left: auto;
+  }
 }
 #ask-opts .grow {
   flex: 1;

@@ -1,7 +1,7 @@
-import { parseEditorState } from "/static/editor/state.js";
-import type { EditorState } from "/static/editor/types.js";
-import { isRecord, isStringArray } from "/static/store/payloads.js";
-import { state } from "/static/store/state.js";
+import { parseEditorState } from "@/editor/state.ts";
+import type { EditorState } from "@/editor/types.ts";
+import { isRecord, isStringArray } from "@/store/payloads.ts";
+import { state } from "@/store/state.ts";
 
 const PERSIST_DEBOUNCE_MS = 250;
 const LAYOUT_STORAGE_KEY = "alphonse.board";

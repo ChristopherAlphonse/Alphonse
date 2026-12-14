@@ -40,6 +40,8 @@ Think before changing anything. Understand the system before touching it. Fix th
 
 ### Comments
 
+Default to no comments. Do not add a comment to code you write or edit unless it meets the exception below. Remove comments you added in the same change that do not.
+
 Comments are not a substitute for readable code. Do not use them to explain away bad naming, confusing logic, missing structure, or incorrect behavior.
 
 - No file-header comments. A shebang must be on line 1, with nothing above it.
@@ -48,6 +50,10 @@ Comments are not a substitute for readable code. Do not use them to explain away
 - Never write documentation comments that simply restate a function, class, or constant name.
 
 **The code must explain what it does. Comments exist only to explain why something non-obvious must be done.**
+
+### Conditions
+
+Name a compound condition when a clear name exists. Do not write `if (!branch || !target || !branchExists(target, repo))`. Write `const isTargetUsable = branch && target && branchExists(target, repo);` then `if (!isTargetUsable)`. Skip the variable when the condition is short or no honest name fits.
 
 ### TypeScript iteration
 

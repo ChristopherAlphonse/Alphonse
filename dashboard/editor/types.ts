@@ -48,35 +48,4 @@ export type EditorHandle = {
   requestClose: () => void;
 };
 
-export interface EditorElements {
-  root: HTMLDivElement;
-  statusLabel: HTMLSpanElement;
-  banner: HTMLDivElement;
-  lineNumbers: HTMLDivElement;
-  textArea: HTMLTextAreaElement;
-  previewPane: HTMLDivElement;
-  selectedRangeLabel: HTMLDivElement;
-  selectedQuote: HTMLPreElement;
-  commentInput: HTMLTextAreaElement;
-  threadList: HTMLDivElement;
-  fab: HTMLButtonElement;
-}
-
-/** Everything one open editor mutates. The editor-*.ts modules each own one concern and share this object. */
-export type EditorContext = {
-  deps: EditorDependencies;
-  els: EditorElements;
-  actionButton: HTMLButtonElement;
-  threads: CommentThread[];
-  base: string;
-  savedText: string;
-  selectedLines: LineRange;
-  anchorLine: number;
-  visibleLineCount: number;
-  wasDirty: boolean;
-  closed: boolean;
-  saving: boolean;
-  previewTimer: number;
-  pollTimer: number;
-  pendingScroll: ScrollPair;
-};
+export type EditorApi = Omit<EditorHandle, "root">;

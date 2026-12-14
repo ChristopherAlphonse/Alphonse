@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { HTTP } from "../../lib/errors.ts";
 import { ROOT } from "../../job/state.ts";
-import { DASH_DIR } from "./dashboard.ts";
+import { DASH_DIR, rebuildDashboard } from "./dashboard.ts";
 import { forbidden, HTML, send } from "./http.ts";
 import { STALE_META, TO_ROOT } from "./markup.ts";
 import { cookieName, eq, secrets, type Access } from "./security.ts";
@@ -27,6 +27,7 @@ export function servePage(ctx: Ctx, query: URLSearchParams, access: Access): Res
   if (query.has("c")) {
     return send(HTTP.ok, TO_ROOT, HTML);
   }
+  rebuildDashboard();
   const name = esc(basename(ROOT));
   const page = readFileSync(join(DASH_DIR, "index.html"), "utf8")
     .replace("<title>Alphonse</title>", () => `<title>${name}</title>`)

@@ -10,6 +10,7 @@ import {
   dropMergedBranch,
   fingerprint,
   git,
+  landOnTarget,
   protectedHits,
   releaseWorktree,
 } from "../repo/repo.ts";
@@ -23,6 +24,7 @@ import {
   kv,
   loadJob,
   now,
+  repoOf,
   saveJob,
 } from "../state.ts";
 import { cmdCreate } from "./create.ts";
@@ -134,6 +136,10 @@ export function cmdClose(jid: string): void {
     dropGateLogs(jid);
     releaseWorktree(job);
     saveJob(job);
+    const notLanded = landOnTarget(repoOf(job), job.branch, job.target);
+    if (notLanded) {
+      console.error(notLanded);
+    }
     dropMergedBranch(job);
     console.log(`${jid}: ship -> ready`);
   });

@@ -12,6 +12,13 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { now } from "../lib/time.ts";
 import { arr, obj, parseObj, txt, type Obj } from "../lib/value.ts";
+import {
+  currentSession,
+  dropEmptySessions,
+  forgetRuns,
+  recordRun,
+  sessionRunIds,
+} from "./sessions.ts";
 import { ROOT, STATE } from "./state.ts";
 
 export const RUNS_DIR = join(STATE, "runs");
@@ -41,16 +48,21 @@ export type RunSummary = RunLabel & {
   agents: Record<string, Agent>;
 };
 
+const runIdOf = (name: string): string => name.replace(/\.jsonl$/, "");
+
 export function openRun(label: RunLabel, pid: number): string {
   mkdirSync(RUNS_DIR, { recursive: true });
   const old = readdirSync(RUNS_DIR).toSorted().slice(0, -KEEP_RUNS);
   for (const name of old) {
     rmSync(join(RUNS_DIR, name), { force: true });
   }
+  forgetRuns(old.map(runIdOf));
   const start = now();
-  const path = join(RUNS_DIR, `${start.replaceAll(":", "-")}-${pid}.jsonl`);
+  const id = `${start.replaceAll(":", "-")}-${pid}`;
+  const path = join(RUNS_DIR, `${id}.jsonl`);
   // cwd names the folder claude keeps subagent transcripts in.
   writeFileSync(path, `${JSON.stringify({ alphonse: "run", ...label, pid, start, cwd: ROOT })}\n`);
+  recordRun(id, label.job ?? "");
   return path;
 }
 
@@ -469,6 +481,29 @@ function summaryOf(name: string): RunSummary | null {
   return summary;
 }
 
+function earlierRunFiles(): string[] {
+  if (!existsSync(RUNS_DIR)) {
+    return [];
+  }
+  const current = sessionRunIds(currentSession());
+  return readdirSync(RUNS_DIR)
+    .filter((name) => name.endsWith(".jsonl") && !current.has(runIdOf(name)))
+    .filter((name) => !summaryOf(name)?.live);
+}
+
+export const earlierRunCount = (): number => earlierRunFiles().length;
+
+export function clearPreviousSessions(): number {
+  const removed = earlierRunFiles();
+  for (const name of removed) {
+    rmSync(join(RUNS_DIR, name), { force: true });
+    summaries.delete(name);
+  }
+  forgetRuns(removed.map(runIdOf));
+  dropEmptySessions();
+  return removed.length;
+}
+
 export function listRuns(job = ""): RunSummary[] {
   if (!existsSync(RUNS_DIR)) {
     return [];
@@ -479,12 +514,14 @@ export function listRuns(job = ""): RunSummary[] {
       summaries.delete(name);
     }
   }
+  const current = sessionRunIds(currentSession());
   return names
     .toSorted()
     .toReversed()
     .flatMap((name) => {
       const summary = summaryOf(name);
-      return summary && (!job || summary.job === job) ? [summary] : [];
+      const shown = summary && (current.has(summary.id) || summary.live);
+      return shown && (!job || summary.job === job) ? [summary] : [];
     })
     .slice(0, LIST_RUNS);
 }

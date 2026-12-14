@@ -1,5 +1,5 @@
-import { createElement } from "/static/lib/dom.js";
-import { isRecord, parseFeatureFlags, request } from "/static/store/payloads.js";
+import { createElement } from "@/lib/dom.ts";
+import { isRecord, parseFeatureFlags, request } from "@/store/payloads.ts";
 
 type DrawnDiagram = { svg: string; height: number };
 type DiagramFrameMessage = {

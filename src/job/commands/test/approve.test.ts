@@ -46,6 +46,7 @@ test("approve refuses a job whose stage in job.json was edited away from the aud
 });
 
 test("approve without the ticket branch is refused and records no approval", () => {
+  git("branch", "-D", "feature/AP-1");
   writeFileSync(specPath("ap-1"), "STATUS: READY\n\nspec\n");
   const r = approve("ap-1");
   expect(r.code).not.toBe(0);

@@ -1,18 +1,22 @@
-import { setAvailableEngines, showComposer } from "/static/ask/engine.js";
-import { restoreChat } from "/static/ask/chat.js";
-import { initializeAsk } from "/static/ask/events.js";
-import { BOARD_DEFINITIONS } from "/static/board/boards.js";
-import { requireElement } from "/static/lib/dom.js";
-import { parseBoards, parseEngines, request } from "/static/store/payloads.js";
-import { pollBoard, pollLoop } from "/static/store/poll.js";
-import { applyScale, renderAll } from "/static/render/canvas.js";
-import { leaveEditorIfOpen, openFileEditor, setEdside } from "/static/render/file.js";
-import { dropOnTabs, focusEditor, openBoard, setSidebarCollapsed } from "/static/render/nav.js";
-import { readEditors, restoreLayout } from "/static/store/storage.js";
-import { currentView, MIN_ZOOM, state } from "/static/store/state.js";
-import { initSync } from "/static/store/sync.js";
-import { initWorktrees } from "/static/board/worktrees.js";
-import { initRuns } from "/static/board/runs.js";
+import { initAsk } from "@/ask/index.tsx";
+import { ask } from "@/ask/store.ts";
+import { restoreChat } from "@/ask/transport.ts";
+import { BOARD_DEFINITIONS } from "@/board/boards.ts";
+import { requireElement } from "@/lib/dom.ts";
+import { parseBoards, parseEngines, request } from "@/store/payloads.ts";
+import { pollBoard, pollLoop } from "@/store/poll.ts";
+import { applyScale, renderAll } from "@/render/canvas.ts";
+import { leaveEditorIfOpen, openFileEditor, setEdside } from "@/render/file.ts";
+import { dropOnTabs, focusEditor, openBoard, setSidebarCollapsed } from "@/render/nav.ts";
+import { installRouting } from "@/lib/router.ts";
+import { readEditors, restoreLayout } from "@/store/storage.ts";
+import { currentView, MIN_ZOOM, state } from "@/store/state.ts";
+import { initSync } from "@/sync/index.tsx";
+import { initWorktrees } from "@/board/worktrees/index.tsx";
+import { initRuns } from "@/board/runs/index.tsx";
+import { initSettings } from "@/nav/settings.tsx";
+import { applyTheme } from "@/store/theme.ts";
+import { mountBoardViews } from "@/views.tsx";
 
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 1.2;
@@ -63,13 +67,11 @@ for (const zone of [requireElement("boardtabs"), requireElement("canvas")]) {
 
 window.addEventListener("resize", applyScale);
 
+applyTheme();
+
 async function start(): Promise<void> {
-  initializeAsk({
-    request,
-    getView: currentView,
-    viewsByBoardId: state.viewsByBoardId,
-    pollBoard,
-  });
+  mountBoardViews();
+  initAsk();
   try {
     const response = await request("/api/boards");
     if (!response.ok) {
@@ -114,7 +116,6 @@ async function start(): Promise<void> {
   document.body.classList.add("with-panel");
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
   setEdside(savedLayout?.edside ?? true);
-  showComposer();
   void restoreChat();
   try {
     const response = await request("/api/engines");
@@ -122,7 +123,7 @@ async function start(): Promise<void> {
       throw new Error(`status ${response.status}`);
     }
     const modelsByEngine = parseEngines((await response.json()) as unknown);
-    setAvailableEngines(Object.keys(modelsByEngine), modelsByEngine);
+    ask.setEngines(Object.keys(modelsByEngine), modelsByEngine);
   } catch {
     // no engine buttons until the server lists one
   }
@@ -145,6 +146,8 @@ async function start(): Promise<void> {
   initSync();
   initWorktrees();
   initRuns();
+  initSettings();
+  await installRouting();
   pollLoop();
 }
 

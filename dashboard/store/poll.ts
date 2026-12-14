@@ -1,9 +1,9 @@
-import { requireElement } from "/static/lib/dom.js";
-import { parseJobs, parseJson, parseStages, request } from "/static/store/payloads.js";
-import { renderAll } from "/static/render/canvas.js";
-import { renderSidebar, renderTabs } from "/static/render/nav.js";
-import { isFinished, needsHumanCount, state } from "/static/store/state.js";
-import type { BoardView, StagesPayload } from "/static/store/types.js";
+import { requireElement } from "@/lib/dom.ts";
+import { parseJobs, parseJson, parseStages, request } from "@/store/payloads.ts";
+import { renderAll } from "@/render/canvas.ts";
+import { renderTabs } from "@/render/nav.ts";
+import { isFinished, needsHumanCount, state, stateChanged } from "@/store/state.ts";
+import type { BoardView, StagesPayload } from "@/store/types.ts";
 
 const POLL_INTERVAL_MS = 2000;
 let pageStamp: string | null = null;
@@ -64,7 +64,7 @@ async function fetchJobs(boardView: BoardView): Promise<void> {
       if (boardView.definition.id === state.activeBoardId) {
         renderTabs();
       } else {
-        renderSidebar();
+        stateChanged();
       }
       return;
     }
@@ -81,7 +81,7 @@ async function fetchJobs(boardView: BoardView): Promise<void> {
     if (boardView.definition.id === state.activeBoardId) {
       renderAll();
     } else {
-      renderSidebar();
+      stateChanged();
       renderTabs();
     }
   } catch {

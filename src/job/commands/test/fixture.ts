@@ -45,7 +45,7 @@ export function asHuman(root: string, body: string): Result {
   const code = `
     import { asHuman } from ${JSON.stringify(join(SRC, "job", "state.ts"))};
     import { cmdApprove } from ${JSON.stringify(join(SRC, "job", "commands", "approve.ts"))};
-    import { cmdUnblock } from ${JSON.stringify(join(SRC, "job", "commands", "cleanup.ts"))};
+    import { cmdArchiveFinished, cmdUnblock } from ${JSON.stringify(join(SRC, "job", "commands", "cleanup.ts"))};
     asHuman(() => { ${body} });
   `;
   return result(Bun.spawnSync([process.execPath, "-e", code], { cwd: root, env: env(root, {}) }));

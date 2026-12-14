@@ -1,6 +1,7 @@
 import { HTTP, Refused } from "../../lib/errors.ts";
 import { type Obj, isObj, txt } from "../../lib/value.ts";
 import { ACTIONS } from "../../job/commands/board.ts";
+import { clearPreviousSessions } from "../../job/runs.ts";
 import { asHuman } from "../../job/state.ts";
 import { removeWorktree, runSync } from "../process/admin.ts";
 import { compactSetting, setAutoCompact } from "../engines/compact.ts";
@@ -59,6 +60,7 @@ const POST_API: Record<string, (req: PostReq) => Reply> = {
     return jsonRes(HTTP.ok, compactSetting());
   },
   "/api/ask": postAsk,
+  "/api/sessions/clear": () => jsonRes(HTTP.ok, { removed: clearPreviousSessions() }),
 };
 
 function runAction(path: string, action: (jid: string, body: Obj) => void, req: PostReq): Response {

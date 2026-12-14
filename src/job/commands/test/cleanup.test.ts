@@ -99,3 +99,14 @@ test("prune leaves jobs that are still running and their folders in place", () =
   expect(existsSync(jobDir(root, "cl-build"))).toBe(true);
   expect(existsSync(jobDir(root, "cl-spare"))).toBe(true);
 });
+
+test("archiving finished jobs moves ready and rejected jobs off the board and leaves the rest", () => {
+  patchJob(root, "cl-review", { stage: "ready" });
+  const r = asHuman(root, "cmdArchiveFinished();");
+  expect(r.code).toBe(0);
+  const archive = join(root, ".planning", "alphonse", "archive");
+  expect(existsSync(join(archive, "cl-review"))).toBe(true);
+  expect(existsSync(join(archive, "cl-spare"))).toBe(true);
+  expect(existsSync(jobDir(root, "cl-review"))).toBe(false);
+  expect(existsSync(jobDir(root, "cl-prove"))).toBe(true);
+});

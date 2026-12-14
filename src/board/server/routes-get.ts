@@ -6,6 +6,7 @@ import { snapshot } from "../../job/logic/snapshot.ts";
 import { BASE_ORDER, pipeline } from "../../job/pipeline/pipeline.ts";
 import { proposalSummary } from "../../job/pipeline/commands.ts";
 import { listRuns, runDetail } from "../../job/runs.ts";
+import { listSessions } from "../../job/sessions.ts";
 import { ROOT, STATE, allJobs, auditLines } from "../../job/state.ts";
 import { syncStatus, worktreeReport } from "../process/admin.ts";
 import { compactSetting } from "../engines/compact.ts";
@@ -59,6 +60,7 @@ const QUERY_API: Record<string, (query: URLSearchParams) => Reply> = {
     const run = runDetail(query.get("id") ?? "");
     return run ? jsonRes(HTTP.ok, JSON.stringify(run)) : notFound();
   },
+  "/api/sessions": () => jsonRes(HTTP.ok, JSON.stringify(listSessions())),
   "/api/tick-log": () => jsonRes(HTTP.ok, JSON.stringify(tickLog())),
   "/api/audit": (query) => {
     const job = query.get("job") ?? "";

@@ -16,7 +16,7 @@ import { EXIT } from "../../lib/errors.ts";
 import { pyDumps, writePrivate } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { exitWhenOrphaned } from "../../job/owners.ts";
-import { clearFinishedRuns } from "../../job/runs.ts";
+import { startSession } from "../../job/sessions.ts";
 import {
   CHAT_HASH_FILE,
   HASH_FILE,
@@ -163,7 +163,7 @@ export async function cmdEnsure(): Promise<void> {
       );
     }
     if (!info["url"] || !pidAlive(pid)) {
-      clearFinishedRuns();
+      startSession();
     }
     const started = await startBoard();
     if (!started) {

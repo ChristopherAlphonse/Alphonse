@@ -151,8 +151,10 @@ function read(
        import { join } from "node:path";
        import { RUNS_DIR, closeRun, listRuns, openRun, runDetail, runFinalText } from ${src("job/runs.ts")};
        mkdirSync(RUNS_DIR, { recursive: true });
+       import { recordRun } from ${src("job/sessions.ts")};
        for (const [name, text] of Object.entries(${JSON.stringify(files)})) {
          writeFileSync(join(RUNS_DIR, name), text);
+         recordRun(name.replace(".jsonl", ""), "");
        }
        ${body}`,
       { CLAUDE_CONFIG_DIR: claude },
@@ -457,17 +459,30 @@ test("opencode: a background subagent is listed by its child session id, with it
   expect(run).toEqual({ ses_kid: { label: "Run echo hi", status: "done", tokens: null } });
 });
 
-test("clearing at a new board session removes ended and dead runs and keeps a run still going", () => {
+test("a new board session hides earlier runs except one still going, and clearing deletes them", () => {
   const out = read(
     {
-      "2026-12-13T09-00-00Z-1.jsonl": `${head("claude")}\n${end(0)}\n`,
-      "2026-12-13T10-00-00Z-1.jsonl": `${head("claude", { job: "fx-dead" })}\n${CLAUDE}\n`,
+      "2026-12-13T09-00-00Z-1.jsonl": `${head("claude", { job: "fx-old" })}\n${end(0)}\n`,
       "2026-12-13T11-00-00Z-1.jsonl": `${head("claude", { job: "fx-live", pid: process.pid })}\n${CLAUDE}\n`,
     },
-    `import { clearFinishedRuns } from ${src("job/runs.ts")};
-     listRuns();
-     clearFinishedRuns();
-     console.log(JSON.stringify(listRuns().map((run) => [run.job, run.live])));`,
+    `import { readdirSync } from "node:fs";
+     import { startSession, listSessions } from ${src("job/sessions.ts")};
+     import { clearPreviousSessions } from ${src("job/runs.ts")};
+     writeFileSync(join(RUNS_DIR, "2026-12-13T08-00-00Z-1.jsonl"), ${JSON.stringify(`${head("claude", { job: "fx-orphan" })}\n${end(0)}\n`)});
+     const before = listRuns().map((run) => run.job);
+     startSession();
+     openRun({ source: "stage", harness: "claude", job: "fx-new" }, 999_999_999);
+     const after = listRuns().map((run) => run.job);
+     const sessions = listSessions().map((session) => session.runs);
+     const removed = clearPreviousSessions();
+     console.log(JSON.stringify({ before, after, sessions, removed, files: readdirSync(RUNS_DIR).length, left: listSessions().map((session) => session.runs) }));`,
   );
-  expect(out).toEqual([["fx-live", true]]);
+  expect(out).toEqual({
+    before: ["fx-live", "fx-old"],
+    after: ["fx-new", "fx-live"],
+    sessions: [1, 2],
+    removed: 2,
+    files: 2,
+    left: [1, 1],
+  });
 });

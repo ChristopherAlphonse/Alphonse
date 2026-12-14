@@ -2,12 +2,12 @@ import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } fro
 import { closeRun, openRun, runFinalText, type RunLabel } from "../../job/runs.ts";
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
-import { compactSetting } from "../../board/engines/compact.ts";
 import { killGroup, procStart, spawnDetached } from "../../lib/compat.ts";
 import { pyDumps, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
+import { applyCompaction } from "./compaction.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { STATE, log } from "./state.ts";
 import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
@@ -16,16 +16,6 @@ const DEFAULT_PASS_TIMEOUT_SECONDS = 7200;
 const STOP_GRACE_MS = 5000;
 const EXIT_TIMED_OUT = 124;
 const UNKNOWN_SIGNAL = 1;
-
-/**
- * How each CLI is told to compact at `compact_at` percent. null: the CLI has no threshold setting
- * (kiro-cli documents none; opencode's `compaction` block takes tokens, not a percentage), so it keeps its own.
- */
-const COMPACT_ENV: Record<Harness, ((pct: number) => Record<string, string>) | null> = {
-  claude: (pct) => ({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(pct) }),
-  opencode: null,
-  kiro: null,
-};
 
 function passTimeout(): number {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
@@ -59,21 +49,6 @@ function exitCodeOf(code: number | null, sig: NodeJS.Signals | null): number {
   }
   // eslint-disable-next-line typescript/no-unnecessary-condition -- signals has no entry for an unknown signal at runtime
   return -(sig ? (osConstants.signals[sig] ?? UNKNOWN_SIGNAL) : UNKNOWN_SIGNAL);
-}
-
-/** Applies `compact_at` through the CLI's own setting when it has one, and logs what was done. */
-function compactEnvFor(harness: Harness): Record<string, string> | undefined {
-  const { auto_compact: compactOn, compact_at: compactAt } = compactSetting();
-  const compactEnv = compactOn ? COMPACT_ENV[harness]?.(compactAt) : undefined;
-  const applied = Object.entries(compactEnv ?? {}).map(([key, value]) => `${key}=${value}`);
-  let note = "auto-compact on: no compaction setting known for this CLI";
-  if (!compactOn) {
-    note = "auto-compact off: no compaction setting applied";
-  } else if (applied.length) {
-    note = `auto-compact on: ${applied.join(" ")}`;
-  }
-  log(harness, note);
-  return compactEnv;
 }
 
 /** Waits for the child; a timeout or an abort stops its whole process group. */
@@ -119,7 +94,8 @@ export async function runAgent(
   }
   const limit = passTimeout() * MS_PER_SECOND;
   log(harness, "start");
-  const compactEnv = compactEnvFor(harness);
+  const { applied, note } = applyCompaction(harness);
+  log(harness, note);
   const dir = join(STATE, "run");
   mkdirSync(dir, { recursive: true });
   const rec = join(dir, `${process.pid}.json`);
@@ -139,7 +115,7 @@ export async function runAgent(
     const child = spawnDetached([program, ...programArgs], {
       cwd: ROOT,
       stdio: ["inherit", runOut, "inherit"],
-      env: { ...process.env, ...compactEnv },
+      env: { ...process.env, ...applied?.env },
     });
     const pid = child.pid ?? die(`${program} did not start`);
     const exited = new Promise<number>((resolve) => {

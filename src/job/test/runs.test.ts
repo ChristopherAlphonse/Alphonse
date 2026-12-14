@@ -456,3 +456,18 @@ test("opencode: a background subagent is listed by its child session id, with it
   );
   expect(run).toEqual({ ses_kid: { label: "Run echo hi", status: "done", tokens: null } });
 });
+
+test("clearing at a new board session removes ended and dead runs and keeps a run still going", () => {
+  const out = read(
+    {
+      "2026-12-13T09-00-00Z-1.jsonl": `${head("claude")}\n${end(0)}\n`,
+      "2026-12-13T10-00-00Z-1.jsonl": `${head("claude", { job: "fx-dead" })}\n${CLAUDE}\n`,
+      "2026-12-13T11-00-00Z-1.jsonl": `${head("claude", { job: "fx-live", pid: process.pid })}\n${CLAUDE}\n`,
+    },
+    `import { clearFinishedRuns } from ${src("job/runs.ts")};
+     listRuns();
+     clearFinishedRuns();
+     console.log(JSON.stringify(listRuns().map((run) => [run.job, run.live])));`,
+  );
+  expect(out).toEqual([["fx-live", true]]);
+});

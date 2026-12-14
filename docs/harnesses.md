@@ -35,7 +35,7 @@ Change `harness` in `config.json`, then run `bin/tick setup`.
 
 ## Agent runs
 
-Every agent Alphonse starts (stage passes, the startup probe, board chat, comment posting) writes its CLI's event stream to `.planning/alphonse/runs/<start>-<pid>.jsonl`. The first line names the source, harness, job, stage, pid and cwd, and the last line has the exit code. The newest 200 files are kept. After a stage pass, tick still prints the agent's final answer to stdout, so `loop.log` reads as it did before.
+Every agent Alphonse starts (stage passes, the startup probe, board chat, comment posting) writes its CLI's event stream to `.planning/alphonse/runs/<start>-<pid>.jsonl`. The first line names the source, harness, job, stage, pid and cwd, and the last line has the exit code. The newest 200 files are kept, and a fresh board start (not a restart that replaces a running board) removes every run that is no longer running, so the Sessions view shows only the current board session. Runs still going are kept. After a stage pass, tick still prints the agent's final answer to stdout, so `loop.log` reads as it did before.
 
 `src/job/runs.ts` turns each CLI's events into one transcript shape: events (`text`, `tool`, `result`, `error`, each tagged with its agent) plus a worker list with each subagent's label, status (`live`, `done`, `failed`) and tokens. An unchanged run file is not parsed twice. The board's Sessions view reads it through:
 

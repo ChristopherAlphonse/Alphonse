@@ -469,6 +469,23 @@ function summaryOf(name: string): RunSummary | null {
   return summary;
 }
 
+/** Removes every run that is not still running, so a new board session starts with an empty log. */
+export function clearFinishedRuns(): void {
+  if (!existsSync(RUNS_DIR)) {
+    return;
+  }
+  for (const name of readdirSync(RUNS_DIR)) {
+    const path = join(RUNS_DIR, name);
+    const text = name.endsWith(".jsonl") ? readFileSync(path, "utf8") : "";
+    const head = parseObj(text.slice(0, text.indexOf("\n"))) ?? {};
+    const ended = text.includes('{"alphonse":"end"');
+    if (ended || !alive(head["pid"])) {
+      rmSync(path, { force: true });
+      summaries.delete(name);
+    }
+  }
+}
+
 export function listRuns(job = ""): RunSummary[] {
   if (!existsSync(RUNS_DIR)) {
     return [];

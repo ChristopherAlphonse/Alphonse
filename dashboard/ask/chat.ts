@@ -1,6 +1,6 @@
-import { createElement, requireElement } from "/static/lib/dom.js";
-import { renderMarkdown } from "/static/lib/markdown.js";
-import { parseChatTurns } from "/static/store/payloads.js";
+import { createElement, requireElement } from "@/lib/dom.ts";
+import { renderMarkdown } from "@/lib/markdown.ts";
+import { parseChatTurns } from "@/store/payloads.ts";
 import {
   API,
   BOT_DISPLAY_NAME,
@@ -8,7 +8,7 @@ import {
   ELEMENT,
   requireDependencies,
   type Bubble,
-} from "/static/ask/state.js";
+} from "@/ask/state.ts";
 
 const ACT_MODE = "act";
 const SPEAKER: Partial<Record<Bubble, string>> = { [BUBBLE.me]: "You", [BUBBLE.bot]: "Agent" };

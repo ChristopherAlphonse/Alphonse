@@ -1,57 +1,43 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdtempSync, renameSync, rmSync } from "node:fs";
+import { join } from "node:path";
 
 const dir = join(import.meta.dir, "..", "dashboard");
 const dist = join(dir, "dist");
 const check = process.argv.includes("--check");
-const scan = (root: string, pattern: string): string[] =>
-  [...new Bun.Glob(pattern).scanSync(root)].toSorted();
-const sources = scan(dir, "**/*.ts").filter((file) => !/^(dist|test)\/|\/test\//.test(file));
-const transpiler = new Bun.Transpiler({ loader: "ts", trimUnusedImports: false });
-const outputs = new Map<string, string>();
+// A sibling of dist/ so the swap below is a same-filesystem rename.
+const staging = mkdtempSync(join(dir, ".build-"));
+
+// mermaid.html loads the frame script without type="module", so it must be a classic script.
+const bundles: { entry: string; format: "esm" | "iife" }[] = [
+  { entry: "app.ts", format: "esm" },
+  { entry: "mermaid-frame.ts", format: "iife" },
+];
+
 let failed = false;
-
-for (const file of sources) {
-  try {
-    outputs.set(
-      file.replace(/\.ts$/, ".js"),
-      `// Generated from ${file} by scripts/build-dashboard.ts. Do not edit.\n${transpiler.transformSync(readFileSync(join(dir, file), "utf8"))}`,
-    );
-  } catch (err) {
-    process.stderr.write(`${file}: cannot strip types: ${String(err)}\n`);
-    failed = true;
-  }
-}
-
-// All or nothing: a failed transform leaves dist/ as it was.
-if (!failed) {
-  if (!check) {
-    mkdirSync(dist, { recursive: true });
-  }
-  for (const [name, output] of outputs) {
-    const target = join(dist, name);
-    const current = existsSync(target) ? readFileSync(target, "utf8") : null;
-    if (current === output) {
-      continue;
+try {
+  for (const { entry, format } of bundles) {
+    const result = await Bun.build({
+      entrypoints: [join(dir, entry)],
+      outdir: staging,
+      target: "browser",
+      format,
+      naming: "[name].js",
+      sourcemap: "inline",
+      tsconfig: join(dir, "tsconfig.json"),
+      throw: false,
+    });
+    for (const log of result.logs) {
+      process.stderr.write(`${entry}: ${String(log)}\n`);
     }
-    if (check) {
-      process.stderr.write(
-        `${target} is ${current === null ? "missing" : "stale"}. Run: bun scripts/build-dashboard.ts\n`,
-      );
-      failed = true;
-    } else {
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, output);
-    }
+    failed ||= !result.success;
   }
-}
-
-const built = new Set(sources.map((file) => file.replace(/\.ts$/, ".js")));
-for (const name of existsSync(dist) ? scan(dist, "**/*.js") : []) {
-  if (!built.has(name)) {
-    process.stderr.write(`dist/${name} has no ${name.replace(/\.js$/, ".ts")}\n`);
-    failed = true;
+  // All or nothing: a failed build leaves the last good dist/ in place.
+  if (!(failed || check)) {
+    rmSync(dist, { recursive: true, force: true });
+    renameSync(staging, dist);
   }
+} finally {
+  rmSync(staging, { recursive: true, force: true });
 }
 
 process.exit(failed ? 1 : 0);

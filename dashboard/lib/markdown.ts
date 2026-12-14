@@ -1,4 +1,4 @@
-import { createElement } from "/static/lib/dom.js";
+import { createElement } from "@/lib/dom.ts";
 
 // Groups: 1 code, 2 strong, 3 em, 4 link text, 5 link URL.
 const INLINE_PATTERN = new RegExp(

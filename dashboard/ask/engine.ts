@@ -1,7 +1,7 @@
-import { createElement, requireElement } from "/static/lib/dom.js";
-import { ENGINE_ICONS, ENGINE_LABELS } from "/static/ask/markup.js";
-import { setModelOptions, showActDefaults } from "/static/ask/menu.js";
-import { askState, ELEMENT, requireDependencies, SELECTED_CLASS } from "/static/ask/state.js";
+import { createElement, requireElement } from "@/lib/dom.ts";
+import { ENGINE_ICONS, ENGINE_LABELS } from "@/ask/markup.ts";
+import { setModelOptions, showActDefaults } from "@/ask/menu.ts";
+import { askState, ELEMENT, requireDependencies, SELECTED_CLASS } from "@/ask/state.ts";
 
 function createEngineButton(engineName: string, onPick: () => void): HTMLButtonElement {
   const selected = engineName === askState.selectedEngine;

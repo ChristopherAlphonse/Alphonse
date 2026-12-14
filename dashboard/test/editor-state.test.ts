@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 
 // editor-file pulls in the preview and mermaid frame, which touch `window` on import.
-void mock.module("/static/editor/file.js", () => ({ isDirty: () => false }));
+void mock.module("@/editor/file.ts", () => ({ isDirty: () => false }));
 const { parseEditorState } = await import("../editor/state.ts");
 
 const valid = {

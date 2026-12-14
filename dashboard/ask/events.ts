@@ -1,8 +1,8 @@
-import { requireElement } from "/static/lib/dom.js";
-import { wireCompact } from "/static/ask/compact.js";
-import { closeOpenMenus, hasOpenMenus } from "/static/ask/menu.js";
-import { ELEMENT, setDependencies, type AskDependencies } from "/static/ask/state.js";
-import { requestAnswer } from "/static/ask/transport.js";
+import { requireElement } from "@/lib/dom.ts";
+import { wireCompact } from "@/ask/compact.ts";
+import { closeOpenMenus, hasOpenMenus } from "@/ask/menu.ts";
+import { ELEMENT, setDependencies, type AskDependencies } from "@/ask/state.ts";
+import { requestAnswer } from "@/ask/transport.ts";
 
 function wireSheet(): void {
   requireElement(ELEMENT.history).onclick = () => {

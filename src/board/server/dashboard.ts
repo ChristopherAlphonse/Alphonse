@@ -31,29 +31,35 @@ export function distStamp(): string {
   }
 }
 
-const distIsStale = (srcs: string[]): boolean =>
-  srcs.some((file) => {
-    const out = join(DIST_DIR, file.replace(/\.ts$/, ".js"));
-    return !existsSync(out) || statSync(join(DASH_DIR, file)).mtimeMs > statSync(out).mtimeMs;
-  });
+const BUNDLES = ["app.js", "mermaid-frame.js"];
+
+const distIsStale = (srcs: string[]): boolean => {
+  const outs = BUNDLES.map((name) => join(DIST_DIR, name));
+  if (!outs.every((out) => existsSync(out))) {
+    return true;
+  }
+  const oldestOut = outs.map(mtimeNs).reduce((oldest, mtime) => (mtime < oldest ? mtime : oldest));
+  return newestMtime(srcs) > oldestOut;
+};
 
 const lastLine = (text: string): string => text.trim().split("\n").at(-1) ?? "";
 
 let failedAt = NEVER_FAILED;
 let rebuilding = false;
-/** Regenerate dist/ when a .ts is newer. The committed dist is the fallback, so this never throws. */
+/** Rebundle dist/ when a source is newer. The last good build is the fallback, so this never throws. */
 export function rebuildDashboard(): void {
   if (rebuilding) {
     return;
   }
   rebuilding = true;
   const warn = (message: string): void =>
-    console.error(`dashboard: ${message}; serving the committed dist`);
+    console.error(`dashboard: ${message}; serving the last build`);
   try {
-    const srcs = [...new Bun.Glob("**/*.ts").scanSync(DASH_DIR)].filter(
-      (file) => !/^(dist|test)\/|\/test\//.test(file),
-    );
-    const newest = newestMtime(srcs.map((file) => join(DASH_DIR, file)));
+    const srcs = [...new Bun.Glob("**/*.ts").scanSync(DASH_DIR)]
+      .filter((file) => !/^(dist|test)\/|\/test\//.test(file))
+      .concat("tsconfig.json")
+      .map((file) => join(DASH_DIR, file));
+    const newest = newestMtime(srcs);
     if (!distIsStale(srcs) || failedAt === newest) {
       return;
     }

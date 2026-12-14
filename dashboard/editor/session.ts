@@ -1,18 +1,18 @@
-import { renderThreads, sendCommentToAgent } from "/static/editor/comments.js";
-import { buildEditorElements, buildHeader } from "/static/editor/dom.js";
-import { wireEvents } from "/static/editor/events.js";
+import { renderThreads, sendCommentToAgent } from "@/editor/comments.ts";
+import { buildEditorElements, buildHeader } from "@/editor/dom.ts";
+import { wireEvents } from "@/editor/events.ts";
 import {
   isDirty,
   renderStatus,
   requestEditorClose,
   saveFile,
   startFilePoll,
-} from "/static/editor/file.js";
-import { schedulePreview } from "/static/editor/preview.js";
-import { selectLineRange } from "/static/editor/selection.js";
-import { currentState, restoreState } from "/static/editor/state.js";
-import type { EditorContext, EditorDependencies, EditorHandle } from "/static/editor/types.js";
-import { createButton } from "/static/lib/dom.js";
+} from "@/editor/file.ts";
+import { schedulePreview } from "@/editor/preview.ts";
+import { selectLineRange } from "@/editor/selection.ts";
+import { currentState, restoreState } from "@/editor/state.ts";
+import type { EditorContext, EditorDependencies, EditorHandle } from "@/editor/types.ts";
+import { createButton } from "@/lib/dom.ts";
 
 function createContext(deps: EditorDependencies): EditorContext {
   const ctx: EditorContext = {

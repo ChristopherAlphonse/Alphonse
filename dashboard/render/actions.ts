@@ -1,6 +1,6 @@
-import { refusalReason, request } from "/static/store/payloads.js";
-import { pollBoard } from "/static/store/poll.js";
-import { state } from "/static/store/state.js";
+import { refusalReason, request } from "@/store/payloads.ts";
+import { pollBoard } from "@/store/poll.ts";
+import { state } from "@/store/state.ts";
 
 export const HTTP_BAD_REQUEST = 400;
 

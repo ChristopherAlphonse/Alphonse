@@ -4,7 +4,7 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["bun"],
     "allowImportingTsExtensions": true,
-    "paths": { "/static/*": ["./*"] }
+    "paths": { "@/*": ["./*"] }
   },
   "include": ["**/*.ts"],
   "exclude": ["dist"]

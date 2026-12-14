@@ -4,8 +4,8 @@ import {
   createIcon,
   requireButton,
   requireElement,
-} from "/static/lib/dom.js";
-import { isRecord, request } from "/static/store/payloads.js";
+} from "@/lib/dom.ts";
+import { isRecord, request } from "@/store/payloads.ts";
 
 interface SyncEntry {
   ts: string;

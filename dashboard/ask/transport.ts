@@ -1,9 +1,9 @@
-import { requireElement } from "/static/lib/dom.js";
-import { parseAskResponse } from "/static/store/payloads.js";
-import type { BoardView } from "/static/store/types.js";
-import { appendChatBubble } from "/static/ask/chat.js";
-import { showCompact } from "/static/ask/compact.js";
-import { selectMenus } from "/static/ask/menu.js";
+import { requireElement } from "@/lib/dom.ts";
+import { parseAskResponse } from "@/store/payloads.ts";
+import type { BoardView } from "@/store/types.ts";
+import { appendChatBubble } from "@/ask/chat.ts";
+import { showCompact } from "@/ask/compact.ts";
+import { selectMenus } from "@/ask/menu.ts";
 import {
   API,
   askState,
@@ -12,7 +12,7 @@ import {
   ELEMENT,
   OFFLINE,
   requireDependencies,
-} from "/static/ask/state.js";
+} from "@/ask/state.ts";
 
 const ASK_REQUEST_TIMEOUT_MS = 310_000;
 

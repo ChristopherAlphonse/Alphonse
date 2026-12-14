@@ -1,16 +1,16 @@
-import { BOARD_DEFINITIONS } from "/static/board/boards.js";
-import { createButton, createElement, requireElement } from "/static/lib/dom.js";
-import { persistEditors, saveLayout } from "/static/store/storage.js";
+import { BOARD_DEFINITIONS } from "@/board/boards.ts";
+import { createButton, createElement, requireElement } from "@/lib/dom.ts";
+import { persistEditors, saveLayout } from "@/store/storage.ts";
 import {
   currentView,
   isFinished,
   needsHumanCount,
   state,
   type TabbedEditor,
-} from "/static/store/state.js";
-import type { Filter } from "/static/store/types.js";
-import { PAGE_CHANGED_TEXT, STALE_BOARD_TEXT } from "/static/render/actions.js";
-import { applyScale, renderAll } from "/static/render/canvas.js";
+} from "@/store/state.ts";
+import type { Filter } from "@/store/types.ts";
+import { PAGE_CHANGED_TEXT, STALE_BOARD_TEXT } from "@/render/actions.ts";
+import { applyScale, renderAll } from "@/render/canvas.ts";
 
 export function boardIcon(boardId: string): HTMLElement {
   const icon = createElement("span", "bico");

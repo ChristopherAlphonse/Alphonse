@@ -1,8 +1,8 @@
-import { createThreadCard } from "/static/editor/dom.js";
-import { isDirty, saveFile } from "/static/editor/file.js";
-import { buildCommentText, quoteForLines, squashQuote } from "/static/editor/lines.js";
-import { renderLineNumbers, selectLineRange } from "/static/editor/selection.js";
-import type { CommentThread, EditorContext } from "/static/editor/types.js";
+import { createThreadCard } from "@/editor/dom.ts";
+import { isDirty, saveFile } from "@/editor/file.ts";
+import { buildCommentText, quoteForLines, squashQuote } from "@/editor/lines.ts";
+import { renderLineNumbers, selectLineRange } from "@/editor/selection.ts";
+import type { CommentThread, EditorContext } from "@/editor/types.ts";
 
 export function renderThreads(ctx: EditorContext): void {
   ctx.els.threadList.replaceChildren(

@@ -1,10 +1,10 @@
-import { showEngine } from "/static/ask/engine.js";
-import { createElement, requireElement } from "/static/lib/dom.js";
-import { currentView, isVisible, MIN_ZOOM, state } from "/static/store/state.js";
-import { drawWires } from "/static/board/wires.js";
-import type { BoardView, Job, Stage } from "/static/store/types.js";
-import { renderSidebar, renderTabs } from "/static/render/nav.js";
-import { renderPanel, selectJob } from "/static/render/panel.js";
+import { showEngine } from "@/ask/engine.ts";
+import { createElement, requireElement } from "@/lib/dom.ts";
+import { currentView, isVisible, MIN_ZOOM, state } from "@/store/state.ts";
+import { drawWires } from "@/board/wires.ts";
+import type { BoardView, Job, Stage } from "@/store/types.ts";
+import { renderSidebar, renderTabs } from "@/render/nav.ts";
+import { renderPanel, selectJob } from "@/render/panel.ts";
 
 const CANVAS_HORIZONTAL_PADDING = 56;
 

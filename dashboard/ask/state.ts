@@ -1,5 +1,5 @@
-import type { RequestFn } from "/static/store/payloads.js";
-import type { BoardView } from "/static/store/types.js";
+import type { RequestFn } from "@/store/payloads.ts";
+import type { BoardView } from "@/store/types.ts";
 
 export interface AskDependencies {
   request: RequestFn;

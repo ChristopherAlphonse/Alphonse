@@ -1,6 +1,6 @@
-import { requireElement } from "/static/lib/dom.js";
-import { isRecord } from "/static/store/payloads.js";
-import { API, askState, ELEMENT, requireDependencies } from "/static/ask/state.js";
+import { requireElement } from "@/lib/dom.ts";
+import { isRecord } from "@/store/payloads.ts";
+import { API, askState, ELEMENT, requireDependencies } from "@/ask/state.ts";
 
 export function showCompact(): void {
   const button = requireElement(ELEMENT.compact);

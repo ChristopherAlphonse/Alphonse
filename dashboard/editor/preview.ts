@@ -1,8 +1,8 @@
-import { lineStartOffset, MAX_QUOTE_LENGTH } from "/static/editor/lines.js";
-import { closeCommentPane, openCommentPane } from "/static/editor/selection.js";
-import type { EditorContext } from "/static/editor/types.js";
-import { renderMarkdown } from "/static/lib/markdown.js";
-import { enhanceMermaid } from "/static/mermaid.js";
+import { lineStartOffset, MAX_QUOTE_LENGTH } from "@/editor/lines.ts";
+import { closeCommentPane, openCommentPane } from "@/editor/selection.ts";
+import type { EditorContext } from "@/editor/types.ts";
+import { renderMarkdown } from "@/lib/markdown.ts";
+import { enhanceMermaid } from "@/mermaid.ts";
 
 const SCROLL_LEADER_MS = 100;
 const CLICK_TEXT_LENGTH = 80;

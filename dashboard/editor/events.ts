@@ -1,14 +1,14 @@
-import { sendCommentToAgent } from "/static/editor/comments.js";
-import { renderStatus, saveFile } from "/static/editor/file.js";
-import { schedulePreview, wirePreviewSelection, wireScrollSync } from "/static/editor/preview.js";
+import { sendCommentToAgent } from "@/editor/comments.ts";
+import { renderStatus, saveFile } from "@/editor/file.ts";
+import { schedulePreview, wirePreviewSelection, wireScrollSync } from "@/editor/preview.ts";
 import {
   closeCommentPane,
   handleLineClick,
   isCommentPaneClosed,
   openCommentPane,
   syncSelectionFromCaret,
-} from "/static/editor/selection.js";
-import type { EditorContext } from "/static/editor/types.js";
+} from "@/editor/selection.ts";
+import type { EditorContext } from "@/editor/types.ts";
 
 const CARET_EVENTS = ["click", "keyup", "select"];
 

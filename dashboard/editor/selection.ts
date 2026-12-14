@@ -1,4 +1,4 @@
-import { createLineButtons } from "/static/editor/dom.js";
+import { createLineButtons } from "@/editor/dom.ts";
 import {
   formatLineRange,
   lineAtPosition,
@@ -6,9 +6,9 @@ import {
   lineEndOffset,
   lineStartOffset,
   quoteForLines,
-} from "/static/editor/lines.js";
-import { SIDE_OFF_CLASS } from "/static/editor/markup.js";
-import type { EditorContext } from "/static/editor/types.js";
+} from "@/editor/lines.ts";
+import { SIDE_OFF_CLASS } from "@/editor/markup.ts";
+import type { EditorContext } from "@/editor/types.ts";
 
 export function isCommentPaneClosed({ els }: EditorContext): boolean {
   return els.root.classList.contains(SIDE_OFF_CLASS);

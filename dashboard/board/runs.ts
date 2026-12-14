@@ -1,5 +1,5 @@
-import { createButton, createElement, createIcon, requireElement } from "/static/lib/dom.js";
-import { request } from "/static/store/payloads.js";
+import { createButton, createElement, createIcon, requireElement } from "@/lib/dom.ts";
+import { request } from "@/store/payloads.ts";
 import {
   duration,
   parseAudit,
@@ -14,7 +14,7 @@ import {
   type Run,
   type Step,
   type Tokens,
-} from "/static/board/sessions-data.js";
+} from "@/board/sessions-data.ts";
 
 type View = "run" | "tick" | "audit";
 

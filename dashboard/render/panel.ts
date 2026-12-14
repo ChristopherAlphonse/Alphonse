@@ -4,9 +4,9 @@ import {
   createChipRow,
   createElement,
   requireElement,
-} from "/static/lib/dom.js";
-import { request } from "/static/store/payloads.js";
-import { pollBoard } from "/static/store/poll.js";
+} from "@/lib/dom.ts";
+import { request } from "@/store/payloads.ts";
+import { pollBoard } from "@/store/poll.ts";
 import {
   currentJob,
   currentView,
@@ -14,12 +14,12 @@ import {
   isFinished,
   isVisible,
   state,
-} from "/static/store/state.js";
-import type { BoardView, Job, Needs } from "/static/store/types.js";
-import { postAction } from "/static/render/actions.js";
-import { renderAll } from "/static/render/canvas.js";
-import { openFileEditor, setEdside } from "/static/render/file.js";
-import { boardIcon } from "/static/render/nav.js";
+} from "@/store/state.ts";
+import type { BoardView, Job, Needs } from "@/store/types.ts";
+import { postAction } from "@/render/actions.ts";
+import { renderAll } from "@/render/canvas.ts";
+import { openFileEditor, setEdside } from "@/render/file.ts";
+import { boardIcon } from "@/render/nav.ts";
 
 function createSection(...children: (HTMLElement | null)[]): HTMLElement {
   const section = createElement("div", "sec");

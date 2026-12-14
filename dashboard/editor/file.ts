@@ -1,8 +1,8 @@
-import { createButton, createElement } from "/static/lib/dom.js";
-import { guardedLines } from "/static/editor/lines.js";
-import { schedulePreview } from "/static/editor/preview.js";
-import { renderLineNumbers } from "/static/editor/selection.js";
-import type { EditorContext, Snapshot } from "/static/editor/types.js";
+import { createButton, createElement } from "@/lib/dom.ts";
+import { guardedLines } from "@/editor/lines.ts";
+import { schedulePreview } from "@/editor/preview.ts";
+import { renderLineNumbers } from "@/editor/selection.ts";
+import type { EditorContext, Snapshot } from "@/editor/types.ts";
 
 const FILE_POLL_INTERVAL_MS = 3000;
 

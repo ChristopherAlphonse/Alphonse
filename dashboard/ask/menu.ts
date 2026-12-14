@@ -1,5 +1,5 @@
-import { createButton, createElement, requireElement } from "/static/lib/dom.js";
-import { askState, SELECTED_CLASS } from "/static/ask/state.js";
+import { createButton, createElement, requireElement } from "@/lib/dom.ts";
+import { askState, SELECTED_CLASS } from "@/ask/state.ts";
 
 type MenuOption = { value: string; label: string };
 

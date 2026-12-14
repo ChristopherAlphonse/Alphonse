@@ -1,13 +1,13 @@
-import { createButton, createElement, noAutofill } from "/static/lib/dom.js";
-import { formatLineRange, guardedLineNumbers, lineCount } from "/static/editor/lines.js";
+import { createButton, createElement, noAutofill } from "@/lib/dom.ts";
+import { formatLineRange, guardedLineNumbers, lineCount } from "@/editor/lines.ts";
 import {
   COMMENT_HINT,
   COMMENT_PLACEHOLDER,
   FAB_ICON,
   FAB_LABEL,
   SIDE_OFF_CLASS,
-} from "/static/editor/markup.js";
-import type { CommentThread, EditorDependencies, EditorElements } from "/static/editor/types.js";
+} from "@/editor/markup.ts";
+import type { CommentThread, EditorDependencies, EditorElements } from "@/editor/types.ts";
 
 const LOCKED_LINE_TITLE = "This line steers the board and cannot be changed here";
 const COMMENT_ROWS = 4;

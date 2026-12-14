@@ -1,7 +1,7 @@
-import { isDirty } from "/static/editor/file.js";
-import type { CommentThread, EditorContext, EditorState } from "/static/editor/types.js";
-import { SIDE_OFF_CLASS } from "/static/editor/markup.js";
-import { isRecord } from "/static/store/payloads.js";
+import { isDirty } from "@/editor/file.ts";
+import type { CommentThread, EditorContext, EditorState } from "@/editor/types.ts";
+import { SIDE_OFF_CLASS } from "@/editor/markup.ts";
+import { isRecord } from "@/store/payloads.ts";
 
 const isLineNumber = (value: unknown): value is number =>
   Number.isInteger(value) && Number(value) >= 1;

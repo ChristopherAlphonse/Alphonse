@@ -1,5 +1,5 @@
-import { createButton, createElement, createIcon, requireElement } from "/static/lib/dom.js";
-import { isRecord, request } from "/static/store/payloads.js";
+import { createButton, createElement, createIcon, requireElement } from "@/lib/dom.ts";
+import { isRecord, request } from "@/store/payloads.ts";
 
 interface WorktreeRow {
   path: string;

@@ -15,7 +15,7 @@ Tests may use relative paths or the alias. `mock.module` must use the same speci
 
 ## React
 
-New UI is React 19 function components with hooks. React views: the board canvas (`board/canvas/`), the side panel (`panel/`), the board list and filter tabs (`nav/`), and the Sessions (`board/runs/`), Worktrees (`board/worktrees/`) and Sync (`sync/`) popovers. Still hand-built DOM: the editor and its tabs, the status line and page title (`render/nav.ts`), and the chat (`ask/`). Convert them one view at a time, on the same pattern.
+New UI is React 19 function components with hooks. React views: the board canvas (`board/canvas/`), the side panel (`panel/`), the board list and filter tabs (`nav/`), the chat (`ask/`), and the Sessions (`board/runs/`), Worktrees (`board/worktrees/`) and Sync (`sync/`) popovers. Still hand-built DOM: the editor and its tabs, and the status line and page title (`render/nav.ts`). Convert them one view at a time, on the same pattern. The chat's state is a `useSyncExternalStore` store (`ask/store.ts`), because `app.ts` and the editor's comment box call `ask.setEngines`, `restoreChat` and `requestAnswer` from outside React.
 
 | Rule              | Do                                                                                                                                                                                                                                   |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

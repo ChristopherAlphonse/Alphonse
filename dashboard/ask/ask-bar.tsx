@@ -55,7 +55,6 @@ function EffortIcon({ bars }: { bars: number }) {
   );
 }
 
-/** Esc and a press outside a menu close the open menu; Esc with no menu open hides the log. */
 function useDismissal(): void {
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -82,7 +81,6 @@ function useDismissal(): void {
   }, []);
 }
 
-/** The auto-compact switch sits in the top bar, outside this root. */
 function useCompactButton(
   button: HTMLButtonElement,
   autoCompact: boolean,

@@ -14,7 +14,6 @@ function bubbleHtml({ kind, text, name }: ChatBubble): string {
 
 function ChatLine({ line }: { line: ChatBubble }) {
   const html = useMemo(() => bubbleHtml(line), [line]);
-  // Built by createElement and the markdown renderer, which set text, never parse it as HTML.
   return <div className={line.kind} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -50,8 +49,6 @@ export function ChatSheet({
       </div>
       <div id="ask-log">
         {bubbles.map((line, index) => (
-          // The log only grows at the end and never reorders.
-          // oxlint-disable-next-line react/no-array-index-key
           <ChatLine key={index} line={line} />
         ))}
       </div>

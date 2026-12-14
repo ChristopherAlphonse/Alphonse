@@ -24,7 +24,6 @@ export function EnginePicker({
             aria-checked={isSelected}
             onClick={() => onPick(engine)}
           >
-            {/* A fixed drawn mark from markup.ts, never user text. */}
             <span dangerouslySetInnerHTML={{ __html: ENGINE_ICONS[engine] ?? "" }} />
             {isSelected && <span>{label}</span>}
           </button>

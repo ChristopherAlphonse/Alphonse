@@ -72,7 +72,6 @@ export function SelectMenu({
               aria-selected={selected}
               onClick={() => {
                 onPick(option.value);
-                // The picked item hides with its list; without this, focus drops to the page.
                 trigger.current?.focus();
               }}
             >

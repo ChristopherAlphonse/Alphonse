@@ -5,7 +5,7 @@ import { readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
 import { type Harness, ROOT } from "../core/env.ts";
 
-export interface CompactionApplied {
+interface CompactionApplied {
   env: Record<string, string>;
   settings: string[];
 }

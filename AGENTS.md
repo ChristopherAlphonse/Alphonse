@@ -30,7 +30,7 @@ Think before changing anything. Understand the system before touching it. Fix th
 
 - **Respect concurrent sessions.** If another session is running Git operations, remain read-only. Do not interfere with its working tree or Git state.
 
-- **Respect branch ownership.** Agents may create branches (`git branch`) and rebase (`git rebase`, never `-i`). Switching the checkout's branch (`git switch`, including `-c`) is the user's decision. Ask first. Force-push, merge, and `git checkout` remain blocked. The rules live in `policy/*` and `src/tick/core/policy.ts`. Policy changes take effect after `bun bin/tick install`.
+- **Respect branch ownership.** Agents may create branches (`git branch`) and rebase (`git rebase`, never `-i`). Do the work in the user's own checkout so the IDE shows it: after creating a branch, `git switch` to it, and never work in a hidden `git worktree` under `/tmp`. Tell the user which branch the checkout is on. Force-push, merge, and `git checkout` remain blocked. The rules live in `policy/*` and `src/tick/core/policy.ts`. Policy changes take effect after `bun bin/tick install`.
 
 - **Support every CLI.** Every change to how Alphonse drives an agent must cover Claude, OpenCode, and Kiro together, through one shared code path or one complete comparison table. If a CLI lacks equivalent functionality, explicitly document that limitation and why. Never ship a one-CLI-only implementation.
 

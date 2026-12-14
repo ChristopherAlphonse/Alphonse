@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.34.0
+
+- feat(dashboard): TypeScript-only dashboard with @/ imports and React (#120)
+- chore(deps): bump oxlint from 1.96.0 to 1.97.0 (#122)
+- chore(deps): bump the actions group with 2 updates (#121)
+
 ## 1.33.0
 
 - feat(job): report stage outcomes in job.json instead of status files (#106)

@@ -1,7 +1,7 @@
-import { createButton, createElement, requireElement } from "@/lib/dom.ts";
+import { flushSync } from "react-dom";
+import { requireElement } from "@/lib/dom.ts";
 import { persistEditors, saveLayout } from "@/store/storage.ts";
-import { currentView, needsHumanCount, state, type TabbedEditor } from "@/store/state.ts";
-import { PAGE_CHANGED_TEXT, STALE_BOARD_TEXT } from "@/render/actions.ts";
+import { state, stateChanged } from "@/store/state.ts";
 import { applyScale, renderAll } from "@/render/canvas.ts";
 
 export function setSidebarCollapsed(collapsed: boolean): void {
@@ -73,46 +73,8 @@ export function openBoard(boardId: string): void {
   renderAll();
 }
 
-function renderEditorTab(key: string, handle: TabbedEditor): HTMLElement {
-  const tab = createElement("div", `btab etab${key === state.activeEditorKey ? " on" : ""}`);
-  tab.title = `Editing ${handle.fileName}`;
-  tab.append(createElement("span", "ename", handle.fileName));
-  if (handle.dirty()) {
-    tab.append(createElement("span", "edot"));
-  }
-  const closeButton = createButton("×", "tabx", () => handle.requestClose());
-  closeButton.setAttribute("aria-label", `Close ${handle.fileName}`);
-  closeButton.onclick = (event) => {
-    event.stopPropagation();
-    focusEditor(key);
-    handle.requestClose();
-  };
-  tab.append(closeButton);
-  tab.onclick = () => focusEditor(key);
-  return tab;
-}
-
 export function renderTabs(): void {
-  const strip = requireElement("boardtabs");
-  strip.replaceChildren(
-    ...[...state.editorsByKey].map(([key, handle]) => renderEditorTab(key, handle)),
-  );
-  for (const [key, handle] of state.editorsByKey) {
-    if (key === state.activeEditorKey) {
-      continue;
-    }
-    handle.hide();
-  }
-  let metaText = "";
-  if (state.pageChanged) {
-    metaText = PAGE_CHANGED_TEXT;
-  } else if (state.boardIsStale) {
-    metaText = STALE_BOARD_TEXT;
-  } else if (state.actionRefusal) {
-    metaText = state.actionRefusal;
-  }
-  requireElement("meta").textContent = metaText;
-  updateFaviconAndTitle();
+  stateChanged();
 }
 
 export function focusEditor(key: string): void {
@@ -121,23 +83,7 @@ export function focusEditor(key: string): void {
     return;
   }
   state.activeEditorKey = key;
-  renderTabs();
+  flushSync(stateChanged);
   handle.show();
   persistEditors();
-}
-
-// The server puts the repo name in the brand, so the tab title can reuse it.
-const projectName = document.querySelector(".brand b")?.textContent || "Alphonse";
-
-function updateFaviconAndTitle(): void {
-  const waitingJobCount = [...state.viewsByBoardId.values()].reduce(
-    (total, boardView) => total + needsHumanCount(boardView),
-    0,
-  );
-  const faviconHref = `/favicon-${state.activeBoardId || "alphonse"}.svg?dot=${waitingJobCount ? 1 : 0}`;
-  const faviconLink = document.getElementById("favicon");
-  if (faviconLink && faviconLink.getAttribute("href") !== faviconHref) {
-    faviconLink.setAttribute("href", faviconHref);
-  }
-  document.title = `${waitingJobCount ? `(${waitingJobCount}) ` : ""}${projectName}${state.activeBoardId ? ` · ${currentView().definition.label}` : ""}`;
 }

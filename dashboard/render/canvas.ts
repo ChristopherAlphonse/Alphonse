@@ -1,13 +1,11 @@
 import { flushSync } from "react-dom";
 import { drawWires } from "@/board/wires.ts";
 import { requireElement } from "@/lib/dom.ts";
-import { renderTabs } from "@/render/nav.ts";
 import { fitScale } from "@/board/canvas/fit-scale.ts";
 import { currentView, state, stateChanged } from "@/store/state.ts";
 
 export function renderAll(): void {
   flushSync(stateChanged);
-  renderTabs();
   for (const editor of state.editorsByKey.values()) {
     editor.refresh();
   }

@@ -24,3 +24,9 @@ Tests may use relative paths or the alias. `mock.module` must use the same speci
 The board server rebuilds on start and on each page load when any `dashboard/**/*.ts` or `dashboard/tsconfig.json` is newer than the bundles (`src/board/server/dashboard.ts`). A failed build keeps the last good `dist/`. The server serves only those two bundles; CSS is still served straight from `dashboard/styles/`.
 
 `bun run dashboard:build` builds by hand. `bun run dashboard:check`, part of `bun run check`, builds into a throwaway folder and fails on any bundling error.
+
+## Live reload
+
+There is no separate dev server. Edit a `.ts` file under `dashboard/` and save: the open board reloads with the change within about two seconds. Each jobs poll (`dashboard/store/poll.ts`, every 2 s) asks the server to rebuild if sources changed, and the server returns the bundle stamp in `X-Dist`. When the stamp changes, the page reloads and restores its layout and open editors from storage. It does not reload while an editor has unsaved text.
+
+Bun's own HMR is not used: it serves pages through `Bun.serve` routes, which bypass the board's session and host checks in `src/board/server/`.

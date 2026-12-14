@@ -99,7 +99,6 @@ export function diffFiles(job: Job): string[] {
   }
 }
 
-/** A build job works on feature/<TICKET>. It must already exist: the alphonse never creates a branch. */
 function ticketBranchName(jid: string): string {
   const [ticket = jid] = /^[a-z]+-\d+(?=-|$)/.exec(jid) ?? [];
   return `feature/${ticket.toUpperCase()}`;
@@ -108,18 +107,51 @@ function ticketBranchName(jid: string): string {
 const branchExists = (name: string, repo: string): boolean =>
   git(["rev-parse", "--verify", "--quiet", `refs/heads/${name}`], repo).code === EXIT.ok;
 
-export function missingTicketBranch(jid: string, repo: string): string | null {
-  const name = ticketBranchName(jid);
-  return branchExists(name, repo) ? null : name;
+const INTEGRATION_BRANCHES = new Set(["main", "master"]);
+
+export function targetBranch(repo: string): string | null {
+  const name = git(["symbolic-ref", "--quiet", "--short", "HEAD"], repo).stdout.trim();
+  return name && !INTEGRATION_BRANCHES.has(name) ? name : null;
+}
+
+export function prepareTicketBranch(job: Job, repo: string): void {
+  const name = ticketBranchName(job.id);
+  if (!branchExists(name, repo)) {
+    const made = git(["branch", name], repo);
+    need(made.code === EXIT.ok, `could not create ${name}: ${made.stderr.trim()}`);
+  }
+  const target = targetBranch(repo);
+  if (target) {
+    job.target = target;
+  }
 }
 
 function ticketBranch(jid: string, repo: string): string {
   const name = ticketBranchName(jid);
-  need(
-    branchExists(name, repo),
-    `branch ${name} does not exist. Create it yourself (and keep the main working tree off it); the alphonse never creates a branch`,
-  );
+  need(branchExists(name, repo), `branch ${name} does not exist: it is created with the job`);
   return name;
+}
+
+export function landOnTarget(repo: string, branch: string | null, target?: string): string | null {
+  const canLand = branch && target && branchExists(target, repo);
+  if (!canLand) {
+    return null;
+  }
+  const forward = git(["merge-base", "--is-ancestor", target, branch], repo);
+  if (forward.code !== EXIT.ok) {
+    return `${target} has moved on, so ${branch} was not landed: rebase it, then merge`;
+  }
+  const checkedOut =
+    git(["symbolic-ref", "--quiet", "--short", "HEAD"], repo).stdout.trim() === target;
+  if (checkedOut && git(["status", "--porcelain"], repo).stdout.trim()) {
+    return `${target} has uncommitted files, so ${branch} was not landed: merge it yourself`;
+  }
+  const moved = checkedOut
+    ? git(["merge", "--ff-only", branch], repo)
+    : git(["fetch", ".", `${branch}:${target}`], repo);
+  return moved.code === EXIT.ok
+    ? null
+    : `${branch} was not landed on ${target}: ${moved.stderr.trim()}`;
 }
 
 export function makeWorktree(job: Job): void {
@@ -212,7 +244,8 @@ export function branchLanded(job: Job): boolean {
     git(["rev-parse", "--verify", "--quiet", name], repo).stdout.trim() || null;
   const main = ref("refs/heads/main") ?? ref("refs/heads/master");
   const tip = (job.branch ? ref(`refs/heads/${job.branch}`) : null) ?? job.tip ?? job.commit;
-  if (!main || !tip || !ref(`${tip}^{commit}`)) {
+  const hasResolvableTips = main && tip && ref(`${tip}^{commit}`);
+  if (!hasResolvableTips) {
     return false;
   }
   if (git(["merge-base", "--is-ancestor", tip, main], repo).code === EXIT.ok) {
@@ -234,21 +267,20 @@ export function branchLanded(job: Job): boolean {
 export function dropMergedBranch(job: Job): void {
   const branch = job.branch;
   const repo = repoOf(job);
-  if (
-    !branch ||
-    git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], repo).code !== EXIT.ok
-  ) {
+  const branchExistsLocally =
+    branch &&
+    git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], repo).code === EXIT.ok;
+  if (!branchExistsLocally) {
     return;
   }
-  if (
-    allJobs().some(
-      (other) =>
-        other.id !== job.id &&
-        !TERMINAL.has(other.stage) &&
-        other.branch === branch &&
-        repoOf(other) === repo,
-    )
-  ) {
+  const usedByLiveJob = allJobs().some(
+    (other) =>
+      other.id !== job.id &&
+      !TERMINAL.has(other.stage) &&
+      other.branch === branch &&
+      repoOf(other) === repo,
+  );
+  if (usedByLiveJob) {
     console.error(`kept branch ${branch}: another job still uses it`);
     return;
   }

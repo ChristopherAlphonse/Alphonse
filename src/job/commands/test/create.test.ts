@@ -29,10 +29,20 @@ test("--quick makes a quick build and --full keeps the shape stage with no route
   expect(full.route).toBeUndefined();
 });
 
-test("a build create warns about the missing ticket branch on stderr, not stdout", () => {
-  const r = create("c-warn");
-  expect(r.out.trim()).toBe("c-warn");
-  expect(r.err).toContain("git branch feature/C-WARN");
+test("a build create cuts the ticket branch from the checkout's branch and records it as the target", () => {
+  Bun.spawnSync(["git", "switch", "-q", "-c", "work"], { cwd: root });
+  const r = create("c-cut");
+  expect(r.out.trim()).toBe("c-cut");
+  expect(r.err).toBe("");
+  const branches = Bun.spawnSync(["git", "branch", "--list", "feature/C-CUT"], { cwd: root });
+  expect(branches.stdout.toString()).toContain("feature/C-CUT");
+  expect(readJob(root, "c-cut").target).toBe("work");
+});
+
+test("a build create on main records no target, so nothing lands on main", () => {
+  Bun.spawnSync(["git", "switch", "-q", "main"], { cwd: root });
+  create("c-main");
+  expect(readJob(root, "c-main").target).toBeUndefined();
 });
 
 test("--prove starts at the prove stage and marks the job", () => {

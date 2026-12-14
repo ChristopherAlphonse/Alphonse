@@ -351,18 +351,18 @@ test("handoff stays under 4000 characters with many open jobs and long briefs", 
   );
 });
 
-test("create tells you to make the ticket branch when it is missing, and stays quiet when it exists", () => {
-  const missing = job("create", "nb-1", "No branch", "--quick");
-  expect(missing.code).toBe(0);
-  expect(missing.err).toContain("git branch feature/NB-1");
+test("create cuts the ticket branch itself and keeps an existing one", () => {
+  const made = job("create", "nb-1", "No branch", "--quick");
+  expect(made.code).toBe(0);
+  expect(made.err).toBe("");
+  expect(git(root, "branch", "--list", "feature/NB-1").stdout.toString()).toContain("feature/NB-1");
   git(root, "branch", "feature/NB-2");
-  const present = job("create", "nb-2", "Has branch", "--quick");
-  expect(present.code).toBe(0);
-  expect(present.err).not.toContain("git branch");
+  expect(job("create", "nb-2", "Has branch", "--quick").code).toBe(0);
 });
 
-test("approving a spec without its ticket branch is refused with the reason in the body", async () => {
+test("approving a spec whose ticket branch was deleted is refused with the reason in the body", async () => {
   expect(job("create", "nb-3", "Approve me", "--quick").code).toBe(0);
+  git(root, "branch", "-D", "feature/NB-3");
   writeFileSync(join(dir("nb-3"), "spec.md"), "STATUS: READY\n\n# Spec\n");
   const r = await post("/api/build/approve", { id: "nb-3" });
   expect(r.status).toBe(409);

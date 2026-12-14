@@ -34,6 +34,12 @@ Think before changing anything. Understand the system before touching it. Fix th
 
 - **Support every CLI.** Every change to how Alphonse drives an agent must cover Claude, OpenCode, and Kiro together, through one shared code path or one complete comparison table. If a CLI lacks equivalent functionality, explicitly document that limitation and why. Never ship a one-CLI-only implementation.
 
+- **Open a PR for every pushed branch.** Right after pushing a branch, open its PR (a draft if it is not ready). A pushed branch with no PR is lost work.
+
+- **Check merge state through the PR.** The repository squash-merges, so `git branch --merged` cannot show whether a branch landed. Run `gh pr list --state all --head <branch>` before calling a branch merged or unmerged, and before deleting one.
+
+- **Report the repository state.** End every reply that touched Git with one line: `checkout: <branch> · open PRs: <numbers or none> · unpushed: <count>`.
+
 - **Make ownership explicit.** End every reply with either `done` or `waiting on you for X`. Never leave the user guessing who is responsible for the next step.
 
 ## Code quality

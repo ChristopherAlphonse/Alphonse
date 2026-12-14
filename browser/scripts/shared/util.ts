@@ -15,7 +15,7 @@ export const elevatedFrom = (whoamiGroups: string): boolean =>
   ELEVATED_LABELS.some((label) => whoamiGroups.includes(label));
 
 // By full path: under Git Bash a bare `whoami` resolves to GNU coreutils, which rejects /groups.
-export const windowsWhoami = (): string =>
+const windowsWhoami = (): string =>
   `${process.env["SystemRoot"] ?? "C:\\Windows"}\\System32\\whoami.exe`;
 
 /** Root on Unix; a High or System integrity token on Windows. Fails closed: an unreadable token counts as elevated. */

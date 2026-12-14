@@ -22,7 +22,7 @@ const PR_STAGES = new Set(["commit-push", "ship"]);
 
 const text = (value: Json | undefined): string => (typeof value === "string" ? value : "");
 
-export const node = (sid: string): Obj => NODES[sid] ?? loadCatalog()[sid] ?? {};
+const node = (sid: string): Obj => NODES[sid] ?? loadCatalog()[sid] ?? {};
 
 export const skillText = (skill: string): string =>
   skill ? readFileSync(join(SKILLS_DIR, skill, "SKILL.md"), "utf8").trim() : "";

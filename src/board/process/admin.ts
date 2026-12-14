@@ -70,7 +70,7 @@ async function gitText(
   return result && result.code === EXIT.ok ? result.out.trim() : null;
 }
 
-export async function skillVersion(): Promise<string> {
+async function skillVersion(): Promise<string> {
   return (
     (await gitText(
       ["-C", join(SKILL_DIR), "rev-parse", "--short", "HEAD"],

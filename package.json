@@ -21,14 +21,17 @@
     "format:check": "oxfmt --ignore-path=.oxfmtignore . --check",
     "ci:local": "bash scripts/ci/local",
     "check": "bun run dashboard:check && bun run format:check && bun run lint && bun run lint:types && bun run typecheck && bun run test:ts",
-    "fix": "oxlint . --fix && oxfmt --ignore-path=.oxfmtignore ."
+    "fix": "oxlint . --fix && oxfmt --ignore-path=.oxfmtignore .",
+    "knip": "knip"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@types/bun": "1.4.5",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "knip": "6.56.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.97.0",
     "react": "19.3.1",

@@ -42,7 +42,7 @@ const MS_PER_SECOND = 1000;
 const IDLE_CHECKS_PER_LIMIT = 4;
 const MAX_IDLE_CHECK_MS = 5000;
 
-export const state = join(ROOT, ".planning", "alphonse-board");
+const state = join(ROOT, ".planning", "alphonse-board");
 const WATCH_FILE = "watch.json";
 const FIRST_PORT = 8766;
 const PORT_TRIES = 11;
@@ -62,7 +62,7 @@ const fingerprint = (): number[][] =>
   sources().map((path) => [Number(statSync(path, { bigint: true }).mtimeNs), statSync(path).size]);
 const startedAs = JSON.stringify(fingerprint());
 
-export function stale(): boolean {
+function stale(): boolean {
   try {
     return JSON.stringify(fingerprint()) !== startedAs;
   } catch {
@@ -102,7 +102,7 @@ export interface BoardStart {
   url: string;
 }
 
-export async function startBoard(): Promise<BoardStart | null> {
+async function startBoard(): Promise<BoardStart | null> {
   const [boardScript = ""] = OWN;
   const child = spawn(process.execPath, [boardScript, "watch", "auto"], {
     cwd: ROOT,

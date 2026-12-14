@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { EXIT, need } from "../../lib/errors.ts";
-import { git, gitFiles, gitOut } from "../../lib/git.ts";
+import { git, gitFiles } from "../../lib/git.ts";
 import {
   ARCHIVE,
   type Job,
@@ -30,7 +30,7 @@ import {
 
 const GIT_ERROR_TAIL_CHARS = 200;
 
-export { git, gitFiles, gitOut };
+export { git, gitFiles };
 export { detectStack as detectStackFiles } from "../state.ts";
 
 export function resolveRepo(path: string): string {
@@ -78,7 +78,7 @@ export function changedFiles(cwd: string, base = "HEAD"): string[] {
 
 export const buildFiles = (job: Job): string[] =>
   changedFiles(job.worktree || repoOf(job), baseOf(job));
-export const investigating = (job: Job): boolean => job.review?.mode === "investigate";
+const investigating = (job: Job): boolean => job.review?.mode === "investigate";
 
 export function reviewFiles(job: Job): string[] {
   const review = job.review;

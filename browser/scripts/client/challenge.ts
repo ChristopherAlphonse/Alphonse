@@ -1,6 +1,6 @@
 import { quote } from "./page.ts";
 
-export type ChallengeKind = "automatic" | "interactive" | "blocked";
+type ChallengeKind = "automatic" | "interactive" | "blocked";
 export type Challenge = { vendor: string; kind: ChallengeKind };
 export type Probe = {
   url: string;
@@ -14,7 +14,7 @@ const TEXT_CHARS = 800;
 const FRAMES_MAX = 20;
 
 // Elements whose visible presence marks a challenge. Hidden ones (an invisible reCAPTCHA badge) do not count.
-export const MARKS = [
+const MARKS = [
   "#challenge-form",
   "#challenge-running",
   "#challenge-stage",

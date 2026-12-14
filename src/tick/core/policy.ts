@@ -10,7 +10,7 @@ const POLICY_FILES: Record<Harness, string> = {
   opencode: "opencode.policy.jsonc",
   kiro: "kiro.json",
 };
-export const GIT_WRITES = [
+const GIT_WRITES = [
   "merge",
   "cherry-pick",
   "revert",

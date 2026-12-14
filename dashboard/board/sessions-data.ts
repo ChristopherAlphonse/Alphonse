@@ -7,7 +7,7 @@ export interface Tokens {
   output: number;
 }
 
-export interface Agent {
+interface Agent {
   label: string;
   status: string;
   tokens: Tokens | null;
@@ -53,7 +53,7 @@ const MILLION = 1_000_000;
 export const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const count = (value: unknown): number => (typeof value === "number" ? value : 0);
 
-export function parseTokens(raw: unknown): Tokens | null {
+function parseTokens(raw: unknown): Tokens | null {
   return isRecord(raw)
     ? {
         input: count(raw["input"]),

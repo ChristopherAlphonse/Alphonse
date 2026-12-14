@@ -12,7 +12,6 @@ import type {
 } from "@/store/types.ts";
 
 export type RequestOptions = { method?: string; body?: string; timeoutMs?: number };
-export type RequestFn = (path: string, options?: RequestOptions) => Promise<Response>;
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const REPORT_FIELDS: ReportField[] = ["FINDINGS", "BLOCKERS", "STATUS"];

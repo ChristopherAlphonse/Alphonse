@@ -11,7 +11,7 @@ const PS_COLUMNS = 3;
 const MS_PER_SECOND = 1000;
 const DEFAULT_GRACE_SECONDS = 5;
 
-export const HARNESS_NAMES = ["claude", "opencode", "kiro"];
+const HARNESS_NAMES = ["claude", "opencode", "kiro"];
 export type Owner = { pid: number; start: number | string | null; harness?: string };
 
 const stateDir = (root: string) => join(root, ".planning", "alphonse");
@@ -54,7 +54,7 @@ export function findOwner(): Owner | null {
   return top ? { pid: top, start: procStart(top) } : null;
 }
 
-export function readOwners(root: string): Owner[] {
+function readOwners(root: string): Owner[] {
   const owners: Owner[] = [];
   for (const item of arr(readJson(join(stateDir(root), "owners.json")))) {
     if (!isObj(item)) {

@@ -4,7 +4,7 @@ import { Refused, need } from "../../lib/errors.ts";
 import { type Json, type Obj, arr, isArr, isObj, obj, txt } from "../../lib/value.ts";
 
 const SKILL_ROOT = resolve(import.meta.dir, "..", "..", "..");
-export const NODES_DIR = join(SKILL_ROOT, "nodes");
+const NODES_DIR = join(SKILL_ROOT, "nodes");
 
 export const SKILLS_DIR = join(SKILL_ROOT, "skills");
 
@@ -161,7 +161,7 @@ function loadDir(
   return out;
 }
 
-export function loadNodes(): Record<string, Obj> {
+function loadNodes(): Record<string, Obj> {
   const nodes = loadDir(NODES_DIR, nodeProblems);
   const missing = Object.values(BASE_ORDER)
     .flat()
@@ -183,7 +183,7 @@ export function asState(value: unknown): State | null {
   }
   return { order: value["order"], stages: value["stages"] };
 }
-export const defaultState = (): State => ({
+const defaultState = (): State => ({
   order: Object.fromEntries(Object.entries(BASE_ORDER).map(([wf, stages]) => [wf, [...stages]])),
   stages: [],
 });
@@ -366,12 +366,12 @@ export const pipelineBytes = (root: string): Buffer => {
   }
 };
 
-export const GATE_HINT = "job gate <id>: it passes the job on, or sends it back to build";
+const GATE_HINT = "job gate <id>: it passes the job on, or sends it back to build";
 export const NODES = loadNodes();
 
 export const STAGE_RULES = readFileSync(join(NODES_DIR, "rules.md"), "utf8").trim();
 
-export const JOB_BIN = join(SKILL_ROOT, "bin", "job");
+const JOB_BIN = join(SKILL_ROOT, "bin", "job");
 
 export const stageRules = (sid: string): string =>
   txt(NODES[sid]?.["on_demand"] ?? "")
@@ -390,7 +390,7 @@ export function missingSkills(names: string[], dir = SKILLS_DIR): string[] {
     .filter((name) => !SKILL_NAME.test(name) || !existsSync(join(dir, name, "SKILL.md")))
     .sort();
 }
-export { BUILTIN_IDS, MAX_BRIEF, MAX_LABEL, WORKFLOWS };
+export { BUILTIN_IDS };
 
 const stageHints = (wf: string): Record<string, string> => {
   const out = Object.fromEntries(

@@ -35,7 +35,7 @@ function loadMermaidLibrary(): Promise<MermaidLibrary> {
         reject(new Error("the library did not load"));
         return;
       }
-      library.initialize({ startOnLoad: false, securityLevel: "strict", theme: "dark" });
+      library.initialize({ startOnLoad: false, securityLevel: "strict", theme: "default" });
       resolve(library);
     };
     scriptElement.onerror = () =>

@@ -8,6 +8,16 @@ Alphonse runs its agents through one of three harnesses. The project's `harness`
 | `opencode` | `opencode run <prompt>`                                         | `opencode.jsonc`, `.opencode/guard/alphonse-guard.ts` and `.json`, `.opencode/plugins/alphonse-guard.js`                                                             |
 | `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, and stage agents under `.kiro/agents/`                                                   |
 
+## Auto-compact
+
+`compact_at` (default 50) and `auto_compact` in `.planning/alphonse/config.json` apply to every harness the same way. Each pass applies them through the harness's own setting, from the adapters in `src/tick/run/compaction.ts`. To support a new harness, add one adapter there.
+
+| Harness    | How `compact_at` reaches the CLI                                                          |
+| ---------- | ----------------------------------------------------------------------------------------- |
+| `claude`   | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the pass's environment                               |
+| `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only) |
+| `opencode` | Not applied: its `compaction` block takes tokens, not a percentage, so it keeps its own   |
+
 ## What the policy does
 
 The baseline shell rules (deny, ask, allow) live in `policy/`, one file per harness in its own format: `claude.json`, `opencode.policy.jsonc` and `kiro.json`. `tick` reads them when it installs the policy for a project.

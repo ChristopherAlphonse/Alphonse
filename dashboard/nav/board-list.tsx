@@ -10,7 +10,6 @@ function moveBoard(fromBoardId: string, beforeBoardId: string): void {
   stateChanged();
 }
 
-/** The boards in the side bar, in the order the user dragged them into. */
 export function BoardList() {
   const app = useBoardState();
   return app.boardOrder.map((boardId) => {

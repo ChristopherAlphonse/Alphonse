@@ -36,7 +36,6 @@ function ListRow({ job }: { job: Job }) {
 }
 
 function ProposalBox({ boardView, proposal }: { boardView: BoardView; proposal: Proposal }) {
-  // null shows the default line; an answer from Apply or Discard replaces it.
   const [answer, setAnswer] = useState<string | null>(null);
   const boardId = boardView.definition.id;
   const run = async (action: "applypipe" | "discardpipe") => {

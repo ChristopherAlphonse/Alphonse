@@ -19,14 +19,12 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
   const current = selected || scoped[0]?.id || "";
   const live = runs.filter((run) => run.live).length;
 
-  // Pin the first run once it appears, so a newer run does not steal the selection.
   useEffect(() => {
     if (!selected && current) {
       setSelected(current);
     }
   }, [selected, current]);
 
-  // The button and the popover element live in index.html, outside this root.
   useEffect(() => {
     button.onclick = popovers.toggleRuns;
     return () => {

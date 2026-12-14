@@ -38,8 +38,6 @@ export const state: AppState = {
   actionRefusal: "",
 };
 
-// `state` stays a plain object that the editor, chat, storage and poll modules mutate in place;
-// this version is how a mutation reaches the React views.
 let version = 0;
 const listeners = new Set<() => void>();
 
@@ -55,7 +53,6 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Re-renders the calling component after each stateChanged(). */
 export function useBoardState(): AppState {
   useSyncExternalStore(subscribe, () => version);
   return state;

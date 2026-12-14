@@ -16,7 +16,6 @@ async function fetchStatus(): Promise<SyncStatus | null> {
   }
 }
 
-/** Loads the sync status now and every 30 s; refresh() also returns what it loaded. */
 export function useSyncStatus() {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const refresh = useCallback(async () => {

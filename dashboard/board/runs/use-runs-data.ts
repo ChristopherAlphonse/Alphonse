@@ -19,10 +19,6 @@ async function fetchJson(path: string): Promise<unknown> {
   }
 }
 
-/**
- * Polls the run list, quickly while the popover is open and slowly while it is closed so the
- * button's live dot stays current. While open it also loads what the current view shows.
- */
 export function useRunsData({
   open,
   view,
@@ -38,12 +34,10 @@ export function useRunsData({
   const [detail, setDetail] = useState<Run | null>(null);
   const [tickLines, setTickLines] = useState<string[]>([]);
   const [audit, setAudit] = useState<AuditLine[]>([]);
-  // The poll reads the newest detail without restarting each time it changes.
   const detailRef = useRef<Run | null>(null);
 
   useEffect(() => {
     const stale = new AbortController();
-    // A function call, not a property read: TypeScript would keep a read narrowed across the awaits.
     const isStale = () => stale.signal.aborted;
     const refresh = async () => {
       const body = await fetchJson("/api/runs");

@@ -31,14 +31,12 @@ const ICON_BY_MODE: Partial<Record<Mode, IconKey>> = {
   failed: "bad",
 };
 
-/** Runs the update. Returns the board to move to when the update restarted it, else "". */
 async function postSync(): Promise<string> {
   try {
     const response = await request("/api/sync/run", { method: "POST", body: "{}" });
     const entry = response.ok ? parseEntry((await response.json()) as unknown) : null;
     return entry?.restartUrl ?? "";
   } catch {
-    // the status refresh that follows shows what the log recorded
     return "";
   }
 }
@@ -54,7 +52,6 @@ export function SyncPopover({
   const { status, refresh } = useSyncStatus();
   const [running, setRunning] = useState(false);
   const [justUpdated, setJustUpdated] = useState(false);
-  // A second click can land before the re-render that disables the button.
   const runningRef = useRef(false);
 
   const runSync = async () => {

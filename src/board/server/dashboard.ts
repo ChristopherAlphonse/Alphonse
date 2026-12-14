@@ -42,10 +42,6 @@ const lastLine = (text: string): string => text.trim().split("\n").at(-1) ?? "";
 
 let failedHash = "";
 let rebuilding = false;
-/**
- * Rebundle dist/ when it no longer matches the sources. Only a checkout with node_modules can
- * bundle; an installed skill has none and serves the committed dist/, so this never throws.
- */
 export function rebuildDashboard(): void {
   if (rebuilding || !existsSync(join(SKILL_DIR, "node_modules", "react"))) {
     return;

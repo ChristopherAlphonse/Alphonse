@@ -99,7 +99,6 @@ function StageNote({ job }: { job: Job }) {
   return (
     <Section>
       <Heading text="Stage note" />
-      {/* Keyed on the saved text: a poll leaves a draft alone until the note changes on disk. */}
       <textarea
         key={`${job.id}:${job.stage}:${saved}`}
         ref={note}
@@ -152,7 +151,6 @@ export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) 
         <p className={latest ? "pd" : "pd empty"}>{latest ? `now: ${latest.text}` : job.id}</p>
         {place && (
           <div className="pp">
-            {/* A fixed icon string, never text from the server or a user. */}
             <span dangerouslySetInnerHTML={{ __html: GIT_ICON }} />
             <span>{place}</span>
           </div>

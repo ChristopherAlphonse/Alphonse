@@ -12,11 +12,9 @@ const dir = join(root, "dashboard");
 const dist = join(dir, "dist");
 const check = process.argv.includes("--check");
 const READABLE_DIR = 0o755;
-// A sibling of dist/ so the swap below is a same-filesystem rename.
 const staging = mkdtempSync(join(dir, ".build-"));
 const hash = dashboardSourceHash(root);
 
-// mermaid.html loads the frame script without type="module", so it must be a classic script.
 const bundles: { entry: string; format: "esm" | "iife" }[] = [
   { entry: "app.ts", format: "esm" },
   { entry: "mermaid-frame.ts", format: "iife" },
@@ -53,7 +51,6 @@ try {
       }
     }
   } else if (!failed) {
-    // All or nothing: a failed build leaves the last good dist/ in place.
     chmodSync(staging, READABLE_DIR);
     rmSync(dist, { recursive: true, force: true });
     renameSync(staging, dist);

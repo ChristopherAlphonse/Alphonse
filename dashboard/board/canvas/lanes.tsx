@@ -58,7 +58,6 @@ function StageNode({ stage, jobs, openId }: { stage: Stage; jobs: Job[]; openId:
   );
 }
 
-/** The stage rows of the active board, one lane per repository when jobs span several. */
 export function Lanes() {
   const app = useBoardState();
   if (!app.activeBoardId) {

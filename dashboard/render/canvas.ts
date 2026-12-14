@@ -9,9 +9,7 @@ const CANVAS_HORIZONTAL_PADDING = 56;
 
 const CANVAS_VERTICAL_PADDING = 200;
 
-/** Redraws everything from `state`: the React views first, then what is still hand-built. */
 export function renderAll(): void {
-  // Synchronous so that applyScale below measures the lanes React just drew.
   flushSync(stateChanged);
   renderTabs();
   showEngine();

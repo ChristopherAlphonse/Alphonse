@@ -2,7 +2,6 @@ import { renderAll } from "@/render/canvas.ts";
 import { currentView, isFinished, needsHumanCount, state, useBoardState } from "@/store/state.ts";
 import type { Filter } from "@/store/types.ts";
 
-/** Pipeline, Needs you and Done tabs; a tab with nothing in it is hidden. */
 export function Filters() {
   const app = useBoardState();
   if (!app.activeBoardId) {

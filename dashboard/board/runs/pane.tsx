@@ -38,7 +38,6 @@ export function PaneHeader({
   );
 }
 
-/** Follows new output while the reader is at the bottom, and leaves the scroll alone once they scroll up. */
 export function Feed({ children }: { children: ReactNode }) {
   const feed = useRef<HTMLDivElement>(null);
   const stick = useRef(true);

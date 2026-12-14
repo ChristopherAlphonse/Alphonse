@@ -19,7 +19,6 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-// Sessions closes the other two when it opens; Worktrees and Sync close only each other.
 export const popovers = {
   toggleRuns: () =>
     update(open.runs ? { runs: false } : { runs: true, worktrees: false, sync: false }),
@@ -35,7 +34,6 @@ export function usePopover(name: PopoverName): boolean {
   return useSyncExternalStore(subscribe, () => isOpen(name));
 }
 
-/** Escape closes every popover; a click outside Sync and Worktrees closes those two. */
 export function installPopoverDismiss(): void {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {

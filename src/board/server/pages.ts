@@ -27,8 +27,6 @@ export function servePage(ctx: Ctx, query: URLSearchParams, access: Access): Res
   if (query.has("c")) {
     return send(HTTP.ok, TO_ROOT, HTML);
   }
-  // Before the page, so its script tag loads the current bundle: the first jobs poll takes its
-  // stamp as the baseline and would never reload a page that started on a stale one.
   rebuildDashboard();
   const name = esc(basename(ROOT));
   const page = readFileSync(join(DASH_DIR, "index.html"), "utf8")

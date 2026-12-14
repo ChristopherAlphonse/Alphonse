@@ -11,7 +11,6 @@ export function dashboardSources(dashDir: string): string[] {
     .toSorted();
 }
 
-// Only the bundled packages' versions count: a release bump to package.json must not mark the bundle stale.
 function bundledVersions(skillDir: string): string {
   const pkg: unknown = JSON.parse(readFileSync(join(skillDir, "package.json"), "utf8"));
   const dev =

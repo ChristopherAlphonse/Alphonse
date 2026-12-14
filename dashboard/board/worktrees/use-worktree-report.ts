@@ -16,7 +16,6 @@ async function fetchReport(): Promise<WorktreeReport | null> {
   }
 }
 
-/** The answer to a remove, as the notice line shows it. */
 export async function removeWorktree(path: string): Promise<string> {
   try {
     const response = await request("/api/worktrees/remove", {
@@ -35,7 +34,6 @@ export async function removeWorktree(path: string): Promise<string> {
   }
 }
 
-/** Loads the report now, every 30 s, and each time the popover opens. */
 export function useWorktreeReport(open: boolean) {
   const [report, setReport] = useState<WorktreeReport | null>(null);
   const refresh = useCallback(async () => setReport(await fetchReport()), []);

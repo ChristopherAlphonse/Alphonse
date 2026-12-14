@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.34.1
+
+- fix(tick): apply compact_at to kiro through an adapter per harness (#127)
+- chore(repo): add knip and remove the dead code it finds (#126)
+- chore: add knip configuration and update package.json
+
 ## 1.34.0
 
 - feat(dashboard): TypeScript-only dashboard with @/ imports and React (#120)

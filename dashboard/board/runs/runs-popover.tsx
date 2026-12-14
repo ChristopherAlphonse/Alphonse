@@ -5,10 +5,10 @@ import { AuditPane, TickPane } from "@/board/runs/log-panes.tsx";
 import { RunPane } from "@/board/runs/run-pane.tsx";
 import { RunsSidebar } from "@/board/runs/sidebar.tsx";
 import { runsInJob, useRunsData, type View } from "@/board/runs/use-runs-data.ts";
-import { requireElement } from "@/lib/dom.ts";
+import { popovers, usePopover } from "@/lib/popovers.ts";
 
 export function RunsPopover({ button, popover }: { button: HTMLElement; popover: HTMLElement }) {
-  const [open, setOpen] = useState(false);
+  const open = usePopover("runs");
   const [view, setView] = useState<View>("run");
   const [job, setJob] = useState("");
   const [selected, setSelected] = useState("");
@@ -28,7 +28,7 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
 
   // The button and the popover element live in index.html, outside this root.
   useEffect(() => {
-    button.onclick = () => setOpen((wasOpen) => !wasOpen);
+    button.onclick = popovers.toggleRuns;
     return () => {
       button.onclick = null;
     };
@@ -37,28 +37,14 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
   useEffect(() => {
     popover.hidden = !open;
     button.classList.toggle("on", open);
-    if (open) {
-      requireElement("wt-pop").hidden = true;
-      requireElement("sync-pop").hidden = true;
-    }
   }, [open, button, popover]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
 
   useEffect(() => {
     button.classList.toggle("runs-live", live > 0);
     button.title = live ? `${live} agent running now` : "Sessions: every agent run";
   }, [live, button]);
 
-  const close = () => setOpen(false);
+  const close = popovers.closeRuns;
   const pick = (next: View, id = "") => {
     setView(next);
     if (id && id !== current) {

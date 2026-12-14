@@ -15,19 +15,20 @@ Tests may use relative paths or the alias. `mock.module` must use the same speci
 
 ## React
 
-New UI is React 19 function components with hooks. Parts of the dashboard are still hand-built DOM; convert them one view at a time, as `dashboard/board/runs/` was.
+New UI is React 19 function components with hooks. The Sessions (`board/runs/`), Worktrees (`board/worktrees/`) and Sync (`sync/`) popovers are React; the board canvas, side panel, navigation, editor and chat are still hand-built DOM. Convert them one view at a time, on the same pattern.
 
-| Rule              | Do                                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Files             | kebab-case file names (`run-pane.tsx`), PascalCase components (`RunPane`), one feature per folder (`board/runs/`).                         |
-| Shared components | `dashboard/components/`. Feature-only components stay in the feature folder.                                                               |
-| Entry             | A feature's `index.tsx` exports one `init…()` that `app.ts` calls. It calls `createRoot` on the feature's element from `index.html`.       |
-| Data              | One `use…Data` hook per feature owns fetching and polling (see `board/runs/use-runs-data.ts`). Components receive data through props.      |
-| State             | `useState` in the feature's top component; pass values and callbacks down. No module-level mutable state in React code.                    |
-| Effects           | Only for syncing with things outside React: timers, document listeners, and elements outside the root. Clean each one up.                  |
-| Elements outside  | Elements in `index.html` that another module also uses (such as `#runs-btn`) are reached through `createPortal` or an effect, never moved. |
-| Styling           | Class names from `dashboard/styles/`. No `style` props: styling stays in the CSS files.                                                    |
-| Lists             | A stable `key` (an id); an index only for lists that never reorder.                                                                        |
+| Rule              | Do                                                                                                                                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Files             | kebab-case file names (`run-pane.tsx`), PascalCase components (`RunPane`), one feature per folder (`board/runs/`).                                                                                        |
+| Shared components | `dashboard/components/`. Feature-only components stay in the feature folder.                                                                                                                              |
+| Entry             | A feature's `index.tsx` exports one `init…()` that `app.ts` calls. It calls `createRoot` on the feature's element from `index.html`.                                                                      |
+| Data              | One hook per feature owns fetching and polling (`use-runs-data.ts`, `use-worktree-report.ts`, `use-sync-status.ts`). Components receive data through props.                                               |
+| State             | `useState` in the feature's top component; pass values and callbacks down. No module-level mutable state, except a store shared across roots and read through `useSyncExternalStore` (`lib/popovers.ts`). |
+| Effects           | Only for syncing with things outside React: timers, document listeners, and elements outside the root. Clean each one up.                                                                                 |
+| Elements outside  | Elements in `index.html` that another module also uses (such as `#runs-btn`) are reached through `createPortal` or an effect, never moved.                                                                |
+| Popovers          | Open and closed state lives in `lib/popovers.ts`, read with `usePopover(name)`. It holds which popover closes which; never set another popover's `hidden`.                                                |
+| Styling           | Class names from `dashboard/styles/`. No `style` props: styling stays in the CSS files.                                                                                                                   |
+| Lists             | A stable `key` (an id); an index only for lists that never reorder.                                                                                                                                       |
 
 ## Build
 

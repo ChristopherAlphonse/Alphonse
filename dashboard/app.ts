@@ -10,8 +10,8 @@ import { leaveEditorIfOpen, openFileEditor, setEdside } from "@/render/file.ts";
 import { dropOnTabs, focusEditor, openBoard, setSidebarCollapsed } from "@/render/nav.ts";
 import { readEditors, restoreLayout } from "@/store/storage.ts";
 import { currentView, MIN_ZOOM, state } from "@/store/state.ts";
-import { initSync } from "@/store/sync.ts";
-import { initWorktrees } from "@/board/worktrees.ts";
+import { initSync } from "@/sync/index.tsx";
+import { initWorktrees } from "@/board/worktrees/index.tsx";
 import { initRuns } from "@/board/runs/index.tsx";
 
 const MAX_ZOOM = 2;

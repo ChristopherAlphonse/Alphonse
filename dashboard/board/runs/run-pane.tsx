@@ -1,15 +1,7 @@
-import {
-  duration,
-  status,
-  steps,
-  toolSummary,
-  type Run,
-  type Step,
-} from "@/board/sessions-data.ts";
+import { status, steps, toolSummary, type Run, type Step } from "@/board/sessions-data.ts";
 import { RunsIcon } from "@/board/runs/icons.tsx";
-import { Empty, Feed, PaneHeader, Pill } from "@/board/runs/pane.tsx";
-import { FullTokens } from "@/board/runs/stats.tsx";
-import { runTitle } from "@/board/runs/titles.ts";
+import { Empty, Feed, PaneFacts } from "@/board/runs/pane.tsx";
+import { tokenLine } from "@/board/runs/stats.tsx";
 
 function CallRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter: string }) {
   const { call, output } = step;
@@ -25,7 +17,6 @@ function CallRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter
           {call ? toolSummary(call.body) : (output?.body.split("\n")[0] ?? "")}
         </span>
         {agent && <span className="ss-agent">{agent}</span>}
-        {failed && <span className="ss-badge bad">failed</span>}
       </summary>
       {call && (
         <>
@@ -57,55 +48,35 @@ function MessageRow({ step, run, agentFilter }: { step: Step; run: Run; agentFil
 
 export function RunPane({
   run,
-  job,
   agentFilter,
   onClearAgent,
-  onClose,
 }: {
   run: Run | null;
-  job: string;
   agentFilter: string;
   onClearAgent: () => void;
-  onClose: () => void;
 }) {
   if (!run) {
-    return (
-      <>
-        <PaneHeader title="Sessions" onClose={onClose} />
-        <Empty text="Pick a run to see what its agent did." center />
-      </>
-    );
+    return <Empty text="Pick a run to see what its agent did." center />;
   }
   const worker = agentFilter ? run.agents[agentFilter] : undefined;
   const state = worker?.status ?? status(run);
   const shown = steps(run.events.filter((event) => !agentFilter || event.agent === agentFilter));
+  const facts = [
+    run.harness,
+    run.model,
+    state,
+    tokenLine(worker ? worker.tokens : run.tokens),
+  ].filter(Boolean);
   return (
     <>
-      <PaneHeader
-        title={worker ? worker.label : runTitle(run, job)}
-        onClose={onClose}
-        pills={
-          <>
-            <Pill label={run.harness} />
-            {run.model && <Pill label={run.model} />}
-            {worker && (
-              <button type="button" className="ss-back" onClick={onClearAgent}>
-                {`← ${runTitle(run, job)}`}
-              </button>
-            )}
-          </>
-        }
-        aside={
-          <>
-            <span className="ss-time">
-              <RunsIcon name="clock" />
-              <span>{duration(run)}</span>
-            </span>
-            <Pill label={state} className={`state ${state.split(" ")[0] ?? ""}`} />
-          </>
-        }
-        below={<FullTokens tokens={worker ? worker.tokens : run.tokens} harness={run.harness} />}
-      />
+      <PaneFacts>
+        {worker && (
+          <button type="button" className="ss-link" onClick={onClearAgent}>
+            All agents
+          </button>
+        )}
+        <span>{facts.join(" · ")}</span>
+      </PaneFacts>
       <Feed>
         {shown.map((step, index) =>
           step.text ? (

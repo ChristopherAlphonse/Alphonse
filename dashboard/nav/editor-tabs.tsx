@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { closeEditorTab, MIDDLE_BUTTON } from "@/nav/close-tab.ts";
 import { focusEditor } from "@/render/nav.ts";
-import { type TabbedEditor, useBoardState } from "@/store/state.ts";
+import { state, type TabbedEditor, useBoardState } from "@/store/state.ts";
 
 function preventMiddleButtonAutoscroll(event: MouseEvent) {
   if (event.button === MIDDLE_BUTTON) {
@@ -32,6 +32,20 @@ function useHideInactiveEditors(
   });
 }
 
+function useMarkBodyWhileFilesAreOpen(openCount: number, editing: boolean) {
+  useLayoutEffect(() => {
+    document.body.classList.toggle("has-files", openCount > 0);
+    document.body.classList.toggle("editing", editing);
+  }, [openCount, editing]);
+}
+
+function jobTitle(handle: TabbedEditor): string {
+  return (
+    state.viewsByBoardId.get(handle.boardId)?.jobs.find((job) => job.id === handle.jobId)?.title ??
+    handle.jobId
+  );
+}
+
 function EditorTab({
   editorKey,
   handle,
@@ -42,6 +56,7 @@ function EditorTab({
   active: boolean;
 }) {
   const tabRef = useScrollIntoStripWhenActive(active);
+  const dirty = handle.dirty();
   const close = () => closeEditorTab(handle, () => focusEditor(editorKey));
   const activateOnEnterOrSpace = (event: KeyboardEvent) => {
     if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
@@ -52,8 +67,8 @@ function EditorTab({
   return (
     <div
       ref={tabRef}
-      className={`btab etab${active ? " on" : ""}`}
-      title={`Editing ${handle.fileName}`}
+      className={`etab${active ? " on" : ""}${dirty ? " dirty" : ""}`}
+      title={jobTitle(handle)}
       role="tab"
       aria-selected={active}
       tabIndex={0}
@@ -67,12 +82,16 @@ function EditorTab({
         }
       }}
     >
+      <span className="ejob">{handle.jobId}</span>
+      <span className="esep" aria-hidden="true">
+        ·
+      </span>
       <span className="ename">{handle.fileName}</span>
-      {handle.dirty() && <span className="edot" />}
+      {dirty && <span className="edot" title="Unsaved changes" />}
       <button
         type="button"
         className="tabx"
-        aria-label={`Close ${handle.fileName}`}
+        aria-label={`Close ${handle.jobId} ${handle.fileName}`}
         onClick={(event) => {
           event.stopPropagation();
           close();
@@ -87,6 +106,7 @@ function EditorTab({
 export function EditorTabs() {
   const app = useBoardState();
   useHideInactiveEditors(app.editorsByKey, app.activeEditorKey);
+  useMarkBodyWhileFilesAreOpen(app.editorsByKey.size, app.activeEditorKey !== null);
   return [...app.editorsByKey].map(([key, handle]) => (
     <EditorTab key={key} editorKey={key} handle={handle} active={key === app.activeEditorKey} />
   ));

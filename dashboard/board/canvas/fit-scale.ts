@@ -1,6 +1,6 @@
 import { MIN_ZOOM } from "@/store/state.ts";
 
-const CANVAS_HORIZONTAL_PADDING = 56;
+const CANVAS_HORIZONTAL_PADDING = 64;
 
 const CANVAS_VERTICAL_PADDING = 200;
 

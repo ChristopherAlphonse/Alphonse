@@ -9,7 +9,7 @@ test("lanes that fit with room to spare are shown at full size", () => {
 });
 
 test("lanes wider than the canvas shrink to its width less the side padding", () => {
-  expect(fitScale(canvas(1056, 2000), canvas(2000, 400))).toBe(0.5);
+  expect(fitScale(canvas(1064, 2000), canvas(2000, 400))).toBe(0.5);
 });
 
 test("lanes taller than the canvas shrink to its height less the room for the ask bar", () => {

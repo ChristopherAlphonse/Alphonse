@@ -4,14 +4,14 @@
   -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
+  gap: var(--s2);
+  height: var(--ctl-h);
   border: 0;
   border-radius: 999px;
-  padding: 0 12px;
+  padding: 0 var(--s3);
   background: var(--raise);
   color: var(--text-2);
-  font: 12px/1 var(--sans);
+  font: var(--t2) / 1 var(--sans);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -37,25 +37,28 @@ input.pill::placeholder {
 
 #zoom {
   position: fixed;
-  left: calc(var(--side-w) + 20px);
-  bottom: 20px;
+  left: calc(var(--side-w) + var(--s4));
+  bottom: var(--s4);
   z-index: 6;
   display: flex;
   gap: 2px;
-  padding: 4px;
-  border-radius: 16px;
+  padding: var(--s1);
+  border-radius: calc(var(--r-ctl) + var(--s1));
   background: var(--elev);
   backdrop-filter: blur(20px);
   box-shadow: 0 0 0 1px var(--hair-2);
 }
 #zoom button {
-  width: 34px;
-  height: 34px;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--r-ctl);
   background: transparent;
   color: var(--text-2);
-  font-size: 16px;
+  font-size: var(--t4);
+}
+body.settled #zoom {
+  transition: left 0.25s;
 }
 #zoom button:hover {
   background: var(--raise);
@@ -64,19 +67,19 @@ input.pill::placeholder {
 
 #engines {
   display: flex;
-  gap: 2px;
+  gap: var(--s1);
 }
 .eng {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 9px;
+  gap: var(--s2);
+  height: var(--ctl-h);
+  padding: 0 var(--s2);
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--text-3);
-  font: 12px/1 var(--sans);
+  font: var(--t2) / 1 var(--sans);
   cursor: pointer;
 }
 .eng svg {

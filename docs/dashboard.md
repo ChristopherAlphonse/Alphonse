@@ -31,6 +31,29 @@ New UI is React 19 function components with hooks. React views: the board canvas
 | Styling           | Class names from `dashboard/styles/`. No `style` props, except values computed at runtime, such as the lanes' column count.                                                                                                          |
 | Lists             | A stable `key` (an id); an index only for lists that never reorder.                                                                                                                                                                  |
 
+## Spacing and layout
+
+`styles/01-base.css` holds the only spacing, radius and type values. Use these tokens instead of pixel values for padding, margins, gaps, radii and font sizes:
+
+| Token                            | Value                               |
+| -------------------------------- | ----------------------------------- |
+| `--s1` to `--s6`                 | 4, 8, 12, 16, 24 and 32 px          |
+| `--r-ctl`, `--r-card`            | 10 px for controls, 16 px for cards |
+| `--t1` to `--t5`                 | 11, 12, 13, 15 and 20 px font sizes |
+| `--ctl-h`                        | 32 px, the height of a control      |
+| `--top-h`, `--tabs-h`, `--bar-h` | top bar, file tabs row, board bar   |
+
+| Rule        | Do                                                                                                                                                                                                                                                             |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lists       | Board rows, job chips and file rows: `--s1` between rows, `--s2 --s3` inside a row.                                                                                                                                                                            |
+| Panel       | Each `.sec` pads `--s4 --s5`, with a hairline between sections. Rarely used sections (Skills, Stage note) are a native `<details class="sec more">`, closed by default.                                                                                        |
+| Rows        | From the top: the top bar (`#top`), the file tabs row (`#edtabs`, shown while a file is open), then the board bar (`#boardbar`: board name and filters) beside the sidebar. The canvas, panel and editor start below `--below-bars`, so nothing overlaps them. |
+| Filters     | One segmented control (`.seg`). All three tabs always show; a tab with no jobs is greyed and `aria-disabled` but still focusable. While a file is open none looks selected.                                                                                    |
+| Buttons     | One filled button on screen at a time: the job's call to action. Everything else is `.btn.ghost` or a plain control.                                                                                                                                           |
+| Status dots | `jobStatus()` in `store/state.ts` maps a job to `live`, `warn`, `bad` or `ok`; `.dot.<status>` in `01-base.css` colours it, on the canvas and in every list.                                                                                                   |
+| Rail        | The collapsed sidebar (`--side-w: 73px`) centres its 40 px board buttons on the same line as `#side-toggle`.                                                                                                                                                   |
+| Motion      | Layout transitions apply only under `body.settled`, which `app.ts` adds after the first paint, so the page does not slide on load.                                                                                                                             |
+
 ## Build
 
 `scripts/build-dashboard.ts` bundles with `Bun.build`, minified, into `dashboard/dist/`:

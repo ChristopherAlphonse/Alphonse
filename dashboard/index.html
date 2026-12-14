@@ -43,9 +43,11 @@
           <path d="M9.5 4.5v15" />
         </svg>
       </button>
-      <div class="brand"><b>Alphonse</b><span id="meta">connecting</span></div>
-      <div id="boardtabs" role="tablist" aria-label="Open boards"></div>
-      <div id="filters" role="tablist" aria-label="Show jobs"></div>
+      <div class="brand">
+        <button id="home-btn" type="button" title="Back to the board overview">
+          <b>Alphonse</b></button
+        ><span id="meta">connecting</span>
+      </div>
       <button
         id="runs-btn"
         type="button"
@@ -74,6 +76,7 @@
         Auto-compact
       </button>
     </nav>
+    <div id="edtabs" role="tablist" aria-label="Open files"></div>
     <div id="sync-pop" role="dialog" aria-label="Alphonse setup" hidden></div>
     <div id="wt-pop" role="dialog" aria-label="Worktrees" hidden></div>
     <div id="runs-pop" role="dialog" aria-label="Sessions" hidden></div>
@@ -81,9 +84,6 @@
     <aside id="side" aria-label="Boards">
       <div class="sidehead">Boards</div>
       <div id="boardlist"></div>
-      <p class="sidehint">
-        Drag a board onto the tabs to open it, or onto another board to reorder.
-      </p>
       <button
         id="settings-btn"
         type="button"
@@ -107,6 +107,7 @@
         <span class="btext">Settings</span>
       </button>
     </aside>
+    <div id="boardbar"></div>
     <main id="canvas">
       <div id="stage">
         <div id="rows">

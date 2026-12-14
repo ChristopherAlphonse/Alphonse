@@ -100,7 +100,6 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     stats: (job) => [
       [job.round ? `${job.round}/${job.roundLimit ?? "?"}` : "-", "round"],
       [tasksLabel(job.progress), "tasks"],
-      [job.files.length, "files"],
     ],
     place: (job) => job.branch ?? job.worktree,
     humanActionPath,
@@ -134,7 +133,6 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     stats: (job) => [
       [job.report.FINDINGS ?? "-", "findings"],
       [job.report.BLOCKERS ?? "-", "blockers"],
-      [job.files.length, "files"],
     ],
     place: (job) => {
       if (!job.review) {
@@ -175,10 +173,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     doneLabel: "Proved",
     intro: "Runs the real thing and writes a UAT. Nothing is edited, committed, pushed or posted.",
     kind: "Acceptance",
-    stats: (job) => [
-      [job.report.STATUS ?? "-", "result"],
-      [job.files.length, "files"],
-    ],
+    stats: (job) => [[job.report.STATUS ?? "-", "result"]],
     place: (job) => job.title,
     humanActionPath: () => "unblock",
     statusBits: (job) =>

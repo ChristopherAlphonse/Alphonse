@@ -1,9 +1,8 @@
-/* Top bar: sidebar toggle, board tabs, filters */
 #side-toggle {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: var(--ctl-h);
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--r-ctl);
   background: transparent;
   color: var(--text-2);
   display: grid;
@@ -18,72 +17,176 @@
   width: 18px;
   height: 18px;
 }
-#boardtabs {
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-  align-items: center;
+#edtabs {
+  position: fixed;
+  top: var(--top-h);
+  left: 0;
+  right: 0;
+  height: var(--tabs-h);
+  z-index: 6;
+  display: none;
+  align-items: stretch;
+  padding: 0 var(--s4);
   overflow-x: auto;
-  padding: 4px;
-  border-radius: 14px;
-  border: 1px dashed transparent;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  background: var(--bg);
+  border-bottom: 1px solid var(--hair);
 }
-#boardtabs.over,
-body.dragging #boardtabs {
-  border-color: var(--hair-2);
+body.has-files #edtabs {
+  display: flex;
 }
-#boardtabs.over {
-  background: rgba(var(--ink), 0.05);
+#edtabs::-webkit-scrollbar {
+  height: 4px;
 }
-.btab {
+#edtabs::-webkit-scrollbar-thumb {
+  background: var(--hair-2);
+  border-radius: 999px;
+}
+.etab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 8px 0 12px;
-  border-radius: 12px;
-  color: var(--text-2);
+  gap: var(--s1);
+  flex: none;
+  padding: 0 var(--s2) 0 var(--s3);
+  color: var(--text-3);
+  font-size: var(--t3);
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
 }
-.btab:hover {
-  background: var(--raise);
+.etab:hover {
   color: var(--text);
 }
-.btab.on {
-  background: var(--raise-2);
+.etab.on {
   color: var(--text);
-  box-shadow: 0 0 0 1px var(--hair-2);
+  box-shadow: inset 0 -2px var(--text);
 }
-.btab .bico {
-  width: 16px;
-  height: 16px;
-  display: inline-flex;
+.etab:focus-visible {
+  outline-offset: -2px;
+}
+.etab .ejob {
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: var(--t2);
+}
+.etab .esep {
+  color: var(--text-3);
+}
+.etab .ename {
+  font-family: var(--mono);
+  font-size: var(--t2);
+}
+.edot {
+  width: 8px;
+  height: 8px;
+  margin: 0 6px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex: none;
+}
+.etab.dirty .tabx {
+  display: none;
+}
+.etab.dirty:hover .tabx,
+.etab.dirty:focus-within .tabx {
+  display: inline-block;
+}
+.etab.dirty:hover .edot,
+.etab.dirty:focus-within .edot {
+  display: none;
 }
 .tabx {
   width: 20px;
   height: 20px;
+  margin-left: var(--s1);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--s2);
   background: transparent;
   color: var(--text-3);
-  font-size: 15px;
+  font-size: var(--t4);
   line-height: 1;
 }
 .tabx:hover {
   background: rgba(var(--ink), 0.12);
   color: var(--text);
 }
-#filters {
+#boardbar {
+  position: fixed;
+  top: var(--below-top);
+  left: var(--side-w);
+  right: var(--pw);
+  height: var(--bar-h);
+  z-index: 4;
   display: flex;
-  gap: 2px;
+  align-items: center;
+  gap: var(--s3);
+  padding: 0 var(--s6);
+  min-width: 0;
+}
+body.settled #boardbar {
+  transition:
+    left 0.25s,
+    right 0.25s,
+    top 0.25s;
+}
+#boardbar .bico {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
   flex: none;
+  color: var(--text-2);
+}
+#boardbar .bico svg {
+  width: 100%;
+  height: 100%;
+}
+.boardname {
+  margin: 0 var(--s2) 0 0;
+  flex: none;
+  font-size: var(--t4);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.seg {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-ctl);
+  background: var(--raise);
+}
+.seg .tab {
+  flex: none;
+  height: 28px;
+  border-radius: var(--s2);
+  font-size: var(--t3);
+}
+.seg .tab.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 0 0 1px var(--hair),
+    0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.seg .tab.zero {
+  color: var(--text-3);
+  opacity: 0.6;
+  cursor: default;
+}
+.seg .tab.zero .badge {
+  background: transparent;
+  color: inherit;
+  padding: 0;
 }
 .drag {
   opacity: 0.45;
+}
+@media (max-width: 900px) {
+  #boardbar {
+    padding: 0 var(--s4);
+  }
 }

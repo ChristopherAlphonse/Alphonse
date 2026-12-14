@@ -9,7 +9,6 @@ const LAYOUT_STORAGE_KEY = "alphonse.board";
 // The persisted keys stay terse so a layout saved by an older page still loads.
 interface StoredLayout {
   order: string[];
-  openTabs: string[];
   active: string;
   sideCollapsed: boolean;
   edside?: boolean;
@@ -18,7 +17,6 @@ interface StoredLayout {
 export function saveLayout(): void {
   const layout: StoredLayout = {
     order: state.boardOrder,
-    openTabs: state.openBoardIds,
     active: state.activeBoardId ?? "",
     sideCollapsed: state.sidebarCollapsed,
     edside: document.body.classList.contains("edside"),
@@ -108,7 +106,6 @@ export function restoreLayout(): StoredLayout | null {
     if (
       !isRecord(raw) ||
       !isStringArray(raw["order"]) ||
-      !isStringArray(raw["openTabs"]) ||
       typeof raw["active"] !== "string" ||
       typeof raw["sideCollapsed"] !== "boolean"
     ) {
@@ -116,7 +113,6 @@ export function restoreLayout(): StoredLayout | null {
     }
     return {
       order: raw["order"],
-      openTabs: raw["openTabs"],
       active: raw["active"],
       sideCollapsed: raw["sideCollapsed"],
       ...(typeof raw["edside"] === "boolean" ? { edside: raw["edside"] } : {}),

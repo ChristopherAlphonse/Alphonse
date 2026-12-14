@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { EditorHandle } from "@/editor/types.ts";
 import type { BoardView, Job } from "@/store/types.ts";
 
@@ -36,6 +37,29 @@ export const state: AppState = {
   pageChanged: false,
   actionRefusal: "",
 };
+
+// `state` stays a plain object that the editor, chat, storage and poll modules mutate in place;
+// this version is how a mutation reaches the React views.
+let version = 0;
+const listeners = new Set<() => void>();
+
+export function stateChanged(): void {
+  version++;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Re-renders the calling component after each stateChanged(). */
+export function useBoardState(): AppState {
+  useSyncExternalStore(subscribe, () => version);
+  return state;
+}
 
 export function currentView(): BoardView {
   if (!state.activeBoardId) {

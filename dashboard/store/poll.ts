@@ -1,8 +1,8 @@
 import { requireElement } from "@/lib/dom.ts";
 import { parseJobs, parseJson, parseStages, request } from "@/store/payloads.ts";
 import { renderAll } from "@/render/canvas.ts";
-import { renderSidebar, renderTabs } from "@/render/nav.ts";
-import { isFinished, needsHumanCount, state } from "@/store/state.ts";
+import { renderTabs } from "@/render/nav.ts";
+import { isFinished, needsHumanCount, state, stateChanged } from "@/store/state.ts";
 import type { BoardView, StagesPayload } from "@/store/types.ts";
 
 const POLL_INTERVAL_MS = 2000;
@@ -64,7 +64,7 @@ async function fetchJobs(boardView: BoardView): Promise<void> {
       if (boardView.definition.id === state.activeBoardId) {
         renderTabs();
       } else {
-        renderSidebar();
+        stateChanged();
       }
       return;
     }
@@ -81,7 +81,7 @@ async function fetchJobs(boardView: BoardView): Promise<void> {
     if (boardView.definition.id === state.activeBoardId) {
       renderAll();
     } else {
-      renderSidebar();
+      stateChanged();
       renderTabs();
     }
   } catch {

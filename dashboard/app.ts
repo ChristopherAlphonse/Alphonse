@@ -13,6 +13,7 @@ import { currentView, MIN_ZOOM, state } from "@/store/state.ts";
 import { initSync } from "@/sync/index.tsx";
 import { initWorktrees } from "@/board/worktrees/index.tsx";
 import { initRuns } from "@/board/runs/index.tsx";
+import { mountBoardViews } from "@/views.tsx";
 
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 1.2;
@@ -64,6 +65,7 @@ for (const zone of [requireElement("boardtabs"), requireElement("canvas")]) {
 window.addEventListener("resize", applyScale);
 
 async function start(): Promise<void> {
+  mountBoardViews();
   initializeAsk({
     request,
     getView: currentView,

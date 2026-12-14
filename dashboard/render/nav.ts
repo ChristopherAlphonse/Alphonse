@@ -1,67 +1,8 @@
-import { BOARD_DEFINITIONS } from "@/board/boards.ts";
 import { createButton, createElement, requireElement } from "@/lib/dom.ts";
 import { persistEditors, saveLayout } from "@/store/storage.ts";
-import {
-  currentView,
-  isFinished,
-  needsHumanCount,
-  state,
-  type TabbedEditor,
-} from "@/store/state.ts";
-import type { Filter } from "@/store/types.ts";
+import { currentView, needsHumanCount, state, type TabbedEditor } from "@/store/state.ts";
 import { PAGE_CHANGED_TEXT, STALE_BOARD_TEXT } from "@/render/actions.ts";
 import { applyScale, renderAll } from "@/render/canvas.ts";
-
-export function boardIcon(boardId: string): HTMLElement {
-  const icon = createElement("span", "bico");
-  icon.innerHTML = BOARD_DEFINITIONS[boardId]?.icon ?? "";
-  return icon;
-}
-
-export function renderSidebar(): void {
-  const list = requireElement("boardlist");
-  list.replaceChildren(
-    ...state.boardOrder.map((boardId) => {
-      const boardView = state.viewsByBoardId.get(boardId);
-      if (!boardView) {
-        return createElement("span");
-      }
-      const rowButton = createElement(
-        "button",
-        `boardrow${boardId === state.activeBoardId ? " on" : ""}${state.openBoardIds.includes(boardId) ? " open" : ""}`,
-      );
-      rowButton.type = "button";
-      rowButton.draggable = true;
-      rowButton.dataset["board"] = boardId;
-      rowButton.title = `${boardView.definition.label}: ${boardView.definition.blurb}`;
-      const labelBox = createElement("span", "btext");
-      labelBox.append(
-        createElement("b", "", boardView.definition.label),
-        createElement("small", "", boardView.definition.blurb),
-      );
-      rowButton.append(boardIcon(boardId), labelBox);
-      const waitingJobCount = needsHumanCount(boardView);
-      if (waitingJobCount) {
-        rowButton.append(createElement("span", "badge", String(waitingJobCount)));
-      }
-      rowButton.onclick = () => openBoard(boardId);
-      rowButton.ondragstart = (event) => dragStart(event, boardId);
-      rowButton.ondragend = dragEnd;
-      rowButton.ondragover = (event) => event.preventDefault();
-      rowButton.ondrop = (event) => {
-        event.preventDefault();
-        const fromBoardId = event.dataTransfer?.getData("text/plain") ?? "";
-        if (fromBoardId && fromBoardId !== boardId && state.viewsByBoardId.has(fromBoardId)) {
-          state.boardOrder = state.boardOrder.filter((id) => id !== fromBoardId);
-          state.boardOrder.splice(state.boardOrder.indexOf(boardId), 0, fromBoardId);
-          saveLayout();
-          renderSidebar();
-        }
-      };
-      return rowButton;
-    }),
-  );
-}
 
 export function setSidebarCollapsed(collapsed: boolean): void {
   state.sidebarCollapsed = collapsed;
@@ -162,27 +103,6 @@ export function renderTabs(): void {
     }
     handle.hide();
   }
-  const boardView = currentView();
-  const finishedJobCount = boardView.jobs.filter(isFinished).length;
-  const filterDefinitions: [Filter, string, number, string][] = [
-    ["all", "Pipeline", 0, ""],
-    ["needs", "Needs you", needsHumanCount(boardView), ""],
-    ["done", boardView.definition.doneLabel, finishedJobCount, "ok"],
-  ];
-  const shownFilters = filterDefinitions.filter(([id, , count]) => id === "all" || count > 0);
-  requireElement("filters").replaceChildren(
-    ...shownFilters.map(([id, label, count, className]) => {
-      const filterButton = createButton(label, `tab${boardView.filter === id ? " on" : ""}`, () => {
-        state.activeEditorKey = null;
-        boardView.filter = id;
-        renderAll();
-      });
-      if (count) {
-        filterButton.append(createElement("span", `badge ${className}`, String(count)));
-      }
-      return filterButton;
-    }),
-  );
   let metaText = "";
   if (state.pageChanged) {
     metaText = PAGE_CHANGED_TEXT;

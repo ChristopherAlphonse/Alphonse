@@ -1,6 +1,8 @@
 import { refusalReason, request } from "@/store/payloads.ts";
 import { pollBoard } from "@/store/poll.ts";
-import { state } from "@/store/state.ts";
+import { renderAll } from "@/render/canvas.ts";
+import { setEdside } from "@/render/file.ts";
+import { currentView, state } from "@/store/state.ts";
 
 export const HTTP_BAD_REQUEST = 400;
 
@@ -31,4 +33,16 @@ export async function postAction(action: string, body: Record<string, unknown>):
     state.actionRefusal = "offline";
   }
   await pollBoard(boardId);
+}
+
+export function selectJob(jobId: string): void {
+  currentView().openId = jobId;
+  document.body.classList.add("with-panel");
+  setEdside(false);
+  renderAll();
+}
+
+export function closeJob(): void {
+  currentView().openId = null;
+  renderAll();
 }

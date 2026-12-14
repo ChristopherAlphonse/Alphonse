@@ -34,12 +34,16 @@ test("the heading after a reload shows the last question's board and first line"
   expect(questionHeading("", "orphan\nline")).toBe("orphan");
 });
 
-test("claude shows its cheap act defaults; other engines show the menu name", () => {
+test("claude and kiro show their cheap act defaults; other engines show the menu name", () => {
   expect(menuDefaults("model", "claude")).toEqual({
     placeholder: "haiku",
     defaultLabel: "Default (haiku)",
   });
-  expect(menuDefaults("effort", "kiro")).toEqual({
+  expect(menuDefaults("model", "kiro")).toEqual({
+    placeholder: "claude-haiku-5.5",
+    defaultLabel: "Default (claude-haiku-5.5)",
+  });
+  expect(menuDefaults("effort", "opencode")).toEqual({
     placeholder: "effort",
     defaultLabel: "Default",
   });
@@ -49,7 +53,8 @@ test("claude shows its cheap act defaults; other engines show the menu name", ()
 
 test("effort bars count the effective effort and cap at the icon's bars", () => {
   expect(effortBarCount("", "claude", 4)).toBe(1);
-  expect(effortBarCount("", "kiro", 4)).toBe(0);
+  expect(effortBarCount("", "kiro", 4)).toBe(1);
+  expect(effortBarCount("", "opencode", 4)).toBe(0);
   expect(effortBarCount("high", "kiro", 4)).toBe(3);
   expect(effortBarCount("max", "kiro", 4)).toBe(4);
 });

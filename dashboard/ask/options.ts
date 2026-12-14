@@ -23,8 +23,11 @@ export const EFFORTS: MenuOption[] = [
   { value: "xhigh", label: "Extra high" },
   { value: "max", label: "Max" },
 ];
-const CHEAP_ENGINE = "claude";
-const ACT_DEFAULTS: Record<MenuName, string> = { model: "haiku", effort: "low" };
+const ACT_DEFAULTS: Record<string, Record<MenuName, string>> = {
+  claude: { model: "haiku", effort: "low" },
+  kiro: { model: "claude-haiku-5.5", effort: "low" },
+  opencode:{model:"big pickle", effort:"low"}
+};
 
 export function bubble(kind: Bubble, text: string, author = ""): ChatBubble {
   return { kind, text, name: author || SPEAKER[kind] || "" };
@@ -47,7 +50,7 @@ export function questionHeading(boardLabel: string, question: string): string {
 }
 
 export function menuDefaults(menu: MenuName, engine: string) {
-  const shown = engine === CHEAP_ENGINE ? ACT_DEFAULTS[menu] : "";
+  const shown = ACT_DEFAULTS[engine]?.[menu] ?? "";
   return {
     placeholder: shown || menu,
     defaultLabel: shown ? `${DEFAULT_LABEL} (${shown})` : DEFAULT_LABEL,
@@ -60,7 +63,7 @@ export function menuLabel(options: MenuOption[], value: string, placeholder: str
 }
 
 export function effortBarCount(effort: string, engine: string, barCount: number): number {
-  const effective = effort || (engine === CHEAP_ENGINE ? ACT_DEFAULTS.effort : "");
+  const effective = effort || (ACT_DEFAULTS[engine]?.effort ?? "");
   return Math.min(EFFORTS.findIndex((option) => option.value === effective) + 1, barCount);
 }
 

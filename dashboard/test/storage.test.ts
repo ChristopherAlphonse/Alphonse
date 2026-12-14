@@ -1,6 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test";
-
-void mock.module("@/editor/file.ts", () => ({ isDirty: () => false }));
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 
 const store = new Map<string, string>();
 const localStorageStub = {

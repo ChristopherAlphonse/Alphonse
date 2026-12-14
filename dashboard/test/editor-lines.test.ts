@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   MAX_QUOTE_LENGTH,
   buildCommentText,
+  findSourceLine,
   formatLineRange,
   guardedLineNumbers,
   guardedLines,
@@ -9,7 +10,10 @@ import {
   lineCount,
   lineEndOffset,
   lineStartOffset,
+  linesForPreviewText,
+  linesForSelection,
   quoteForLines,
+  renderedLineText,
   squashQuote,
 } from "../editor/lines.ts";
 
@@ -80,4 +84,57 @@ test("buildCommentText names the job file, the line range and the quote", () => 
   expect(body[2]).toBe("make it shorter");
   expect(body[3]).toContain("Re-find the quoted text");
   expect(buildCommentText("j", "f.md", [2, 2], "q", "n")).toContain("lines 2 (job j)");
+});
+
+test("linesForSelection drops a trailing newline from the last line", () => {
+  expect(linesForSelection(text, 0, 0)).toEqual([1, 1]);
+  expect(linesForSelection(text, 0, 6)).toEqual([1, 1]);
+  expect(linesForSelection(text, 0, 7)).toEqual([1, 2]);
+  expect(linesForSelection(text, 12, 12)).toEqual([4, 4]);
+});
+
+const spec = [
+  "# Spec",
+  "",
+  "A login page.",
+  "",
+  "## Section 5",
+  "",
+  "Paragraph 5 has **bold** and `code` and a [link](http://x.test).",
+  "- item 5 a",
+  "",
+  "A paragraph that runs",
+  "over two source lines.",
+  "| a | b |",
+].join("\n");
+
+test("renderedLineText strips the markup the preview does not show", () => {
+  expect(renderedLineText("## Section 5")).toBe("Section 5");
+  expect(renderedLineText("> - [x] done **now**")).toBe("done now");
+  expect(renderedLineText("see [the docs](http://x.test) and `snake_case`")).toBe(
+    "see the docs and snake_case",
+  );
+  expect(renderedLineText("| a | b |")).toBe("a b");
+});
+
+test("findSourceLine maps preview text to its source line and never to a blank line", () => {
+  expect(findSourceLine(spec, "Paragraph 5 has bold and code and a link.")).toBe(7);
+  expect(findSourceLine(spec, "Section 5")).toBe(5);
+  expect(findSourceLine(spec, "item 5 a")).toBe(8);
+  expect(findSourceLine(spec, "A paragraph that runs over two source lines.")).toBe(10);
+  expect(findSourceLine(spec, "a\tb")).toBe(12);
+  expect(findSourceLine(spec, "nowhere in the file")).toBe(0);
+  expect(findSourceLine(spec, "   ")).toBe(0);
+  expect(findSourceLine(spec, "Section 5", 6)).toBe(0);
+});
+
+test("linesForPreviewText covers every source line of a preview selection", () => {
+  expect(linesForPreviewText(spec, "Paragraph 5 has bold")).toEqual([7, 7]);
+  expect(linesForPreviewText(spec, "Section 5\n\nParagraph 5 has bold and code\nitem 5 a")).toEqual(
+    [5, 8],
+  );
+  expect(linesForPreviewText(spec, "A paragraph that runs over two source lines.")).toEqual([
+    10, 11,
+  ]);
+  expect(linesForPreviewText(spec, "not in the file")).toBeNull();
 });

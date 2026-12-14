@@ -1,14 +1,13 @@
-import { expect, mock, test } from "bun:test";
+import { expect, test } from "bun:test";
+import { openingText, parseEditorState, restoredThreads } from "../editor/state.ts";
+import type { EditorState } from "../editor/types.ts";
 
-// editor-file pulls in the preview and mermaid frame, which touch `window` on import.
-void mock.module("@/editor/file.ts", () => ({ isDirty: () => false }));
-const { parseEditorState } = await import("../editor/state.ts");
-
-const valid = {
+const savedThread = { firstLine: 1, lastLine: 2, quote: "q", note: "n", answer: "a" };
+const valid: EditorState = {
   draft: "d",
   hidden: true,
-  lines: [2, 4] as [number, number],
-  threads: [{ firstLine: 1, lastLine: 2, quote: "q", note: "n", answer: "a" }],
+  lines: [2, 4],
+  threads: [savedThread],
   unsaved: null,
   base: "b",
   editorScroll: 10,
@@ -54,4 +53,19 @@ test("parseEditorState drops malformed threads and keeps the good ones", () => {
     ],
   });
   expect(parsed?.threads.map((thread) => thread.note)).toEqual(["n", "n2"]);
+});
+
+test("openingText keeps unsaved edits only when they were made against the file on disk", () => {
+  const opened = (initial: EditorState | null) => openingText({ text: "disk", base: "b", initial });
+  expect(opened(null)).toBe("disk");
+  expect(opened(valid)).toBe("disk");
+  expect(opened({ ...valid, unsaved: "edited" })).toBe("edited");
+  expect(opened({ ...valid, unsaved: "edited", base: "older" })).toBe("disk");
+});
+
+test("restoredThreads marks questions that lost their answer to a reload", () => {
+  expect(restoredThreads(null)).toEqual([]);
+  const threads = restoredThreads({ ...valid, threads: [{ ...savedThread, answer: "" }] });
+  expect(threads[0]?.answer).toBe("No answer arrived before the page reloaded.");
+  expect(restoredThreads(valid)[0]?.answer).toBe("a");
 });

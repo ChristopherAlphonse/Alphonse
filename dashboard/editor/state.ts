@@ -1,6 +1,5 @@
-import { isDirty } from "@/editor/file.ts";
-import type { CommentThread, EditorContext, EditorState } from "@/editor/types.ts";
-import { SIDE_OFF_CLASS } from "@/editor/markup.ts";
+import { NO_ANSWER_AFTER_RELOAD } from "@/editor/markup.ts";
+import type { CommentThread, EditorDependencies, EditorState } from "@/editor/types.ts";
 import { isRecord } from "@/store/payloads.ts";
 
 const isLineNumber = (value: unknown): value is number =>
@@ -56,39 +55,17 @@ export function parseEditorState(raw: unknown): EditorState | null {
   };
 }
 
-export function currentState(ctx: EditorContext): EditorState {
-  const { els, pendingScroll } = ctx;
-  const [pendingEditorScroll, pendingPreviewScroll] = pendingScroll;
-  return {
-    draft: els.commentInput.value,
-    hidden: els.root.classList.contains(SIDE_OFF_CLASS),
-    lines: ctx.selectedLines,
-    threads: ctx.threads,
-    unsaved: isDirty(ctx) ? els.textArea.value : null,
-    base: ctx.base,
-    editorScroll: els.root.hidden ? pendingEditorScroll : els.textArea.scrollTop,
-    previewScroll: els.root.hidden ? pendingPreviewScroll : els.previewPane.scrollTop,
-  };
+export function openingText({
+  initial,
+  text,
+  base,
+}: Pick<EditorDependencies, "initial" | "text" | "base">): string {
+  return initial?.unsaved != null && initial.base === base ? initial.unsaved : text;
 }
 
-export function restoreState(ctx: EditorContext, saved: EditorState | null | undefined): void {
-  if (!saved) {
-    return;
-  }
-  const { els } = ctx;
-  // Edits made against an older version of the file are dropped: saving them would be refused anyway.
-  if (saved.unsaved !== null && saved.base === ctx.base) {
-    els.textArea.value = saved.unsaved;
-  }
-  els.commentInput.value = saved.draft;
-  els.root.classList.add(SIDE_OFF_CLASS);
-  ctx.selectedLines = saved.lines;
-  [ctx.anchorLine] = saved.lines;
-  for (const thread of saved.threads) {
-    ctx.threads.push({
-      ...thread,
-      answer: thread.answer || "No answer arrived before the page reloaded.",
-    });
-  }
-  ctx.pendingScroll = [saved.editorScroll, saved.previewScroll];
+export function restoredThreads(saved: EditorState | null | undefined): CommentThread[] {
+  return (saved?.threads ?? []).map((thread) => ({
+    ...thread,
+    answer: thread.answer || NO_ANSWER_AFTER_RELOAD,
+  }));
 }

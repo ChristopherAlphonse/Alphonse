@@ -72,3 +72,60 @@ export function buildCommentText(
     "Re-find the quoted text in the file before acting, because line numbers may have moved.",
   ].join("\n");
 }
+
+export function linesForSelection(text: string, start: number, end: number): [number, number] {
+  const last = end > start && text[end - 1] === "\n" ? end - 1 : end;
+  return [lineAtPosition(text, start), lineAtPosition(text, last)];
+}
+
+const HEADING_MARK = /^\s*#{1,6}\s+/;
+const QUOTE_MARKS = /^(\s*>)+\s?/;
+const LIST_MARK = /^\s*([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?/;
+const LINK = /\[([^\]]*)\]\([^)]*\)/g;
+const INLINE_MARKS = /[*`]/g;
+const TABLE_PIPES = /\|/g;
+const LINE_PREFIX_LENGTH = 40;
+
+function squash(text: string): string {
+  return text.replace(WHITESPACE_RUN, " ").trim();
+}
+
+export function renderedLineText(line: string): string {
+  return squash(
+    line
+      .replace(HEADING_MARK, "")
+      .replace(QUOTE_MARKS, "")
+      .replace(LIST_MARK, "")
+      .replace(LINK, "$1")
+      .replace(INLINE_MARKS, "")
+      .replace(TABLE_PIPES, " "),
+  );
+}
+
+export function findSourceLine(text: string, previewText: string, fromLine = 1): number {
+  const needle = renderedLineText(previewText);
+  if (!needle) {
+    return 0;
+  }
+  const lines = text.split("\n").map(renderedLineText);
+  const candidates = lines.map((line, index) => ({ line, number: index + 1 }));
+  const searched = candidates.filter(({ line, number }) => line && number >= fromLine);
+  const holding = searched.find(({ line }) => line.includes(needle));
+  const starting = searched.find(({ line }) => needle.includes(line.slice(0, LINE_PREFIX_LENGTH)));
+  return holding?.number ?? starting?.number ?? 0;
+}
+
+export function linesForPreviewText(text: string, previewText: string): [number, number] | null {
+  const parts = previewText
+    .split("\n")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const firstLine = findSourceLine(text, parts[0] ?? "");
+  if (!firstLine) {
+    return null;
+  }
+  const lastPart = parts.at(-1) ?? "";
+  const lastLine =
+    findSourceLine(text, lastPart.slice(-LINE_PREFIX_LENGTH), firstLine) || firstLine;
+  return [firstLine, lastLine];
+}

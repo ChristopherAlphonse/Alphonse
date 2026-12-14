@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { requireElement } from "@/lib/dom.ts";
 import { selectJob } from "@/render/actions.ts";
 import { applyScale } from "@/render/canvas.ts";
-import { currentView, isVisible, useBoardState } from "@/store/state.ts";
+import { currentView, isVisible, jobStatus, useBoardState } from "@/store/state.ts";
 import type { BoardView, Job, Stage } from "@/store/types.ts";
 
 const COMPACT_COLUMN_WIDTH = "180px";
@@ -22,22 +22,28 @@ function stageIdFor(boardView: BoardView, job: Job): string {
 
 const repoLabel = (job: Job): string => job.repo?.split("/").pop() ?? "";
 
-function JobChip({ job, open }: { job: Job; open: boolean }) {
-  const failed = Number(job.report.BLOCKERS) > 0 || job.gate === "FAIL";
+function namesStage(text: string, stage: Stage): boolean {
+  const words = new Set(text.toLowerCase().split(/[^a-z0-9-]+/));
+  return words.has(stage.label.toLowerCase()) || words.has(stage.id.toLowerCase());
+}
+
+function JobChip({ job, stage, open }: { job: Job; stage: Stage; open: boolean }) {
+  const status = jobStatus(job);
   const latest = job.activity?.at(-1)?.text;
+  const subtitle = latest && !namesStage(latest, stage) ? latest : "";
   return (
     <button
       type="button"
       data-job={job.id}
       title={job.title}
       aria-current={open ? "true" : undefined}
-      className={`jobchip${job.needs !== null ? " hold" : ""}${failed ? " FAIL" : ""}${open ? " on" : ""}`}
+      className={`jobchip${status === "warn" ? " hold" : ""}${status === "bad" ? " FAIL" : ""}${open ? " on" : ""}`}
       onClick={() => selectJob(job.id)}
     >
-      <i />
+      <i className={`dot ${status}`} />
       <div>
         <span>{job.title}</span>
-        {latest && <small>{latest}</small>}
+        {subtitle && <small>{subtitle}</small>}
       </div>
     </button>
   );
@@ -57,7 +63,7 @@ function StageNode({ stage, jobs, openId }: { stage: Stage; jobs: Job[]; openId:
       <p>{stage.blurb}</p>
       <div className="jobs">
         {jobs.map((job) => (
-          <JobChip key={job.id} job={job} open={job.id === openId} />
+          <JobChip key={job.id} job={job} stage={stage} open={job.id === openId} />
         ))}
       </div>
     </section>

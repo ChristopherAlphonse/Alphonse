@@ -21,9 +21,23 @@
   --bad: #c94a4a;
   --warn: #946000;
   --acc: #2f6fe0;
-  --r-card: 20px;
-  --r-panel: 24px;
-  --r-ctl: 12px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --r-ctl: 10px;
+  --r-card: 16px;
+  --t1: 11px;
+  --t2: 12px;
+  --t3: 13px;
+  --t4: 15px;
+  --t5: 20px;
+  --ctl-h: 32px;
+  --top-h: 64px;
+  --tabs-h: 0px;
+  --bar-h: 48px;
   color-scheme: light;
   --side-w: 240px;
   --pw: 0px;
@@ -49,6 +63,13 @@
   --acc: #7aa7ff;
   color-scheme: dark;
 }
+body {
+  --below-top: calc(var(--top-h) + var(--tabs-h));
+  --below-bars: calc(var(--below-top) + var(--bar-h));
+}
+body.has-files {
+  --tabs-h: 40px;
+}
 * {
   box-sizing: border-box;
 }
@@ -58,7 +79,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font: 13.5px/1.45 var(--sans);
+  font: var(--t3) / 1.45 var(--sans);
   overflow: hidden;
 }
 button,
@@ -80,4 +101,24 @@ button {
   box-shadow:
     0 0 0 1px var(--hair-2),
     0 24px 64px -24px rgba(0, 0, 0, 0.6);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+  flex: none;
+  background: var(--text-3);
+}
+.dot.live {
+  background: var(--acc);
+}
+.dot.warn {
+  background: var(--warn);
+}
+.dot.bad {
+  background: var(--bad);
+}
+.dot.ok {
+  background: var(--ok);
 }

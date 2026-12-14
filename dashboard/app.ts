@@ -7,7 +7,8 @@ import { parseBoards, parseEngines, request } from "@/store/payloads.ts";
 import { pollBoard, pollLoop } from "@/store/poll.ts";
 import { applyScale, renderAll } from "@/render/canvas.ts";
 import { leaveEditorIfOpen, openFileEditor, setEdside } from "@/render/file.ts";
-import { dropOnTabs, focusEditor, openBoard, setSidebarCollapsed } from "@/render/nav.ts";
+import { focusEditor, openBoard, setSidebarCollapsed } from "@/render/nav.ts";
+import { popovers } from "@/lib/popovers.ts";
 import { installRouting } from "@/lib/router.ts";
 import { readEditors, restoreLayout } from "@/store/storage.ts";
 import { currentView, MIN_ZOOM, state } from "@/store/state.ts";
@@ -20,6 +21,7 @@ import { mountBoardViews } from "@/views.tsx";
 
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 1.2;
+const NARROW = window.matchMedia("(max-width: 800px)");
 
 requireElement("zoom-in").onclick = () => {
   currentView().zoomOverride = Math.min(MAX_ZOOM, state.currentScale * ZOOM_STEP);
@@ -34,6 +36,14 @@ requireElement("zoom-fit").onclick = () => {
   applyScale();
 };
 
+requireElement("home-btn").onclick = () => {
+  popovers.closeRuns();
+  state.activeEditorKey = null;
+  if (state.activeBoardId) {
+    currentView().openId = null;
+  }
+  renderAll();
+};
 requireElement("edside-toggle").onclick = () => {
   setEdside(!document.body.classList.contains("edside"));
   applyScale();
@@ -44,28 +54,25 @@ requireElement("side-toggle").onclick = () => {
   }
 };
 
-for (const zone of [requireElement("boardtabs"), requireElement("canvas")]) {
-  zone.ondragover = (event) => {
-    event.preventDefault();
-    zone.classList.add("over");
-  };
-  zone.ondragleave = () => zone.classList.remove("over");
-  zone.ondrop = (event) => {
-    zone.classList.remove("over");
-    document.body.classList.remove("dragging");
-    if (zone.id === "canvas") {
-      event.preventDefault();
-      const boardId = event.dataTransfer?.getData("text/plain") ?? "";
-      if (state.viewsByBoardId.has(boardId)) {
-        openBoard(boardId);
-      }
-    } else {
-      dropOnTabs(event);
-    }
-  };
-}
+const canvas = requireElement("canvas");
+canvas.ondragover = (event) => {
+  event.preventDefault();
+  canvas.classList.add("over");
+};
+canvas.ondragleave = () => canvas.classList.remove("over");
+canvas.ondrop = (event) => {
+  event.preventDefault();
+  canvas.classList.remove("over");
+  document.body.classList.remove("dragging");
+  const boardId = event.dataTransfer?.getData("text/plain") ?? "";
+  if (state.viewsByBoardId.has(boardId)) {
+    openBoard(boardId);
+  }
+};
 
-window.addEventListener("resize", applyScale);
+function enableTransitionsAfterFirstPaint(): void {
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("settled")));
+}
 
 applyTheme();
 
@@ -103,19 +110,12 @@ async function start(): Promise<void> {
     ...(savedLayout?.order ?? []).filter((id) => state.viewsByBoardId.has(id)),
     ...[...state.viewsByBoardId.keys()].filter((id) => !savedLayout?.order.includes(id)),
   ];
-  state.openBoardIds = (savedLayout?.openTabs ?? []).filter((id) => state.viewsByBoardId.has(id));
-  const [firstBoardId] = state.boardOrder;
-  if (!state.openBoardIds.length && firstBoardId !== undefined) {
-    state.openBoardIds = [firstBoardId];
-  }
-  const [firstOpenBoardId = null] = state.openBoardIds;
+  const [firstBoardId = null] = state.boardOrder;
   state.activeBoardId =
-    savedLayout && state.openBoardIds.includes(savedLayout.active)
-      ? savedLayout.active
-      : firstOpenBoardId;
+    savedLayout && state.viewsByBoardId.has(savedLayout.active) ? savedLayout.active : firstBoardId;
   document.body.classList.add("with-panel");
   setSidebarCollapsed(savedLayout?.sideCollapsed ?? true);
-  setEdside(savedLayout?.edside ?? true);
+  setEdside(savedLayout?.edside ?? NARROW.matches);
   void restoreChat();
   try {
     const response = await request("/api/engines");
@@ -143,6 +143,7 @@ async function start(): Promise<void> {
       renderAll();
     }
   }
+  enableTransitionsAfterFirstPaint();
   initSync();
   initWorktrees();
   initRuns();

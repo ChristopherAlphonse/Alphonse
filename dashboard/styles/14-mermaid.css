@@ -1,7 +1,7 @@
 /* Mermaid diagrams, drawn in a sandboxed frame */
 .mmd {
-  margin: 12px 0;
-  border-radius: 10px;
+  margin: var(--s3) 0;
+  border-radius: var(--r-ctl);
   /* Diagrams use mermaid's light theme, so they keep a light card in both page themes. */
   background: #f3f3f1;
   overflow: hidden;
@@ -14,8 +14,8 @@
   background: transparent;
 }
 .mmd-err {
-  padding: 6px 10px;
-  font-size: 12px;
+  padding: var(--s2) var(--s3);
+  font-size: var(--t2);
   color: var(--bad);
 }
 .ed[hidden] {
@@ -60,7 +60,7 @@
 }
 .btab.etab .ename {
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: var(--t3);
 }
 .btab.etab .edot {
   width: 7px;

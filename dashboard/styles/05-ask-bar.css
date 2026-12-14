@@ -2,18 +2,20 @@
 #ask {
   position: fixed;
   left: calc(var(--side-w) + (100vw - var(--side-w) - var(--pw)) / 2);
-  bottom: 20px;
+  bottom: var(--s4);
   transform: translateX(-50%);
   width: min(720px, max(300px, calc(100vw - var(--side-w) - var(--pw) - 300px)));
   z-index: 7;
-  transition: left 0.25s;
   container: ask / inline-size;
 }
+body.settled #ask {
+  transition: left 0.25s;
+}
 #ask-sheet {
-  margin-bottom: 10px;
+  margin-bottom: var(--s2);
   max-height: 50vh;
   overflow: auto;
-  border-radius: var(--r-panel);
+  border-radius: var(--r-card);
   background: var(--surface);
   box-shadow:
     0 0 0 1px var(--hair-2),
@@ -25,8 +27,8 @@
 #ask-head {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
   color: var(--text-2);
   position: sticky;
   top: 0;
@@ -36,11 +38,9 @@
 }
 #ask-esc {
   align-self: center;
-  font:
-    11px/1 ui-monospace,
-    monospace;
-  padding: 3px 6px;
-  border-radius: 5px;
+  font: var(--t1) / 1 var(--mono);
+  padding: var(--s1) var(--s2);
+  border-radius: var(--s1);
   color: var(--text-2);
   box-shadow: 0 0 0 1px var(--hair-2);
 }
@@ -51,19 +51,24 @@
 #ask-close {
   border: 0;
   background: transparent;
-  font-size: 20px;
+  font-size: var(--t5);
   line-height: 1;
   color: var(--text-2);
 }
 #ask-log {
-  padding: 14px 18px 16px;
+  padding: var(--s3) var(--s4) var(--s4);
   display: grid;
-  gap: 16px;
+  gap: var(--s4);
+}
+#ask-log > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 #ask-log .me {
   justify-self: end;
   max-width: 80%;
   line-height: 1.55;
+  white-space: pre-wrap;
 }
 #ask-log .me .botname {
   color: var(--ok);
@@ -77,20 +82,20 @@
 #ask-log .bot p,
 #ask-log .bot ul,
 #ask-log .bot ol {
-  margin: 0 0 8px;
+  margin: 0 0 var(--s2);
 }
 #ask-log .bot code {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t2);
   background: var(--raise);
-  border-radius: 5px;
-  padding: 1px 5px;
+  border-radius: var(--s1);
+  padding: 1px var(--s1);
 }
 #ask-log .bot pre {
-  margin: 0 0 8px;
-  padding: 8px 10px;
+  margin: 0 0 var(--s2);
+  padding: var(--s2) var(--s3);
   background: var(--raise);
-  border-radius: 8px;
+  border-radius: var(--s2);
   overflow: auto;
 }
 #ask-log .bot pre code {
@@ -105,9 +110,9 @@
   position: relative;
   z-index: 2;
   display: grid;
-  gap: 4px;
-  padding: 14px 14px 10px 20px;
-  border-radius: 24px;
+  gap: var(--s1);
+  padding: var(--s3) var(--s3) var(--s2) var(--s4);
+  border-radius: var(--r-card);
   background: var(--elev);
   backdrop-filter: blur(20px) saturate(1.2);
   box-shadow:
@@ -120,8 +125,8 @@
   background: transparent;
   resize: none;
   max-height: 30vh;
-  padding: 4px 0 10px;
-  font-size: 15px;
+  padding: var(--s1) 0 var(--s2);
+  font-size: var(--t4);
   line-height: 1.5;
 }
 #ask-input:focus {
@@ -131,7 +136,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--s2);
 }
 @container ask (max-width: 480px) {
   #ask-opts .chev {
@@ -151,22 +156,26 @@
   background-color: var(--raise);
 }
 #ask-send {
-  width: 34px;
-  height: 34px;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
   border: 0;
   border-radius: 50%;
   background: var(--on);
   color: var(--on-text);
-  font-size: 17px;
-  margin-left: 6px;
+  font-size: var(--t4);
+}
+#ask-form:has(#ask-input:placeholder-shown) #ask-send {
+  background: var(--raise);
+  color: var(--text-2);
 }
 
 @media (max-width: 800px) {
-  :root {
+  :root,
+  body {
     --pw: 0px !important;
   }
   #panel {
-    left: 16px;
+    left: var(--s4);
     width: auto;
   }
   .pill.flat {

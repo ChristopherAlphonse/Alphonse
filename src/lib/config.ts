@@ -9,7 +9,7 @@ const CHECK_NAME_MAX_LENGTH = 24;
 const DEFAULT_CHECK_NAME = "test";
 export const CONFIG_FILE = "config.json";
 
-export const DEFAULTS = {
+const DEFAULTS = {
   concurrency: 1,
   max_rounds: DEFAULT_MAX_ROUNDS,
   checks: "" as string | Record<string, string>,
@@ -26,8 +26,8 @@ export const PROTECTED_FLOOR = [
   ".npmrc", "**/.npmrc",
 ]; // oxfmt-ignore
 
-export const CHECK_NAME = new RegExp(`^[a-z][a-z0-9_-]{0,${CHECK_NAME_MAX_LENGTH - 1}}$`);
-export const RESERVED_CHECKS = new Set([
+const CHECK_NAME = new RegExp(`^[a-z][a-z0-9_-]{0,${CHECK_NAME_MAX_LENGTH - 1}}$`);
+const RESERVED_CHECKS = new Set([
   "gate",
   "tree",
   "reason",

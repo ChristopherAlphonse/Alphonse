@@ -26,7 +26,7 @@ export const ACT_MINUTES = 30;
 
 const ACT_FILE = join(STATE, "act-until");
 
-export function actUntil(): string {
+function actUntil(): string {
   try {
     const until = readFileSync(ACT_FILE, "utf8").trim();
     return until > now() ? until : "";

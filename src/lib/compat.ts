@@ -1,7 +1,7 @@
 import { spawn, spawnSync, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-export const WIN = process.platform === "win32";
+const WIN = process.platform === "win32";
 
 export class ProcessGone extends Error {
   constructor(pid: number) {

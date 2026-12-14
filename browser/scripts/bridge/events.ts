@@ -4,8 +4,7 @@ import { EVENTS_KEPT, EVENT_LINES_PER_QUERY, REQUESTS_TRACKED_MAX } from "../sha
 export type EventKind = "console" | "net";
 export type Line = { kind: EventKind; text: string };
 /** alert and beforeunload are accepted. confirm and prompt are dismissed: the safe answer to a question nobody asked. */
-export const dialogAccepted = (type: string): boolean =>
-  type === "alert" || type === "beforeunload";
+const dialogAccepted = (type: string): boolean => type === "alert" || type === "beforeunload";
 
 export type Reaction = { line?: Line; dialogAnswer?: boolean };
 

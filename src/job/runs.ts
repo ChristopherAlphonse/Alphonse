@@ -21,6 +21,7 @@ import {
 } from "./sessions.ts";
 import { ROOT, STATE } from "./state.ts";
 
+/** @lintignore the runs test imports it inside a subprocess source string, which knip cannot see */
 export const RUNS_DIR = join(STATE, "runs");
 const KEEP_RUNS = 200;
 const LIST_RUNS = 60;
@@ -31,12 +32,12 @@ const RUN_ID = /^[0-9TZ-]+-\d+$/;
 const TASK_ID = /^[a-z0-9]+$/;
 
 export type RunLabel = { source: string; harness: string; job?: string; stage?: string };
-export type Tokens = { input: number; cacheRead: number; cacheWrite: number; output: number };
+type Tokens = { input: number; cacheRead: number; cacheWrite: number; output: number };
 /** `ref` ties a tool call to its result, so the board can show them as one row. */
 export type RunEvent = { agent: string; kind: string; title: string; body: string; ref?: string };
 const withRef = (event: RunEvent, ref: unknown): RunEvent =>
   txt(ref) ? { ...event, ref: txt(ref) } : event;
-export type Agent = { label: string; status: "live" | "done" | "failed"; tokens: Tokens | null };
+type Agent = { label: string; status: "live" | "done" | "failed"; tokens: Tokens | null };
 export type RunSummary = RunLabel & {
   id: string;
   start: string;

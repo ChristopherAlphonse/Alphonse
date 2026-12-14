@@ -1,6 +1,29 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "tags": [
-    "-lintignore"
-  ]
+  "tags": ["-lintignore"],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "bin/*.ts",
+        "src/alphonse-stop.ts",
+        "dashboard/app.ts",
+        "dashboard/mermaid-frame.ts",
+        "scripts/**/*.ts",
+        "browser/scripts/browse.ts",
+        "browser/extension/*.js",
+        "**/*.test.ts",
+        "**/test/**/*.ts",
+        "browser/extension/icons/render.ts",
+        "browser/scripts/e2e/*.ts"
+      ],
+      "project": ["bin/**", "src/**", "dashboard/**", "scripts/**", "browser/**"],
+      "ignore": ["dashboard/dist/**", "browser/extension/*.d.ts"],
+      "ignoreDependencies": ["@commitlint/cli"],
+      "ignoreBinaries": ["pbcopy"]
+    },
+    "vscode": {
+      "ignoreDependencies": ["@vscode/vsce"],
+      "ignoreBinaries": ["vsce"]
+    }
+  }
 }

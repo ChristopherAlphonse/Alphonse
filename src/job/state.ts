@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
-  mkdirSync,
   readFileSync,
   readdirSync,
   realpathSync,
@@ -11,12 +10,12 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join, resolve, sep } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { die, need } from "../lib/errors.ts";
 import { pyDumps } from "../lib/json.ts";
 import { type Config, loadConfig } from "../lib/config.ts";
 import { audit as writeAudit, now } from "../lib/time.ts";
-import { type Obj, arr, isObj, obj } from "../lib/value.ts";
+import { type Obj, isObj, obj } from "../lib/value.ts";
 
 const RADIX_36 = 36;
 const DEFAULT_ERROR_LINES = 4;
@@ -25,7 +24,7 @@ const GLOB_PREFIX = "**/";
 
 export const ROOT = realpathSync(resolve(process.env["ALPHONSE_ROOT"] || process.cwd()));
 export const STATE = join(ROOT, ".planning", "alphonse");
-export const JOBS = join(STATE, "jobs");
+const JOBS = join(STATE, "jobs");
 export const ARCHIVE = join(STATE, "archive");
 export const SKILL_DIR = resolve(import.meta.dir, "..", "..");
 
@@ -52,7 +51,7 @@ export const SOURCE_SUFFIXES = new Set([
   ".rb", ".php", ".swift", ".c", ".cc", ".cpp", ".h", ".hpp", ".scala", ".ex", ".exs", ".vue", ".svelte",
 ]); // oxfmt-ignore
 
-export type Review = {
+type Review = {
   mode?: string;
   base_ref: string;
   head_ref: string;
@@ -102,7 +101,7 @@ const isTextList = (value: unknown): value is string[] =>
 const isNumberList = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((item) => typeof item === "number");
 
-export function isJob(value: unknown): value is Job {
+function isJob(value: unknown): value is Job {
   if (!isObj(value)) {
     return false;
   }
@@ -145,7 +144,7 @@ export const jobdir = (jid: string): string => {
   return join(JOBS, jid);
 };
 
-export function readJob(path: string): Job {
+function readJob(path: string): Job {
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
@@ -221,20 +220,6 @@ export function kv(path: string): Record<string, string> {
 
 export const fileSha = (path: string): string =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
-
-export function sectionItems(path: string, title: string): string[] {
-  const out: string[] = [];
-  let inside = false;
-  const want = new RegExp(`^#+\\s*${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
-  for (const line of existsSync(path) ? readFileSync(path, "utf8").split(/\r?\n/) : []) {
-    if (/^#+\s/.test(line)) {
-      inside = want.test(line.trim());
-    } else if (inside && /^\s*[-*]\s+\S/.test(line)) {
-      out.push(line.trim().slice(2).trim());
-    }
-  }
-  return out;
-}
 
 export function firstErrors(out: string, keep = DEFAULT_ERROR_LINES): string[] {
   const lines = out
@@ -423,7 +408,6 @@ export function auditLines(): Obj[] {
     : [];
 }
 
-export const ensureState = (): void => void mkdirSync(STATE, { recursive: true });
 export const isDir = (path: string): boolean => {
   try {
     return statSync(path).isDirectory();
@@ -431,7 +415,3 @@ export const isDir = (path: string): boolean => {
     return false;
   }
 };
-export const within = (parent: string, child: string): boolean =>
-  child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
-export const strList = (value: unknown): string[] =>
-  arr(value).filter((item): item is string => typeof item === "string");

@@ -1,5 +1,5 @@
 export type Snapshot = { text: string; base: string };
-export type SaveResult = { ok: true; base: string } | { ok: false; error: string };
+type SaveResult = { ok: true; base: string } | { ok: false; error: string };
 export type LineRange = [number, number];
 export type ScrollPair = [number, number];
 

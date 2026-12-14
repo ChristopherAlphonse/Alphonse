@@ -60,7 +60,7 @@ export interface WaitingJob extends JobFields {
   needsHuman: true;
 }
 
-export interface RunningJob extends JobFields {
+interface RunningJob extends JobFields {
   needs: null;
   needsHuman: false;
 }

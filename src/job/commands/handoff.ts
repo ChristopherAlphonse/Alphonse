@@ -7,8 +7,8 @@ const MAX_IDS_CHARS = 180;
 
 const RECENT = 3;
 // Every new session pays for this text, so it is capped. Full briefs stay in job.json.
-export const HANDOFF_MAX = 4000;
-export const BRIEF_MAX = 200;
+const HANDOFF_MAX = 4000;
+const BRIEF_MAX = 200;
 
 const cut = (text: string): string =>
   text.length > BRIEF_MAX ? `${text.slice(0, BRIEF_MAX - 1)}…` : text;
@@ -24,7 +24,7 @@ const jobLines = (job: Job): string[] => [
   ...(job.activity ?? []).slice(-RECENT).map((entry) => `  ${entry.ts} ${entry.text}`),
 ];
 
-export function buildHandoff(): string {
+function buildHandoff(): string {
   const open = allJobs().filter((job) => !job.ended && !TERMINAL.has(job.stage));
   if (!open.length) {
     return "";

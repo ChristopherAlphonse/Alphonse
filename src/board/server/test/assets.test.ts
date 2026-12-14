@@ -1,8 +1,8 @@
-import { afterEach, beforeAll, expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DASH_DIR, rebuildDashboard } from "../dashboard.ts";
+import { DASH_DIR } from "../dashboard.ts";
 import { mermaidLibrary, serveFrame, serveStatic } from "../assets.ts";
 
 const ok = { hostOk: true, sessionOk: true, trusted: true };
@@ -10,8 +10,6 @@ const noSession = { hostOk: true, sessionOk: false, trusted: false };
 const noHost = { hostOk: false, sessionOk: true, trusted: false };
 const MERMAID = process.env["ALPHONSE_MERMAID"];
 const dirs: string[] = [];
-
-beforeAll(rebuildDashboard);
 
 function lib(name: string, text = "// mermaid"): string {
   const dir = mkdtempSync(join(tmpdir(), "assets-test-"));

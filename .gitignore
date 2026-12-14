@@ -9,5 +9,4 @@ node_modules/
 .opencode/*
 *.kiro/hooks/alphonse.json
 vscode/*.vsix
-dashboard/dist/
 dashboard/.build-*/

@@ -1,19 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { SKILL_DIR } from "../../job/state.ts";
+import { BUNDLES, bundleHash, dashboardSourceHash } from "./dashboard-hash.ts";
 
 export const DASH_DIR = join(SKILL_DIR, "dashboard");
 export const DIST_DIR = join(DASH_DIR, "dist");
 const BUILD_TIMEOUT_MS = 5000;
-const NEVER_FAILED = 0n;
+const NO_MTIME = 0n;
 
 const mtimeNs = (path: string): bigint => statSync(path, { bigint: true }).mtimeNs;
 const newestMtime = (paths: string[]): bigint =>
   paths.reduce((newest, path) => {
     const mtime = mtimeNs(path);
     return mtime > newest ? mtime : newest;
-  }, NEVER_FAILED);
+  }, NO_MTIME);
 
 export function distStamp(): string {
   try {
@@ -31,39 +32,33 @@ export function distStamp(): string {
   }
 }
 
-const BUNDLES = ["app.js", "mermaid-frame.js"];
-
-const distIsStale = (srcs: string[]): boolean => {
-  const outs = BUNDLES.map((name) => join(DIST_DIR, name));
-  if (!outs.every((out) => existsSync(out))) {
-    return true;
-  }
-  const oldestOut = outs.map(mtimeNs).reduce((oldest, mtime) => (mtime < oldest ? mtime : oldest));
-  return newestMtime(srcs) > oldestOut;
-};
+const distIsStale = (hash: string): boolean =>
+  BUNDLES.some((name) => {
+    const out = join(DIST_DIR, name);
+    return !existsSync(out) || bundleHash(readFileSync(out, "utf8")) !== hash;
+  });
 
 const lastLine = (text: string): string => text.trim().split("\n").at(-1) ?? "";
 
-let failedAt = NEVER_FAILED;
+let failedHash = "";
 let rebuilding = false;
-/** Rebundle dist/ when a source is newer. The last good build is the fallback, so this never throws. */
+/**
+ * Rebundle dist/ when it no longer matches the sources. Only a checkout with node_modules can
+ * bundle; an installed skill has none and serves the committed dist/, so this never throws.
+ */
 export function rebuildDashboard(): void {
-  if (rebuilding) {
+  if (rebuilding || !existsSync(join(SKILL_DIR, "node_modules", "react"))) {
     return;
   }
   rebuilding = true;
   const warn = (message: string): void =>
     console.error(`dashboard: ${message}; serving the last build`);
   try {
-    const srcs = [...new Bun.Glob("**/*.ts").scanSync(DASH_DIR)]
-      .filter((file) => !/^(dist|test)\/|\/test\//.test(file))
-      .concat("tsconfig.json")
-      .map((file) => join(DASH_DIR, file));
-    const newest = newestMtime(srcs);
-    if (!distIsStale(srcs) || failedAt === newest) {
+    const hash = dashboardSourceHash(SKILL_DIR);
+    if (!distIsStale(hash) || failedHash === hash) {
       return;
     }
-    failedAt = newest;
+    failedHash = hash;
     const result = spawnSync(process.execPath, [join(SKILL_DIR, "scripts", "build-dashboard.ts")], {
       cwd: DASH_DIR,
       encoding: "utf8",
@@ -73,7 +68,7 @@ export function rebuildDashboard(): void {
       warn(`rebuild failed (${lastLine(result.stderr) || "no output"})`);
       return;
     }
-    failedAt = NEVER_FAILED;
+    failedHash = "";
   } catch (error) {
     warn(`cannot compare sources with dist/ (${String(error)})`);
   } finally {

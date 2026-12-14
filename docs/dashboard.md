@@ -1,32 +1,56 @@
 # Dashboard
 
-The board's web UI lives in `dashboard/`. It is written in TypeScript only: there are no hand-written or committed `.js` files.
+The board's web UI lives in `dashboard/`. Write it in TypeScript (`.ts`) and React (`.tsx`) only. `dashboard/dist/` is generated: never edit it by hand.
 
 ## Imports
 
-Import dashboard modules through the `@/` alias, which points at `dashboard/` (set in `dashboard/tsconfig.json`), and keep the `.ts` extension:
+Import dashboard modules through the `@/` alias, which points at `dashboard/` (set in `dashboard/tsconfig.json`), and keep the file extension:
 
 ```ts
 import { requireElement } from "@/lib/dom.ts";
+import { Icon } from "@/components/icon.tsx";
 ```
 
 Tests may use relative paths or the alias. `mock.module` must use the same specifier as the module under test imports.
 
+## React
+
+New UI is React 19 function components with hooks. Parts of the dashboard are still hand-built DOM; convert them one view at a time, as `dashboard/board/runs/` was.
+
+| Rule              | Do                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Files             | kebab-case file names (`run-pane.tsx`), PascalCase components (`RunPane`), one feature per folder (`board/runs/`).                         |
+| Shared components | `dashboard/components/`. Feature-only components stay in the feature folder.                                                               |
+| Entry             | A feature's `index.tsx` exports one `init…()` that `app.ts` calls. It calls `createRoot` on the feature's element from `index.html`.       |
+| Data              | One `use…Data` hook per feature owns fetching and polling (see `board/runs/use-runs-data.ts`). Components receive data through props.      |
+| State             | `useState` in the feature's top component; pass values and callbacks down. No module-level mutable state in React code.                    |
+| Effects           | Only for syncing with things outside React: timers, document listeners, and elements outside the root. Clean each one up.                  |
+| Elements outside  | Elements in `index.html` that another module also uses (such as `#runs-btn`) are reached through `createPortal` or an effect, never moved. |
+| Styling           | Class names from `dashboard/styles/`. No `style` props: styling stays in the CSS files.                                                    |
+| Lists             | A stable `key` (an id); an index only for lists that never reorder.                                                                        |
+
 ## Build
 
-`scripts/build-dashboard.ts` bundles with `Bun.build` into `dashboard/dist/`, which is git-ignored:
+`scripts/build-dashboard.ts` bundles with `Bun.build`, minified, into `dashboard/dist/`:
 
 | Entry              | Output                  | Format                                   |
 | ------------------ | ----------------------- | ---------------------------------------- |
 | `app.ts`           | `dist/app.js`           | ES module, loaded by `index.html`        |
 | `mermaid-frame.ts` | `dist/mermaid-frame.js` | Classic script, loaded by `mermaid.html` |
 
-The board server rebuilds on start and on each page load when any `dashboard/**/*.ts` or `dashboard/tsconfig.json` is newer than the bundles (`src/board/server/dashboard.ts`). A failed build keeps the last good `dist/`. The server serves only those two bundles; CSS is still served straight from `dashboard/styles/`.
+The bundles are committed because an installed Alphonse has no `node_modules`: users clone the repository and run it, and React exists only in a checkout that ran `bun install`. Each bundle's first line carries `source-hash:`, a SHA-256 of the dashboard sources, `dashboard/tsconfig.json` and the bundled React versions (`src/board/server/dashboard-hash.ts`). The release version in `package.json` is not part of it, so a release bump does not make the bundle stale.
 
-`bun run dashboard:build` builds by hand. `bun run dashboard:check`, part of `bun run check`, builds into a throwaway folder and fails on any bundling error.
+| Command                   | Does                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `bun run dashboard:build` | Builds and replaces `dist/`. A failed build keeps the last good `dist/`.                         |
+| `bun run dashboard:check` | Part of `bun run check`. Fails on a bundling error, or when a bundle's hash is not the sources'. |
+
+The board server rebuilds when the page is served and on each jobs poll, whenever the bundle hash does not match the sources (`src/board/server/dashboard.ts`). It only rebuilds where `node_modules/react` exists, so an installed skill always serves the committed bundles. The server serves only those two bundles; CSS is served straight from `dashboard/styles/`.
+
+`.gitattributes` marks `dist/` as generated, so diffs and GitHub reviews skip it. When two branches both change the bundle, resolve the conflict by running `bun run dashboard:build` and committing the result.
 
 ## Live reload
 
-There is no separate dev server. Edit a `.ts` file under `dashboard/` and save: the open board reloads with the change within about two seconds. Each jobs poll (`dashboard/store/poll.ts`, every 2 s) asks the server to rebuild if sources changed, and the server returns the bundle stamp in `X-Dist`. When the stamp changes, the page reloads and restores its layout and open editors from storage. It does not reload while an editor has unsaved text.
+There is no separate dev server. Edit a `.ts` or `.tsx` file under `dashboard/` and save: the open board reloads with the change within about two seconds. Each jobs poll (`dashboard/store/poll.ts`, every 2 s) asks the server to rebuild if sources changed, and the server returns the bundle stamp in `X-Dist`. When the stamp changes, the page reloads and restores its layout and open editors from storage. It does not reload while an editor has unsaved text.
 
 Bun's own HMR is not used: it serves pages through `Bun.serve` routes, which bypass the board's session and host checks in `src/board/server/`.

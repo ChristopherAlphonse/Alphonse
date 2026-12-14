@@ -12,7 +12,7 @@ import { readEditors, restoreLayout } from "@/store/storage.ts";
 import { currentView, MIN_ZOOM, state } from "@/store/state.ts";
 import { initSync } from "@/store/sync.ts";
 import { initWorktrees } from "@/board/worktrees.ts";
-import { initRuns } from "@/board/runs.ts";
+import { initRuns } from "@/board/runs/index.tsx";
 
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 1.2;

@@ -121,7 +121,7 @@
 .ss-group h3 {
   margin: 16px 8px 4px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 20px;
   font-weight: 500;
 }
 .ss-group:first-child h3 {
@@ -205,6 +205,11 @@
   border-bottom: 1px solid var(--hair);
   color: var(--text-2);
   font-size: 12px;
+}
+.ss-facts span {
+  color: var(--text-3);
+  font-size: 1.2rem;
+  font-weight: 500;
 }
 .ss-link {
   padding: 0;

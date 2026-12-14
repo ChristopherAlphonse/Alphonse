@@ -26,7 +26,7 @@ export const EFFORTS: MenuOption[] = [
 const ACT_DEFAULTS: Record<string, Record<MenuName, string>> = {
   claude: { model: "haiku", effort: "low" },
   kiro: { model: "claude-haiku-5.5", effort: "low" },
-  opencode:{model:"big pickle", effort:"low"}
+  opencode: { model: "big pickle", effort: "low" },
 };
 
 export function bubble(kind: Bubble, text: string, author = ""): ChatBubble {

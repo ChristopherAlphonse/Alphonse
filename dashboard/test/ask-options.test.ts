@@ -43,7 +43,7 @@ test("claude and kiro show their cheap act defaults; other engines show the menu
     placeholder: "claude-haiku-5.5",
     defaultLabel: "Default (claude-haiku-5.5)",
   });
-  expect(menuDefaults("effort", "opencode")).toEqual({
+  expect(menuDefaults("effort", "other")).toEqual({
     placeholder: "effort",
     defaultLabel: "Default",
   });
@@ -54,7 +54,7 @@ test("claude and kiro show their cheap act defaults; other engines show the menu
 test("effort bars count the effective effort and cap at the icon's bars", () => {
   expect(effortBarCount("", "claude", 4)).toBe(1);
   expect(effortBarCount("", "kiro", 4)).toBe(1);
-  expect(effortBarCount("", "opencode", 4)).toBe(0);
+  expect(effortBarCount("", "other", 4)).toBe(0);
   expect(effortBarCount("high", "kiro", 4)).toBe(3);
   expect(effortBarCount("max", "kiro", 4)).toBe(4);
 });

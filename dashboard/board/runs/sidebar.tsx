@@ -10,13 +10,13 @@ function Row({
   title,
   aside,
   onClick,
-}: {
+}: Readonly<{
   on: boolean;
   state: string;
   title: string;
   aside: string;
   onClick: () => void;
-}) {
+}>) {
   return (
     <button
       type="button"
@@ -31,7 +31,10 @@ function Row({
   );
 }
 
-function Group({ label, rows }: { label: string; rows: ReactNode[] }) {
+function Group({
+  label,
+  rows,
+}: Readonly<{ label: string; rows: ReactNode[] }>) {
   if (!rows.length) {
     return null;
   }
@@ -52,7 +55,7 @@ export function RunsSidebar({
   agentFilter,
   onPick,
   onAgent,
-}: {
+}: Readonly<{
   scoped: Run[];
   job: string;
   view: View;
@@ -61,7 +64,7 @@ export function RunsSidebar({
   agentFilter: string;
   onPick: (view: View, id?: string) => void;
   onAgent: (id: string) => void;
-}) {
+}>) {
   const runRow = (run: Run) => (
     <Row
       key={run.id}
@@ -97,7 +100,9 @@ export function RunsSidebar({
       <Group label="Workers" rows={workerRows} />
       <Group
         label="Chat"
-        rows={scoped.filter((run) => !STAGE_SOURCES.has(run.source)).map(runRow)}
+        rows={scoped
+          .filter((run) => !STAGE_SOURCES.has(run.source))
+          .map(runRow)}
       />
       <Group
         label="Logs"

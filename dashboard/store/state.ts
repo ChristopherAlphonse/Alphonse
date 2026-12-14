@@ -48,13 +48,13 @@ export function stateChanged(): void {
   }
 }
 
-function subscribe(listener: () => void): () => void {
+export function onStateChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 export function useBoardState(): AppState {
-  useSyncExternalStore(subscribe, () => version);
+  useSyncExternalStore(onStateChange, () => version);
   return state;
 }
 

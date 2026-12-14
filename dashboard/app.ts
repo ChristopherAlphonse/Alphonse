@@ -8,6 +8,7 @@ import { pollBoard, pollLoop } from "@/store/poll.ts";
 import { applyScale, renderAll } from "@/render/canvas.ts";
 import { leaveEditorIfOpen, openFileEditor, setEdside } from "@/render/file.ts";
 import { dropOnTabs, focusEditor, openBoard, setSidebarCollapsed } from "@/render/nav.ts";
+import { installRouting } from "@/lib/router.ts";
 import { readEditors, restoreLayout } from "@/store/storage.ts";
 import { currentView, MIN_ZOOM, state } from "@/store/state.ts";
 import { initSync } from "@/sync/index.tsx";
@@ -141,6 +142,7 @@ async function start(): Promise<void> {
   initSync();
   initWorktrees();
   initRuns();
+  await installRouting();
   pollLoop();
 }
 

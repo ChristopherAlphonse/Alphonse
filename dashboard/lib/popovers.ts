@@ -14,7 +14,7 @@ function update(next: Partial<OpenState>): void {
   }
 }
 
-function subscribe(listener: () => void): () => void {
+export function onPopoverChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
@@ -23,6 +23,8 @@ export const popovers = {
   toggleRuns: () =>
     update(open.runs ? { runs: false } : { runs: true, worktrees: false, sync: false }),
   closeRuns: () => update({ runs: false }),
+  showRuns: (shown: boolean) =>
+    update(shown ? { runs: true, worktrees: false, sync: false } : { runs: false }),
   toggleWorktrees: () => update({ worktrees: !open.worktrees, sync: false }),
   toggleSync: () => update({ sync: !open.sync, worktrees: false }),
   openSync: () => update({ sync: true, worktrees: false }),
@@ -31,7 +33,7 @@ export const popovers = {
 export const isOpen = (name: PopoverName): boolean => open[name];
 
 export function usePopover(name: PopoverName): boolean {
-  return useSyncExternalStore(subscribe, () => isOpen(name));
+  return useSyncExternalStore(onPopoverChange, () => isOpen(name));
 }
 
 export function installPopoverDismiss(): void {

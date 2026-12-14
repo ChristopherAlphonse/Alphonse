@@ -519,9 +519,11 @@
 }
 @media (max-width: 900px) {
   #runs-pop {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 38%) minmax(0, 1fr);
   }
   .ss-side {
-    display: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--hair);
   }
 }

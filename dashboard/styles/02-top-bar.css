@@ -17,6 +17,9 @@
 }
 .brand b {
   font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #meta {
   color: var(--text-3);
@@ -60,4 +63,17 @@
 .badge.ok {
   background: var(--ok);
   color: #0b1f12;
+}
+@media (max-width: 1200px) {
+  #top .wt-label {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  #top {
+    gap: 8px;
+  }
+  #sync-btn .sync-label {
+    display: none;
+  }
 }

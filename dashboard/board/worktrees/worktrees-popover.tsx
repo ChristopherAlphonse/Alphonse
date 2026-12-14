@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { age, type WorktreeReport, type WorktreeRow } from "@/board/worktrees/report.ts";
 import { removeWorktree, useWorktreeReport } from "@/board/worktrees/use-worktree-report.ts";
 import { Icon } from "@/components/icon.tsx";
-import { popovers, usePopover } from "@/lib/popovers.ts";
+import { popovers, showPopover, usePopover } from "@/lib/popovers.ts";
 
 const BRANCH_ICON = [
   "M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
@@ -80,8 +80,9 @@ export function WorktreesPopover({
   }, [button]);
 
   useEffect(() => {
-    popover.hidden = !open;
-  }, [open, popover]);
+    showPopover(popover, button, open);
+    button.setAttribute("aria-expanded", String(open));
+  }, [open, button, popover]);
 
   useEffect(() => {
     button.hidden = !report;

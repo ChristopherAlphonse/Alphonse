@@ -1,4 +1,7 @@
+import { useEffect } from "react";
+import { requireElement } from "@/lib/dom.ts";
 import { selectJob } from "@/render/actions.ts";
+import { applyScale } from "@/render/canvas.ts";
 import { currentView, isVisible, useBoardState } from "@/store/state.ts";
 import type { BoardView, Job, Stage } from "@/store/types.ts";
 
@@ -25,6 +28,9 @@ function JobChip({ job, open }: { job: Job; open: boolean }) {
   return (
     <button
       type="button"
+      data-job={job.id}
+      title={job.title}
+      aria-current={open ? "true" : undefined}
       className={`jobchip${job.needs !== null ? " hold" : ""}${failed ? " FAIL" : ""}${open ? " on" : ""}`}
       onClick={() => selectJob(job.id)}
     >
@@ -58,8 +64,18 @@ function StageNode({ stage, jobs, openId }: { stage: Stage; jobs: Job[]; openId:
   );
 }
 
+function useRefitWhenCanvasOrLanesResize(): void {
+  useEffect(() => {
+    const observer = new ResizeObserver(() => applyScale());
+    observer.observe(requireElement("canvas"));
+    observer.observe(requireElement("lanes"));
+    return () => observer.disconnect();
+  }, []);
+}
+
 export function Lanes() {
   const app = useBoardState();
+  useRefitWhenCanvasOrLanesResize();
   if (!app.activeBoardId) {
     return null;
   }

@@ -5,7 +5,7 @@ import { AuditPane, TickPane } from "@/board/runs/log-panes.tsx";
 import { RunPane } from "@/board/runs/run-pane.tsx";
 import { RunsSidebar } from "@/board/runs/sidebar.tsx";
 import { runsInJob, useRunsData, type View } from "@/board/runs/use-runs-data.ts";
-import { popovers, usePopover } from "@/lib/popovers.ts";
+import { popovers, showPopover, usePopover } from "@/lib/popovers.ts";
 
 export function RunsPopover({ button, popover }: { button: HTMLElement; popover: HTMLElement }) {
   const open = usePopover("runs");
@@ -33,8 +33,9 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
   }, [button]);
 
   useEffect(() => {
-    popover.hidden = !open;
+    showPopover(popover, button, open);
     button.classList.toggle("on", open);
+    button.setAttribute("aria-expanded", String(open));
   }, [open, button, popover]);
 
   useEffect(() => {

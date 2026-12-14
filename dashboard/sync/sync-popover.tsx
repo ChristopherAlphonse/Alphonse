@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/icon.tsx";
 import { requireElement } from "@/lib/dom.ts";
-import { popovers, usePopover } from "@/lib/popovers.ts";
+import { popovers, showPopover, usePopover } from "@/lib/popovers.ts";
 import { request } from "@/store/payloads.ts";
 import { LABELS, logText, modeOf, outOfDateReasons, parseEntry, type Mode } from "@/sync/status.ts";
 import { useSyncStatus } from "@/sync/use-sync-status.ts";
@@ -82,8 +82,8 @@ export function SyncPopover({
   const mode = status ? modeOf(status, running, justUpdated) : null;
 
   useEffect(() => {
-    popover.hidden = !open;
-  }, [open, popover]);
+    showPopover(popover, button, open);
+  }, [open, button, popover]);
 
   useEffect(() => {
     button.hidden = !status || !mode;
@@ -96,8 +96,15 @@ export function SyncPopover({
     button.setAttribute("aria-label", spoken);
     button.setAttribute("aria-live", "polite");
     button.disabled = mode === "running";
-    button.onclick =
-      mode === "outdated" || mode === "failed" ? () => void runSync() : popovers.toggleSync;
+    const runsUpdate = mode === "outdated" || mode === "failed";
+    button.onclick = runsUpdate ? () => void runSync() : popovers.toggleSync;
+    if (runsUpdate) {
+      button.removeAttribute("aria-haspopup");
+      button.removeAttribute("aria-expanded");
+    } else {
+      button.setAttribute("aria-haspopup", "dialog");
+      button.setAttribute("aria-expanded", String(open));
+    }
   });
 
   if (!status || !mode) {

@@ -24,6 +24,7 @@ export function BoardList() {
         key={boardId}
         type="button"
         className={`boardrow${boardId === app.activeBoardId ? " on" : ""}${app.openBoardIds.includes(boardId) ? " open" : ""}`}
+        aria-current={boardId === app.activeBoardId ? "true" : undefined}
         draggable
         data-board={boardId}
         title={`${definition.label}: ${definition.blurb}`}

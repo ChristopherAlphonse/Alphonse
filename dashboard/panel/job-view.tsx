@@ -144,7 +144,12 @@ export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) 
     <>
       <Section>
         <div className="ph">
-          <Button label="←" className="iconbtn" onClick={closeJob} />
+          <Button
+            label="←"
+            ariaLabel="Back to the board overview"
+            className="iconbtn"
+            onClick={closeJob}
+          />
           <span className="kindlabel">{definition.kind}</span>
         </div>
         <h2 className="pt">{job.title}</h2>

@@ -2,11 +2,8 @@ import { flushSync } from "react-dom";
 import { drawWires } from "@/board/wires.ts";
 import { requireElement } from "@/lib/dom.ts";
 import { renderTabs } from "@/render/nav.ts";
-import { currentView, MIN_ZOOM, state, stateChanged } from "@/store/state.ts";
-
-const CANVAS_HORIZONTAL_PADDING = 56;
-
-const CANVAS_VERTICAL_PADDING = 200;
+import { fitScale } from "@/board/canvas/fit-scale.ts";
+import { currentView, state, stateChanged } from "@/store/state.ts";
 
 export function renderAll(): void {
   flushSync(stateChanged);
@@ -28,12 +25,12 @@ export function applyScale(): void {
   rows.style.transform = "none";
   const contentWidth = lanes.offsetWidth;
   const contentHeight = lanes.offsetHeight;
-  const fitScale = Math.min(
-    1,
-    (canvas.clientWidth - CANVAS_HORIZONTAL_PADDING) / contentWidth,
-    (canvas.clientHeight - CANVAS_VERTICAL_PADDING) / contentHeight,
-  );
-  state.currentScale = boardView.zoomOverride ?? Math.max(MIN_ZOOM, fitScale);
+  state.currentScale =
+    boardView.zoomOverride ??
+    fitScale(
+      { width: canvas.clientWidth, height: canvas.clientHeight },
+      { width: contentWidth, height: contentHeight },
+    );
   rows.style.transform = `scale(${state.currentScale})`;
   requireElement("stage").style.width = `${contentWidth * state.currentScale}px`;
   requireElement("stage").style.height = `${contentHeight * state.currentScale}px`;

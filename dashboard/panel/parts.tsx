@@ -32,17 +32,25 @@ export function Chip({ text, className = "" }: { text: string; className?: strin
 
 export function Button({
   label,
+  ariaLabel,
   className,
   disabled,
   onClick,
 }: {
   label: string;
+  ariaLabel?: string;
   className: string;
   disabled?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button type="button" className={className} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className={className}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      onClick={onClick}
+    >
       {label}
     </button>
   );

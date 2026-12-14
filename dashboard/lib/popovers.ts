@@ -53,3 +53,10 @@ export function installPopoverDismiss(): void {
     }
   });
 }
+
+export function showPopover(popover: HTMLElement, button: HTMLElement, shown: boolean): void {
+  if (!shown && popover.contains(document.activeElement)) {
+    button.focus();
+  }
+  popover.hidden = !shown;
+}

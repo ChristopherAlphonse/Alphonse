@@ -1,38 +1,45 @@
-/* Left sidebar */
 #side {
   position: fixed;
-  top: 64px;
+  top: var(--below-top);
   bottom: 0;
   left: 0;
   width: var(--side-w);
   z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px 16px;
+  gap: var(--s1);
+  padding: 0 var(--s2) var(--s4);
   overflow: hidden;
   border-right: 1px solid var(--hair);
   background: var(--bg);
-  transition: width 0.25s;
+}
+body.settled #side {
+  transition:
+    width 0.25s,
+    top 0.25s;
 }
 .sidehead {
+  flex: none;
+  height: var(--bar-h);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--s3);
   color: var(--text-3);
-  font-size: 12px;
-  padding: 8px 8px 4px;
+  font-size: var(--t2);
 }
 #boardlist {
   display: grid;
-  gap: 4px;
+  gap: var(--s1);
 }
 .boardrow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
   width: 100%;
   text-align: left;
   border: 0;
-  border-radius: 14px;
-  padding: 10px;
+  border-radius: var(--r-ctl);
+  padding: var(--s2) var(--s3);
   background: transparent;
   color: var(--text-2);
   cursor: grab;
@@ -46,15 +53,13 @@
   color: var(--text);
   box-shadow: 0 0 0 1px var(--hair-2);
 }
-.boardrow .bico,
-.btab .bico {
+.boardrow .bico {
   flex: none;
   width: 20px;
   height: 20px;
   display: inline-flex;
 }
-.boardrow .bico svg,
-.btab .bico svg {
+.boardrow .bico svg {
   width: 100%;
   height: 100%;
 }
@@ -68,26 +73,23 @@
 }
 .btext small {
   color: var(--text-3);
+  font-size: var(--t2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.boardrow:not(.open) .bico {
+.boardrow:not(.on) .bico {
   opacity: 0.6;
 }
-.sidehint {
-  margin: auto 8px 0;
-  color: var(--text-3);
-  font-size: 12px;
-  line-height: 1.5;
+body.side-collapsed .sidehead {
+  visibility: hidden;
 }
-body.side-collapsed .sidehead,
-body.side-collapsed .sidehint,
 body.side-collapsed .btext {
   display: none;
 }
 body.side-collapsed #side {
-  padding-right: 9px;
+  padding-left: var(--s4);
+  padding-right: var(--s4);
 }
 body.side-collapsed #boardlist {
   justify-items: center;
@@ -98,7 +100,7 @@ body.side-collapsed .boardrow {
   width: 40px;
   height: 40px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
 }
 body.side-collapsed .boardrow .badge {
   position: absolute;
@@ -110,15 +112,6 @@ body.dragging #canvas {
 }
 #canvas.over {
   background-color: rgba(var(--ink), 0.03);
-}
-.nodes.cols2 {
-  grid-template-columns: repeat(2, 250px);
-}
-.nodes.cols3 {
-  grid-template-columns: repeat(3, 250px);
-}
-.nodes.cols4 {
-  grid-template-columns: repeat(4, 250px);
 }
 #settings-btn {
   display: flex;

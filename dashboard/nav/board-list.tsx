@@ -23,7 +23,7 @@ export function BoardList() {
       <button
         key={boardId}
         type="button"
-        className={`boardrow${boardId === app.activeBoardId ? " on" : ""}${app.openBoardIds.includes(boardId) ? " open" : ""}`}
+        className={`boardrow${boardId === app.activeBoardId ? " on" : ""}`}
         aria-current={boardId === app.activeBoardId ? "true" : undefined}
         draggable
         data-board={boardId}

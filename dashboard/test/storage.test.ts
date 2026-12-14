@@ -30,7 +30,7 @@ const editorState = {
   editorScroll: 0,
   previewScroll: 0,
 };
-const layout = { order: ["a", "b"], openTabs: ["a"], active: "a", sideCollapsed: false };
+const layout = { order: ["a", "b"], active: "a", sideCollapsed: false };
 
 test("restoreLayout returns null when nothing is saved or the JSON is corrupt", () => {
   expect(restoreLayout()).toBeNull();
@@ -39,14 +39,14 @@ test("restoreLayout returns null when nothing is saved or the JSON is corrupt", 
 });
 
 test("restoreLayout rejects a layout with a wrong field type", () => {
-  for (const patch of [{ order: "a" }, { openTabs: [1] }, { active: 3 }, { sideCollapsed: "no" }]) {
+  for (const patch of [{ order: "a" }, { active: 3 }, { sideCollapsed: "no" }]) {
     store.set("alphonse.board", JSON.stringify({ ...layout, ...patch }));
     expect(restoreLayout()).toBeNull();
   }
 });
 
 test("restoreLayout reads a saved layout and keeps edside only when it is a boolean", () => {
-  store.set("alphonse.board", JSON.stringify({ ...layout, edside: true, extra: "ignored" }));
+  store.set("alphonse.board", JSON.stringify({ ...layout, edside: true, openTabs: ["a"] }));
   expect(restoreLayout()).toEqual({ ...layout, edside: true });
   store.set("alphonse.board", JSON.stringify({ ...layout, edside: "yes" }));
   expect(restoreLayout()).toEqual(layout);

@@ -1,39 +1,9 @@
 import { useState } from "react";
-import { BoardIcon } from "@/components/board-icon.tsx";
-import { Button, Heading, Section, Stats } from "@/panel/parts.tsx";
+import { Button, Heading, Section } from "@/panel/parts.tsx";
 import { selectJob } from "@/render/actions.ts";
 import { request } from "@/store/payloads.ts";
 import { pollBoard } from "@/store/poll.ts";
-import { isFinished, isVisible } from "@/store/state.ts";
-import type { BoardView, Job, Proposal } from "@/store/types.ts";
-
-function stateClass(job: Job): string {
-  if (job.needs !== null) {
-    return "warn";
-  }
-  if (job.gate === "FAIL" || Number(job.report.BLOCKERS) > 0) {
-    return "bad";
-  }
-  if (isFinished(job)) {
-    return "done";
-  }
-  return "ok";
-}
-
-function ListRow({ job }: { job: Job }) {
-  return (
-    <button type="button" className="lrow" onClick={() => selectJob(job.id)}>
-      <span className={`dot ${stateClass(job)}`} />
-      <div className="rt">
-        <div className="rn">{job.title}</div>
-        <div className="rd">
-          {`${job.id} at ${job.stage}${job.needs !== null ? ", waiting on you" : ""}`}
-        </div>
-      </div>
-      <span className="rc">{`${job.files.length} files`}</span>
-    </button>
-  );
-}
+import type { BoardView, Proposal } from "@/store/types.ts";
 
 function ProposalBox({ boardView, proposal }: { boardView: BoardView; proposal: Proposal }) {
   const [answer, setAnswer] = useState<string | null>(null);
@@ -79,7 +49,7 @@ function ProposalBox({ boardView, proposal }: { boardView: BoardView; proposal: 
           disabled={proposal.isStale}
           onClick={() => void run("applypipe")}
         />
-        <Button label="Discard" className="btn" onClick={() => void run("discardpipe")} />
+        <Button label="Discard" className="btn ghost" onClick={() => void run("discardpipe")} />
       </div>
     </div>
   );
@@ -88,23 +58,14 @@ function ProposalBox({ boardView, proposal }: { boardView: BoardView; proposal: 
 export function Overview({ boardView }: { boardView: BoardView }) {
   const { definition } = boardView;
   const waiting = boardView.jobs.filter((job) => job.needs !== null);
-  const visible = boardView.jobs.filter((job) => isVisible(boardView, job));
   return (
     <>
       <Section>
-        <div className="ph">
-          <BoardIcon boardId={definition.id} />
-          <span className="kindlabel">Board</span>
-        </div>
-        <h2 className="pt">{definition.label}</h2>
+        <Heading text="About this board" />
         <p className="pd">{definition.intro}</p>
-        <div className="gap" />
-        <Stats
-          pairs={[
-            [waiting.length, "need you"],
-            [boardView.jobs.filter(isFinished).length, "done"],
-          ]}
-        />
+        {!boardView.jobs.length && (
+          <p className="pd empty">No jobs yet. Ask an agent to run it, or type below.</p>
+        )}
       </Section>
       {boardView.proposal && (
         <Section>
@@ -114,32 +75,22 @@ export function Overview({ boardView }: { boardView: BoardView }) {
       )}
       {waiting.length > 0 && (
         <Section>
-          <Heading text="Needs you" count={waiting.length} />
-          {waiting.map((job) => (
-            <button
-              type="button"
-              key={job.id}
-              className="callout"
-              onClick={() => selectJob(job.id)}
-            >
-              <b>{job.title}</b>
-              <span>{job.needs.action}</span>
-            </button>
-          ))}
-        </Section>
-      )}
-      <Section>
-        <Heading text="Jobs" />
-        {visible.length ? (
+          <Heading text="Needs you" />
           <div className="list">
-            {visible.map((job) => (
-              <ListRow key={job.id} job={job} />
+            {waiting.map((job) => (
+              <button
+                type="button"
+                key={job.id}
+                className="callout"
+                onClick={() => selectJob(job.id)}
+              >
+                <b>{job.title}</b>
+                <span>{job.needs.action}</span>
+              </button>
             ))}
           </div>
-        ) : (
-          <p className="pd empty">No jobs yet. Ask an agent to run it, or type below.</p>
-        )}
-      </Section>
+        </Section>
+      )}
     </>
   );
 }

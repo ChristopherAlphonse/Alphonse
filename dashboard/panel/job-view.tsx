@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { Button, Chip, Heading, Section, Stats } from "@/panel/parts.tsx";
 import { closeJob, postAction } from "@/render/actions.ts";
 import { openFileEditor } from "@/render/file.ts";
@@ -17,7 +17,7 @@ const POST_NOTES: Record<string, string> = {
 function NeedsCallout({ needs, job, boardView }: { needs: Needs; job: Job; boardView: BoardView }) {
   return (
     <div className="callout amber">
-      <b>{`Needs you: ${needs.action}`}</b>
+      <b>Needs you</b>
       <p>{needs.why}</p>
       <p>{needs.todo}</p>
       <Button
@@ -30,6 +30,7 @@ function NeedsCallout({ needs, job, boardView }: { needs: Needs; job: Job; board
 }
 
 function PostComments({ job }: { job: Job }) {
+  const primary = job.needs === null;
   return (
     <Section>
       <Heading text="Comments" />
@@ -41,7 +42,7 @@ function PostComments({ job }: { job: Job }) {
         <div className="actions">
           <Button
             label="Post comments"
-            className="btn"
+            className={primary ? "btn" : "btn ghost"}
             onClick={() => void postAction("postcomments", { id: job.id })}
           />
         </div>
@@ -76,11 +77,26 @@ function ReviewHandoff({ job }: { job: Job }) {
   );
 }
 
+function Disclosure({ summary, children }: { summary: ReactNode; children: ReactNode }) {
+  return (
+    <details className="sec more">
+      <summary>{summary}</summary>
+      {children}
+    </details>
+  );
+}
+
 function Skills({ job }: { job: Job }) {
   const names = [job.stageSkill, ...job.stack].filter((name) => name);
   return (
-    <Section>
-      <Heading text="Skills" />
+    <Disclosure
+      summary={
+        <>
+          Skills
+          {names.length > 0 && <span className="c">{String(names.length)}</span>}
+        </>
+      }
+    >
       <div className="tags">
         {names.map((name, index) => (
           <span key={index} className="tag">
@@ -89,7 +105,7 @@ function Skills({ job }: { job: Job }) {
         ))}
         {!names.length && <span className="pd empty">No skill for this stage</span>}
       </div>
-    </Section>
+    </Disclosure>
   );
 }
 
@@ -97,8 +113,14 @@ function StageNote({ job }: { job: Job }) {
   const note = useRef<HTMLTextAreaElement>(null);
   const saved = job.briefs?.[job.stage] ?? "";
   return (
-    <Section>
-      <Heading text="Stage note" />
+    <Disclosure
+      summary={
+        <>
+          Stage note
+          {saved && <span className="c">saved</span>}
+        </>
+      }
+    >
       <textarea
         key={`${job.id}:${job.stage}:${saved}`}
         ref={note}
@@ -115,7 +137,7 @@ function StageNote({ job }: { job: Job }) {
           }
         />
       </div>
-    </Section>
+    </Disclosure>
   );
 }
 
@@ -182,8 +204,6 @@ export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) 
           ))}
         </Section>
       )}
-      <Skills job={job} />
-      <StageNote job={job} />
       <Section>
         <Heading text="Files" count={job.files.length} />
         <div className="list">
@@ -196,6 +216,8 @@ export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) 
           ))}
         </div>
       </Section>
+      <Skills job={job} />
+      <StageNote job={job} />
     </>
   );
 }

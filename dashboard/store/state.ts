@@ -13,7 +13,6 @@ export type TabbedEditor = EditorHandle & {
 interface AppState {
   viewsByBoardId: Map<string, BoardView>;
   boardOrder: string[];
-  openBoardIds: string[];
   activeBoardId: string | null;
   editorsByKey: Map<string, TabbedEditor>;
   activeEditorKey: string | null;
@@ -27,7 +26,6 @@ interface AppState {
 export const state: AppState = {
   viewsByBoardId: new Map(),
   boardOrder: [],
-  openBoardIds: [],
   activeBoardId: null,
   editorsByKey: new Map(),
   activeEditorKey: null,
@@ -86,6 +84,18 @@ export function isVisible(boardView: BoardView, job: Job): boolean {
     return isFinished(job);
   }
   return true;
+}
+
+export type JobStatus = "warn" | "bad" | "ok" | "live";
+
+export function jobStatus(job: Job): JobStatus {
+  if (job.needs !== null) {
+    return "warn";
+  }
+  if (job.gate === "FAIL" || Number(job.report.BLOCKERS) > 0) {
+    return "bad";
+  }
+  return isFinished(job) ? "ok" : "live";
 }
 
 export function needsHumanCount(boardView: BoardView): number {

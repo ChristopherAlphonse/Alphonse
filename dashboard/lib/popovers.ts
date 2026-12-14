@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { requireElement } from "@/lib/dom.ts";
 
-export type PopoverName = "runs" | "worktrees" | "sync";
+export type PopoverName = "runs" | "worktrees" | "sync" | "settings";
 type OpenState = Record<PopoverName, boolean>;
 
-let open: OpenState = { runs: false, worktrees: false, sync: false };
+let open: OpenState = { runs: false, worktrees: false, sync: false, settings: false };
 const listeners = new Set<() => void>();
 
 function update(next: Partial<OpenState>): void {
@@ -27,6 +27,7 @@ export const popovers = {
     update(shown ? { runs: true, worktrees: false, sync: false } : { runs: false }),
   toggleWorktrees: () => update({ worktrees: !open.worktrees, sync: false }),
   toggleSync: () => update({ sync: !open.sync, worktrees: false }),
+  toggleSettings: () => update({ settings: !open.settings }),
   openSync: () => update({ sync: true, worktrees: false }),
 };
 
@@ -39,7 +40,7 @@ export function usePopover(name: PopoverName): boolean {
 export function installPopoverDismiss(): void {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      update({ runs: false, worktrees: false, sync: false });
+      update({ runs: false, worktrees: false, sync: false, settings: false });
     }
   });
   document.addEventListener("click", (event) => {
@@ -53,6 +54,9 @@ export function installPopoverDismiss(): void {
     }
     if (!within(["runs-pop", "runs-btn"])) {
       update({ runs: false });
+    }
+    if (!within(["settings-pop", "settings-btn"])) {
+      update({ settings: false });
     }
   });
 }

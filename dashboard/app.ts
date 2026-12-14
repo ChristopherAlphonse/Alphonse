@@ -14,6 +14,8 @@ import { currentView, MIN_ZOOM, state } from "@/store/state.ts";
 import { initSync } from "@/sync/index.tsx";
 import { initWorktrees } from "@/board/worktrees/index.tsx";
 import { initRuns } from "@/board/runs/index.tsx";
+import { initSettings } from "@/nav/settings.tsx";
+import { applyTheme } from "@/store/theme.ts";
 import { mountBoardViews } from "@/views.tsx";
 
 const MAX_ZOOM = 2;
@@ -64,6 +66,8 @@ for (const zone of [requireElement("boardtabs"), requireElement("canvas")]) {
 }
 
 window.addEventListener("resize", applyScale);
+
+applyTheme();
 
 async function start(): Promise<void> {
   mountBoardViews();
@@ -142,6 +146,7 @@ async function start(): Promise<void> {
   initSync();
   initWorktrees();
   initRuns();
+  initSettings();
   await installRouting();
   pollLoop();
 }

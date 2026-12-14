@@ -120,3 +120,73 @@ body.dragging #canvas {
 .nodes.cols4 {
   grid-template-columns: repeat(4, 250px);
 }
+#settings-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  padding: 10px;
+  background: transparent;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+}
+#settings-btn:hover,
+#settings-btn.on {
+  background: var(--raise);
+  color: var(--text);
+}
+#settings-btn svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+body.side-collapsed #settings-btn {
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+}
+#settings-pop {
+  position: fixed;
+  bottom: 16px;
+  left: calc(var(--side-w) + 8px);
+  z-index: 8;
+  min-width: 200px;
+  padding: 12px 14px;
+  background: var(--raise);
+  color: var(--text);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+#settings-pop[hidden] {
+  display: none;
+}
+.settings-group {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.settings-group legend {
+  padding: 0 0 6px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.settings-group label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.settings-group label:hover,
+.settings-group label.on {
+  background: var(--raise-2);
+}

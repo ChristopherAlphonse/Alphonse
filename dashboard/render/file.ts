@@ -1,3 +1,4 @@
+import { editorActsOn } from "@/board/action-files.ts";
 import { requestAnswer } from "@/ask/transport.ts";
 import { requireElement } from "@/lib/dom.ts";
 import { openEditor } from "@/editor/session.ts";
@@ -87,7 +88,7 @@ export async function openFileEditor(fileName: string, target?: StoredEditor): P
     action: () => {
       const view = state.viewsByBoardId.get(boardId);
       const job = view?.jobs.find((candidate) => candidate.id === jobId);
-      if (!view || !job?.needs) {
+      if (!view || !job?.needs || !editorActsOn(view.definition.humanActionPath(job), fileName)) {
         return null;
       }
       return {

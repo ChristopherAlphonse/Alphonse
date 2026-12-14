@@ -190,3 +190,6 @@ body.settled #boardbar {
     padding: 0 var(--s4);
   }
 }
+#boardbar .archive-finished {
+  margin-left: auto;
+}

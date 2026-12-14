@@ -1,17 +1,17 @@
-import { requestAnswer } from "/static/ask/transport.js";
-import { requireElement } from "/static/lib/dom.js";
-import { openEditor } from "/static/editor/session.js";
-import { request } from "/static/store/payloads.js";
-import { persistEditors, saveLayout, type StoredEditor } from "/static/store/storage.js";
-import { currentView, editorKeyFor, state } from "/static/store/state.js";
+import { requestAnswer } from "@/ask/transport.ts";
+import { requireElement } from "@/lib/dom.ts";
+import { openEditor } from "@/editor/session.ts";
+import { request } from "@/store/payloads.ts";
+import { persistEditors, saveLayout, type StoredEditor } from "@/store/storage.ts";
+import { currentView, editorKeyFor, state } from "@/store/state.ts";
 import {
   HTTP_BAD_REQUEST,
   HTTP_CONFLICT,
   HTTP_UNPROCESSABLE,
   postAction,
-} from "/static/render/actions.js";
-import { renderAll } from "/static/render/canvas.js";
-import { focusEditor, renderTabs } from "/static/render/nav.js";
+} from "@/render/actions.ts";
+import { renderAll } from "@/render/canvas.ts";
+import { focusEditor, renderTabs } from "@/render/nav.ts";
 
 type FileRead = { text: string; base: string };
 

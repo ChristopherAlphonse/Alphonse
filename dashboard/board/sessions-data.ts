@@ -1,4 +1,4 @@
-import { isRecord } from "/static/store/payloads.js";
+import { isRecord } from "@/store/payloads.ts";
 
 export interface Tokens {
   input: number;

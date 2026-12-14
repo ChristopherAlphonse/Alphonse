@@ -1,4 +1,4 @@
-import type { BoardDefinition, Job, Stage } from "/static/store/types.js";
+import type { BoardDefinition, Job, Stage } from "@/store/types.ts";
 
 const BUILD_COLUMNS = 4;
 const REVIEW_COLUMNS = 3;

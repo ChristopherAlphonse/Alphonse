@@ -16,6 +16,7 @@ import { EXIT } from "../../lib/errors.ts";
 import { pyDumps, writePrivate } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { exitWhenOrphaned } from "../../job/owners.ts";
+import { startSession } from "../../job/sessions.ts";
 import {
   CHAT_HASH_FILE,
   HASH_FILE,
@@ -160,6 +161,9 @@ export async function cmdEnsure(): Promise<void> {
       console.error(
         `board replaced: its code changed since it started. The old link (${txt(info["url"])}) no longer works.`,
       );
+    }
+    if (!info["url"] || !pidAlive(pid)) {
+      startSession();
     }
     const started = await startBoard();
     if (!started) {

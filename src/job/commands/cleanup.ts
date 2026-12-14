@@ -73,6 +73,18 @@ export function cmdPrune(): void {
   });
 }
 
+export function cmdArchiveFinished(): void {
+  serialized(() => {
+    for (const job of allJobs().filter((one) => TERMINAL.has(one.stage))) {
+      if (job.worktree) {
+        releaseWorktree(job);
+        saveJob(job);
+      }
+      archiveJob(job);
+    }
+  });
+}
+
 export function cmdRetire(jid: string): void {
   serialized(() => {
     const job = loadJob(jid);

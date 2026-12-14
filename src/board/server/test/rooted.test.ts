@@ -55,6 +55,7 @@ beforeAll(async () => {
   jobs = join(root, ".planning", "alphonse", "jobs");
   job("job-a");
   job("job-b");
+  job("job-c", { stage: "build" });
   job("rev-1", { review: { head_ref: "x", base_ref: "y" } });
   writeFileSync(join(jobs, "job-a", "notes.txt"), "text");
   mkdirSync(join(jobs, "job-a", "dir.md"));
@@ -78,6 +79,7 @@ beforeAll(async () => {
     save({ id: "job-a", name: "../job-b/spec.md", text: "x", base: sha(SPEC) }),
     save({ id: "rev-1", name: "spec.md", text: "x", base: sha(SPEC) }, "build"),
     save({ id: "", name: "spec.md", text: "x", base: sha(SPEC) }),
+    { method: "POST", path: "/api/build/approve", body: { id: "job-c" } },
   ];
   const run = Bun.spawn([process.execPath, join(import.meta.dir, "drive.ts")], {
     cwd: root,
@@ -132,6 +134,18 @@ test("save refuses an edit that changes a STATUS-style line", () => {
   expect(at(11).status).toBe(422);
   expect(JSON.parse(at(11).text)).toEqual({ error: "guarded" });
   expect(readFileSync(join(jobs, "job-a", "spec.md"), "utf8")).toBe(EDITED);
+});
+
+test("a refused action answers 409 and leaves a human line in the audit log", () => {
+  expect(at(18).status).toBe(409);
+  const lines = readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(lines).toContainEqual(
+    expect.objectContaining({ actor: "human", action: "refused", job: "job-c" }),
+  );
+  expect(lines.at(-1).detail).toStartWith("approve: ");
 });
 
 test("save answers 400 when text or base is not a string", () => {

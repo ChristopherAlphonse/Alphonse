@@ -9,7 +9,7 @@ import type {
   ReviewVerdict,
   StagesPayload,
   WaitingJob,
-} from "/static/store/types.js";
+} from "@/store/types.ts";
 
 export type RequestOptions = { method?: string; body?: string; timeoutMs?: number };
 export type RequestFn = (path: string, options?: RequestOptions) => Promise<Response>;

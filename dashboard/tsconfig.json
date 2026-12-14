@@ -3,9 +3,10 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["bun"],
+    "jsx": "react-jsx",
     "allowImportingTsExtensions": true,
-    "paths": { "/static/*": ["./*"] }
+    "paths": { "@/*": ["./*"] }
   },
-  "include": ["**/*.ts"],
+  "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["dist"]
 }

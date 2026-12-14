@@ -81,6 +81,7 @@ export type Job = {
   route?: string;
   review?: Review;
   prove?: boolean;
+  target?: string;
   base_commit?: string;
   base_tip?: string;
   gate_for?: string;

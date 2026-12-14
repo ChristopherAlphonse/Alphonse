@@ -18,8 +18,11 @@ import { EFFORTS, ENGINES, MODEL_NAME, enabledEngines } from "./registry.ts";
 import { AuthBlocked, Busy, runAgent } from "./run.ts";
 import type { Driver } from "./types.ts";
 
-const ACT_MODEL = "haiku";
-const ACT_EFFORT = "low";
+const ACT_DEFAULTS: Record<string, { model: string; effort: string }> = {
+  claude: { model: "haiku", effort: "low" },
+  kiro: { model: "claude-haiku-5.5", effort: "low" },
+};
+const NO_DEFAULTS = { model: "", effort: "" };
 const SUMMARY_MAX = 6000;
 const COMPACTED = "Compacted the earlier chat to keep it fast. A summary of it carried over.";
 const SUMMARIZE =
@@ -31,7 +34,7 @@ export const chatKey = { value: "" };
 
 type Chosen = { engine: string; exe: string; model: string; effort: string };
 
-/** Act mode does small, mechanical board edits, so unless the user picked one, claude runs the cheapest model at low effort. */
+/** Act mode does small, mechanical board edits, so unless the user picked one, claude and kiro run their cheapest Haiku model at low effort. */
 function choose(
   engine0: string,
   model0: string,
@@ -45,9 +48,9 @@ function choose(
       error: `${engine} is not enabled. Add it to \`engines\` in .planning/alphonse/config.json.`,
     };
   }
-  const cheap = act && engine === "claude";
-  const model = model0 || (cheap ? ACT_MODEL : "");
-  const effort = effort0 || (cheap ? ACT_EFFORT : "");
+  const cheap = act ? (ACT_DEFAULTS[engine] ?? NO_DEFAULTS) : NO_DEFAULTS;
+  const model = model0 || cheap.model;
+  const effort = effort0 || cheap.effort;
   const exe = Bun.which(ENGINES[engine] ?? "");
   if (!exe) {
     return { error: `${ENGINES[engine]} was not found on PATH` };
@@ -98,16 +101,16 @@ export async function ask(
   const { at, window } = compactLimits();
   let seed = "";
   if (!summarizing && session && compactSetting().auto_compact && (tokensOf(session) ?? 0) >= at) {
-    // Summarise inside the old session, on the cheap model for claude. If that fails, keep going in the old session.
-    const cheapClaude = engine === "claude";
+    // Summarise inside the old session, on the cheap model where one is known. If that fails, keep going in the old session.
+    const cheap = ACT_DEFAULTS[engine] ?? NO_DEFAULTS;
     const summary = await ask(
       board,
       jid,
       SUMMARIZE,
       session,
       engine,
-      cheapClaude ? ACT_MODEL : "",
-      cheapClaude ? ACT_EFFORT : "",
+      cheap.model,
+      cheap.effort,
       false,
       boards,
       true,

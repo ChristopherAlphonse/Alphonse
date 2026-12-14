@@ -1,0 +1,58 @@
+# Dashboard
+
+The board's web UI lives in `dashboard/`. Write it in TypeScript (`.ts`) and React (`.tsx`) only. `dashboard/dist/` is generated: never edit it by hand.
+
+## Imports
+
+Import dashboard modules through the `@/` alias, which points at `dashboard/` (set in `dashboard/tsconfig.json`), and keep the file extension:
+
+```ts
+import { requireElement } from "@/lib/dom.ts";
+import { Icon } from "@/components/icon.tsx";
+```
+
+Tests may use relative paths or the alias. `mock.module` must use the same specifier as the module under test imports.
+
+## React
+
+New UI is React 19 function components with hooks. React views: the board canvas (`board/canvas/`), the side panel (`panel/`), the board list and filter tabs (`nav/`), the chat (`ask/`), the editor tabs, status line and page title (`nav/editor-tabs.tsx`, `nav/page-status.tsx`), the file editor (`editor/`), and the Sessions (`board/runs/`), Worktrees (`board/worktrees/`) and Sync (`sync/`) popovers. Each open editor is its own React root on a `.ed` element under `<body>`, created by `openEditor`. The textarea is uncontrolled: its value is assigned once on mount, so polls and re-renders never move the caret, selection or scroll. The preview pane renders empty in React and is painted from `lib/markdown.ts` in a layout effect. `use-editor-file.ts` owns save and the file poll. The address holds where you are: `#/<board>/<job>/<file>`, with `?show=needs` or `?show=done` for the filter and `?sessions` while the Sessions drawer is open (`lib/route-format.ts`, `lib/router.ts`). Opening a board, job, file or the drawer adds a history entry; a filter change replaces the current one, so Back and Forward walk places, not filters. The fit-to-window zoom follows a ResizeObserver on `#canvas` and `#lanes`, never a timer, because the canvas slides for 0.25 s whenever the side bar or panel changes. `#meta` is written from an effect, so `poll.ts` and the sync popover can still post a notice there; the next board update replaces it. Popovers open and close through `showPopover()`, which returns focus to their button. The chat's state is a `useSyncExternalStore` store (`ask/store.ts`), because `app.ts` and the editor's comment box call `ask.setEngines`, `restoreChat` and `requestAnswer` from outside React.
+
+| Rule              | Do                                                                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Files             | kebab-case file names (`run-pane.tsx`), PascalCase components (`RunPane`), one feature per folder (`board/runs/`).                                                                                                                   |
+| Shared components | `dashboard/components/`. Feature-only components stay in the feature folder.                                                                                                                                                         |
+| Entry             | A feature's `index.tsx` exports one `init…()` that `app.ts` calls. It calls `createRoot` on the feature's element from `index.html`.                                                                                                 |
+| Data              | One hook per feature owns fetching and polling (`use-runs-data.ts`, `use-worktree-report.ts`, `use-sync-status.ts`). Components receive data through props.                                                                          |
+| State             | `useState` in the feature's top component; pass values and callbacks down. No module-level mutable state, except a store shared across roots and read through `useSyncExternalStore` (`lib/popovers.ts`).                            |
+| Effects           | Only for syncing with things outside React: timers, document listeners, and elements outside the root. Clean each one up.                                                                                                            |
+| Elements outside  | Elements in `index.html` that another module also uses (such as `#runs-btn`) are reached through `createPortal` or an effect, never moved.                                                                                           |
+| Board state       | `state` in `store/state.ts` is still mutated in place by the editor, chat, storage and poll modules. Read it with `useBoardState()`; after a mutation call `renderAll()`, or `stateChanged()` when nothing hand-built depends on it. |
+| Popovers          | Open and closed state lives in `lib/popovers.ts`, read with `usePopover(name)`. It holds which popover closes which; never set another popover's `hidden`.                                                                           |
+| Styling           | Class names from `dashboard/styles/`. No `style` props, except values computed at runtime, such as the lanes' column count.                                                                                                          |
+| Lists             | A stable `key` (an id); an index only for lists that never reorder.                                                                                                                                                                  |
+
+## Build
+
+`scripts/build-dashboard.ts` bundles with `Bun.build`, minified, into `dashboard/dist/`:
+
+| Entry              | Output                  | Format                                   |
+| ------------------ | ----------------------- | ---------------------------------------- |
+| `app.ts`           | `dist/app.js`           | ES module, loaded by `index.html`        |
+| `mermaid-frame.ts` | `dist/mermaid-frame.js` | Classic script, loaded by `mermaid.html` |
+
+The bundles are committed because an installed Alphonse has no `node_modules`: users clone the repository and run it, and React exists only in a checkout that ran `bun install`. Each bundle's first line carries `source-hash:`, a SHA-256 of the dashboard sources, `dashboard/tsconfig.json` and the bundled React versions (`src/board/server/dashboard-hash.ts`). The release version in `package.json` is not part of it, so a release bump does not make the bundle stale.
+
+| Command                   | Does                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `bun run dashboard:build` | Builds and replaces `dist/`. A failed build keeps the last good `dist/`.                         |
+| `bun run dashboard:check` | Part of `bun run check`. Fails on a bundling error, or when a bundle's hash is not the sources'. |
+
+The board server rebuilds when the page is served and on each jobs poll, whenever the bundle hash does not match the sources (`src/board/server/dashboard.ts`). It only rebuilds where `node_modules/react` exists, so an installed skill always serves the committed bundles. The server serves only those two bundles; CSS is served straight from `dashboard/styles/`.
+
+`.gitattributes` marks `dist/` as generated, so diffs and GitHub reviews skip it. When two branches both change the bundle, resolve the conflict by running `bun run dashboard:build` and committing the result.
+
+## Live reload
+
+There is no separate dev server. Edit a `.ts` or `.tsx` file under `dashboard/` and save: the open board reloads with the change within about two seconds. Each jobs poll (`dashboard/store/poll.ts`, every 2 s) asks the server to rebuild if sources changed, and the server returns the bundle stamp in `X-Dist`. When the stamp changes, the page reloads and restores its layout and open editors from storage. It does not reload while an editor has unsaved text.
+
+Bun's own HMR is not used: it serves pages through `Bun.serve` routes, which bypass the board's session and host checks in `src/board/server/`.

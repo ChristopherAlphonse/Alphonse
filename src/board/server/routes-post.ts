@@ -1,7 +1,8 @@
 import { HTTP, Refused } from "../../lib/errors.ts";
 import { type Obj, isObj, txt } from "../../lib/value.ts";
 import { ACTIONS } from "../../job/commands/board.ts";
-import { asHuman } from "../../job/state.ts";
+import { clearPreviousSessions } from "../../job/runs.ts";
+import { asHuman, audit } from "../../job/state.ts";
 import { removeWorktree, runSync } from "../process/admin.ts";
 import { compactSetting, setAutoCompact } from "../engines/compact.ts";
 import { ask } from "../engines/ask.ts";
@@ -59,7 +60,12 @@ const POST_API: Record<string, (req: PostReq) => Reply> = {
     return jsonRes(HTTP.ok, compactSetting());
   },
   "/api/ask": postAsk,
+  "/api/sessions/clear": () => jsonRes(HTTP.ok, { removed: clearPreviousSessions() }),
 };
+
+function recordOutcome(path: string, jid: string, outcome: string, detail: string): void {
+  asHuman(() => audit(outcome, jid, `${path.split("/").pop()}: ${detail}`));
+}
 
 function runAction(path: string, action: (jid: string, body: Obj) => void, req: PostReq): Response {
   try {
@@ -67,9 +73,11 @@ function runAction(path: string, action: (jid: string, body: Obj) => void, req: 
   } catch (error) {
     if (error instanceof Refused) {
       console.error(`board request ${path} refused: ${error.message}`);
+      recordOutcome(path, req.jid, "refused", error.message);
       return jsonRes(HTTP.conflict, { error: error.message });
     }
     console.error(`board request ${path} failed: ${String(error)}`);
+    recordOutcome(path, req.jid, "failed", String(error));
     return jsonRes(HTTP.serverError, EMPTY);
   }
   return jsonRes(HTTP.ok, EMPTY);

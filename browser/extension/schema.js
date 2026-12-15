@@ -1,4 +1,3 @@
-// The fields each bridge command may carry. A command with any other field, or a field of the wrong type, is refused.
 const FIELDS = {
   tabs: [],
   rules: [],
@@ -18,9 +17,7 @@ const METHOD = /^[A-Z][A-Za-z]*\.[a-z][A-Za-z]*$/;
 const MESSAGE_LENGTH_MAX = 500;
 const MATCH_LENGTH_MAX = 500;
 const EXPRESSION_LENGTH_MAX = 100_000;
-// DevTools frame ids are hex; the bound keeps anything else out of the lookup.
 const FRAME_ID = /^[A-Za-z0-9._-]{1,64}$/;
-// Room for `browse type` with a long text; a page script that needs more is not a browser command.
 const PARAMS_BYTES_MAX = 1_000_000;
 
 const isPlainObject = (value) =>
@@ -38,7 +35,6 @@ const CHECKS = {
   params: (value) => isPlainObject(value) && JSON.stringify(value).length <= PARAMS_BYTES_MAX,
 };
 
-/** Returns the command when it matches its op's schema exactly, else throws. */
 export function parseCommand(message) {
   if (!isPlainObject(message) || !Number.isSafeInteger(message.id)) {
     throw new Error("refused: a command must be an object with a whole-number id");

@@ -54,12 +54,18 @@ Comments are not a substitute for readable code. Do not use them to explain away
 - Comments are permitted only when explaining something the code cannot communicate: why a rule exists, a non-obvious constraint, a dangerous edge case, or the reason for a lint suppression.
 - Never narrate what a variable, function, type, class, or adjacent line of code already communicates.
 - Never write documentation comments that simply restate a function, class, or constant name.
+- No TSDoc or JSDoc blocks (`@param`, `@returns`, `@remarks`, `@beta`, `{@link}`) that repeat what the signature and types already say. A `getAverage(x: number, y: number): number` does not need "Returns the average of two numbers", a `@param` per argument, or a stability tag. Types carry that, and tooling checks it.
+- Comments are written for human readers. An agent-written comment can drift from the code or state something false, and nothing fails when it does. If you cannot verify a claim from the code in front of you, do not write it.
 
 **The code must explain what it does. Comments exist only to explain why something non-obvious must be done.**
 
 ### Conditions
 
 Name a compound condition when a clear name exists. Do not write `if (!branch || !target || !branchExists(target, repo))`. Write `const isTargetUsable = branch && target && branchExists(target, repo);` then `if (!isTargetUsable)`. Skip the variable when the condition is short or no honest name fits.
+
+### Magic numbers
+
+Every numeric literal in code gets a named constant, including argument positions, array indexes, slice offsets, `-1` from `indexOf`, and length checks (`args[2]` becomes `args[ARG_AFTER_TARGET]`). The lint rule ignores 0, 1, -1 and 2, but that is not permission to leave them bare. Exceptions: `let i = 0` loop initialisers, and a lookup table inside an `oxlint-disable no-magic-numbers` block where the table names the numbers.
 
 ### TypeScript iteration
 

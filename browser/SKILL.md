@@ -33,6 +33,7 @@ If `browse launch` says the extension is not connected, give the user these step
 - **Fill a form.** `fill TAB @1 "Ada" @3 ada@example.com @7 on @8 off`: pairs of field and value in one call. Text fields are typed, checkboxes and radios clicked (`on`/`off`); a `<select>` or other field is refused. It prints field names, never values. The `blockInput` rule stops it like `type`.
 - **Debug.** `console TAB [REGEX]` and `network TAB [REGEX]` (last 100 lines), `shot TAB FILE [--overlay]`. Read the `shot` file only after the command returns, never in parallel with it.
 - `tabs` lists granted tabs. `close TAB` closes one.
+- **Upload.** `upload TAB SEL|@N FILE...` puts local files into a file input, e.g. a picture into a Confluence page. It is refused until the user turns off Block file uploads and lists the file's folder under upload folders; `browse rules` shows both. Find the input first (`eval TAB 'document.querySelectorAll("input[type=file]").length'`; many editors only add it after you open their "insert file" dialog), then upload. It sets the input's files and fires its change event; the page does the rest. Never copy a file into an upload folder to get around the rule: ask the user.
 - **Hand off.** `handoff TAB "what to do"` shows the user a card and waits (10 minutes, `--timeout S`) until they click the extension icon. It prints `continued`, or fails if they close the tab or time runs out. While it waits, every other command on that tab is refused.
 - **Bot checks.** After `open` and `goto`, a line on stderr starting `warning:` names a captcha, a bot check or a block page. A check that clears by itself is waited out first.
 
@@ -52,7 +53,8 @@ The extension enforces these for every agent, and editing repo files does not li
 
 - No cookies, local or session storage, IndexedDB, or response bodies.
 - No downloads: they are cancelled and logged as `[blocked]`.
-- No `file:`, `chrome:`, `chrome-extension:`, `view-source:` or `javascript:` pages, and no file upload.
+- No `file:`, `chrome:`, `chrome-extension:`, `view-source:` or `javascript:` pages.
+- No file upload, unless the user turns it on: `upload` needs Block file uploads off and the file inside one of the user's upload folders (see Upload).
 - `eval` refuses scripts that touch cookies, storage, downloads, `eval`, `Function`, or computed `window`/`document` access. This filter is best effort. The other rules are exact.
 - The user, or their administrator, can tighten more in the extension's rules: pause all access, allowed and blocked sites, HTTPS only, no code-execution sites (online IDEs, sandboxes, notebooks, cloud shells; refused by default), no new tabs (`open` fails: ask the user to grant a tab), no clicks or typing, no screenshots, and no `console`/`network` logs. The error starts with `blocked:` and names the rule. Run `browse rules` to see which rules are on. When the user allows them, `body TAB URL-PART` prints a response body, `frames TAB` lists frames and `frame-eval TAB FRAME JS` scripts one; each is refused by default and checks the site rules against the request's or frame's own site.
 - Every command is recorded in the extension's activity log (action and site, never page or typed text), which the user can read.

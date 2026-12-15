@@ -6,10 +6,6 @@ import { DEFAULT_SETTINGS } from "../../extension/policy.js";
 import { parseRequest } from "../bridge/bridge.ts";
 import { elevatedFrom, record } from "../shared/util.ts";
 
-// The acceptance criteria for one objective: an agent using the browser can never turn that access into running
-// code, installing packages or reaching the local machine. Each test reads the shipped files, so a change that
-// breaks a rule fails here even when no other test covers that code.
-
 const BROWSER = resolve(import.meta.dir, "..", "..");
 const REPO = resolve(BROWSER, "..");
 const EXTENSION = join(BROWSER, "extension");
@@ -31,7 +27,6 @@ const allCode = [
 const source = (path: string) => readFileSync(path, "utf8");
 const name = (path: string) => relative(BROWSER, path).replaceAll("\\", "/");
 
-/** Every match of `pattern` in the given files, as "file: match", so a failure names the offending line. */
 function findings(files: string[], pattern: RegExp): string[] {
   return files.flatMap((path) =>
     [
@@ -101,7 +96,6 @@ describe("offline supply chain", () => {
     ).toEqual([]);
     const lock = source(join(REPO, "bun.lock"));
     expect(lock).toContain('"lockfileVersion"');
-    // bun.lock pins every package to an exact resolved version (no ranges) and records integrity hashes.
     const entries = [...lock.matchAll(/:\s*\[\s*"([^"]+@[^"]+)"/g)].map((match) => match[1] ?? "");
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) {
@@ -139,13 +133,11 @@ describe("no code execution", () => {
   test("no chrome.scripting and no arbitrary JavaScript passed to it", () => {
     expect(strings(manifest["permissions"])).not.toContain("scripting");
     expect(findings(extensionCode, /chrome\.scripting/)).toEqual([]);
-    // executeScript / insertCSS with inline code would let the agent run arbitrary JS in pages.
     expect(findings(extensionCode, /\bexecuteScript\s*\(|\binsertCSS\s*\(/)).toEqual([]);
   });
 });
 
 describe("no path from the agent to the machine", () => {
-  // Each is a fixed program chosen by our code; no request can name what runs or with which arguments.
   const ALLOWED_PROGRAMS = new Set([
     "process.execPath",
     '"ps"',

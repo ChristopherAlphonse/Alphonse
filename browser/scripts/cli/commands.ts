@@ -1,3 +1,5 @@
+import { realpathSync, statSync } from "node:fs";
+import { basename, resolve } from "node:path";
 import { runBridge } from "../bridge/bridge.ts";
 import { arg, intArg } from "./args.ts";
 import {
@@ -36,12 +38,23 @@ import * as page from "../client/page.ts";
 
 const MS_PER_MINUTE = 60_000;
 const SCREENSHOT_FORMAT = "png";
+const DEFAULT_DEVICE_SCALE_FACTOR = 1;
+const TAB_ARG = 0;
+const FIRST_ARG = 0;
+const ARG_AFTER_TAB = 1;
+const ARG_AFTER_TARGET = 2;
+const WIDTH_ARG = 1;
+const HEIGHT_ARG = 2;
+const NEXT_ARG = 1;
+const NOT_FOUND = -1;
+const SINGLE_CHARACTER_LENGTH = 1;
+const SINGULAR_COUNT = 1;
+const FIRST_CHARACTER_INDEX = 0;
 const PAIR_STEPS =
   "Run `browse pair` and enter its code in the extension's options (right-click its icon, Options).";
 
 export type Command = (args: string[]) => Promise<unknown>;
 
-// Windows virtual-key codes, which is what DevTools expects.
 // oxlint-disable no-magic-numbers -- this table is where the numbers get their names
 const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
   Enter: { code: "Enter", vk: 13, text: "\r" },
@@ -101,17 +114,16 @@ export const commands: Record<string, Command> = {
     return formatTabs(await bridgeCall<Tab[]>({ op: "tabs" }));
   },
   async open(args) {
-    // A blank tab first, so event logging is attached before the page's own load traffic.
     const { id } = await bridgeCall<{ id: string }>({ op: "open" });
-    await cdp(id, "Page.navigate", { url: arg(args, 0, "URL") });
+    await cdp(id, "Page.navigate", { url: arg(args, FIRST_ARG, "URL") });
     await waitLoaded(id);
     await warnOnChallenge(id).catch(logFailure("challenge check"));
     await show(id, "Opening page");
     return id;
   },
   async goto(args) {
-    const tab = arg(args, 0, "TAB");
-    const url = arg(args, 1, "URL");
+    const tab = arg(args, TAB_ARG, "TAB");
+    const url = arg(args, ARG_AFTER_TAB, "URL");
 
     const inPage = await evaluate(
       tab,
@@ -130,11 +142,11 @@ export const commands: Record<string, Command> = {
     return "ok";
   },
   async handoff(args) {
-    const tab = arg(args, 0, "TAB");
-    const message = arg(args, 1, "MESSAGE");
+    const tab = arg(args, TAB_ARG, "TAB");
+    const message = arg(args, ARG_AFTER_TAB, "MESSAGE");
     const timeoutAt = args.indexOf("--timeout");
-    const seconds = timeoutAt === -1 ? HANDOFF_TIMEOUT_S : intArg(args, timeoutAt + 1, "--timeout");
-    // The card goes up first: once the handoff starts, the agent may not touch the tab.
+    const seconds =
+      timeoutAt === NOT_FOUND ? HANDOFF_TIMEOUT_S : intArg(args, timeoutAt + NEXT_ARG, "--timeout");
     await evaluate(tab, page.handoffCard(agent(), message)).catch(logFailure("handoff card"));
     await bridgeCall({ op: "handoff", tab, message });
     const end = async () => {
@@ -157,49 +169,55 @@ export const commands: Record<string, Command> = {
     throw new Error(`the user did not finish in ${seconds}s; the tab is back with the agent`);
   },
   async text(args) {
-    const tab = arg(args, 0, "TAB");
+    const tab = arg(args, TAB_ARG, "TAB");
     await show(tab, "Reading page");
     return evaluate(tab, "document.body.innerText");
   },
   async snapshot(args) {
-    const tab = arg(args, 0, "TAB");
+    const tab = arg(args, TAB_ARG, "TAB");
     await show(tab, "Checking page");
     return evaluate(tab, page.snapshot(""));
   },
   async find(args) {
-    const tab = arg(args, 0, "TAB");
-    const text = arg(args, 1, "TEXT");
+    const tab = arg(args, TAB_ARG, "TAB");
+    const text = arg(args, ARG_AFTER_TAB, "TEXT");
     await show(tab, `Looking for "${text}"`);
     return evaluate(tab, page.snapshot(text));
   },
   async eval(args) {
-    const tab = arg(args, 0, "TAB");
+    const tab = arg(args, TAB_ARG, "TAB");
     await show(tab, "Running script");
-    return evaluate(tab, arg(args, 1, "JS"));
+    return evaluate(tab, arg(args, ARG_AFTER_TAB, "JS"));
   },
   async body(args) {
     return formatBody(
       record(
-        await bridgeCall({ op: "body", tab: arg(args, 0, "TAB"), match: arg(args, 1, "URL-PART") }),
+        await bridgeCall({
+          op: "body",
+          tab: arg(args, TAB_ARG, "TAB"),
+          match: arg(args, ARG_AFTER_TAB, "URL-PART"),
+        }),
       ),
     );
   },
   async frames(args) {
-    return formatFrames(await bridgeCall<Frame[]>({ op: "frames", tab: arg(args, 0, "TAB") }));
+    return formatFrames(
+      await bridgeCall<Frame[]>({ op: "frames", tab: arg(args, TAB_ARG, "TAB") }),
+    );
   },
   async "frame-eval"(args) {
     return valueOf(
       await bridgeCall<EvalOutcome>({
         op: "frameEval",
-        tab: arg(args, 0, "TAB"),
-        frame: arg(args, 1, "FRAME"),
-        expression: arg(args, 2, "JS"),
+        tab: arg(args, TAB_ARG, "TAB"),
+        frame: arg(args, ARG_AFTER_TAB, "FRAME"),
+        expression: arg(args, ARG_AFTER_TARGET, "JS"),
       }),
     );
   },
   async click(args) {
-    const tab = arg(args, 0, "TAB");
-    const target = arg(args, 1, "SEL|@N");
+    const tab = arg(args, TAB_ARG, "TAB");
+    const target = arg(args, ARG_AFTER_TAB, "SEL|@N");
     await show(tab, "Clicking", target);
     return session(tab, async (send) => {
       await clickIn(send, target);
@@ -207,9 +225,9 @@ export const commands: Record<string, Command> = {
     });
   },
   async type(args) {
-    const tab = arg(args, 0, "TAB");
-    const target = arg(args, 1, "SEL|@N");
-    const text = arg(args, 2, "TEXT");
+    const tab = arg(args, TAB_ARG, "TAB");
+    const target = arg(args, ARG_AFTER_TAB, "SEL|@N");
+    const text = arg(args, ARG_AFTER_TARGET, "TEXT");
     await show(tab, "Typing", target);
     return session(tab, async (send) => {
       await evaluateIn(send, page.focusAndSelect(target));
@@ -218,10 +236,9 @@ export const commands: Record<string, Command> = {
     });
   },
   async fill(args) {
-    const tab = arg(args, 0, "TAB");
-    const fields = page.fieldPairs(args.slice(1));
-    await show(tab, `Filling ${fields.length} field${fields.length === 1 ? "" : "s"}`);
-    // Every change goes through Input events, never a script setting .value, so the blockInput rule covers fill too.
+    const tab = arg(args, TAB_ARG, "TAB");
+    const fields = page.fieldPairs(args.slice(ARG_AFTER_TAB));
+    await show(tab, `Filling ${fields.length} field${fields.length === SINGULAR_COUNT ? "" : "s"}`);
     return session(tab, async (send) => {
       const filled: string[] = [];
       for (const [target, value] of fields) {
@@ -242,22 +259,49 @@ export const commands: Record<string, Command> = {
         }
         filled.push(`${target} ${kind}`);
       }
-      // Names the fields, never the values: a password or one-time code must not land in the agent's log.
       return `filled ${filled.join(", ")}`;
     });
   },
+  async upload(args) {
+    const tab = arg(args, TAB_ARG, "TAB");
+    const target = arg(args, ARG_AFTER_TAB, "SEL|@N");
+    arg(args, ARG_AFTER_TARGET, "FILE");
+    const files = args.slice(ARG_AFTER_TARGET).map((file) => {
+      const real = realpathSync(resolve(file));
+      if (!statSync(real).isFile()) {
+        throw new Error(`${file} is not a file`);
+      }
+      return real;
+    });
+    await show(tab, `Uploading ${files.map((file) => basename(file)).join(", ")}`);
+    return session(tab, async (send) => {
+      const input = await send<{ result: { objectId?: string } } & EvalOutcome>(
+        "Runtime.evaluate",
+        {
+          expression: page.elementOrThrow(target),
+        },
+      );
+      valueOf(input);
+      const { objectId } = input.result;
+      if (!objectId) {
+        throw new Error(`${target} is not an element`);
+      }
+      await send("DOM.setFileInputFiles", { objectId, files });
+      return `uploaded ${files.map((file) => basename(file)).join(", ")} to ${target}`;
+    });
+  },
   async key(args) {
-    const tab = arg(args, 0, "TAB");
-    const key = arg(args, 1, "KEY");
+    const tab = arg(args, TAB_ARG, "TAB");
+    const key = arg(args, ARG_AFTER_TAB, "KEY");
     const known = Object.hasOwn(KEYS, key) ? KEYS[key] : undefined;
-    if (!known && key.length !== 1) {
+    if (!known && key.length !== SINGLE_CHARACTER_LENGTH) {
       throw new Error(
         `unknown key "${key}"; use one of ${Object.keys(KEYS).join(", ")} or a single character`,
       );
     }
     const { code, vk, text } = known ?? {
       code: `Key${key.toUpperCase()}`,
-      vk: key.toUpperCase().charCodeAt(0),
+      vk: key.toUpperCase().charCodeAt(FIRST_CHARACTER_INDEX),
       text: key,
     };
     await show(tab, `Pressing ${key}`);
@@ -273,14 +317,14 @@ export const commands: Record<string, Command> = {
     });
   },
   async scroll(args) {
-    const tab = arg(args, 0, "TAB");
+    const tab = arg(args, TAB_ARG, "TAB");
     await show(tab, "Scrolling");
     const [, direction = "down"] = args;
     return evaluate(tab, page.scrollTo(direction));
   },
   async wait(args) {
-    const tab = arg(args, 0, "TAB");
-    const target = arg(args, 1, "SEL|MS");
+    const tab = arg(args, TAB_ARG, "TAB");
+    const target = arg(args, ARG_AFTER_TAB, "SEL|MS");
     if (/^\d+$/.test(target)) {
       await sleep(Number(target));
       return "ok";
@@ -297,15 +341,15 @@ export const commands: Record<string, Command> = {
   },
   console: (args) => {
     const [, pattern] = args;
-    return eventsFor(arg(args, 0, "TAB"), ["console"], pattern);
+    return eventsFor(arg(args, TAB_ARG, "TAB"), ["console"], pattern);
   },
   network: (args) => {
     const [, pattern] = args;
-    return eventsFor(arg(args, 0, "TAB"), ["net"], pattern);
+    return eventsFor(arg(args, TAB_ARG, "TAB"), ["net"], pattern);
   },
   async shot(args) {
-    const tab = arg(args, 0, "TAB");
-    const file = arg(args, 1, "FILE");
+    const tab = arg(args, TAB_ARG, "TAB");
+    const file = arg(args, ARG_AFTER_TAB, "FILE");
     const [, , overlayFlag] = args;
     if (overlayFlag !== "--overlay") {
       await evaluate(tab, page.removeOverlay());
@@ -317,13 +361,13 @@ export const commands: Record<string, Command> = {
     return file;
   },
   async resize(args) {
-    await cdp(arg(args, 0, "TAB"), "Emulation.setDeviceMetricsOverride", {
-      width: intArg(args, 1, "W"),
-      height: intArg(args, 2, "H"),
-      deviceScaleFactor: 1,
+    await cdp(arg(args, TAB_ARG, "TAB"), "Emulation.setDeviceMetricsOverride", {
+      width: intArg(args, WIDTH_ARG, "W"),
+      height: intArg(args, HEIGHT_ARG, "H"),
+      deviceScaleFactor: DEFAULT_DEVICE_SCALE_FACTOR,
       mobile: false,
     });
     return "ok";
   },
-  close: (args) => bridgeCall({ op: "close", tab: arg(args, 0, "TAB") }),
+  close: (args) => bridgeCall({ op: "close", tab: arg(args, TAB_ARG, "TAB") }),
 };

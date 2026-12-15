@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.35.0
+
+- feat(dashboard): spacing scale, board bar filters and archive finished jobs (#130)
+- docs(repo): open a PR per pushed branch and report repo state (#129)
+
 ## 1.34.1
 
 - fix(tick): apply compact_at to kiro through an adapter per harness (#127)

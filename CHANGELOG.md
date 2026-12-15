@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.35.1
+
+- fix(browser): spend the pairing code once and bound the handshake in time (#132)
+
 ## 1.35.0
 
 - feat(dashboard): spacing scale, board bar filters and archive finished jobs (#130)

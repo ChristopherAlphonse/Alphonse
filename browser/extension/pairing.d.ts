@@ -14,6 +14,7 @@ export type HandshakeStep = {
 };
 
 export const CODE_LENGTH: number;
+export const HANDSHAKE_DEADLINE_MS: number;
 export function newCode(): string;
 export function formatCode(code: string): string;
 export function normalizeCode(input: unknown): string | null;
@@ -32,5 +33,7 @@ export function sameText(left: unknown, right: unknown): boolean;
 
 export class ExtensionHandshake {
   constructor(options: { key?: string | null; code?: string | null });
+  readonly code: string | null;
+  readonly codeSpent: boolean;
   onMessage(message: Handshake): Promise<HandshakeStep>;
 }

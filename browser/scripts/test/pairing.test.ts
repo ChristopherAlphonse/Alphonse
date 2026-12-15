@@ -156,3 +156,37 @@ test("handshake messages keep only string fields", () => {
     proof: "p",
   });
 });
+
+test("the code is spent once the extension has signed with it, whatever the bridge does next", async () => {
+  const ext = new ExtensionHandshake({ code: "AB0CDEFGHJK1" });
+  const pair = await ext.onMessage({ hs: "hello", nonce: "squatter" });
+  expect(pair.send?.hs).toBe("pair");
+  expect(ext.codeSpent).toBe(false);
+  const squatterStore = new PairingStore(keyFile());
+  squatterStore.mint();
+  const squatter = new BridgeHandshake(squatterStore);
+  const pairPub = await squatter.onMessage(pair.send ?? { hs: "" });
+  const auth = await ext.onMessage(pairPub.send ?? { hs: "" });
+  expect(auth.send?.hs).toBe("auth");
+  expect(ext.codeSpent).toBe(true);
+});
+
+test("each handshake message is accepted once and only in order", async () => {
+  const replayedHello = new ExtensionHandshake({ code: "AB0CDEFGHJK1" });
+  await replayedHello.onMessage({ hs: "hello", nonce: "n" });
+  expect((await replayedHello.onMessage({ hs: "hello", nonce: "n" })).fail).toContain(
+    "unexpected handshake message hello",
+  );
+
+  const earlyOk = new ExtensionHandshake({ key: "ab".repeat(32) });
+  expect((await earlyOk.onMessage({ hs: "ok", proof: "p" })).fail).toContain(
+    "unexpected handshake message ok",
+  );
+
+  const afterFailure = new ExtensionHandshake({ key: "ab".repeat(32) });
+  await afterFailure.onMessage({ hs: "hello", nonce: "n" });
+  await afterFailure.onMessage({ hs: "ok", proof: "wrong" });
+  expect((await afterFailure.onMessage({ hs: "ok", proof: "wrong" })).fail).toContain(
+    "unexpected handshake message ok",
+  );
+});

@@ -9,7 +9,7 @@ import {
   tabClosed,
 } from "./handoff.js";
 import { AUDIT_KEY, appendAudit, hostOf } from "./audit.js";
-import { ExtensionHandshake } from "./pairing.js";
+import { ExtensionHandshake, HANDSHAKE_DEADLINE_MS } from "./pairing.js";
 import {
   POPUPS_KEY,
   RequestLog,
@@ -93,23 +93,30 @@ function audit(entry) {
     .catch(logFailure("audit"));
 }
 
+async function forgetCode(code) {
+  const { pairCode } = await chrome.storage.local.get("pairCode");
+  if (code && pairCode === code) {
+    await chrome.storage.local.remove("pairCode");
+  }
+}
+
 async function onHandshake(ws, handshake, message) {
   const step = await handshake.onMessage(message);
+  if (handshake.codeSpent) {
+    await forgetCode(handshake.code);
+  }
   if (step.send) {
     ws.send(JSON.stringify(step.send));
   }
   if (step.fail) {
     await setStatus(step.fail);
-    if (handshake.code) {
-      await chrome.storage.local.remove("pairCode");
-    }
+    await forgetCode(handshake.code);
     ws.close();
     return;
   }
   if (step.trusted) {
     if (step.newKey) {
       await chrome.storage.local.set({ pairKey: step.newKey });
-      await chrome.storage.local.remove("pairCode");
     }
     trustedSocket = ws;
     await setStatus("connected");
@@ -164,7 +171,18 @@ async function connect() {
           })
           .catch(logFailure("bridge message"));
       };
-      ws.onclose = () => {
+      const deadline = setTimeout(() => {
+        if (ws !== trustedSocket) {
+          void setStatus("the bridge did not finish the handshake in time");
+          ws.close();
+        }
+      }, HANDSHAKE_DEADLINE_MS);
+      ws.onclose = (event) => {
+        clearTimeout(deadline);
+        const pairingCutShort = handshake.codeSpent && ws !== trustedSocket;
+        if (pairingCutShort) {
+          void setStatus(event.reason || "pairing did not finish: run `browse pair` again");
+        }
         if (socket === ws) {
           socket = null;
         }

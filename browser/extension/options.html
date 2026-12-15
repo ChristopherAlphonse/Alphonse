@@ -208,6 +208,40 @@
         </section>
 
         <section>
+          <h2>Uploads</h2>
+          <div class="card">
+            <div class="row">
+              <label for="blockUploads">
+                <strong data-title="blockUploads">Block file uploads</strong>
+                <small
+                  >Turn off to let the agent put files from this computer into a page's file inputs.
+                  Only files inside the folders below, on pages that pass your site rules.</small
+                >
+              </label>
+              <input id="blockUploads" data-setting="blockUploads" type="checkbox" role="switch" />
+            </div>
+            <div class="field" data-list="uploadFolders">
+              <strong data-title="uploadFolders">Upload folders</strong>
+              <small
+                >Absolute folders, subfolders included. Use a folder that holds only files you are
+                happy to share, with no links to other places. Empty allows no upload.</small
+              >
+              <form class="site-add">
+                <input
+                  type="text"
+                  spellcheck="false"
+                  placeholder="/Users/you/Desktop/uploads"
+                  aria-label="Add an upload folder"
+                />
+                <button type="submit">Add</button>
+              </form>
+              <p class="site-error" role="alert" hidden></p>
+              <ul class="sites"></ul>
+            </div>
+          </div>
+        </section>
+
+        <section>
           <h2>Developer access</h2>
           <div class="card">
             <p class="lead">

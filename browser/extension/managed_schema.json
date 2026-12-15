@@ -68,6 +68,17 @@
       "description": "Agents may not list or script embedded frames.",
       "type": "boolean"
     },
+    "blockUploads": {
+      "title": "Block file uploads",
+      "description": "Agents may not put files from this computer into a page's file inputs.",
+      "type": "boolean"
+    },
+    "uploadFolders": {
+      "title": "Upload folders",
+      "description": "Absolute folders agents may upload files from, subfolders included. Empty allows none.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
     "blockPopups": {
       "title": "Block popups",
       "description": "Tabs and popups an Agent tab opens do not join the agent's tabs.",

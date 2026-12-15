@@ -95,7 +95,6 @@ type Client = {
   socket: WebSocket;
 };
 
-/** A process posing as the extension. With `answer`, it replies to commands once trusted, like the real one. */
 function extensionClient(
   port: number,
   options: {
@@ -306,7 +305,6 @@ describe("bridge under attack", () => {
 });
 
 const isEvent = (line: Params, ev: string) => field(line, "ev") === ev;
-// The tab the harness reports as granted; GRANTED_TAB in e2e/extension-harness.ts.
 const HARNESS_TAB = 5;
 
 async function until(check: () => boolean | Promise<boolean>, what: string): Promise<void> {
@@ -319,7 +317,6 @@ async function until(check: () => boolean | Promise<boolean>, what: string): Pro
   throw new Error(`timed out waiting for ${what}`);
 }
 
-/** The real background.js in its harness. `fire` delivers a browser event, as Chrome would. */
 function startExtension(port: number, storage: object) {
   const proc = Bun.spawn(
     [
@@ -369,7 +366,6 @@ const COMMANDS = [
   { id: 3, op: "cdp", tab: "1", method: "Runtime.evaluate", params: { expression: "1" } },
 ];
 
-/** A fake bridge on a free port. `eager` sends commands before the handshake; otherwise it fakes the handshake first. */
 function squatter({ eager = false, stalls = false } = {}) {
   const port = freePort();
   const received: Params[] = [];
@@ -546,7 +542,6 @@ describe("developer switches in the real extension", () => {
   const POPUP_TAB = 6;
   const tab = String(HARNESS_TAB);
 
-  /** A paired extension running with these saved settings. */
   async function withSettings(settings: object) {
     const bridge = await startBridge();
     const extension = startExtension(bridge.port, {
@@ -672,7 +667,6 @@ describe("developer switches in the real extension", () => {
   test(
     "a body is refused when the tab itself sits on a site the rules do not allow",
     async () => {
-      // The harness tab is on example.com; the request is on the allowed site, so only the page check can refuse.
       const { bridge, sawRequest, debuggerCalls } = await withSettings({
         blockResponseBodies: false,
         allowedSites: ["other.test"],
@@ -735,7 +729,6 @@ describe("developer switches in the real extension", () => {
       expect((await bridge.call(evaluateIn("ALLOWED", "document.cookie"))).error).toMatch(
         /^blocked: scripts may not touch/,
       );
-      // Malformed commands never get that far: the bridge turns them away before the extension sees them.
       for (const malformed of [
         evaluateIn("bad frame!"),
         { ...evaluateIn("ALLOWED"), contextId: 3 },
@@ -834,6 +827,35 @@ describe("developer switches in the real extension", () => {
         params: { expression: "1" },
       });
       expect(reply.error).toMatch(/blocked sites/);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "an upload reaches Chrome only from an upload folder, on a page that passes the site rules",
+    async () => {
+      const send = (bridge: Awaited<ReturnType<typeof withSettings>>["bridge"], file: string) =>
+        bridge.call({
+          op: "cdp",
+          tab,
+          method: "DOM.setFileInputFiles",
+          params: { objectId: "9.1", files: [file] },
+        });
+      const closed = await withSettings({});
+      expect((await send(closed.bridge, "/Users/me/uploads/a.png")).error).toMatch(
+        /uploads are off/,
+      );
+
+      const { bridge, debuggerCalls } = await withSettings({
+        blockUploads: false,
+        uploadFolders: ["/Users/me/uploads"],
+      });
+      expect((await send(bridge, "/Users/me/.ssh/id_rsa")).error).toMatch(/upload folder/);
+      expect((await send(bridge, "/Users/me/uploads/a.png")).error).toBeUndefined();
+      const sent = debuggerCalls().filter((call) => call.method === "DOM.setFileInputFiles");
+      expect(sent.map((call) => call.params)).toEqual([
+        { objectId: "9.1", files: ["/Users/me/uploads/a.png"] },
+      ]);
     },
     E2E_TIMEOUT_MS,
   );

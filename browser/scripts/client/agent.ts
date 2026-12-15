@@ -14,7 +14,6 @@ const UNKNOWN_AGENT = "An agent";
 
 type Process = { pid: number; ppid: number; program: string };
 
-/** First agent named by a program name, nearest ancestor first. Arguments are ignored: a shell wrapper can mention any agent's folder. */
 export function nameFrom(programs: string[]): string | undefined {
   for (const program of programs) {
     const hit = AGENTS.find(([pattern]) => pattern.test(program));
@@ -32,7 +31,6 @@ const clean = (name: string) =>
     .slice(0, NAME_LENGTH_MAX)
     .trim();
 
-/** Every process as pid, parent and program name, from one `ps` call. The program may contain spaces, so it is the rest of the line. */
 function processTable(): Map<number, Process> {
   const { stdout } = spawnSync("ps", ["-A", "-o", "pid=,ppid=,comm="], { encoding: "utf8" });
   const table = new Map<number, Process>();
@@ -46,7 +44,6 @@ function processTable(): Map<number, Process> {
   return table;
 }
 
-/** A script run by node or bun shows as "node" or "bun". Its own name is the first argument. */
 function scriptName(pid: number): string | undefined {
   const { stdout } = spawnSync("ps", ["-o", "args=", "-p", String(pid)], { encoding: "utf8" });
   const [, script] = stdout.trim().split(/\s+/);

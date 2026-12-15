@@ -45,7 +45,6 @@ type ExtensionMessage = {
 };
 
 const KINDS: readonly string[] = ["console", "net"];
-// The same limits as extension/schema.js, which checks them again on the other side.
 const MATCH_LENGTH_MAX = 500;
 const EXPRESSION_LENGTH_MAX = 100_000;
 
@@ -65,8 +64,6 @@ const FIELD_CHECKS: Record<string, FieldCheck> = {
   kinds: (value) => Array.isArray(value) && value.every((kind) => KINDS.includes(kind)),
 };
 
-// The whole command surface. A request names one of these and carries only its fields, each of the right type;
-// anything else is refused here, before it can reach the extension.
 const OPS: Record<string, readonly string[]> = {
   status: [],
   pair: [],
@@ -133,7 +130,6 @@ function parseMessage(raw: string): ExtensionMessage {
   };
 }
 
-// WebSocket close code for "policy violation": the peer failed the pairing handshake.
 const CLOSE_POLICY = 1008;
 
 export function parseHandshake(raw: string): Handshake {
@@ -177,7 +173,6 @@ export class Relay {
     }
   }
 
-  /** Ignores a socket that was already replaced, so a late close cannot drop the new connection. */
   detach(socket: Socket): void {
     if (this.socket !== socket) {
       return;
@@ -256,7 +251,6 @@ export function runBridge(): void {
       store.add(tab, line);
     }
     if (dialogAnswer !== undefined) {
-      // A dialog freezes the page until answered. If the answer fails the page is already gone, so there is nothing to do.
       relay
         .call({
           op: "cdp",

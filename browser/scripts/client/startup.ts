@@ -36,7 +36,6 @@ export async function ensureBridge(): Promise<void> {
     return;
   }
   refuseElevated();
-  // Only a process that answered as a bridge is ours to kill: a stale pidfile may name an unrelated process.
   if (status) {
     process.kill(Number(readFileSync(BRIDGE_PIDFILE, "utf8")));
   }

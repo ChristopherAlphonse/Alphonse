@@ -1,4 +1,4 @@
-import { siteList } from "./sites.js";
+import { folderList, siteList } from "./sites.js";
 
 export const ALLOWED_METHODS = new Set([
   "Page.navigate",
@@ -9,9 +9,9 @@ export const ALLOWED_METHODS = new Set([
   "Input.dispatchKeyEvent",
   "Input.insertText",
   "Emulation.setDeviceMetricsOverride",
+  "DOM.setFileInputFiles",
 ]);
 
-// Every switch is a restriction: on is stricter. A missing or broken value falls back to its default here.
 export const DEFAULT_SETTINGS = Object.freeze({
   paused: false,
   allowedSites: [],
@@ -27,9 +27,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
   blockResponseBodies: true,
   blockFrames: true,
   blockPopups: true,
+  blockUploads: true,
+  uploadFolders: [],
 });
 
-// Every restriction on, except pause, which stops the agent rather than limiting it. Site lists are the user's to fill.
 export const MAXIMUM_SECURITY = Object.freeze({
   httpsOnly: true,
   blockNewTabs: true,
@@ -42,9 +43,9 @@ export const MAXIMUM_SECURITY = Object.freeze({
   blockResponseBodies: true,
   blockFrames: true,
   blockPopups: true,
+  blockUploads: true,
 });
 
-// Sites where an agent can run code on someone else's machines: online IDEs, sandboxes, notebooks and cloud shells.
 // shortcut: a fixed list misses new or self-hosted ones; for a guarantee, use the allowed sites list instead.
 export const CODE_EXECUTION_SITES = Object.freeze([
   "replit.com",
@@ -100,17 +101,14 @@ const INPUT_METHODS = new Set([
   "Input.insertText",
 ]);
 
-// Navigating away must stay possible from a blocked page, and an unanswered dialog freezes the tab.
 const SITE_EXEMPT_METHODS = new Set(["Page.navigate", "Page.handleJavaScriptDialog"]);
 const SAFE_SCHEMES = new Set(["http:", "https:", "about:", "data:"]);
 const SENSITIVE =
   /\b(cookie|cookies|localStorage|sessionStorage|indexedDB|caches|credentials|clipboard|geolocation|mediaDevices|getUserMedia|getDisplayMedia|download|createObjectURL|showSaveFilePicker|showOpenFilePicker|requestStorageAccess|serviceWorker|eval|Function|Reflect|constructor|__proto__|globalThis|getOwnPropertyDescriptors?|getOwnPropertyNames)\b/;
 const COMPUTED_GLOBAL = /\b(window|document|self|top|parent|frames|this)\s*\[/;
-// An escape outside a string can spell any identifier, e.g. `cookie`.
 const IDENTIFIER_ESCAPE = /\\u/;
 const STRINGS = /(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1/g;
 
-/** Settings from the options page, with every key an administrator set through Chrome policy taking precedence. */
 export function resolveSettings(local, managed) {
   const sources = [managed, local].filter((source) => typeof source === "object" && source);
   const pick = (key) => {
@@ -125,7 +123,7 @@ export function resolveSettings(local, managed) {
     Object.entries(DEFAULT_SETTINGS).map(([key, fallback]) => {
       const value = pick(key);
       if (Array.isArray(fallback)) {
-        return [key, siteList(value)];
+        return [key, (key === "uploadFolders" ? folderList : siteList)(value)];
       }
       return [key, typeof value === "boolean" ? value : fallback];
     }),
@@ -149,7 +147,6 @@ export function checkNavigation(url) {
   }
 }
 
-/** An entry is a host, covering its subdomains, optionally followed by a path prefix: `example.com/app`. */
 function covers(site, parsed) {
   const slash = site.indexOf("/");
   const host = slash === -1 ? site : site.slice(0, slash);
@@ -162,7 +159,6 @@ function covers(site, parsed) {
   );
 }
 
-/** A site entry covers its subdomains. With an allow list, pages without a host (data:) are refused too. */
 export function checkSite(url, settings) {
   let parsed;
   try {
@@ -194,7 +190,6 @@ export function checkSite(url, settings) {
   }
 }
 
-/** Best effort: a determined script can still reach what this names, so it is a speed bump, not a boundary. */
 export function checkScript(expression) {
   const code = String(expression).replace(STRINGS, '""');
   const hit = SENSITIVE.exec(code) ?? COMPUTED_GLOBAL.exec(code) ?? IDENTIFIER_ESCAPE.exec(code);
@@ -205,7 +200,6 @@ export function checkScript(expression) {
   }
 }
 
-/** Throws unless the bridge's `op` may run at all: pause stops everything, and new tabs can be turned off. */
 export function checkOp(op, settings) {
   if (settings.paused) {
     throw new Error("blocked: the user paused agent access in the extension's rules");
@@ -223,20 +217,47 @@ export function checkOp(op, settings) {
   }
 }
 
-/** A response's or a frame's own URL must pass the same rules as a page: it may sit on another site than the tab. */
 export function checkTarget(url, settings) {
   checkNavigation(url);
   checkSite(url, settings);
 }
 
-/**
- * Popups and new windows are new agent tabs, so they also need new tabs allowed: a page script can open one at will.
- * Only a tab the agent already holds can pass its grant on.
- */
 export const popupAllowed = (settings, openerGranted) =>
   openerGranted && !settings.paused && !settings.blockPopups && !settings.blockNewTabs;
 
-/** Throws unless `method` may run on a tab now showing `pageUrl`. */
+const UPLOAD_OPTIONS = new Set(["objectId", "files"]);
+
+// shortcut: the folder check reads the path as text and cannot see symlinks; `browse upload` resolves them first,
+// so keep upload folders free of links to private files.
+const insideFolder = (file, folder) =>
+  file.startsWith(`${folder}/`) && !file.split("/").some((part) => part === "." || part === "..");
+
+export function checkUpload(params, settings) {
+  if (settings.blockUploads) {
+    throw new Error("blocked: file uploads are off in the extension's rules");
+  }
+  const extra = Object.keys(params).find((key) => !UPLOAD_OPTIONS.has(key));
+  if (extra) {
+    throw new Error(`blocked: DOM.setFileInputFiles does not take "${extra}"`);
+  }
+  const { objectId, files } = params;
+  const isWellFormed =
+    typeof objectId === "string" &&
+    Array.isArray(files) &&
+    files.every((file) => typeof file === "string");
+  if (!isWellFormed) {
+    throw new Error("blocked: an upload needs an objectId and a list of file paths");
+  }
+  const outside = files.find(
+    (file) => !settings.uploadFolders.some((folder) => insideFolder(file, folder)),
+  );
+  if (outside !== undefined) {
+    throw new Error(
+      `blocked: ${outside} is not inside an upload folder; add its folder under upload folders in the extension's options`,
+    );
+  }
+}
+
 export function guard(method, params = {}, settings = resolveSettings(), pageUrl = "about:blank") {
   if (!ALLOWED_METHODS.has(method)) {
     throw new Error(
@@ -257,11 +278,13 @@ export function guard(method, params = {}, settings = resolveSettings(), pageUrl
     checkNavigation(params.url);
     checkSite(params.url, settings);
   }
+  if (method === "DOM.setFileInputFiles") {
+    checkUpload(params, settings);
+  }
   if (method === "Runtime.evaluate") {
     if (params.contextId !== undefined || params.uniqueContextId !== undefined) {
       throw new Error("blocked: scripts may only run in the tab's top page, not another frame");
     }
-    // includeCommandLineAPI would hand the script DevTools helpers such as copy(), which writes the clipboard.
     const extra = Object.keys(params).find((key) => !EVALUATE_OPTIONS.has(key));
     if (extra) {
       throw new Error(`blocked: Runtime.evaluate does not take "${extra}"`);

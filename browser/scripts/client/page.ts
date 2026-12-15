@@ -10,7 +10,6 @@ const LABEL_LENGTH_MAX = 70;
 const HEX_RADIX = 16;
 const UNICODE_ESCAPE_DIGITS = 4;
 
-// JSON.stringify leaves "<", ">" and U+2028/9 raw, which are unsafe if the code is ever embedded in HTML or older engines.
 export const quote = (value: unknown): string =>
   JSON.stringify(value).replace(
     /[<>\u2028\u2029]/g,
@@ -49,7 +48,6 @@ export const TEXT_KINDS: ReadonlySet<string> = new Set([
   "contenteditable",
 ]);
 
-/** `SEL|@N VALUE` pairs, as separate arguments so a selector may contain "=" or spaces. */
 export function fieldPairs(args: readonly string[]): [string, string][] {
   if (args.length === 0 || args.length % 2 !== 0) {
     throw new Error("fill takes TAB, then pairs of SEL|@N and VALUE: fill TAB @3 alice @4 on");
@@ -66,7 +64,6 @@ export const fieldKind = (target: string): string =>
 
 export const isChecked = (target: string): string => `${elementOrThrow(target)}.checked === true`;
 
-// Typing fires input events; many forms only save on change, which a real user's leaving the field would fire.
 export const commitChange = (target: string): string =>
   `(() => { ${elementOrThrow(target)}.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`;
 
@@ -116,7 +113,6 @@ export const overlay = (agent: string, label: string, target?: string): string =
 
 const HANDOFF_ID = "__browse_handoff";
 
-/** Tells the user what to do. Only a toolbar click continues: a page can remove or fake this card, never finish the handoff. */
 export const handoffCard = (agent: string, message: string): string => `(() => {
   document.getElementById(${quote(HANDOFF_ID)})?.remove();
   const card = document.createElement("div");

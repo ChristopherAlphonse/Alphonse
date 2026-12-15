@@ -4,11 +4,6 @@ const hostPart = (host) => host.replace(/^\*\./, "").replace(/^\.+/, "").replace
 
 const trimSlashes = (path) => path.replace(/\/+$/, "");
 
-/**
- * One site entry as a person writes it: `host`, `*.host`, `host/path`, or a pasted URL. A port, credentials, query
- * and fragment are dropped. Text that cannot be parsed is kept verbatim, so a typo in an allow list cannot quietly
- * empty it and turn "only these sites" into "every site".
- */
 export function hostEntry(value) {
   const text = String(value).trim();
   if (!text) {
@@ -28,3 +23,13 @@ export function hostEntry(value) {
 
 export const siteList = (value) =>
   Array.isArray(value) ? [...new Set(value.map(hostEntry).filter(Boolean))] : [];
+
+export function folderEntry(value) {
+  const text = String(value).trim().replace(/\/+$/, "");
+  const plain =
+    text.startsWith("/") && !text.split("/").some((part) => part === "." || part === "..");
+  return plain ? text : "";
+}
+
+export const folderList = (value) =>
+  Array.isArray(value) ? [...new Set(value.map(folderEntry).filter(Boolean))] : [];

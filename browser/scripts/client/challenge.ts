@@ -13,7 +13,6 @@ export type Probe = {
 const TEXT_CHARS = 800;
 const FRAMES_MAX = 20;
 
-// Elements whose visible presence marks a challenge. Hidden ones (an invisible reCAPTCHA badge) do not count.
 const MARKS = [
   "#challenge-form",
   "#challenge-running",
@@ -40,7 +39,6 @@ const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** The probe's result comes from the page, so every field is checked rather than trusted. */
 export function probeFrom(value: unknown): Probe {
   const fields: Record<string, unknown> =
     typeof value === "object" && value !== null ? { ...value } : {};
@@ -57,7 +55,6 @@ const any = (values: string[], pattern: RegExp) => values.some((value) => patter
 
 type Rule = { vendor: string; kind: ChallengeKind; test: (probe: Probe) => boolean };
 
-// First match wins, so a vendor's block page is named before its generic challenge.
 const RULES: Rule[] = [
   {
     vendor: "Cloudflare",

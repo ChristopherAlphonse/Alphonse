@@ -8,6 +8,7 @@ export const USAGE = `usage: browse.ts <command>
   handoff TAB MESSAGE [--timeout S]   show MESSAGE, wait until the user clicks the extension icon (default ${HANDOFF_TIMEOUT_S}s)
   text TAB | snapshot TAB | find TAB TEXT      read page; snapshot/find print clickable "@N" refs
   fill TAB SEL|@N VALUE [SEL|@N VALUE ...]     text fields, checkboxes and radios (on/off); prints field names, never values
+  upload TAB SEL|@N FILE...  put local files into a file input (needs the upload rules on; files only from upload folders)
   click TAB SEL|@N | type TAB SEL|@N TEXT |key TAB KEY | scroll TAB down|up|top|bottom|SEL
   wait TAB SEL|MS | eval TAB JS | resize TAB W H
   body TAB URL-PART          print what the newest request whose URL contains URL-PART returned

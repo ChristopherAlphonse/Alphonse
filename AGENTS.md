@@ -61,6 +61,10 @@ Comments are not a substitute for readable code. Do not use them to explain away
 
 Name a compound condition when a clear name exists. Do not write `if (!branch || !target || !branchExists(target, repo))`. Write `const isTargetUsable = branch && target && branchExists(target, repo);` then `if (!isTargetUsable)`. Skip the variable when the condition is short or no honest name fits.
 
+### Magic numbers
+
+Every numeric literal in code gets a named constant, including argument positions, array indexes, slice offsets, `-1` from `indexOf`, and length checks (`args[2]` becomes `args[ARG_AFTER_TARGET]`). The lint rule ignores 0, 1, -1 and 2, but that is not permission to leave them bare. Exceptions: `let i = 0` loop initialisers, and a lookup table inside an `oxlint-disable no-magic-numbers` block where the table names the numbers.
+
 ### TypeScript iteration
 
 Choose the construct that expresses the operation directly. Do not introduce unnecessary complexity.

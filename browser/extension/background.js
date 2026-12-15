@@ -41,6 +41,7 @@ const DEBUGGER_PROTOCOL = "1.3";
 // Domains whose events feed `console` and `network`. Enabled once per attach: enabling blocks while a JS dialog is open.
 const EVENT_DOMAINS = ["Runtime", "Network", "Log", "Page"];
 const RECONNECT_CHECK_MS = 2000;
+const HANDSHAKE_DEADLINE_MS = 10_000;
 const KEEPALIVE_MS = 20_000;
 const WAKE_ALARM = "wake";
 const WAKE_ALARM_PERIOD_MINUTES = 0.5;
@@ -93,23 +94,30 @@ function audit(entry) {
     .catch(logFailure("audit"));
 }
 
+async function forgetCode(code) {
+  const { pairCode } = await chrome.storage.local.get("pairCode");
+  if (code && pairCode === code) {
+    await chrome.storage.local.remove("pairCode");
+  }
+}
+
 async function onHandshake(ws, handshake, message) {
   const step = await handshake.onMessage(message);
+  if (handshake.codeSpent) {
+    await forgetCode(handshake.code);
+  }
   if (step.send) {
     ws.send(JSON.stringify(step.send));
   }
   if (step.fail) {
     await setStatus(step.fail);
-    if (handshake.code) {
-      await chrome.storage.local.remove("pairCode");
-    }
+    await forgetCode(handshake.code);
     ws.close();
     return;
   }
   if (step.trusted) {
     if (step.newKey) {
       await chrome.storage.local.set({ pairKey: step.newKey });
-      await chrome.storage.local.remove("pairCode");
     }
     trustedSocket = ws;
     await setStatus("connected");
@@ -164,7 +172,18 @@ async function connect() {
           })
           .catch(logFailure("bridge message"));
       };
-      ws.onclose = () => {
+      const deadline = setTimeout(() => {
+        if (ws !== trustedSocket) {
+          void setStatus("the bridge did not finish the handshake in time");
+          ws.close();
+        }
+      }, HANDSHAKE_DEADLINE_MS);
+      ws.onclose = (event) => {
+        clearTimeout(deadline);
+        const pairingCutShort = handshake.codeSpent && ws !== trustedSocket;
+        if (pairingCutShort) {
+          void setStatus(event.reason || "pairing did not finish: run `browse pair` again");
+        }
         if (socket === ws) {
           socket = null;
         }

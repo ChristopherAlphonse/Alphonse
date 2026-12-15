@@ -17,6 +17,7 @@ export const CODE_LENGTH: number;
 export function newCode(): string;
 export function formatCode(code: string): string;
 export function normalizeCode(input: unknown): string | null;
+export function isHex256(value: unknown): value is string;
 export function newNonce(): string;
 export function newKeyPair(): Promise<CryptoKeyPair>;
 export function publicJwk(pair: CryptoKeyPair): Promise<PublicJwk>;
@@ -32,5 +33,7 @@ export function sameText(left: unknown, right: unknown): boolean;
 
 export class ExtensionHandshake {
   constructor(options: { key?: string | null; code?: string | null });
+  readonly code: string | null;
+  readonly codeSpent: boolean;
   onMessage(message: Handshake): Promise<HandshakeStep>;
 }

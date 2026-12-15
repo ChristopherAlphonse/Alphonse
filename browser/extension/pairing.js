@@ -8,6 +8,7 @@ const KEY_BITS = 256;
 const HKDF_INFO = "alphonse-browse pairing v1";
 const HEX = 16;
 const CODE_PATTERN = new RegExp(`^[${ALPHABET}]{${CODE_LENGTH}}$`);
+const HEX_256_PATTERN = /^[0-9a-f]{64}$/;
 
 const encoder = new TextEncoder();
 const hex = (bytes) =>
@@ -33,6 +34,8 @@ export function normalizeCode(input) {
     .replace(/[IL]/g, "1");
   return CODE_PATTERN.test(code) ? code : null;
 }
+
+export const isHex256 = (value) => typeof value === "string" && HEX_256_PATTERN.test(value);
 
 export const newNonce = () => hex(crypto.getRandomValues(new Uint8Array(NONCE_BYTES)));
 
@@ -107,8 +110,10 @@ export function sameText(left, right) {
  */
 export class ExtensionHandshake {
   constructor({ key, code }) {
-    this.key = key ?? null;
+    this.key = isHex256(key) ? key : null;
     this.code = code ?? null;
+    this.codeSpent = false;
+    this.expecting = "hello";
     this.pair = null;
     this.bridgeNonce = "";
     this.nonce = "";
@@ -116,9 +121,13 @@ export class ExtensionHandshake {
   }
 
   async start(message) {
-    this.bridgeNonce = String(message.nonce ?? "");
+    if (!isHex256(message.nonce)) {
+      return { fail: "the bridge sent a malformed nonce; not obeying it" };
+    }
+    this.bridgeNonce = message.nonce;
     if (this.code) {
       this.pair = await newKeyPair();
+      this.expecting = "pairPub";
       return { send: { hs: "pair", pub: await publicJwk(this.pair) } };
     }
     if (this.key) {
@@ -130,6 +139,8 @@ export class ExtensionHandshake {
   async auth(key) {
     this.pendingKey = key;
     this.nonce = newNonce();
+    this.expecting = "ok";
+    this.codeSpent = this.code !== null;
     return {
       send: {
         hs: "auth",
@@ -140,19 +151,24 @@ export class ExtensionHandshake {
   }
 
   async onMessage(message) {
-    if (message.hs === "hello") {
+    const expected = this.expecting;
+    this.expecting = null;
+    if (message.hs !== expected) {
+      return { fail: `unexpected handshake message ${message.hs}` };
+    }
+    if (expected === "hello") {
       return this.start(message);
     }
-    if (message.hs === "pairPub" && this.pair) {
-      return this.auth(await pairKey(await sharedBits(this.pair, message.pub), this.code));
+    if (expected === "pairPub") {
+      const bits = await sharedBits(this.pair, message.pub).catch(() => null);
+      return bits
+        ? this.auth(await pairKey(bits, this.code))
+        : { fail: "the bridge sent an unusable public key; not obeying it" };
     }
-    if (message.hs === "ok" && this.pendingKey) {
-      const expected = await proof(this.pendingKey, "bridge", this.bridgeNonce, this.nonce);
-      if (!sameText(message.proof, expected)) {
-        return { fail: "the bridge could not prove the pairing key; not obeying it" };
-      }
-      return this.code ? { trusted: true, newKey: this.pendingKey } : { trusted: true };
+    const expectedProof = await proof(this.pendingKey, "bridge", this.bridgeNonce, this.nonce);
+    if (!sameText(message.proof, expectedProof)) {
+      return { fail: "the bridge could not prove the pairing key; not obeying it" };
     }
-    return { fail: `unexpected handshake message ${message.hs}` };
+    return this.code ? { trusted: true, newKey: this.pendingKey } : { trusted: true };
   }
 }

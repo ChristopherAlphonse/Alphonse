@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import {
   type Handshake,
+  isHex256,
   newCode,
   newKeyPair,
   newNonce,
@@ -32,7 +33,8 @@ export class PairingStore {
 
   key(): string | null {
     try {
-      return readFileSync(this.keyFile, "utf8").trim() || null;
+      const key = readFileSync(this.keyFile, "utf8").trim();
+      return isHex256(key) ? key : null;
     } catch {
       return null;
     }
@@ -93,6 +95,7 @@ export class PairingStore {
 export class BridgeHandshake {
   readonly nonce = newNonce();
   private bits: ArrayBuffer | null = null;
+  private expecting: ReadonlySet<string> = new Set(["pair", "auth"]);
   private readonly store: PairingStore;
 
   constructor(store: PairingStore) {
@@ -104,27 +107,40 @@ export class BridgeHandshake {
   }
 
   async onMessage(message: Handshake): Promise<Step> {
-    if (message.hs === "pair") {
-      if (!this.store.hasPending() || !message.pub) {
-        return { fail: "no pairing code is waiting; run `browse pair` first" };
-      }
-      const pair = await newKeyPair();
-      this.bits = await sharedBits(pair, message.pub);
-      return { send: { hs: "pairPub", pub: await publicJwk(pair) } };
+    const expected = this.expecting;
+    this.expecting = new Set();
+    if (!expected.has(message.hs)) {
+      return { fail: `unexpected handshake message ${message.hs}` };
     }
-    if (message.hs === "auth" && typeof message.nonce === "string") {
-      const key = await this.keyFor(message.nonce, message.proof);
-      if (!key) {
-        return {
-          fail: this.bits ? "wrong pairing code" : "the extension is not paired with this bridge",
-        };
-      }
+    if (message.hs === "pair") {
+      return this.pair(message);
+    }
+    if (!isHex256(message.nonce)) {
+      return { fail: "the extension sent a malformed nonce" };
+    }
+    const key = await this.keyFor(message.nonce, message.proof);
+    if (!key) {
       return {
-        send: { hs: "ok", proof: await proof(key, "bridge", this.nonce, message.nonce) },
-        trusted: true,
+        fail: this.bits ? "wrong pairing code" : "the extension is not paired with this bridge",
       };
     }
-    return { fail: `unexpected handshake message ${message.hs}` };
+    return {
+      send: { hs: "ok", proof: await proof(key, "bridge", this.nonce, message.nonce) },
+      trusted: true,
+    };
+  }
+
+  private async pair(message: Handshake): Promise<Step> {
+    if (!this.store.hasPending() || !message.pub) {
+      return { fail: "no pairing code is waiting; run `browse pair` first" };
+    }
+    const pair = await newKeyPair();
+    this.bits = await sharedBits(pair, message.pub).catch(() => null);
+    if (!this.bits) {
+      return { fail: "the extension sent an unusable public key" };
+    }
+    this.expecting = new Set(["auth"]);
+    return { send: { hs: "pairPub", pub: await publicJwk(pair) } };
   }
 
   private async keyFor(extensionNonce: string, extensionProof: unknown): Promise<string | null> {

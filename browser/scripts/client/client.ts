@@ -40,7 +40,6 @@ export const bridgeReady = () =>
     () => null,
   );
 
-// The extension keeps a tab attached, so DOM and Runtime object ids survive between the calls of one command.
 export const session = <Result>(
   tab: string,
   run: (send: Send) => Promise<Result>,

@@ -1,15 +1,14 @@
 import { AUDIT_KEY } from "./audit.js";
 import { normalizeCode } from "./pairing.js";
 import { CODE_EXECUTION_SITES, MAXIMUM_SECURITY, lockedKeys, resolveSettings } from "./policy.js";
-import { hostEntry } from "./sites.js";
+import { folderEntry, hostEntry } from "./sites.js";
 
 const one = (selector) => document.querySelector(selector);
 const switches = [...document.querySelectorAll("input[data-setting]")];
 const listFields = [...document.querySelectorAll("[data-list]")];
 const SAVED_SHOWN_MS = 2000;
 
-// The lists as last read from storage, so Add and Remove edit what is saved, not what is on screen.
-const lists = { allowedSites: [], blockedSites: [] };
+const lists = { allowedSites: [], blockedSites: [], uploadFolders: [] };
 
 const PILL_STATES = { connected: "connected", "pairing…": "pending" };
 
@@ -112,7 +111,6 @@ function renderList(field, managed) {
   }
 }
 
-// Settings live in chrome.storage.local, which survives closing windows and restarting Chrome.
 async function fillRules() {
   const [{ settings }, managed] = await Promise.all([
     chrome.storage.local.get("settings"),
@@ -142,10 +140,15 @@ for (const field of listFields) {
   const error = field.querySelector(".site-error");
   field.querySelector(".site-add").addEventListener("submit", (event) => {
     event.preventDefault();
-    const site = /\s/.test(input.value.trim()) ? "" : hostEntry(input.value);
+    const isFolder = key === "uploadFolders";
+    const typed = input.value.trim();
+    const hostOrBlank = /\s/.test(typed) ? "" : hostEntry(typed);
+    const site = isFolder ? folderEntry(typed) : hostOrBlank;
     error.hidden = Boolean(site);
     if (!site) {
-      error.textContent = "Enter one site, like example.com or example.com/app.";
+      error.textContent = isFolder
+        ? "Enter one absolute folder, like /Users/you/Desktop/uploads."
+        : "Enter one site, like example.com or example.com/app.";
       return;
     }
     input.value = "";
@@ -192,7 +195,6 @@ for (const element of switches) {
 }
 one("#maximum").addEventListener("click", () => void saveRules(MAXIMUM_SECURITY));
 
-// Another window's panel, the agent or an administrator's policy can change these while the panel is open.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "managed" || changes.settings) {
     void fillRules();

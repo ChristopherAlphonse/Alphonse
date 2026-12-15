@@ -40,7 +40,6 @@ export class PairingStore {
     }
   }
 
-  /** A short fingerprint, so `browse pair` can tell a new key from the one it replaces without seeing either. */
   keyId(): string | null {
     const key = this.key();
     return key ? createHash("sha256").update(key).digest("hex").slice(0, KEY_ID_CHARS) : null;
@@ -56,7 +55,6 @@ export class PairingStore {
     return this.pending().length > 0;
   }
 
-  /** Tries every live code against the extension's proof. Too many misses void them all, so codes cannot be guessed online. */
   async claim(
     bits: ArrayBuffer,
     bridgeNonce: string,
@@ -91,7 +89,6 @@ export class PairingStore {
   }
 }
 
-/** The bridge's side of one extension connection. The socket joins the relay only once `trusted` comes back. */
 export class BridgeHandshake {
   readonly nonce = newNonce();
   private bits: ArrayBuffer | null = null;

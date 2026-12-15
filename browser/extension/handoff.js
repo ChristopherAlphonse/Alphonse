@@ -1,4 +1,3 @@
-// Kept in chrome.storage.session, so a handoff outlives the service worker being stopped while the user is busy.
 export const HANDOFF_KEY = "handoffs";
 export const BADGE_TEXT = "WAIT";
 
@@ -9,10 +8,6 @@ export const startHandoff = (handoffs, tabId, message, now = Date.now()) => ({
   [String(tabId)]: { message: String(message), state: "waiting", since: now },
 });
 
-/**
- * A toolbar click on a waiting tab finishes its handoff and does nothing else. Only the user can click the toolbar:
- * no page script can, which is why this, and not a button in the page, is what lets the agent continue.
- */
 export function clickAction(handoffs, tabId) {
   const current = entry(handoffs, tabId);
   if (current?.state !== "waiting") {
@@ -37,7 +32,6 @@ export function endHandoff(handoffs, tabId) {
   return rest;
 }
 
-/** While the user has the tab, the agent may not act in it. */
 export function checkAgentTurn(handoffs, tabId) {
   if (handoffStatus(handoffs, tabId) === "waiting") {
     throw new Error(

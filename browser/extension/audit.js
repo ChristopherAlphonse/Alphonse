@@ -5,7 +5,6 @@ const REPEAT_WINDOW_MS = 5000;
 const sameKind = (left, right) =>
   left.action === right.action && left.site === right.site && left.outcome === right.outcome;
 
-/** Repeats within a few seconds share one line with a count, so page-load polling does not push real actions out. */
 export function appendAudit(entries, entry) {
   const list = Array.isArray(entries) ? entries : [];
   const last = list.at(-1);

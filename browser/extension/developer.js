@@ -1,11 +1,7 @@
-// Helpers for the developer switches: response bodies, frames and popups. Background.js wires them to Chrome.
-
 const REQUESTS_PER_TAB_MAX = 500;
-// Enough for any JSON API answer; a bigger body is cut, so one response cannot flood the agent's context.
 export const BODY_CHARS_MAX = 1_000_000;
 export const POPUPS_KEY = "popupGrants";
 
-/** The requests each tab made, newest last, so `body` can name one by part of its URL instead of a DevTools id. */
 export class RequestLog {
   constructor(max = REQUESTS_PER_TAB_MAX) {
     this.max = max;
@@ -22,7 +18,6 @@ export class RequestLog {
     this.tabs.set(tabId, requests);
   }
 
-  /** The newest request in this tab whose URL contains `match`. */
   latest(tabId, match) {
     const requests = [...(this.tabs.get(tabId) ?? new Map())].toReversed();
     const hit = requests.find(([, url]) => url.includes(match));
@@ -34,7 +29,6 @@ export class RequestLog {
   }
 }
 
-/** Every frame in a `Page.getFrameTree` answer, the top page first. */
 export function framesOf(tree) {
   const frames = [];
   const walk = (node, depth) => {
@@ -49,7 +43,6 @@ export function framesOf(tree) {
   return frames;
 }
 
-/** Cuts a body to the size limit and says so, so the agent knows it saw only part. `answer` is Chrome's, unchecked. */
 export function bodyAnswer(url, answer) {
   const text = typeof answer?.body === "string" ? answer.body : "";
   return {

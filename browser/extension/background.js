@@ -30,32 +30,26 @@ import {
 import { parseCommand } from "./schema.js";
 
 const ACTION_LENGTH_MAX = 80;
-// The agent's frame scripts run in their own world: they see the frame's page, not its scripts or variables.
 const ISOLATED_WORLD = "alphonse-agent";
 const requestLog = new RequestLog();
-// The CLI side of this number is BRIDGE_PORT in scripts/config.ts. Change both together.
 const BRIDGE_PORT = 9223;
 const GROUP_TITLE = "Agent";
 const GROUP_COLOR = "blue";
 const DEBUGGER_PROTOCOL = "1.3";
-// Domains whose events feed `console` and `network`. Enabled once per attach: enabling blocks while a JS dialog is open.
 const EVENT_DOMAINS = ["Runtime", "Network", "Log", "Page"];
 const RECONNECT_CHECK_MS = 2000;
 const HANDSHAKE_DEADLINE_MS = 10_000;
 const KEEPALIVE_MS = 20_000;
 const WAKE_ALARM = "wake";
 const WAKE_ALARM_PERIOD_MINUTES = 0.5;
-// Downloads carry no tab id, so one that starts this soon after an agent action is treated as the agent's.
 const DOWNLOAD_BLOCK_WINDOW_MS = 8000;
 const NO_GROUP = -1;
 
 const attached = new Set();
 let socket = null;
-// Trust belongs to one socket, so a late message on a replaced socket is never obeyed.
 let trustedSocket = null;
 let connecting = false;
 let lastAction = { at: 0, tab: "" };
-// Kept for debugger events, which are too frequent to read storage for. Null until first read, which forwards nothing.
 let knownSettings = null;
 
 const logFailure = (what) => (error) => {
@@ -69,11 +63,9 @@ const send = (message) => {
   }
 };
 
-// The pairing state the options page writes: `pairCode` while pairing, then `pairKey`, and `pairStatus` for the page to show.
 const pairingState = () => chrome.storage.local.get(["pairKey", "pairCode"]);
 const setStatus = (pairStatus) => chrome.storage.local.set({ pairStatus });
 
-// Read on every command, so a change in the options page or in Chrome policy applies to the next one.
 async function currentSettings() {
   const [{ settings }, managed] = await Promise.all([
     chrome.storage.local.get("settings"),
@@ -84,7 +76,6 @@ async function currentSettings() {
 }
 
 let auditWrites = Promise.resolve();
-// Writes run one after another, so two quick actions cannot overwrite each other's line.
 function audit(entry) {
   auditWrites = auditWrites
     .then(async () => {
@@ -130,7 +121,6 @@ const bridgeReachable = () =>
     () => false,
   );
 
-// The log keeps the action and site only: never page text, typed text or script source.
 async function answer(message) {
   const entry = {
     at: Date.now(),
@@ -158,11 +148,9 @@ async function connect() {
   connecting = true;
   try {
     const { pairKey, pairCode } = await pairingState();
-    // Probe first: a refused WebSocket is logged as an error on the extensions page, a refused fetch is not.
     if ((pairKey || pairCode) && (await bridgeReachable())) {
       const ws = new WebSocket(`${"ws:"}//127.0.0.1:${BRIDGE_PORT}/ext`);
       const handshake = new ExtensionHandshake({ key: pairKey, code: pairCode });
-      // Messages run one at a time, so a command never overtakes the handshake that trusts the socket.
       let queue = Promise.resolve();
       ws.onmessage = (event) => {
         queue = queue
@@ -209,7 +197,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-// These timers run as long as Chrome keeps this worker alive. The alarm wakes it again after Chrome stops it for being idle.
 void connect();
 void currentSettings();
 setInterval(connect, RECONNECT_CHECK_MS);
@@ -217,11 +204,9 @@ setInterval(() => send({ ping: 1 }), KEEPALIVE_MS);
 chrome.alarms.create(WAKE_ALARM, { periodInMinutes: WAKE_ALARM_PERIOD_MINUTES });
 chrome.alarms.onAlarm.addListener(connect);
 
-/** The tab when it is in the Agent group, else null. */
 const readPopups = async () => (await chrome.storage.session.get(POPUPS_KEY))[POPUPS_KEY] ?? {};
 const writePopups = (grants) => chrome.storage.session.set({ [POPUPS_KEY]: grants });
 
-/** The tab when it is in the Agent group, or is a popup an Agent tab opened while popups are allowed; else null. */
 async function grantedTab(tabId) {
   try {
     const tab = await chrome.tabs.get(tabId);
@@ -267,7 +252,6 @@ async function attach(tabId) {
 
 chrome.debugger.onDetach.addListener((source) => attached.delete(source.tabId));
 
-// Only these events leave the browser, and only the fields the bridge reads. Keys double as the allowlist.
 const FORWARD = {
   "Runtime.consoleAPICalled": (params) => ({
     type: params.type,
@@ -298,12 +282,10 @@ const FORWARD = {
 };
 
 chrome.debugger.onEvent.addListener((source, method, params) => {
-  // Kept inside the extension even when logs are, so `body` can find a request by its URL.
   if (method === "Network.requestWillBeSent") {
     requestLog.remember(source.tabId, params.requestId, params.request.url);
   }
   const slim = FORWARD[method];
-  // Dialogs always go through: the bridge answers them, and an unanswered dialog freezes the tab.
   const kept = method !== "Page.javascriptDialogOpening" && (knownSettings?.blockLogs ?? true);
   if (slim && !kept) {
     send({ event: { tab: String(source.tabId), method, params: slim(params) } });
@@ -315,7 +297,6 @@ async function grantedTabs() {
   const perGroup = await Promise.all(
     groups.map((group) => chrome.tabs.query({ groupId: group.id })),
   );
-  // A popup window cannot join a tab group, so popups are listed from their grants as well.
   const popups = popupAllowed(await currentSettings(), true)
     ? await Promise.all(
         Object.keys(await readPopups()).map((id) => chrome.tabs.get(Number(id)).catch(() => null)),
@@ -345,7 +326,6 @@ const badge = (tabId, text) =>
 async function handle(message, entry) {
   const settings = await currentSettings();
   checkOp(message.op, settings);
-  // Read-only: lets the agent explain a refusal and the user confirm what is in force.
   if (message.op === "rules") {
     return settings;
   }
@@ -356,7 +336,6 @@ async function handle(message, entry) {
     return openTab();
   }
   const tabId = Number(message.tab);
-  // Asked after the user may have closed the tab, so these come before the grant check.
   if (message.op === "handoffStatus") {
     return handoffStatus(await readHandoffs(), tabId);
   }
@@ -451,7 +430,6 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   }
 });
 
-// Tabs and popups opened from an Agent tab join it only while the rules allow both popups and new tabs.
 chrome.tabs.onCreated.addListener(async (tab) => {
   if (tab.openerTabId === undefined) {
     return;
@@ -461,7 +439,6 @@ chrome.tabs.onCreated.addListener(async (tab) => {
     return;
   }
   await writePopups(grantPopup(await readPopups(), tab.id, tab.openerTabId));
-  // A popup window cannot be grouped, so the grant above is what counts; a normal tab also joins the visible group.
   await grant(tab).catch(logFailure("group popup"));
 });
 

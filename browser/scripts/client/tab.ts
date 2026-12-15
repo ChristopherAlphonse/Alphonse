@@ -54,7 +54,6 @@ export async function clickIn(send: Send, target: string): Promise<void> {
   }
 }
 
-/** Warns on stderr, so `T=$(browse open URL)` still captures only the tab id. A check that clears by itself is waited out. */
 export async function warnOnChallenge(tab: string): Promise<void> {
   for (let poll = 1; poll <= CHALLENGE_POLLS; poll++) {
     const challenge = classifyChallenge(probeFrom(await evaluate(tab, probeScript())));

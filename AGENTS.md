@@ -54,6 +54,8 @@ Comments are not a substitute for readable code. Do not use them to explain away
 - Comments are permitted only when explaining something the code cannot communicate: why a rule exists, a non-obvious constraint, a dangerous edge case, or the reason for a lint suppression.
 - Never narrate what a variable, function, type, class, or adjacent line of code already communicates.
 - Never write documentation comments that simply restate a function, class, or constant name.
+- No TSDoc or JSDoc blocks (`@param`, `@returns`, `@remarks`, `@beta`, `{@link}`) that repeat what the signature and types already say. A `getAverage(x: number, y: number): number` does not need "Returns the average of two numbers", a `@param` per argument, or a stability tag. Types carry that, and tooling checks it.
+- Comments are written for human readers. An agent-written comment can drift from the code or state something false, and nothing fails when it does. If you cannot verify a claim from the code in front of you, do not write it.
 
 **The code must explain what it does. Comments exist only to explain why something non-obvious must be done.**
 

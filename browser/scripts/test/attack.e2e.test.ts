@@ -2,7 +2,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { ExtensionHandshake, type Handshake, normalizeCode } from "../../extension/pairing.js";
+import {
+  ExtensionHandshake,
+  type Handshake,
+  newKeyPair,
+  normalizeCode,
+  publicJwk,
+} from "../../extension/pairing.js";
 import { parseHandshake } from "../bridge/bridge.ts";
 import { EXTENSION_ORIGIN, PAIRING_FAILURES_MAX } from "../shared/config.ts";
 import { field, type Params, record } from "../shared/util.ts";
@@ -14,6 +20,10 @@ const STARTUP_POLLS = 100;
 const POLL_MS = 50;
 const SETTLE_MS = 1500;
 const E2E_TIMEOUT_MS = 30_000;
+const HANDSHAKE_DEADLINE_MS = 1500;
+const SQUATTER_NONCE = "5a".repeat(32);
+const DEADLINE_SLACK_MS = 1000;
+const RECONNECT_WINDOW_MS = 5000;
 const CLOSE_POLICY = 1008;
 
 type Proc = ReturnType<typeof Bun.spawn>;
@@ -317,6 +327,7 @@ function startExtension(port: number, storage: object) {
       resolve(SCRIPTS, "e2e/extension-harness.ts"),
       String(port),
       JSON.stringify(storage),
+      String(HANDSHAKE_DEADLINE_MS),
     ],
     { stdin: "pipe", stdout: "pipe", stderr: "ignore" },
   );
@@ -359,9 +370,11 @@ const COMMANDS = [
 ];
 
 /** A fake bridge on a free port. `eager` sends commands before the handshake; otherwise it fakes the handshake first. */
-function squatter({ eager = false } = {}) {
+function squatter({ eager = false, stalls = false } = {}) {
   const port = freePort();
   const received: Params[] = [];
+  const heldMs: number[] = [];
+  const provedAt = new WeakMap<object, number>();
   let connections = 0;
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -371,17 +384,28 @@ function squatter({ eager = false } = {}) {
     websocket: {
       open(ws) {
         connections++;
-        ws.send(JSON.stringify({ hs: "hello", nonce: "squatter" }));
+        ws.send(JSON.stringify({ hs: "hello", nonce: SQUATTER_NONCE }));
         if (eager) {
           for (const command of COMMANDS) {
             ws.send(JSON.stringify(command));
           }
         }
       },
-      message(ws, data) {
+      close(ws) {
+        const proved = provedAt.get(ws);
+        if (proved !== undefined) {
+          heldMs.push(Date.now() - proved);
+        }
+      },
+      async message(ws, data) {
         const message = parse(String(data));
         received.push(message);
-        if (field(message, "hs") === "auth") {
+        const kind = field(message, "hs");
+        if (stalls && kind === "pair") {
+          ws.send(JSON.stringify({ hs: "pairPub", pub: await publicJwk(await newKeyPair()) }));
+        } else if (stalls && kind === "auth") {
+          provedAt.set(ws, Date.now());
+        } else if (kind === "auth") {
           ws.send(JSON.stringify({ hs: "ok", proof: "ab".repeat(32) }));
           for (const command of COMMANDS) {
             ws.send(JSON.stringify(command));
@@ -390,7 +414,13 @@ function squatter({ eager = false } = {}) {
       },
     },
   });
-  return { port, received, connections: () => connections, stop: () => void server.stop(true) };
+  return {
+    port,
+    received,
+    heldMs,
+    connections: () => connections,
+    stop: () => void server.stop(true),
+  };
 }
 
 describe("the real extension code under attack", () => {
@@ -454,6 +484,30 @@ describe("the real extension code under attack", () => {
       await bridge.call({ op: "handoff", tab, message: "Pay" });
       await extension.fire("tabs.onRemoved", [HARNESS_TAB]);
       expect(await status()).toBe("closed");
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a squatter that takes the proof made with a code gets it once, and holds it no longer than the deadline",
+    async () => {
+      const fake = squatter({ stalls: true });
+      const lines = await runExtension(
+        fake.port,
+        { pairCode: "AB0CDEFGHJK1" },
+        HANDSHAKE_DEADLINE_MS + RECONNECT_WINDOW_MS,
+      );
+      fake.stop();
+      const proofs = fake.received.filter((message) => field(message, "hs") === "auth");
+      expect(proofs).toHaveLength(1);
+      expect(fake.connections()).toBe(1);
+      expect(fake.heldMs).toHaveLength(1);
+      expect(fake.heldMs[0]).toBeLessThan(HANDSHAKE_DEADLINE_MS + DEADLINE_SLACK_MS);
+      const changed = lines
+        .filter((line) => isEvent(line, "storage"))
+        .flatMap((line) => [field(line, "changes")].flat());
+      expect(changed).toContain("pairCode");
+      expect(changed).not.toContain("pairKey");
     },
     E2E_TIMEOUT_MS,
   );

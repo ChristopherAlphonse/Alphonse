@@ -9,7 +9,7 @@ import {
   tabClosed,
 } from "./handoff.js";
 import { AUDIT_KEY, appendAudit, hostOf } from "./audit.js";
-import { ExtensionHandshake, HANDSHAKE_DEADLINE_MS } from "./pairing.js";
+import { ExtensionHandshake } from "./pairing.js";
 import {
   POPUPS_KEY,
   RequestLog,
@@ -41,6 +41,7 @@ const DEBUGGER_PROTOCOL = "1.3";
 // Domains whose events feed `console` and `network`. Enabled once per attach: enabling blocks while a JS dialog is open.
 const EVENT_DOMAINS = ["Runtime", "Network", "Log", "Page"];
 const RECONNECT_CHECK_MS = 2000;
+const HANDSHAKE_DEADLINE_MS = 10_000;
 const KEEPALIVE_MS = 20_000;
 const WAKE_ALARM = "wake";
 const WAKE_ALARM_PERIOD_MINUTES = 0.5;

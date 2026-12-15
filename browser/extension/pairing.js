@@ -6,9 +6,9 @@ const CODE_GROUP = 4;
 const NONCE_BYTES = 32;
 const KEY_BITS = 256;
 const HKDF_INFO = "alphonse-browse pairing v1";
-export const HANDSHAKE_DEADLINE_MS = 10_000;
 const HEX = 16;
 const CODE_PATTERN = new RegExp(`^[${ALPHABET}]{${CODE_LENGTH}}$`);
+const HEX_256_PATTERN = /^[0-9a-f]{64}$/;
 
 const encoder = new TextEncoder();
 const hex = (bytes) =>
@@ -34,6 +34,8 @@ export function normalizeCode(input) {
     .replace(/[IL]/g, "1");
   return CODE_PATTERN.test(code) ? code : null;
 }
+
+export const isHex256 = (value) => typeof value === "string" && HEX_256_PATTERN.test(value);
 
 export const newNonce = () => hex(crypto.getRandomValues(new Uint8Array(NONCE_BYTES)));
 
@@ -108,7 +110,7 @@ export function sameText(left, right) {
  */
 export class ExtensionHandshake {
   constructor({ key, code }) {
-    this.key = key ?? null;
+    this.key = isHex256(key) ? key : null;
     this.code = code ?? null;
     this.codeSpent = false;
     this.expecting = "hello";
@@ -119,7 +121,10 @@ export class ExtensionHandshake {
   }
 
   async start(message) {
-    this.bridgeNonce = String(message.nonce ?? "");
+    if (!isHex256(message.nonce)) {
+      return { fail: "the bridge sent a malformed nonce; not obeying it" };
+    }
+    this.bridgeNonce = message.nonce;
     if (this.code) {
       this.pair = await newKeyPair();
       this.expecting = "pairPub";
@@ -155,7 +160,10 @@ export class ExtensionHandshake {
       return this.start(message);
     }
     if (expected === "pairPub") {
-      return this.auth(await pairKey(await sharedBits(this.pair, message.pub), this.code));
+      const bits = await sharedBits(this.pair, message.pub).catch(() => null);
+      return bits
+        ? this.auth(await pairKey(bits, this.code))
+        : { fail: "the bridge sent an unusable public key; not obeying it" };
     }
     const expectedProof = await proof(this.pendingKey, "bridge", this.bridgeNonce, this.nonce);
     if (!sameText(message.proof, expectedProof)) {

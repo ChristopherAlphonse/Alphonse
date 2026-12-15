@@ -14,10 +14,10 @@ export type HandshakeStep = {
 };
 
 export const CODE_LENGTH: number;
-export const HANDSHAKE_DEADLINE_MS: number;
 export function newCode(): string;
 export function formatCode(code: string): string;
 export function normalizeCode(input: unknown): string | null;
+export function isHex256(value: unknown): value is string;
 export function newNonce(): string;
 export function newKeyPair(): Promise<CryptoKeyPair>;
 export function publicJwk(pair: CryptoKeyPair): Promise<PublicJwk>;

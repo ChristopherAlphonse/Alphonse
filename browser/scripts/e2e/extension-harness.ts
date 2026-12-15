@@ -8,7 +8,7 @@ import { record } from "../shared/util.ts";
 // Runs the real extension/background.js in Bun against a stand-in `chrome`, and prints one JSON line per thing it does.
 // The test reads those lines: what the extension sent on its socket, which browser APIs it called, what it stored.
 
-const [portArg = "", storageArg = "{}"] = process.argv.slice(2);
+const [portArg = "", storageArg = "{}", deadlineArg = ""] = process.argv.slice(2);
 const extensionDir = resolve(import.meta.dir, "../../extension");
 const log = (entry: object) => console.log(JSON.stringify(entry));
 const parse = (raw: string): unknown => JSON.parse(raw);
@@ -161,8 +161,14 @@ class ExtensionSocket extends WebSocket {
 Object.assign(globalThis, { chrome: chromeApi, WebSocket: ExtensionSocket });
 
 // The shipped file, with only its port and its relative imports changed, so the test never drives the user's real bridge.
-const source = readFileSync(join(extensionDir, "background.js"), "utf8")
+const shipped = readFileSync(join(extensionDir, "background.js"), "utf8");
+const DEADLINE_PATTERN = /const HANDSHAKE_DEADLINE_MS = [\d_]+;/;
+if (!DEADLINE_PATTERN.test(shipped)) {
+  throw new Error("background.js no longer declares HANDSHAKE_DEADLINE_MS; update the harness");
+}
+const source = shipped
   .replace(/const BRIDGE_PORT = \d+;/, `const BRIDGE_PORT = ${Number(portArg)};`)
+  .replace(DEADLINE_PATTERN, `const HANDSHAKE_DEADLINE_MS = ${Number(deadlineArg)};`)
   .replace(
     /from "\.\/([\w-]+\.js)"/g,
     (_match, file: string) => `from "${pathToFileURL(join(extensionDir, file)).href}"`,

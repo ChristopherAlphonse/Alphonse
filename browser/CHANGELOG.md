@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.1
+
+- fix(browser): spend the pairing code once and bound the handshake in time (#132)
+- chore(repo): add knip and remove the dead code it finds (#126)
+
 ## 1.28.0
 
 - feat: add check for browser name in SKILL.md during installation

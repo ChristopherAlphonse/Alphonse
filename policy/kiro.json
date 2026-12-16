@@ -345,6 +345,8 @@
           "make fmt*",
           "*/bin/job",
           "*/bin/job *",
+          "bin/job",
+          "bin/job *",
           "bun bin/job",
           "bun bin/job *"
         ]

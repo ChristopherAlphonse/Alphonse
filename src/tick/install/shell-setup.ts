@@ -52,12 +52,14 @@ export function cmdAlias(): void {
     return;
   }
   if (present) {
-    out(`alias: skipped, ${link} is not the alphonse's. Stop a board with ${STOP_SCRIPT}.`);
-    return;
+    unlinkSync(link);
+  } else {
+    mkdirSync(dirname(link), { recursive: true });
   }
-  mkdirSync(dirname(link), { recursive: true });
   symlinkSync(STOP_SCRIPT, link);
-  out(`alias: linked ${link}. Open a new terminal tab to use alphonse-stop.`);
+  out(
+    `alias: ${present ? "replaced" : "linked"} ${link}. Open a new terminal tab to use alphonse-stop.`,
+  );
 }
 
 const isAlphonseCopy = (dir: string): boolean =>

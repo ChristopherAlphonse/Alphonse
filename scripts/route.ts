@@ -4,6 +4,9 @@ import { existsSync, readdirSync, readFileSync } from "fs";
 import { extname, join } from "path";
 
 const PORCELAIN_PATH_OFFSET = 3;
+const USER_ARGS_START = 2;
+const NOT_FOUND = -1;
+const NEXT_ARG = 1;
 
 interface StackRule {
   skill: string;
@@ -145,7 +148,7 @@ function gitState(): [string[], boolean] {
 function route(text: string, files: string[], dirty: boolean, rules?: Rules): RouteResult[] {
   rules ??= loadRules();
   const lowered = text.toLowerCase();
-  const picked = new Map<string, string>(); // skill -> reason (first wins)
+  const picked = new Map<string, string>();
 
   function add(skills: string[], reason: string): void {
     for (const skill of skills) {
@@ -178,7 +181,9 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
   const otherStack = new Set(stack.filter((skill) => !frontendStack.has(skill)));
 
   const rv = rules.review;
-  if (new RegExp(rv.trigger).test(lowered) && !new RegExp(rv.unless).test(lowered)) {
+  const isReviewRequest =
+    new RegExp(rv.trigger).test(lowered) && !new RegExp(rv.unless).test(lowered);
+  if (isReviewRequest) {
     const named = rv.named.filter((entry) => new RegExp(entry.when).test(lowered));
     if (named.length > 0) {
       for (const entry of named) {
@@ -194,10 +199,8 @@ function route(text: string, files: string[], dirty: boolean, rules?: Rules): Ro
         tsSuffixes.size > 0 &&
         otherStack.size === 0 &&
         [...intentStack].every((skill) => frontendStack.has(skill));
-      add(
-        (isFrontend ? rv.frontend : rv.default).skills,
-        (isFrontend ? rv.frontend : rv.default).reason,
-      );
+      const review = isFrontend ? rv.frontend : rv.default;
+      add(review.skills, review.reason);
     }
   }
 
@@ -229,23 +232,13 @@ function check(rules?: Rules): number {
       )
     : new Set<string>();
 
-  const routed = new Set<string>();
-  for (const rule of rules.intent) {
-    for (const skill of rule.skills) {
-      routed.add(skill);
-    }
-  }
-  for (const entry of rules.review.named) {
-    for (const skill of entry.skills) {
-      routed.add(skill);
-    }
-  }
-  for (const skill of [...rules.review.frontend.skills, ...rules.review.default.skills]) {
-    routed.add(skill);
-  }
-  for (const [skill] of stackRules(rules)) {
-    routed.add(skill);
-  }
+  const routed = new Set([
+    ...rules.intent.flatMap((rule) => rule.skills),
+    ...rules.review.named.flatMap((entry) => entry.skills),
+    ...rules.review.frontend.skills,
+    ...rules.review.default.skills,
+    ...rules.stack.map((rule) => rule.skill),
+  ]);
   const manual = new Set(Object.keys(rules.manual));
 
   for (const skill of [...routed, ...manual].sort()) {
@@ -255,7 +248,7 @@ function check(rules?: Rules): number {
   }
   for (const rule of [...rules.intent, ...rules.review.named]) {
     try {
-      RegExp(rule.when); // compiling it is the whole check
+      RegExp(rule.when);
     } catch (err) {
       errors.push(`bad regex ${rule.when}: ${String(err)}`);
     }
@@ -267,11 +260,11 @@ function check(rules?: Rules): number {
   return errors.length > 0 ? 1 : 0;
 }
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(USER_ARGS_START);
 const checkFlag = args.includes("--check");
 const jsonFlag = args.includes("--json");
 const filesIdx = args.indexOf("--files");
-const manualFiles = filesIdx >= 0 ? args.slice(filesIdx + 1) : null;
+const manualFiles = filesIdx === NOT_FOUND ? null : args.slice(filesIdx + NEXT_ARG);
 const task = args.find((arg) => !arg.startsWith("--")) ?? "";
 
 if (checkFlag) {

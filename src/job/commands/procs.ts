@@ -110,7 +110,6 @@ export function cmdProcs(): void {
   console.log(`${managed.size} managed group(s), ${rows.length} other agent process(es)`);
 }
 
-/** Stop one UNMANAGED agent process and its children, only when config.json says `"unmanaged": "stop"`. */
 export function cmdStopProc(pid: string): void {
   need(
     config()["unmanaged"] === "stop",

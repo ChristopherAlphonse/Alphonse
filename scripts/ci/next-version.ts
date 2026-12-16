@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 
 const SHOWN_TAGS = 3;
+const USER_ARGS_START = 2;
 
 const FIRST_RELEASE = "1.0.0";
 const PATCH_TYPES = new Set(["fix", "perf", "refactor", "revert"]);
@@ -63,9 +64,8 @@ function git(...args: string[]): string {
   }).trim();
 }
 
-// Usage: next-version.ts [tag prefix, default v] [path whose commits count, default all]
 function main(): void {
-  const [prefix = "v", path] = process.argv.slice(2);
+  const [prefix = "v", commitPath] = process.argv.slice(USER_ARGS_START);
   let lastTag = "";
   try {
     lastTag = git("describe", "--tags", "--abbrev=0", "--match", `${prefix}[0-9]*`);
@@ -74,7 +74,12 @@ function main(): void {
   }
   assertTagsReachable(lastTag, git("tag", "--list", `${prefix}[0-9]*`).split("\n").filter(Boolean));
   const range = lastTag ? [`${lastTag}..HEAD`] : [];
-  const log = git("log", "--format=%s%x1f%b%x1e", ...range, ...(path ? ["--", path] : []));
+  const log = git(
+    "log",
+    "--format=%s%x1f%b%x1e",
+    ...range,
+    ...(commitPath ? ["--", commitPath] : []),
+  );
   const commits = log
     .split("\x1e")
     .map((entry) => entry.trim())

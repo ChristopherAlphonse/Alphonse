@@ -263,7 +263,6 @@ export function branchLanded(job: Job): boolean {
   );
 }
 
-/** Delete a finished job's branch, but only if its work is in main and no live job still uses it. */
 export function dropMergedBranch(job: Job): void {
   const branch = job.branch;
   const repo = repoOf(job);

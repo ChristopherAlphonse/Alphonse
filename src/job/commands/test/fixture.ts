@@ -8,7 +8,6 @@ const JOB_BIN = join(SRC, "..", "bin", "job.ts");
 
 export type Result = { code: number; out: string; err: string };
 
-/** A git repo with one commit, used as the project root of every command under test. */
 export function makeRoot(): string {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "alphonse-cmd-")));
   const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: root });
@@ -51,7 +50,6 @@ export function asHuman(root: string, body: string): Result {
   return result(Bun.spawnSync([process.execPath, "-e", code], { cwd: root, env: env(root, {}) }));
 }
 
-/** Makes `key` the board's chat key, the way the board does before a chat turn. */
 export function setChatKey(root: string, key: string): void {
   mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
   writeFileSync(

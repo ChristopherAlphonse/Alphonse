@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 
+const USER_ARGS_START = 2;
 const RELEASE_COMMIT = /^chore(\([^)]*\))?: release /;
 
 export function prepend(changelog: string, version: string, subjects: string[]): string {
@@ -13,9 +14,9 @@ export function prepend(changelog: string, version: string, subjects: string[]):
   return `# Changelog\n\n## ${version}\n\n${body}\n${history ? `\n${history}` : ""}`;
 }
 
-// Usage: changelog.ts VERSION [tag prefix, default v] [path, default .] [file, default CHANGELOG.md]
 function main(): void {
-  const [version, prefix = "v", path = ".", file = "CHANGELOG.md"] = process.argv.slice(2);
+  const [version, prefix = "v", path = ".", file = "CHANGELOG.md"] =
+    process.argv.slice(USER_ARGS_START);
   if (!version) {
     throw new Error("usage: changelog.ts VERSION [prefix] [path] [file]");
   }

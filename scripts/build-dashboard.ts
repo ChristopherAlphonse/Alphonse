@@ -43,7 +43,9 @@ try {
   if (check) {
     for (const name of BUNDLES) {
       const committed = join(dist, name);
-      if (!existsSync(committed) || bundleHash(readFileSync(committed, "utf8")) !== hash) {
+      const isCurrent =
+        existsSync(committed) && bundleHash(readFileSync(committed, "utf8")) === hash;
+      if (!isCurrent) {
         process.stderr.write(
           `dashboard/dist/${name} does not match dashboard/ sources. Run: bun run dashboard:build\n`,
         );

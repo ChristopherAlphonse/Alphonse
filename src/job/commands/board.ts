@@ -5,7 +5,7 @@ import { type Obj } from "../../lib/value.ts";
 import { ACT_MINUTES, cmdAct, cmdApprove } from "./approve.ts";
 import { cmdArchiveFinished, cmdUnblock } from "./cleanup.ts";
 import { cmdBrief } from "./notes.ts";
-import { ensureWatcher } from "./shared.ts";
+import { ensureWatcher, stopHint } from "./shared.ts";
 import { cmdCommit, cmdPostComments, cmdReviewBranch } from "./ship.ts";
 import { cmdPipeline } from "../pipeline/commands.ts";
 import { ROOT, SKILL_DIR, standingRules } from "../state.ts";
@@ -92,10 +92,7 @@ export function cmdBoard(): void {
   const url = ensureWatcher();
   need(url, "auto_watch is off, or the board could not start. Run `job watch` yourself");
   console.log(url);
-  const script = join(SKILL_DIR, "bin", "alphonse-stop");
-  const found = Bun.which("alphonse-stop");
-  const linked = found && realpathSync(found) === realpathSync(script);
-  console.error(`stop it: ${linked ? "alphonse-stop" : script}`);
+  console.error(`stop it: ${stopHint()}`);
 }
 
 export function cmdWatch(port: string): never {

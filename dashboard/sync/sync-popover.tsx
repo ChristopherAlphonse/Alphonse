@@ -4,7 +4,15 @@ import { Icon } from "@/components/icon.tsx";
 import { requireElement } from "@/lib/dom.ts";
 import { popovers, showPopover, usePopover } from "@/lib/popovers.ts";
 import { request } from "@/store/payloads.ts";
-import { LABELS, logText, modeOf, outOfDateReasons, parseEntry, type Mode } from "@/sync/status.ts";
+import {
+  commitLine,
+  LABELS,
+  logText,
+  modeOf,
+  outOfDateReasons,
+  parseEntry,
+  type Mode,
+} from "@/sync/status.ts";
 import { useSyncStatus } from "@/sync/use-sync-status.ts";
 
 const RESTART_REDIRECT_MS = 1500;
@@ -90,7 +98,9 @@ export function SyncPopover({
     if (!status || !mode) {
       return;
     }
-    const spoken = mode === "current" ? `Up to date with skill ${status.version}` : LABELS[mode];
+    const label = mode === "current" ? `Up to date with skill ${status.version}` : LABELS[mode];
+    const commit = commitLine(status);
+    const spoken = commit ? `${label}: ${commit}` : label;
     button.className = `sync-${mode}`;
     button.title = spoken;
     button.setAttribute("aria-label", spoken);
@@ -105,6 +115,7 @@ export function SyncPopover({
     return null;
   }
   const reasons = outOfDateReasons(status);
+  const commit = commitLine(status);
   return (
     <>
       {createPortal(
@@ -122,6 +133,7 @@ export function SyncPopover({
       <button type="button" className="sync-run" disabled={running} onClick={() => void runSync()}>
         {running ? "Updating…" : "Update now"}
       </button>
+      {commit ? <p className="sync-commit">{commit}</p> : null}
       <pre className="sync-log">{logText(status.log)}</pre>
     </>
   );

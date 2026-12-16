@@ -12,6 +12,8 @@ export interface SyncStatus {
   policyCurrent: boolean;
   boardStale: boolean;
   version: string;
+  commitSubject: string;
+  commitTime: string;
   log: SyncEntry[];
 }
 
@@ -54,8 +56,25 @@ export function parseStatus(raw: unknown): SyncStatus | null {
     policyCurrent: raw["policy_current"] === true,
     boardStale: raw["board_stale"] === true,
     version: stringOr(raw["version"], "unknown"),
+    commitSubject: stringOr(raw["commit_subject"], ""),
+    commitTime: stringOr(raw["commit_time"], ""),
     log,
   };
+}
+
+export function commitLine(status: SyncStatus, timeZone?: string): string {
+  if (!status.commitSubject) {
+    return "";
+  }
+  const time = new Date(status.commitTime);
+  const zone = timeZone ? { timeZone } : {};
+  const date = Number.isNaN(time.getTime())
+    ? ""
+    : [
+        time.toLocaleDateString("en-US", { dateStyle: "medium", ...zone }),
+        time.toLocaleTimeString("en-US", { timeStyle: "short", hour12: true, ...zone }),
+      ].join(", ");
+  return [status.version, status.commitSubject, date].filter(Boolean).join(" · ");
 }
 
 const isOutdated = (status: SyncStatus): boolean => status.boardStale || !status.policyCurrent;

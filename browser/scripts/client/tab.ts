@@ -2,13 +2,15 @@ import { agentName } from "./agent.ts";
 import {
   CHALLENGE_POLLS,
   CHALLENGE_POLL_MS,
+  COVER_POLLS,
+  COVER_POLL_MS,
   CURSOR_SETTLE_MS,
   NAVIGATION_SETTLE_MS,
   PAGE_LOAD_POLLS,
   PAGE_LOAD_POLL_MS,
 } from "../shared/config.ts";
 import { challengeWarning, classifyChallenge, probeFrom, probeScript } from "./challenge.ts";
-import { evaluate, evaluateIn, type Send } from "./client.ts";
+import { bridgeCall, evaluate, evaluateIn, type Send } from "./client.ts";
 import { field, logFailure, record, sleep } from "../shared/util.ts";
 import * as page from "./page.ts";
 
@@ -35,12 +37,33 @@ export async function waitLoaded(tab: string): Promise<void> {
   );
 }
 
-export async function clickIn(send: Send, target: string): Promise<void> {
-  const center = record(await evaluateIn(send, page.centerOf(target)));
-  const [clickX, clickY] = [field(center, "x"), field(center, "y")];
-  if (typeof clickX !== "number" || typeof clickY !== "number") {
-    throw new Error(`could not find where to click ${target}`);
+async function clearPoint(send: Send, target: string): Promise<{ clickX: number; clickY: number }> {
+  for (let poll = 1; ; poll++) {
+    const point = record(await evaluateIn(send, page.pointFor(target)));
+    if (field(point, "hidden") === true) {
+      throw new Error(
+        `${target} takes no space on the page, so a person could not click it; click its label or the control drawn in its place`,
+      );
+    }
+    const [clickX, clickY] = [field(point, "x"), field(point, "y")];
+    const coveredBy = field(point, "coveredBy");
+    if (typeof clickX !== "number" || typeof clickY !== "number") {
+      throw new Error(`could not find where to click ${target}`);
+    }
+    if (typeof coveredBy !== "string") {
+      return { clickX, clickY };
+    }
+    if (poll >= COVER_POLLS) {
+      throw new Error(
+        `${target} is covered by ${coveredBy}, so a click would land there; close or click that first`,
+      );
+    }
+    await sleep(COVER_POLL_MS);
   }
+}
+
+export async function clickIn(send: Send, target: string): Promise<void> {
+  const { clickX, clickY } = await clearPoint(send, target);
   for (const { type, clickCount } of MOUSE_STEPS) {
     await send("Input.dispatchMouseEvent", {
       type,
@@ -68,9 +91,32 @@ export async function warnOnChallenge(tab: string): Promise<void> {
   }
 }
 
-export async function show(tab: string, label: string, target?: string): Promise<void> {
-  await evaluate(tab, page.overlay(agent(), label, target)).catch(logFailure("overlay not shown"));
+const quietly =
+  (what: string) =>
+  (error: unknown): null => {
+    const message = error instanceof Error ? error.message : String(error);
+    return /^(blocked|refused):|^no match for /.test(message) ? null : logFailure(what)(error);
+  };
+
+export type Step = { doing: string; action: string };
+
+export const announce = async (tab: string, action: string, target?: string): Promise<string> =>
+  (await bridgeCall<string>({
+    op: "intent",
+    tab,
+    action,
+    ...(target ? { target: page.cssFor(target) } : {}),
+  }).catch(quietly("activity log"))) ?? "";
+
+export async function drawOverlay(tab: string, shown: string, target?: string): Promise<void> {
+  await evaluate(tab, page.overlay(agent(), shown, target)).catch(quietly("overlay not shown"));
   if (target) {
     await sleep(CURSOR_SETTLE_MS);
   }
+}
+
+export async function show(tab: string, step: Step, target?: string): Promise<string> {
+  const label = await announce(tab, step.action, target);
+  await drawOverlay(tab, [step.doing, label].filter(Boolean).join(" "), target);
+  return label || target || "";
 }

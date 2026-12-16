@@ -1,3 +1,4 @@
+import { LABEL_FUNCTION } from "../../extension/describe.js";
 import { CURSOR_GLIDE_MS, OVERLAY_FADE_DELAY_MS, SCROLL_PAGE_FRACTION } from "../shared/config.ts";
 
 const BLUE = "#1a73e8";
@@ -6,7 +7,8 @@ const Z_INDEX_MAX = 2_147_483_647;
 const OVERLAY_ID = "__browse_overlay";
 const REF_ATTRIBUTE = "data-browse-ref";
 const FADE_TRANSITION_MS = 400;
-const LABEL_LENGTH_MAX = 70;
+const RING_GAP_PX = 4;
+const RING_SIDES = 2;
 const HEX_RADIX = 16;
 const UNICODE_ESCAPE_DIGITS = 4;
 
@@ -25,8 +27,25 @@ export const elementOrThrow = (target: string): string =>
 export const removeOverlay = (): string =>
   `document.getElementById(${quote(OVERLAY_ID)})?.remove()`;
 
-export const centerOf = (target: string): string =>
-  `(() => { const e = ${elementOrThrow(target)}; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`;
+const SCROLL_INTO_VIEW = '{ block: "center", behavior: "instant" }';
+
+export const pointFor = (target: string): string => `(() => {
+  const e = ${elementOrThrow(target)};
+  e.scrollIntoView(${SCROLL_INTO_VIEW});
+  const r = e.getBoundingClientRect();
+  if (!r.width || !r.height) return { hidden: true };
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const hit = document.elementFromPoint(x, y);
+  if (!hit) return { x, y };
+  const up = (n) => n.parentNode || n.host || null;
+  for (let n = hit; n; n = up(n)) {
+    if (n === e || (n.tagName === "LABEL" && n.control === e)) return { x, y };
+  }
+  if (hit.shadowRoot) {
+    for (let n = e; n; n = up(n)) if (n === hit) return { x, y };
+  }
+  return { x, y, coveredBy: (${LABEL_FUNCTION})(hit) };
+})()`;
 
 export const focusAndSelect = (target: string): string =>
   `(() => { const e = ${elementOrThrow(target)}; e.focus(); if (e.select) e.select(); return 1; })()`;
@@ -77,7 +96,7 @@ const SCROLL_MOVES: Record<string, string> = {
 export const scrollTo = (to: string): string => {
   const move = Object.hasOwn(SCROLL_MOVES, to)
     ? `window.${SCROLL_MOVES[to]}`
-    : `${elementOrThrow(to)}.scrollIntoView({ block: "center" })`;
+    : `${elementOrThrow(to)}.scrollIntoView(${SCROLL_INTO_VIEW})`;
   return `${move}; Math.round(scrollY)`;
 };
 
@@ -99,53 +118,42 @@ export const overlay = (agent: string, label: string, target?: string): string =
     path.setAttribute("d", "M3 2l7 19 3-8 8-3z"); path.setAttribute("fill", "#fff"); path.setAttribute("stroke", "${BLUE}"); path.setAttribute("stroke-width", "2"); path.setAttribute("stroke-linejoin", "round");
     svg.appendChild(path);
     cur.append(svg, lbl);
-    o.append(pill, cur);
+    const ring = make("__b_ring", "position:absolute;border:3px solid ${BLUE};border-radius:8px;box-shadow:0 0 0 4px rgba(26,115,232,.25);box-sizing:border-box;opacity:0;transition:all ${CURSOR_GLIDE_MS}ms ease");
+    o.append(ring, pill, cur);
     document.documentElement.appendChild(o);
   }
   o.style.opacity = 1;
   o.querySelector("#__b_pill").textContent = ${quote(`${agent} is working here`)};
   o.querySelector("#__b_lbl").textContent = ${quote(label)};
   const e = ${target ? `document.querySelector(${quote(cssFor(target))})` : "null"};
-  if (e) { e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(), c = o.querySelector("#__b_cur"); c.style.left = r.left + r.width / 2 + "px"; c.style.top = r.top + r.height / 2 + "px"; }
+  const ring = o.querySelector("#__b_ring");
+  ring.style.opacity = 0;
+  if (e) {
+    e.scrollIntoView(${SCROLL_INTO_VIEW});
+    const r = e.getBoundingClientRect(), c = o.querySelector("#__b_cur");
+    c.style.left = r.left + r.width / 2 + "px"; c.style.top = r.top + r.height / 2 + "px";
+    Object.assign(ring.style, { left: r.left - ${RING_GAP_PX} + "px", top: r.top - ${RING_GAP_PX} + "px", width: r.width + ${RING_GAP_PX * RING_SIDES} + "px", height: r.height + ${RING_GAP_PX * RING_SIDES} + "px", opacity: 1 });
+  }
   clearTimeout(window.__b_t);
   window.__b_t = setTimeout(() => { o.style.opacity = 0; }, ${OVERLAY_FADE_DELAY_MS});
 })()`;
-
-const HANDOFF_ID = "__browse_handoff";
-
-export const handoffCard = (agent: string, message: string): string => `(() => {
-  document.getElementById(${quote(HANDOFF_ID)})?.remove();
-  const card = document.createElement("div");
-  card.id = ${quote(HANDOFF_ID)};
-  card.style.cssText = "position:fixed;right:20px;bottom:20px;max-width:340px;z-index:${Z_INDEX_MAX};background:#fff;color:#202124;border:2px solid ${BLUE};border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:14px 16px;font:14px/1.4 system-ui";
-  const line = (text, css) => { const d = document.createElement("div"); d.textContent = text; d.style.cssText = css; card.append(d); };
-  line(${quote(`Your turn: ${agent} is waiting`)}, "font-weight:600;color:${BLUE};margin-bottom:6px");
-  line(${quote(message)}, "margin-bottom:8px");
-  line("Site: " + location.host, "color:#5f6368;font-size:12px;margin-bottom:8px");
-  line("When you are done, click the Alphonse bridge icon in the toolbar.", "font-weight:600");
-  document.documentElement.appendChild(card);
-  return 1;
-})()`;
-
-export const removeHandoffCard = (): string =>
-  `document.getElementById(${quote(HANDOFF_ID)})?.remove()`;
 
 export const snapshot = (filter: string): string => `(() => {
   const f = ${quote(filter.toLowerCase())};
   const sel = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],[onclick],[contenteditable=""],[contenteditable=true]';
   window.__b_n = window.__b_n || 0;
+  const describe = ${LABEL_FUNCTION};
   return [...document.querySelectorAll(sel)].flatMap((e) => {
     const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     if (!r.width || !r.height || s.visibility === "hidden" || e.type === "hidden") {
       return [];
     }
-    const label = (e.getAttribute("aria-label") || e.innerText || e.placeholder || e.value || e.title || e.name || "").trim().replace(/\\s+/g, " ").slice(0, ${LABEL_LENGTH_MAX});
-    if (f && !(label + " " + (e.getAttribute("href") || "")).toLowerCase().includes(f)) {
+    const said = describe(e);
+    if (f && !(said + " " + (e.getAttribute("href") || "")).toLowerCase().includes(f)) {
       return [];
     }
     if (!e.hasAttribute("${REF_ATTRIBUTE}")) e.setAttribute("${REF_ATTRIBUTE}", ++window.__b_n);
     const n = e.getAttribute("${REF_ATTRIBUTE}");
-    const kind = e.tagName.toLowerCase() + (e.type && e.tagName === "INPUT" ? "[" + e.type + "]" : "") + (e.disabled ? "(disabled)" : "");
-    return ["@" + n + " " + kind + ' "' + label + '"' + (e.href ? " -> " + e.href : "")];
+    return ["@" + n + " " + said + (e.href ? " -> " + e.href : "")];
   }).join("\\n");
 })()`;

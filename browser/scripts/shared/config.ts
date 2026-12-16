@@ -15,7 +15,7 @@ function portFrom(raw: string | undefined): number {
   return port;
 }
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 export const BRIDGE_HOST = "127.0.0.1";
 export const BRIDGE_PORT = portFrom(process.env["BROWSE_BRIDGE_PORT"]);
 export const STATE_DIR = process.env["BROWSE_STATE"] ?? `${homedir()}/.cache/browse`;
@@ -42,13 +42,16 @@ export const NAVIGATION_SETTLE_MS = 300;
 export const CHALLENGE_POLL_MS = 1000;
 export const CHALLENGE_POLLS = 10;
 export const HANDOFF_POLL_MS = 1000;
-export const HANDOFF_TIMEOUT_S = 600;
+export const HANDOFF_TIMEOUT_S = 540;
+export const HANDOFF_OUTAGE_MAX_MS = 60_000;
 export const PAGE_LOAD_POLL_MS = 500;
 export const PAGE_LOAD_POLLS = 60;
 export const ELEMENT_WAIT_POLL_MS = 500;
 export const ELEMENT_WAIT_POLLS = 30;
-export const CURSOR_GLIDE_MS = 450;
-export const CURSOR_SETTLE_MS = 500;
+export const CURSOR_GLIDE_MS = 300;
+export const CURSOR_SETTLE_MS = 350;
+export const COVER_POLLS = 6;
+export const COVER_POLL_MS = 250;
 
 export const OVERLAY_FADE_DELAY_MS = 4000;
 export const EVENT_LINES_PER_QUERY = 100;

@@ -9,6 +9,10 @@ export type EvalOutcome = {
   exceptionDetails?: { text?: string; exception?: { description?: string } };
 };
 
+const OLD_EXTENSION = /^refused: (unknown op|\w+ does not take)/;
+const RELOAD_EXTENSION =
+  "The extension is older than this CLI: reload it on chrome://extensions, then run the command again";
+
 let cachedToken: string | undefined;
 const token = () => (cachedToken ??= readFileSync(TOKEN_FILE, "utf8"));
 export const forgetToken = () => {
@@ -28,7 +32,7 @@ export async function bridgeCall<Result = unknown>(request: object): Promise<Res
   const body = record(await response.json());
   const error = field(body, "error");
   if (typeof error === "string") {
-    throw new Error(error);
+    throw new Error(OLD_EXTENSION.test(error) ? `${error}. ${RELOAD_EXTENSION}` : error);
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the bridge is our own process, and each caller names the shape it expects
   return field(body, "result") as Result;

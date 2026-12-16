@@ -43,13 +43,17 @@ Right-click the extension's icon and choose **Open agent rules** to keep the rul
 
 **Apply maximum security** turns on every rule except pause. Add your allowed sites as well.
 
-The **Activity** list shows the last 200 agent actions: the action, the site and whether it was allowed or blocked. It never records page text, typed text or scripts. It is kept in this browser profile, so anyone who can use the profile can clear it.
+The **Activity** list shows the last 200 agent commands, one line each, naming what the agent did and to which element, such as `click button "Sign in"` or `type 12 characters into input[email] "Email"`, with the site and whether it was allowed or blocked. A command that fails adds a `failed:` line with the reason. It never records typed text, field values or scripts. It is kept in this browser profile, so anyone who can use the profile can clear it.
 
 On a managed machine, an administrator can set any of these through Chrome policy, using the keys in `managed_schema.json` (`paused`, `allowedSites`, `blockedSites`, `httpsOnly`, `blockCodeSites`, `blockNewTabs`, `blockInput`, `blockScreenshots`, `blockDownloads`, `guardScripts`, `blockLogs`, `blockResponseBodies`, `blockFrames`, `blockPopups`, `blockUploads`, `uploadFolders`). Those values win over the panel and show as Managed.
 
 ## Use
 
 Agents see only tabs in the blue "Agent" group. Click the extension icon on a tab to grant or take back access.
+
+While an agent works, the page shows a cursor on the element it is about to use, a label naming it, and a ring around it.
+
+When a page needs you, such as a sign-in, a 2FA prompt or a payment, the agent hands the tab to you. A card in the corner and a WAIT badge on the extension icon stay until you are done, even when the page reloads or redirects. After a sign-in the agent carries on by itself; otherwise click the extension icon. A click in the first seconds after it carries on is ignored, so it never takes the tab away from the agent by mistake.
 
 ```sh
 bun browser/scripts/browse.ts open https://example.com   # prints a tab id

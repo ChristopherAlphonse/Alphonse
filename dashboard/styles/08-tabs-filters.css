@@ -20,21 +20,28 @@
 #edtabs {
   position: fixed;
   top: var(--top-h);
-  left: 0;
-  right: 0;
+  left: calc(var(--side-w) - 1px);
+  right: var(--pw);
   height: var(--tabs-h);
   z-index: 6;
   display: none;
   align-items: stretch;
-  padding: 0 var(--s4);
+  padding: 0 var(--s6);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
   background: var(--bg);
-  border-bottom: 1px solid var(--hair);
+  border: 1px solid var(--hair);
+  border-right: 0;
+  border-top-left-radius: var(--s3);
 }
 body.has-files #edtabs {
   display: flex;
+}
+body.settled #edtabs {
+  transition:
+    left 0.25s,
+    right 0.25s;
 }
 #edtabs::-webkit-scrollbar {
   height: 4px;
@@ -48,7 +55,11 @@ body.has-files #edtabs {
   align-items: center;
   gap: var(--s1);
   flex: none;
-  padding: 0 var(--s2) 0 var(--s3);
+  margin-top: var(--s1);
+  padding: 0 var(--s2) 0 var(--s4);
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--s3) var(--s3) 0 0;
   color: var(--text-3);
   font-size: var(--t3);
   cursor: pointer;
@@ -59,9 +70,15 @@ body.has-files #edtabs {
   color: var(--text);
 }
 .etab.on {
-  color: var(--text);
-  box-shadow: inset 0 -2px var(--text);
+  background: var(--surface);
+  /* border-color: var(--hair-2); */
+  /* color: var(--warn); */
+  font-style: italic;
+  box-shadow: inset 0 -2px var(--ok);
 }
+/* .etab.on .tabx {
+  color: var(--ok);
+} */
 .etab:focus-visible {
   outline-offset: -2px;
 }

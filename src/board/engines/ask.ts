@@ -18,7 +18,7 @@ import { EFFORTS, ENGINES, MODEL_NAME, enabledEngines } from "./registry.ts";
 import { AuthBlocked, Busy, runAgent } from "./run.ts";
 import type { Driver } from "./types.ts";
 
-const ACT_DEFAULTS: Record<string, { model: string; effort: string }> = {
+const CHEAPEST: Record<string, { model: string; effort: string }> = {
   claude: { model: "haiku", effort: "low" },
   kiro: { model: "claude-haiku-5.5", effort: "low" },
 };
@@ -34,23 +34,35 @@ export const chatKey = { value: "" };
 
 type Chosen = { engine: string; exe: string; model: string; effort: string };
 
-/** Act mode does small, mechanical board edits, so unless the user picked one, claude and kiro run their cheapest Haiku model at low effort. */
-function choose(
-  engine0: string,
-  model0: string,
-  effort0: string,
-  act: boolean,
-): Chosen | { error: string } {
+export type AskRequest = {
+  board: string;
+  jid: string;
+  question: string;
+  session: string;
+  engine: string;
+  model: string;
+  effort: string;
+  act: boolean;
+  boards: string[];
+  summarizing?: boolean;
+};
+
+function choose({
+  engine: picked,
+  model: pickedModel,
+  effort: pickedEffort,
+  act,
+}: AskRequest): Chosen | { error: string } {
   const [firstEnabled = "claude"] = enabledEngines();
-  const engine = engine0 in ENGINES ? engine0 : firstEnabled;
+  const engine = picked in ENGINES ? picked : firstEnabled;
   if (!enabledEngines().includes(engine)) {
     return {
       error: `${engine} is not enabled. Add it to \`engines\` in .planning/alphonse/config.json.`,
     };
   }
-  const cheap = act ? (ACT_DEFAULTS[engine] ?? NO_DEFAULTS) : NO_DEFAULTS;
-  const model = model0 || cheap.model;
-  const effort = effort0 || cheap.effort;
+  const cheap = act ? (CHEAPEST[engine] ?? NO_DEFAULTS) : NO_DEFAULTS;
+  const model = pickedModel || cheap.model;
+  const effort = pickedEffort || cheap.effort;
   const exe = Bun.which(ENGINES[engine] ?? "");
   if (!exe) {
     return { error: `${ENGINES[engine]} was not found on PATH` };
@@ -76,49 +88,42 @@ function agentError(engine: string, error: unknown): Obj {
   return { error: `chat failed: ${error instanceof Error ? error.message : String(error)}` };
 }
 
-export async function ask(
-  board: string,
-  jid: string,
-  question: string,
-  session0: string,
-  engine0: string,
-  model0: string,
-  effort0: string,
-  act: boolean,
-  boards: string[],
-  summarizing = false,
-): Promise<Obj> {
+async function summaryOf(request: AskRequest, engine: string, session: string): Promise<string> {
+  const cheap = CHEAPEST[engine] ?? NO_DEFAULTS;
+  const summary = await ask({
+    ...request,
+    question: SUMMARIZE,
+    session,
+    engine,
+    model: cheap.model,
+    effort: cheap.effort,
+    act: false,
+    summarizing: true,
+  });
+  return txt(summary["answer"]).trim().slice(0, SUMMARY_MAX);
+}
+
+export async function ask(request: AskRequest): Promise<Obj> {
+  const { board, jid, question, boards, act } = request;
   if (!boards.includes(board)) {
     return { error: `no board '${board}'` };
   }
-  const chosen = choose(engine0, model0, effort0, act);
+  const chosen = choose(request);
   if ("error" in chosen) {
     return chosen;
   }
   const { engine, exe, model, effort } = chosen;
   const driver = DRIVERS[engine] ?? opencode;
-  let session = driver.storedSession?.() ?? session0;
+  let session = driver.storedSession?.() ?? request.session;
   const { at, window } = compactLimits();
-  let seed = "";
-  if (!summarizing && session && compactSetting().auto_compact && (tokensOf(session) ?? 0) >= at) {
-    // Summarise inside the old session, on the cheap model where one is known. If that fails, keep going in the old session.
-    const cheap = ACT_DEFAULTS[engine] ?? NO_DEFAULTS;
-    const summary = await ask(
-      board,
-      jid,
-      SUMMARIZE,
-      session,
-      engine,
-      cheap.model,
-      cheap.effort,
-      false,
-      boards,
-      true,
-    );
-    seed = txt(summary["answer"]).trim().slice(0, SUMMARY_MAX);
-    if (seed) {
-      session = "";
-    }
+  const isOverCompactLimit =
+    !request.summarizing &&
+    session &&
+    compactSetting().auto_compact &&
+    (tokensOf(session) ?? 0) >= at;
+  const seed = isOverCompactLimit ? await summaryOf(request, engine, session) : "";
+  if (seed) {
+    session = "";
   }
   session ||= driver.freshSession?.() ?? "";
   const system =

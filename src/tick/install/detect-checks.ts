@@ -35,7 +35,8 @@ function detectedChecks(): Checks {
   const scripts = existsSync(pkgPath) ? obj(obj(readJson(pkgPath))["scripts"]) : {};
   const py = readText(join(ROOT, "pyproject.toml")) ?? "";
   const test = scripts["test"];
-  if (typeof test === "string" && test && !test.includes("no test specified")) {
+  const hasRealTestScript = typeof test === "string" && test && !test.includes("no test specified");
+  if (hasRealTestScript) {
     return npmChecks(scripts);
   }
   if (existsSync(join(ROOT, "go.mod"))) {
@@ -47,11 +48,11 @@ function detectedChecks(): Checks {
   return {};
 }
 
-/** The one `test` command alone is stored as a bare string, anything more as a map; "" means nothing found. */
 export function detectChecks(): Json {
   const found = detectedChecks();
   const keys = Object.keys(found);
-  if (keys.length === 1 && keys[0] === "test") {
+  const isTestOnly = keys.join() === "test";
+  if (isTestOnly) {
     return found["test"] ?? "";
   }
   return keys.length ? found : "";

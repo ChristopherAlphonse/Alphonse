@@ -14,7 +14,7 @@ import {
   TICK,
 } from "../core/env.ts";
 import { claudeRules, kiroPermissions, opencodeRules } from "../core/policy.ts";
-import { realLoose } from "../install/fs-util.ts";
+import { realpathOfExistingPrefix } from "../install/fs-util.ts";
 import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "./agents.ts";
 import { guardFiles, kiroHooks } from "./guard.ts";
 import { type Files, read, withNotices } from "./shared.ts";
@@ -47,7 +47,10 @@ function skillDirs(): string[] {
   if (!existsSync(dir)) {
     return [];
   }
-  return uniq([dir, ...readdirSync(dir).map((name) => dirname(realLoose(join(dir, name))))]);
+  return uniq([
+    dir,
+    ...readdirSync(dir).map((name) => dirname(realpathOfExistingPrefix(join(dir, name)))),
+  ]);
 }
 
 function claudePolicyFiles(): Files {

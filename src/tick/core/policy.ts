@@ -34,6 +34,11 @@ export const BLOCKED: string[][] = [
 const KIRO_WRAPPERS = ["env", "xargs", "eval", "exec", "nohup", "sudo", "command", "builtin"];
 // `git --no-pager commit` and every other global option hide the verb, so match the verb anywhere after `git`.
 const KIRO_GIT_ANYWHERE = GIT_WRITES.flatMap((verb) => [`git * ${verb}`, `git * ${verb} *`]);
+const HARNESS_DENY: Record<Harness, string[]> = {
+  claude: [],
+  opencode: [],
+  kiro: [...KIRO_WRAPPERS.map((wrapper) => `${wrapper} *`), ...KIRO_GIT_ANYWHERE],
+};
 export const NO_WRITE = [
   "**/.kiro/**",
   "**/.claude/**",
@@ -64,6 +69,9 @@ const SKILL_COMMANDS = [
 
 type Rules = { deny: string[]; ask: string[]; allow: string[] };
 
+const isEffect = (value: unknown): value is keyof Rules =>
+  value === "deny" || value === "ask" || value === "allow";
+
 function bashPattern(rule: unknown, file: string): string {
   const match = /^Bash\((.+)\)$/.exec(txt(rule));
   if (!match) {
@@ -73,51 +81,54 @@ function bashPattern(rule: unknown, file: string): string {
   return pattern;
 }
 
+const READ_RULES: Record<Harness, (data: Obj, file: string, out: Rules) => void> = {
+  claude: (data, file, out) => {
+    for (const kind of ["deny", "ask", "allow"] as const) {
+      for (const rule of arr(obj(data["permissions"])[kind])) {
+        out[kind].push(bashPattern(rule, file));
+      }
+    }
+  },
+  opencode: (data, file, out) => {
+    for (const [pattern, effect] of Object.entries(obj(obj(data["permission"])["bash"]))) {
+      if (!isEffect(effect)) {
+        die(`${file}: effect must be deny, ask, or allow, got ${JSON.stringify(effect)}`);
+      }
+      out[effect].push(pattern);
+    }
+  },
+  kiro: (data, file, out) => {
+    for (const rule of arr(obj(data["permissions"])["rules"])) {
+      const record = obj(rule);
+      const effect = record["effect"];
+      const isShellRule = record["capability"] === "shell" && isEffect(effect);
+      if (!isShellRule) {
+        die(
+          `${file}: only shell rules with deny, ask, or allow belong here, got ${JSON.stringify(rule)}`,
+        );
+      }
+      out[effect].push(...strs(record["match"]));
+    }
+  },
+};
+
 function loadPolicy(harness: Harness): Rules {
   const file = POLICY_FILES[harness];
   const out: Rules = { deny: [], ask: [], allow: [] };
   try {
     const data = obj(stripJsonc(readFileSync(join(POLICY_DIR, "policy", file), "utf8")));
-    if (harness === "claude") {
-      for (const kind of ["deny", "ask", "allow"] as const) {
-        for (const rule of arr(obj(data["permissions"])[kind])) {
-          out[kind].push(bashPattern(rule, file));
-        }
-      }
-    } else if (harness === "opencode") {
-      for (const [pattern, effect] of Object.entries(obj(obj(data["permission"])["bash"]))) {
-        if (effect !== "deny" && effect !== "ask" && effect !== "allow") {
-          die(`${file}: effect must be deny, ask, or allow, got ${JSON.stringify(effect)}`);
-        }
-        out[effect].push(pattern);
-      }
-    } else {
-      for (const rule of arr(obj(data["permissions"])["rules"])) {
-        const record = obj(rule);
-        const effect = record["effect"];
-        if (
-          record["capability"] !== "shell" ||
-          (effect !== "deny" && effect !== "ask" && effect !== "allow")
-        ) {
-          die(
-            `${file}: only shell rules with deny, ask, or allow belong here, got ${JSON.stringify(rule)}`,
-          );
-        }
-        out[effect].push(...strs(record["match"]));
-      }
-    }
+    READ_RULES[harness](data, file, out);
   } catch (error) {
     if (error instanceof Refused) {
       throw error;
     }
     die(`${file}: cannot read the policy (${String(error)})`);
   }
-  if (
-    !Object.values(out).every(
-      (patterns) =>
-        patterns.length && patterns.every((pattern) => typeof pattern === "string" && pattern),
-    )
-  ) {
+  const everyKindHasPatterns = Object.values(out).every(
+    (patterns) =>
+      patterns.length && patterns.every((pattern) => typeof pattern === "string" && pattern),
+  );
+  if (!everyKindHasPatterns) {
     die(`${file}: needs at least one deny, ask, and allow pattern, each a non-empty string`);
   }
   return out;
@@ -141,12 +152,16 @@ function shadowed(allow: string, rules: string[]): boolean {
 function projectAllow(): string[] {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
   const extra = cfg["allow"] ?? [];
-  if (!(Array.isArray(extra) && extra.every((item) => typeof item === "string" && item.trim()))) {
+  const isAllowList =
+    Array.isArray(extra) && extra.every((item) => typeof item === "string" && item.trim());
+  if (!isAllowList) {
     die(`${CONFIG}: \`allow\` must be a list of non-empty strings`);
   }
   const checks = cfg["checks"] ?? "";
   let cmds: string[];
-  if (isObj(checks) && Object.values(checks).every((command) => typeof command === "string")) {
+  const isCheckMap =
+    isObj(checks) && Object.values(checks).every((command) => typeof command === "string");
+  if (isCheckMap) {
     cmds = Object.values(checks).map(txt);
   } else if (typeof checks === "string") {
     cmds = [checks];
@@ -158,23 +173,19 @@ function projectAllow(): string[] {
     cmds.push(cov["command"]);
   }
   cmds = cmds.map((command) => command.trim()).filter(Boolean);
-  const parts = cmds
+  const partsTheHarnessChecks = cmds
     .flatMap((command) => command.split(/&&|;/))
     .map((part) => part.trim())
-    .filter(Boolean); // harness checks each part
-  return uniq([...strs(extra).map((command) => command.trim()), ...cmds, ...parts]);
+    .filter(Boolean);
+  return uniq([...strs(extra).map((command) => command.trim()), ...cmds, ...partsTheHarnessChecks]);
 }
 
 export function shellPolicy(harness: Harness): Rules {
   const base = loadPolicy(harness);
-  let stricter = BLOCKED.map((blocked) => `${blocked.join(" ")} *`);
-  if (harness === "kiro") {
-    stricter = [
-      ...stricter,
-      ...KIRO_WRAPPERS.map((wrapper) => `${wrapper} *`),
-      ...KIRO_GIT_ANYWHERE,
-    ];
-  }
+  const stricter = [
+    ...BLOCKED.map((blocked) => `${blocked.join(" ")} *`),
+    ...HARNESS_DENY[harness],
+  ];
   const deny = uniq([...base.deny, ...stricter]);
   const ask = uniq(base.ask);
   const allow = [...base.allow, ...SKILL_COMMANDS, ...projectAllow()].filter(

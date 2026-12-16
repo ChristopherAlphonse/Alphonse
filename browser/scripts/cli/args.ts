@@ -1,4 +1,4 @@
-import { HANDOFF_TIMEOUT_S } from "../shared/config.ts";
+import { HANDOFF_TIMEOUT_S, SMALL_SCREENSHOT_EDGE_MAX, TEXT_CHARS_MAX } from "../shared/config.ts";
 
 export const USAGE = `usage: browse.ts <command>
   launch                     start the bridge and report whether the extension in your real Chrome is connected
@@ -11,7 +11,7 @@ export const USAGE = `usage: browse.ts <command>
                              field) or the URL contains TEXT. Navigation keeps the card and the WAIT badge
   handoff-wait TAB [--timeout S]     keep waiting on a handoff that is still with the user
   text TAB [--max N] | snapshot TAB | find TAB TEXT
-                             read the page (text stops at 6000 characters unless --max); snapshot/find print "@N" refs
+                             read the page (text stops at ${TEXT_CHARS_MAX} characters unless --max); snapshot/find print "@N" refs
   fill TAB SEL|@N VALUE [SEL|@N VALUE ...]     text fields, checkboxes and radios (on/off); prints field names, never values
   upload TAB SEL|@N FILE...  put local files into a file input (needs the upload rules on; files only from upload folders)
   click TAB SEL|@N | type TAB SEL|@N TEXT |key TAB KEY | scroll TAB down|up|top|bottom|SEL
@@ -21,7 +21,7 @@ export const USAGE = `usage: browse.ts <command>
   body TAB URL-PART          print what the newest request whose URL contains URL-PART returned
   frames TAB | frame-eval TAB FRAME JS   list a page's frames; run JS inside one
   console TAB [REGEX] | network TAB [REGEX]
-  shot TAB FILE [--overlay] [--full]   saved at page size, at most 1280px wide; --full keeps screen resolution`;
+  shot TAB FILE [--overlay] [--full]   saved at page size, at most ${SMALL_SCREENSHOT_EDGE_MAX}px wide; --full keeps screen resolution`;
 
 export function arg(args: string[], index: number, name: string): string {
   const value = args[index];

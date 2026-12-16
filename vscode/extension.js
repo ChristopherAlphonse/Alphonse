@@ -4,6 +4,8 @@ const os = require("node:os");
 const path = require("node:path");
 
 const PROMPT = "Use the alphonse skill";
+const FIRST_WORKSPACE_FOLDER_INDEX = 0;
+const MISSING_BINARY_CODES = new Set(["ENOENT", "EACCES", "ENOTDIR"]);
 
 const CLIS = {
   claude: { bin: "claude", line: (prompt) => `claude ${prompt}` },
@@ -30,7 +32,7 @@ const installed = (bin) =>
       fs.accessSync(path.join(dir, bin), fs.constants.X_OK);
       return true;
     } catch (error) {
-      if (error.code === "ENOENT" || error.code === "EACCES" || error.code === "ENOTDIR") {
+      if (MISSING_BINARY_CODES.has(error.code)) {
         return false;
       }
       throw error;
@@ -40,14 +42,20 @@ const installed = (bin) =>
 function open() {
   const configured = vscode.workspace.getConfiguration("alphonse").get("clis", Object.keys(CLIS));
   const order = Array.isArray(configured) ? configured : Object.keys(CLIS);
-  const name = order.find((key) => key in CLIS && installed(CLIS[key].bin));
+  const knownConfigured = order.filter((key) => key in CLIS);
+  const isKnownAndInstalled = (key) => installed(CLIS[key].bin);
+  const name = knownConfigured.find(isKnownAndInstalled);
   if (!name) {
-    vscode.window.showErrorMessage(`Alphonse: none of ${order.join(", ")} found on this machine.`);
+    if (knownConfigured.length === 0) {
+      vscode.window.showErrorMessage(`Alphonse: no known CLIs configured. Known: ${Object.keys(CLIS).join(", ")}.`);
+      return;
+    }
+    vscode.window.showErrorMessage(`Alphonse: none of ${knownConfigured.join(", ")} found on this machine.`);
     return;
   }
   const terminal = vscode.window.createTerminal({
     name: `Alphonse (${name})`,
-    cwd: vscode.workspace.workspaceFolders?.[0]?.uri,
+    cwd: vscode.workspace.workspaceFolders?.[FIRST_WORKSPACE_FOLDER_INDEX]?.uri,
     location: { viewColumn: vscode.ViewColumn.Active },
   });
   terminal.show();

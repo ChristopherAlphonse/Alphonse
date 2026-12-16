@@ -1,11 +1,13 @@
 const LABEL_LENGTH_MAX = 70;
 const HEX_RADIX = 16;
 const UNICODE_ESCAPE_DIGITS = 4;
+const FIRST_CHAR = 0;
 
 export const quoteForPage = (value) =>
   JSON.stringify(value).replace(
     /[<>\u2028\u2029]/g,
-    (char) => `\\u${char.charCodeAt(0).toString(HEX_RADIX).padStart(UNICODE_ESCAPE_DIGITS, "0")}`,
+    (char) =>
+      `\\u${char.charCodeAt(FIRST_CHAR).toString(HEX_RADIX).padStart(UNICODE_ESCAPE_DIGITS, "0")}`,
   );
 
 export const LABEL_FUNCTION = `(e) => {

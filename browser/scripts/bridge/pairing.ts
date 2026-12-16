@@ -145,9 +145,13 @@ export class BridgeHandshake {
       return this.store.claim(this.bits, this.nonce, extensionNonce, extensionProof);
     }
     const key = this.store.key();
-    return key &&
-      sameText(extensionProof, await proof(key, "extension", this.nonce, extensionNonce))
-      ? key
-      : null;
+    if (!key) {
+      return null;
+    }
+    const proven = sameText(
+      extensionProof,
+      await proof(key, "extension", this.nonce, extensionNonce),
+    );
+    return proven ? key : null;
   }
 }

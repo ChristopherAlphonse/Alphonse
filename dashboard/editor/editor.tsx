@@ -172,12 +172,13 @@ export function Editor({
 
   const selectLineRange = (firstLine: number, lastLine: number) => {
     const textArea = area();
-    const range: LineRange = [Math.min(firstLine, lastLine), Math.max(firstLine, lastLine)];
-    setSelectedLines(range);
+    const startLine = Math.min(firstLine, lastLine);
+    const endLine = Math.max(firstLine, lastLine);
+    setSelectedLines([startLine, endLine]);
     setPreviewPick(null);
     textArea.setSelectionRange(
-      lineStartOffset(textArea.value, range[0]),
-      lineEndOffset(textArea.value, range[1]),
+      lineStartOffset(textArea.value, startLine),
+      lineEndOffset(textArea.value, endLine),
     );
     textArea.focus({ preventScroll: true });
     setSideOpen(true);

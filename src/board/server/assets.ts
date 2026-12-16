@@ -8,7 +8,7 @@ import { own } from "./util.ts";
 
 export const STATIC_PREFIX = "/static/";
 export const FRAME_PREFIX = "/frame/";
-const MAX_LIBRARY = 20_000_000;
+const MAX_LIBRARY_BYTES = 20_000_000;
 const SCRIPT_NAME = /^[a-z0-9][a-z0-9-]*\.js$/;
 const STYLE_NAME = /^styles\/[a-z0-9][a-z0-9-]*\.css$/;
 // Mermaid's SVG needs inline styles.
@@ -20,7 +20,6 @@ const FRAME_FILES: Record<string, { dir: string; type: string }> = {
   "mermaid-frame.js": { dir: DIST_DIR, type: JS },
 };
 
-/** The user's own Mermaid build named by ALPHONSE_MERMAID, when it is a .js file of sane size. */
 export function mermaidLibrary(): string | null {
   const mermaidPath = process.env["ALPHONSE_MERMAID"] ?? "";
   if (!mermaidPath) {
@@ -29,14 +28,16 @@ export function mermaidLibrary(): string | null {
   try {
     const full = resolve(mermaidPath.replace(/^~(?=$|\/)/, process.env["HOME"] ?? "~"));
     const info = statSync(full);
-    return full.endsWith(".js") && info.isFile() && info.size <= MAX_LIBRARY ? full : null;
+    const isUsableLibrary = full.endsWith(".js") && info.isFile() && info.size <= MAX_LIBRARY_BYTES;
+    return isUsableLibrary ? full : null;
   } catch {
     return null;
   }
 }
 
 export function serveStatic(name: string, access: Access): Response {
-  if (!(access.hostOk && access.sessionOk)) {
+  const isSignedIn = access.hostOk && access.sessionOk;
+  if (!isSignedIn) {
     return forbidden();
   }
   const style = join(DASH_DIR, name);

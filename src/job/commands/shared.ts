@@ -47,7 +47,7 @@ export function ensureWatcher(): string | null {
   return res.stdout.toString().trim() || null;
 }
 
-function stopHint(): string {
+export function stopHint(): string {
   const script = join(SKILL_DIR, "bin", "alphonse-stop");
   const found = Bun.which("alphonse-stop");
   let same = false;

@@ -5,7 +5,8 @@ import { pathToFileURL } from "node:url";
 import { EXTENSION_ORIGIN } from "../shared/config.ts";
 import { record } from "../shared/util.ts";
 
-const [portArg = "", storageArg = "{}", deadlineArg = ""] = process.argv.slice(2);
+const FIRST_USER_ARG = 2;
+const [portArg = "", storageArg = "{}", deadlineArg = ""] = process.argv.slice(FIRST_USER_ARG);
 const extensionDir = resolve(import.meta.dir, "../../extension");
 const log = (entry: object) => console.log(JSON.stringify(entry));
 const parse = (raw: string): unknown => JSON.parse(raw);

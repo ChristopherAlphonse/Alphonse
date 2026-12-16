@@ -2,10 +2,11 @@ import { join } from "node:path";
 import { EXIT } from "./lib/errors.ts";
 
 const SETTLE_MS = 500;
+const FIRST_USER_ARG = 2;
 const BIN = join(import.meta.dir, "..", "bin");
 const USAGE =
   "alphonse-stop [--all]: stop this project's alphonse board and loop, or every project's with --all.";
-const [arg, ...extra] = process.argv.slice(2);
+const [arg, ...extra] = process.argv.slice(FIRST_USER_ARG);
 
 if (process.platform === "win32") {
   console.error("alphonse-stop is not ported to Windows yet");

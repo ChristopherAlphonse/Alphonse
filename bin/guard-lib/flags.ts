@@ -48,7 +48,8 @@ const UNSAFE_FLAGS: Record<string, Unsafe> = {
     long: ["--delete", "--force", "--sign", "--annotate", "--local-user"],
   },
 };
-const GIT_WORDS = 2; // `git` and its subcommand name the rule
+const GIT_RULE_NAME_WORDS = 2;
+const MAX_UNIQ_FILES = 1;
 const SED_PRINT = /^[\w$]+,[\w$]+p$/; // the only sed script allowed: print a range, never `w`, `e`, `r` or `;`
 
 export function checkFlags(segment: string) {
@@ -59,16 +60,16 @@ export function checkFlags(segment: string) {
   const command = basename(firstWord);
   const commandWords = [command, ...restWords];
   const git = command === "git";
-  const name = git ? commandWords.slice(0, GIT_WORDS).join(" ") : command;
+  const name = git ? commandWords.slice(0, GIT_RULE_NAME_WORDS).join(" ") : command;
   const spec = Object.hasOwn(UNSAFE_FLAGS, name) ? UNSAFE_FLAGS[name] : undefined;
-  const args = git ? commandWords.slice(GIT_WORDS) : commandWords.slice(1);
+  const args = git ? commandWords.slice(GIT_RULE_NAME_WORDS) : restWords;
   if (spec) {
     for (const arg of args) {
       const short =
         arg.startsWith("-") &&
         !arg.startsWith("--") &&
         arg
-          .slice(1)
+          .slice("-".length)
           .split("")
           .some((letter) => spec.short?.includes(letter));
       const long = (spec.long ?? []).some((flag) => arg === flag || arg.startsWith(`${flag}=`));
@@ -82,7 +83,7 @@ export function checkFlags(segment: string) {
   if (name === "sed" && !SED_PRINT.test(firstPlain)) {
     block(`\`${segment}\`: sed may only print a line range, like sed -n '1,20p' FILE`);
   }
-  if (name === "uniq" && plain.length > 1) {
+  if (name === "uniq" && plain.length > MAX_UNIQ_FILES) {
     block(`\`${segment}\`: a second file for uniq is written`);
   }
 }

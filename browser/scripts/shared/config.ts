@@ -58,3 +58,5 @@ export const EVENT_LINES_PER_QUERY = 100;
 export const EVENTS_KEPT = 2000;
 export const REQUESTS_TRACKED_MAX = 1000;
 export const SCROLL_PAGE_FRACTION = 0.8;
+export const SMALL_SCREENSHOT_EDGE_MAX = 1280;
+export const TEXT_CHARS_MAX = 6000;

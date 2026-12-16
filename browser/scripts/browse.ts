@@ -5,8 +5,9 @@ import { ensureBridge } from "./client/startup.ts";
 
 const EXIT_USAGE = 2;
 const EXIT_FAILURE = 1;
+const FIRST_USER_ARG = 2;
 
-const [name = "", ...args] = process.argv.slice(2);
+const [name = "", ...args] = process.argv.slice(FIRST_USER_ARG);
 const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
 if (!command) {
   console.error(USAGE);

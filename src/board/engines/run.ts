@@ -98,7 +98,8 @@ async function runChild(
     });
     closeRun(runPath, code);
     audit("agent", "", `${engine} pgid ${pid} exit ${code}`);
-    if (code && AUTH_FAILURE.test(`${out}\n${err}`)) {
+    const loginRefused = code && AUTH_FAILURE.test(`${out}\n${err}`);
+    if (loginRefused) {
       writeFileSync(block, `${engine} refused its login on ${now()}\n`);
     }
     return { code, out, err };
@@ -107,7 +108,6 @@ async function runChild(
   }
 }
 
-/** The one place the board starts a CLI. One agent at a time per project, shared with tick passes. */
 export async function runAgent(
   label: RunLabel,
   args: string[],

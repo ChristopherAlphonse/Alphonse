@@ -310,6 +310,8 @@
       "tflint*": "allow",
       "*/bin/job": "allow",
       "*/bin/job *": "allow",
+      "bin/job": "allow",
+      "bin/job *": "allow",
       "bun bin/job": "allow",
       "bun bin/job *": "allow",
       "hadolint *": "allow",

@@ -30,18 +30,20 @@ function stageGaps(harness: Harness): string[] {
   ];
 }
 
+const HAS_GUARD_HOOK: Record<Harness, (hooksNow: Json | undefined, hooks: Json) => boolean> = {
+  claude: (hooksNow, hooks) => {
+    const [guardHook] = arr(obj(hooks)["PreToolUse"]);
+    const projectAndGuardHooks = isObj(hooksNow) ? arr(hooksNow["PreToolUse"]) : [];
+    return projectAndGuardHooks.some((hook) => same(hook, guardHook));
+  },
+  opencode: (hooksNow, hooks) => (hooksNow ?? null) === hooks,
+  kiro: (hooksNow, hooks) =>
+    isObj(hooksNow) && same(hooksNow["preToolUse"], obj(hooks)["preToolUse"]),
+};
+
 function guardGaps(harness: Harness, hooksNow: Json | undefined): string[] {
   const [files, hooks] = guardFiles(harness);
-  let have: boolean;
-  if (harness === "claude") {
-    // the settings file also holds the project's own hooks
-    const [expectedHook] = arr(obj(hooks)["PreToolUse"]);
-    have = isObj(hooksNow) && arr(hooksNow["PreToolUse"]).some((hook) => same(hook, expectedHook));
-  } else if (harness === "kiro") {
-    have = isObj(hooksNow) && same(hooksNow["preToolUse"], obj(hooks)["preToolUse"]);
-  } else {
-    have = (hooksNow ?? null) === hooks;
-  }
+  const have = HAS_GUARD_HOOK[harness](hooksNow, hooks);
   return [
     ...(have ? [] : [`the ${harness} config must carry the ${SKILL} guard hook`]),
     ...differing(files, harness),
@@ -60,9 +62,10 @@ function claudeGaps(pol: Rules): string[] {
       ask.add(rule);
     }
   }
+  const covered = (pattern: string) => deny.has(`Bash(${pattern})`) || ask.has(`Bash(${pattern})`);
   const gaps = [
     ...pol.deny.filter((pattern) => !deny.has(`Bash(${pattern})`)),
-    ...pol.ask.filter((pattern) => !deny.has(`Bash(${pattern})`) && !ask.has(`Bash(${pattern})`)),
+    ...pol.ask.filter((pattern) => !covered(pattern)),
     ...NO_WRITE.filter((glob) => !deny.has(`Edit(${glob})`)).map((glob) => `write ${glob}`),
   ];
   const hooksNow = obj(readJson(join(ROOT, CLAUDE_SETTINGS)))["hooks"];
@@ -90,12 +93,12 @@ function opencodeGaps(pol: Rules): string[] {
     ["deny", "ask"].filter(
       (kind) => rules.has(`shell\0${pattern}\0${kind}`) || legacy[pattern] === kind,
     );
+  const editDenied = (glob: string) =>
+    rules.has(`edit\0${glob}\0deny`) || legacyEdit[glob] === "deny";
   const gaps = [
     ...pol.deny.filter((pattern) => !effect(pattern).includes("deny")),
     ...pol.ask.filter((pattern) => !effect(pattern).length),
-    ...NO_WRITE.filter(
-      (glob) => !rules.has(`edit\0${glob}\0deny`) && legacyEdit[glob] !== "deny",
-    ).map((glob) => `write ${glob}`),
+    ...NO_WRITE.filter((glob) => !editDenied(glob)).map((glob) => `write ${glob}`),
   ];
   const agents = obj(cfg["agent"]);
   const expected = opencodeStageAgents();
@@ -135,7 +138,8 @@ function kiroGaps(pol: Rules): string[] {
   ];
   const hooksNow = cfg["hooks"];
   gaps.push(...guardGaps("kiro", hooksNow));
-  if (!isObj(hooksNow) || !same(hooksNow["agentSpawn"], kiroHooks()["agentSpawn"])) {
+  const hasSetupHook = isObj(hooksNow) && same(hooksNow["agentSpawn"], kiroHooks()["agentSpawn"]);
+  if (!hasSetupHook) {
     gaps.push(`the kiro config must carry the ${SKILL} session-start setup hook`);
   }
   if (cfg["allowedTools"]) {
@@ -144,10 +148,10 @@ function kiroGaps(pol: Rules): string[] {
   return [...gaps, ...stageGaps("kiro")];
 }
 
-export function policyGaps(harness: Harness): string[] {
-  const pol = shellPolicy(harness);
-  if (harness === "claude") {
-    return claudeGaps(pol);
-  }
-  return harness === "opencode" ? opencodeGaps(pol) : kiroGaps(pol);
-}
+const GAPS: Record<Harness, (pol: Rules) => string[]> = {
+  claude: claudeGaps,
+  opencode: opencodeGaps,
+  kiro: kiroGaps,
+};
+
+export const policyGaps = (harness: Harness): string[] => GAPS[harness](shellPolicy(harness));

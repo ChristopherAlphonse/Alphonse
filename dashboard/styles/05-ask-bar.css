@@ -1,4 +1,3 @@
-/* Ask bar */
 #ask {
   position: fixed;
   left: calc(var(--side-w) + (100vw - var(--side-w) - var(--pw)) / 2);

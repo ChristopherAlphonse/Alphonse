@@ -3,7 +3,7 @@ const ANSI = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_]
 
 function clean(line: string): string {
   const noAnsi = line.replace(ANSI, "");
-  return noAnsi.slice(noAnsi.lastIndexOf("\r") + 1).replace(/[ \t]+$/, "");
+  return noAnsi.slice(noAnsi.lastIndexOf("\r") + "\r".length).replace(/[ \t]+$/, "");
 }
 
 export function rtk(text: string): string {

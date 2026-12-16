@@ -7,10 +7,9 @@ import { STATE, audit, config } from "../../job/state.ts";
 const CHARS_PER_TOKEN = 4;
 const PERCENT = 100;
 const MAX_COMPACT_PCT = 95;
-// A resumed chat slows and costs more as it grows. Past COMPACT_AT percent of the window, the chat is summarised and restarted.
-// opencode and kiro report no usage and the window differs per model, so both are config keys (compact_at, compact_window).
 const COMPACT_AT = 50;
-const COMPACT_WINDOW = 200_000;
+const COMPACT_WINDOW_TOKENS = 200_000;
+const JSON_INDENT = 2;
 
 const chatTokens = new Map<string, number>();
 
@@ -33,7 +32,7 @@ const compactPct = (value: unknown): number =>
 
 export function compactLimits(): { at: number; window: number } {
   const cfg = config();
-  const window = positive(cfg["compact_window"], COMPACT_WINDOW);
+  const window = positive(cfg["compact_window"], COMPACT_WINDOW_TOKENS);
   return { at: (compactPct(cfg["compact_at"]) * window) / PERCENT, window };
 }
 
@@ -47,6 +46,6 @@ export function setAutoCompact(on: boolean): void {
   const path = join(STATE, CONFIG_FILE);
   const raw: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
   mkdirSync(STATE, { recursive: true });
-  writeFileSync(path, `${JSON.stringify({ ...obj(raw), auto_compact: on }, null, 2)}\n`);
+  writeFileSync(path, `${JSON.stringify({ ...obj(raw), auto_compact: on }, null, JSON_INDENT)}\n`);
   audit("auto-compact", "", on ? "on" : "off");
 }

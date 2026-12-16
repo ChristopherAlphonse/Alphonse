@@ -1,4 +1,3 @@
-/* Full-screen editor for a job file: line numbers on the left, the rendered file on the right */
 .ed {
   --edw: clamp(420px, 32vw, 600px);
   position: fixed;

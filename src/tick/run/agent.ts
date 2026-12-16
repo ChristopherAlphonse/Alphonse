@@ -20,7 +20,8 @@ const UNKNOWN_SIGNAL = 1;
 function passTimeout(): number {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
   const value = cfg["pass_timeout"] ?? DEFAULT_PASS_TIMEOUT_SECONDS;
-  if (typeof value === "number" && Number.isInteger(value) && value > 0) {
+  const isPositiveSeconds = typeof value === "number" && Number.isInteger(value) && value > 0;
+  if (isPositiveSeconds) {
     return value;
   }
   return die(`${CONFIG}: \`pass_timeout\` must be a positive number of seconds`);
@@ -42,7 +43,6 @@ async function stopGroup(pid: number, exited: Promise<unknown>): Promise<void> {
   }
 }
 
-/** Exit code of a child; a signalled child has no code, so it reports the negated signal number. */
 function exitCodeOf(code: number | null, sig: NodeJS.Signals | null): number {
   if (code !== null) {
     return code;
@@ -51,7 +51,6 @@ function exitCodeOf(code: number | null, sig: NodeJS.Signals | null): number {
   return -(sig ? (osConstants.signals[sig] ?? UNKNOWN_SIGNAL) : UNKNOWN_SIGNAL);
 }
 
-/** Waits for the child; a timeout or an abort stops its whole process group. */
 async function waitForExit(
   pid: number,
   exited: Promise<number>,
@@ -107,7 +106,6 @@ export async function runAgent(
   const lockPath = join(dir, "agent.lock");
   const slot = openSync(lockPath, "w");
   flock(slot, lockPath);
-  // The CLI's event stream goes to the board's Runs view; its final answer still goes to stdout.
   const runPath = openRun({ ...label, harness }, process.pid);
   const runOut = openSync(runPath, "a");
   try {

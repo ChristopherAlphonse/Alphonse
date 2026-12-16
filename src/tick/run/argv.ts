@@ -19,12 +19,10 @@ const COMMANDS: Record<Harness, (prompt: string) => string[]> = {
   ],
 };
 
-/**
- * The command that runs one stage agent. `stage_command` in config.json, an argv with `{prompt}`
- * where the brief goes, runs any CLI; without it the harness's built-in command runs.
- */
 export function stageArgv(custom: unknown, harness: Harness, prompt: string): string[] {
-  if (Array.isArray(custom) && custom.length && custom.every((arg) => typeof arg === "string")) {
+  const isCustomArgv =
+    Array.isArray(custom) && custom.length && custom.every((arg) => typeof arg === "string");
+  if (isCustomArgv) {
     return custom.map((arg) => arg.replaceAll("{prompt}", prompt));
   }
   return COMMANDS[harness](prompt);

@@ -8,8 +8,7 @@ import type { Args, Rules } from "./rules.ts";
 const PATH_KEYS = ["path", "file_path", "filePath", "notebook_path"];
 const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (?<file>.+)$/gm; // a move writes its destination too
 
-/** os.path.realpath: resolve symlinks as far as the path exists, keep the rest as written. */
-function realpath(path: string): string {
+function realpathOfExistingPrefix(path: string): string {
   let head = resolve(path);
   let tail = "";
   while (!existsSync(head) && dirname(head) !== head) {
@@ -20,13 +19,18 @@ function realpath(path: string): string {
   return tail ? join(real, tail) : real;
 }
 
+const asGlobPath = (path: string) => path.split(sep).join("/");
+
 export function checkWrite(rules: Rules, cwd: string, raw: string) {
-  const expanded = raw === "~" || raw.startsWith("~/") ? `${homedir()}${raw.slice(1)}` : raw;
-  const path = realpath(resolve(cwd, expanded)).split(sep).join("/"); // the globs use /
+  const expanded =
+    raw === "~" || raw.startsWith("~/") ? `${homedir()}${raw.slice("~".length)}` : raw;
+  const path = asGlobPath(realpathOfExistingPrefix(resolve(cwd, expanded)));
   if (anyMatch(rules.no_write, path, pathGlob)) {
     block(`writing ${path}`);
   }
-  if (rules.write_only.length && !anyMatch(rules.write_only, path, pathGlob)) {
+  const isOutsideWriteOnly =
+    rules.write_only.length > 0 && !anyMatch(rules.write_only, path, pathGlob);
+  if (isOutsideWriteOnly) {
     block(`writing ${path}, which is outside the places this agent may write`);
   }
 }

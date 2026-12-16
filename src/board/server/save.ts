@@ -10,14 +10,14 @@ import { str } from "./util.ts";
 
 const TMP_SUFFIX_BYTES = 6;
 
-/** Save an edited job file. `base` is the hash the editor loaded, so a file changed since then is refused. */
 export function postSave(board: string, jid: string, body: Obj): Response {
   const path = jobFile(board, jid, str(body, "name"));
   const { text, base } = body;
   if (!path) {
     return jsonRes(HTTP.notFound, EMPTY);
   }
-  if (typeof text !== "string" || typeof base !== "string") {
+  const isWellFormed = typeof text === "string" && typeof base === "string";
+  if (!isWellFormed) {
     return jsonRes(HTTP.badRequest, EMPTY);
   }
   try {

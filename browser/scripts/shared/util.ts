@@ -18,7 +18,8 @@ const windowsWhoami = (): string =>
 export function runsElevated(platform = process.platform): boolean {
   if (platform === "win32") {
     const run = spawnSync(windowsWhoami(), ["/groups"], { encoding: "utf8" });
-    return run.status !== 0 || !run.stdout.includes("S-1-16-") || elevatedFrom(run.stdout);
+    const whoamiUnreadable = run.status !== 0 || !run.stdout.includes("S-1-16-");
+    return whoamiUnreadable || elevatedFrom(run.stdout);
   }
   return process.getuid?.() === 0;
 }

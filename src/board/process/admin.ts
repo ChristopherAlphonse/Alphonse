@@ -26,6 +26,7 @@ const MS_PER_SECOND = 1000;
 const SECONDS_PER_DAY = 86_400;
 const WORKTREE_CACHE_MS = 5000;
 const WORKTREE_CMD_TIMEOUT_MS = 60_000;
+const NO_EXIT_CODE = -1;
 
 const SYNC_LOG = "sync.log";
 const WORKTREE_LOG = "worktrees.log";
@@ -126,7 +127,7 @@ export async function runSync(
   try {
     const result = await runTick("setup");
     const ok = result?.code === EXIT.ok;
-    const code = result ? result.code : -1;
+    const code = result ? result.code : NO_EXIT_CODE;
     const output = result ? (result.out + result.err).trim() : "setup did not finish";
     const entry: Obj = {
       ts: now(),
@@ -178,9 +179,8 @@ async function worktreeEntries(): Promise<Entry[]> {
   for (const block of out.split("\n\n")) {
     const parsed: Record<string, string | true> = {};
     for (const line of block.split("\n")) {
-      const space = line.indexOf(" ");
-      const key = space < 0 ? line : line.slice(0, space);
-      parsed[key] = (space < 0 ? "" : line.slice(space + 1)) || true;
+      const [key = "", ...words] = line.split(" ");
+      parsed[key] = words.join(" ") || true;
     }
     if (typeof parsed["worktree"] === "string") {
       const branch =
@@ -236,9 +236,11 @@ async function inspect(
     flags: [],
   };
   const isMain = row["main"] === true;
-  if (entry.prunable || !existsSync(entry.path)) {
+  const isUnclaimed = !isMain && !row["job"];
+  const isMissing = entry.prunable || !existsSync(entry.path);
+  if (isMissing) {
     row.flags.push("missing");
-    row["removable"] = !isMain && !row["job"] && !entry.locked;
+    row["removable"] = isUnclaimed && !entry.locked;
     return row;
   }
   const log = await gitText(["log", "-1", "--format=%ct%x00%s"], entry.path);
@@ -268,24 +270,25 @@ async function inspect(
       (await gitText(["rev-parse", "HEAD"], entry.path)) !==
         (await gitText(["rev-parse", base], entry.path));
   }
-  row["removable"] = row["merged"] === true && !row["job"] && !entry.locked;
+  row["removable"] = row["merged"] === true && isUnclaimed && !entry.locked;
   if (row["dirty"]) {
     row.flags.push("dirty");
   }
   if (row["merged"]) {
     row.flags.push("merged");
   }
-  if (!isMain && !row["job"] && !rp.startsWith(`${join(ROOT, ".worktrees")}/`)) {
+  const isInJobFolder = rp.startsWith(`${join(ROOT, ".worktrees")}/`);
+  if (isUnclaimed && !isInJobFolder) {
     row.flags.push("not a alphonse job");
   }
   const age = row["age_days"];
-  if (!isMain && !row["job"] && typeof age === "number" && age >= STALE_DAYS) {
+  const isIdle = typeof age === "number" && age >= STALE_DAYS;
+  if (isUnclaimed && isIdle) {
     row.flags.push(`idle ${age}d`);
   }
   return row;
 }
 
-/** Every worktree of this repository, alphonse jobs and others. Read-only; cached for a few seconds because the page polls. */
 export async function worktreeReport(): Promise<Obj> {
   if (worktreeCache && Date.now() - worktreeCache.at < WORKTREE_CACHE_MS) {
     return worktreeCache.report;
@@ -309,7 +312,6 @@ export async function worktreeReport(): Promise<Obj> {
   return report;
 }
 
-/** The Remove button. The server decides again, from a fresh look, whether this worktree may go. Nothing is forced and the branch stays. */
 export async function removeWorktree(path: string): Promise<Obj> {
   worktreeCache = null;
   const rows = arr((await worktreeReport())["worktrees"]).map(obj);

@@ -19,21 +19,20 @@ export const boardRoute = (path: string): { board: string; kind: string } => {
   return { board, kind };
 };
 
-/** A job's .md file, only when the job belongs to the board and the path stays inside the job folder. */
 export function jobFile(board: string, jid: string, name: string): string | null {
   if (!JOB_ID.test(jid)) {
     return null;
   }
   try {
-    const pick = own(BOARD_SPECS, board)?.pick;
-    if (!pick || !pick(loadJob(jid))) {
+    const belongsToBoard = own(BOARD_SPECS, board)?.pick(loadJob(jid));
+    if (!belongsToBoard) {
       return null;
     }
     const dir = resolve(jobdir(jid));
     const path = resolve(dir, name);
-    return path.startsWith(dir + sep) && path.endsWith(".md") && statSync(path).isFile()
-      ? path
-      : null;
+    const isMarkdownInJobFolder =
+      path.startsWith(dir + sep) && path.endsWith(".md") && statSync(path).isFile();
+    return isMarkdownInJobFolder ? path : null;
   } catch {
     return null;
   }

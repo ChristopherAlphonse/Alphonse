@@ -19,7 +19,6 @@ const current = (rel: string) => readText(join(ROOT, rel));
 const hasLegacyMark = (text: string | null): boolean =>
   LEGACY_MARKS.some((marker) => (text ?? "").includes(marker));
 
-/** Files that exist, differ from ours, and that we never wrote: the user's own, to back up. */
 function findClashes(files: Files): string[] {
   // An older alphonse's guard or status hook is replaced; a file of that name the alphonse never wrote is not.
   const owned = new Set(
@@ -27,14 +26,13 @@ function findClashes(files: Files): string[] {
       (rel) => OWN_GENERATED.test(basename(rel)) && hasLegacyMark(current(rel)),
     ),
   );
+  const isUsersOwnEdit = ([file, text]: [string, string]) =>
+    existsSync(join(ROOT, file)) &&
+    current(file) !== text &&
+    !isStamped(join(ROOT, file)) &&
+    !owned.has(file);
   return Object.entries(files)
-    .filter(
-      ([file, text]) =>
-        existsSync(join(ROOT, file)) &&
-        current(file) !== text &&
-        !isStamped(join(ROOT, file)) &&
-        !owned.has(file),
-    )
+    .filter(isUsersOwnEdit)
     .map(([file]) => file);
 }
 
@@ -46,7 +44,6 @@ function backUp(rels: string[]): void {
   }
 }
 
-/** The Python guard and status line an older install wrote. */
 function removeLegacyScripts(harness: Harness): void {
   for (const old of [
     join(ROOT, GUARD_DIR[harness], `${SKILL}-guard.py`),

@@ -12,7 +12,7 @@ import {
 import { connect } from "node:net";
 import { join } from "node:path";
 import { commandOf, alive, killGroup, pidAlive, terminate } from "../../lib/compat.ts";
-import { EXIT } from "../../lib/errors.ts";
+import { EXIT, Refused } from "../../lib/errors.ts";
 import { pyDumps, writePrivate } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { exitWhenOrphaned } from "../../job/owners.ts";
@@ -44,14 +44,14 @@ const MAX_IDLE_CHECK_MS = 5000;
 
 const state = join(ROOT, ".planning", "alphonse-board");
 const WATCH_FILE = "watch.json";
-const FIRST_PORT = 8766;
+export const FIRST_PORT = 8766;
 const PORT_TRIES = 11;
-const IDLE_EXIT = 1800; // seconds without a request before the board stops itself; ALPHONSE_BOARD_IDLE overrides, 0 turns it off
+const LAST_PORT = FIRST_PORT + PORT_TRIES - 1;
+const IDLE_EXIT_SECONDS = 1800;
 const OWN = [join(SKILL_DIR, "bin", "board.ts"), join(SKILL_DIR, "bin", "job.ts")];
 const BOARD_BIN = join(SKILL_DIR, "bin", "board");
 
-// The board and the job engine run from bin/ and src/, so a change to any of those files makes this board stale.
-const sources = (): string[] => [
+const boardCodeFiles = (): string[] => [
   ...OWN,
   ...[...new Bun.Glob("**/*.ts").scanSync(join(SKILL_DIR, "src"))]
     .filter((file) => !file.endsWith(".test.ts"))
@@ -59,7 +59,10 @@ const sources = (): string[] => [
     .map((file) => join(SKILL_DIR, "src", file)),
 ];
 const fingerprint = (): number[][] =>
-  sources().map((path) => [Number(statSync(path, { bigint: true }).mtimeNs), statSync(path).size]);
+  boardCodeFiles().map((path) => [
+    Number(statSync(path, { bigint: true }).mtimeNs),
+    statSync(path).size,
+  ]);
 const startedAs = JSON.stringify(fingerprint());
 
 function stale(): boolean {
@@ -132,16 +135,13 @@ async function startBoard(): Promise<BoardStart | null> {
     return null;
   }
   child.unref();
-  writePrivate(
-    join(state, WATCH_FILE),
-    pyDumps({
-      pid: child.pid,
-      port: Number(match.groups?.["port"]),
-      url: match.groups?.["url"] ?? "",
-      fingerprint: fingerprint(),
-    }),
-  );
-  return { pid: child.pid, port: Number(match.groups?.["port"]), url: match.groups?.["url"] ?? "" };
+  const started = {
+    pid: child.pid,
+    port: Number(match.groups?.["port"]),
+    url: match.groups?.["url"] ?? "",
+  };
+  writePrivate(join(state, WATCH_FILE), pyDumps({ ...started, fingerprint: fingerprint() }));
+  return started;
 }
 
 export async function cmdEnsure(): Promise<void> {
@@ -152,8 +152,11 @@ export async function cmdEnsure(): Promise<void> {
     flock(fd, lockPath);
     const info = readWatch();
     const pid = Number(info["pid"]);
-    if (info["url"] && pidAlive(pid) && (await listening(Number(info["port"] ?? 0)))) {
-      if (JSON.stringify(info["fingerprint"] ?? fingerprint()) === JSON.stringify(fingerprint())) {
+    const isRunning = info["url"] && pidAlive(pid) && (await listening(Number(info["port"] ?? 0)));
+    if (isRunning) {
+      const isCurrent =
+        JSON.stringify(info["fingerprint"] ?? fingerprint()) === JSON.stringify(fingerprint());
+      if (isCurrent) {
         console.log(txt(info["url"]));
         return;
       }
@@ -162,12 +165,13 @@ export async function cmdEnsure(): Promise<void> {
         `board replaced: its code changed since it started. The old link (${txt(info["url"])}) no longer works.`,
       );
     }
-    if (!info["url"] || !pidAlive(pid)) {
+    const hadNoLiveBoard = !info["url"] || !pidAlive(pid);
+    if (hadNoLiveBoard) {
       startSession();
     }
     const started = await startBoard();
     if (!started) {
-      throw new (await import("../../lib/errors.ts")).Refused("the board could not start");
+      throw new Refused("the board could not start");
     }
     console.log(started.url);
   } finally {
@@ -175,7 +179,6 @@ export async function cmdEnsure(): Promise<void> {
   }
 }
 
-/** Stop this project's board. It signals only the process watch.json recorded, and only while that process is still this board. */
 export async function cmdStop(quiet = false): Promise<void> {
   const info = readWatch();
   const pid = Number(info["pid"]);
@@ -189,7 +192,8 @@ export async function cmdStop(quiet = false): Promise<void> {
     return;
   }
   const command = pidAlive(pid) ? commandOf(pid) : "";
-  if (!((await listening(Number(info["port"] ?? 0))) && command.includes(BOARD_BIN))) {
+  const isThisBoard = (await listening(Number(info["port"] ?? 0))) && command.includes(BOARD_BIN);
+  if (!isThisBoard) {
     rmSync(join(state, WATCH_FILE), { force: true });
     noBoard();
     return;
@@ -224,8 +228,7 @@ function shutDown(): void {
   process.exit(EXIT.ok);
 }
 
-/** Run the board in the foreground. The chat key is the one secret that authorises the chat's board buttons. */
-export async function cmdWatch(port: string): Promise<void> {
+export function cmdWatch(port: string): void {
   rebuildDashboard();
   secrets.session = token(TOKEN_BYTES);
   secrets.code = token(CODE_BYTES);
@@ -243,7 +246,7 @@ export async function cmdWatch(port: string): Promise<void> {
     });
   let srv: ReturnType<typeof serve> | undefined;
   if (port === "auto") {
-    for (let candidate = FIRST_PORT; candidate < FIRST_PORT + PORT_TRIES && !srv; candidate++) {
+    for (let candidate = FIRST_PORT; candidate <= LAST_PORT && !srv; candidate++) {
       try {
         srv = serve(candidate);
       } catch (err) {
@@ -254,15 +257,14 @@ export async function cmdWatch(port: string): Promise<void> {
     srv = serve(Number(port));
   }
   if (!srv) {
-    throw new (await import("../../lib/errors.ts")).Refused(
-      `no free port from ${FIRST_PORT} to ${FIRST_PORT + PORT_TRIES - 1}`,
-    );
+    throw new Refused(`no free port from ${FIRST_PORT} to ${LAST_PORT}`);
   }
   ctx.port = srv.port ?? 0;
   audit("watch", "", `port ${ctx.port}`);
   console.log(`watch: 127.0.0.1:${ctx.port}/?c=${secrets.code}`);
-  const limit = Number(process.env["ALPHONSE_BOARD_IDLE"] ?? IDLE_EXIT);
-  if (!(limit <= 0)) {
+  const limit = Number(process.env["ALPHONSE_BOARD_IDLE"] ?? IDLE_EXIT_SECONDS);
+  const isIdleExitOn = !(limit <= 0);
+  if (isIdleExitOn) {
     setInterval(
       () => {
         if (Date.now() - lastRequest.at >= limit * MS_PER_SECOND) {

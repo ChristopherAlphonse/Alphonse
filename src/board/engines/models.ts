@@ -40,6 +40,5 @@ const MODEL_LISTS: Record<string, () => string[]> = {
   kiro: kiroModelList,
 };
 
-/** Model names to suggest per installed CLI. It never starts one: a page load must not launch an agent. */
 export const modelChoices = (): Record<string, string[]> =>
   Object.fromEntries(installedEngines().map((name) => [name, MODEL_LISTS[name]?.() ?? []]));

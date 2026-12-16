@@ -46,7 +46,6 @@ export function chatTail(): Obj[] {
 const refusal = (error: Refused): string =>
   `Not applied: ${error.message.replace(/^refused: /, "") || "the board refused it"}. The change is still waiting under Pipeline change.`;
 
-/** In Act mode the user's choice of mode is the click: apply the change the agent just proposed, as the board. */
 export function applyForAct(): string {
   if (!proposalSummary()) {
     return "";

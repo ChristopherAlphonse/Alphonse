@@ -312,13 +312,13 @@ function apply(): void {
   const stuck = allJobs()
     .filter((job) => {
       const next = comp[workflowOf(job)]?.next ?? {};
-      return (
-        (!(job.stage in next) && !parked.has(job.stage)) ||
-        (job.stage === "needs-human" &&
-          job.parked_from !== undefined &&
-          job.parked_from !== "gate" &&
-          !(job.parked_from in next))
-      );
+      const stageRemoved = !(job.stage in next) && !parked.has(job.stage);
+      const parkedFromRemoved =
+        job.stage === "needs-human" &&
+        job.parked_from !== undefined &&
+        job.parked_from !== "gate" &&
+        !(job.parked_from in next);
+      return stageRemoved || parkedFromRemoved;
     })
     .map((job) => job.id);
   need(

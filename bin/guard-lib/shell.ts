@@ -1,10 +1,10 @@
 import { block } from "./block.ts";
 
-const ESCAPE_WIDTH = 2; // a backslash and the character it escapes
-const DOLLAR_PAREN_WIDTH = 2;
+const BACKSLASH_ESCAPE_WIDTH = "\\x".length;
+const NOT_FOUND = -1;
 const OPERATOR = /&&|\|\||[;|&\n(){}]/y;
 
-/** Split on shell operators outside quotes. `$(` and backticks run even inside double quotes, so they split there too. */
+// `$(` and backticks run even inside double quotes, so they split there too.
 export function splitCommands(command: string): string[] {
   const parts: string[] = [];
   let current = "";
@@ -18,13 +18,13 @@ export function splitCommands(command: string): string[] {
         quote = null;
       }
     } else if (char === "\\") {
-      current += command.slice(index, index + ESCAPE_WIDTH);
-      index += ESCAPE_WIDTH;
+      current += command.slice(index, index + BACKSLASH_ESCAPE_WIDTH);
+      index += BACKSLASH_ESCAPE_WIDTH;
       continue;
     } else if (command.startsWith("$(", index) || char === "`") {
       parts.push(current);
       current = "";
-      index += char === "$" ? DOLLAR_PAREN_WIDTH : 1;
+      index += char === "$" ? "$(".length : "`".length;
       continue;
     } else if (quote === '"') {
       current += char;
@@ -76,7 +76,6 @@ function readDoubleQuoted(source: string, start: number): [string, number] {
   throw new Error("No closing quotation");
 }
 
-/** POSIX shlex.split: throws on an unclosed quote or a trailing backslash. */
 function shlexSplit(source: string): string[] {
   const words: string[] = [];
   let current: string | null = null;
@@ -85,11 +84,11 @@ function shlexSplit(source: string): string[] {
     const char = source.charAt(index++);
     if (char === "'") {
       const end = source.indexOf("'", index);
-      if (end < 0) {
+      if (end === NOT_FOUND) {
         throw new Error("No closing quotation");
       }
       current = (current ?? "") + source.slice(index, end);
-      index = end + 1;
+      index = end + "'".length;
     } else if (char === '"') {
       const [text, next] = readDoubleQuoted(source, index);
       current = (current ?? "") + text;

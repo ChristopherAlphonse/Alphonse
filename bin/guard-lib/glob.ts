@@ -15,7 +15,7 @@ const cached = (key: string, make: () => RegExp) => {
   return made;
 };
 
-/** A whole-text match, as the harnesses read it. A star followed by a slash stands for one word ending in a slash. */
+// A star followed by a slash stands for one word ending in a slash, as the harnesses read it.
 export function shellGlob(pattern: string): RegExp {
   return cached(`s${pattern}`, () => {
     const star = (text: string) =>
@@ -44,10 +44,10 @@ export function pathGlob(pattern: string): RegExp {
         index += DOUBLE_STAR.length;
       } else if (pattern.charAt(index) === "*") {
         out += "[^/]*";
-        index += 1;
+        index++;
       } else {
         out += escapeRe(pattern.charAt(index));
-        index += 1;
+        index++;
       }
     }
     return new RegExp(`^${out}$`);

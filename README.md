@@ -90,7 +90,6 @@ Agents handle the work from start to finish: creating, advancing, and editing jo
 # More
 
 - [Commands and settings](docs/commands.md)
-- [Claude Code, OpenCode and Kiro](docs/harnesses.md)
 
 # Licence
 

@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { EXIT } from "../lib/errors.ts";
 import { now } from "../lib/time.ts";
 import { arr, obj, parseObj, txt, type Obj } from "../lib/value.ts";
 import {
@@ -30,6 +31,8 @@ const MAX_BODY = 6000;
 const SESSION_TAIL = 6;
 const RUN_ID = /^[0-9TZ-]+-\d+$/;
 const TASK_ID = /^[a-z0-9]+$/;
+const JSON_INDENT = 2;
+const PROBE_SIGNAL = 0;
 
 export type RunLabel = { source: string; harness: string; job?: string; stage?: string };
 type Tokens = { input: number; cacheRead: number; cacheWrite: number; output: number };
@@ -77,7 +80,7 @@ const clip = (text: string): string =>
     ? `${text.slice(0, MAX_BODY)}\n… ${text.length - MAX_BODY} more chars`
     : text;
 const show = (value: unknown): string =>
-  clip(typeof value === "string" ? value : JSON.stringify(value ?? null, null, 2));
+  clip(typeof value === "string" ? value : JSON.stringify(value ?? null, null, JSON_INDENT));
 
 function textOf(content: unknown): string {
   if (typeof content === "string") {
@@ -87,6 +90,9 @@ function textOf(content: unknown): string {
     .map((part) => txt(obj(part)["text"] ?? obj(obj(part)["content"])["text"]))
     .join("\n");
 }
+
+type ReadEvent = (event: Obj, reader: Reader) => void;
+type HarnessParser = { read: ReadEvent; mergeSubagents?: (reader: Reader, cwd: string) => void };
 
 type Reader = {
   events: RunEvent[];
@@ -133,10 +139,10 @@ const TASK_STATUS: Record<string, Agent["status"]> = {
 function claudeStatus(event: Obj, reader: Reader): void {
   const task = txt(event["task_id"]);
   // Background shell tasks report through the same events; only agent tasks are subagents.
-  if (
+  const agentTaskStarted =
     event["subtype"] === "task_started" &&
-    txt(event["task_type"] ?? "local_agent").endsWith("agent")
-  ) {
+    txt(event["task_type"] ?? "local_agent").endsWith("agent");
+  if (agentTaskStarted) {
     const tool = txt(event["tool_use_id"]);
     reader.tasks.set(task, tool);
     agentOf(reader, tool, txt(event["description"]) || "subagent");
@@ -151,7 +157,7 @@ function claudeStatus(event: Obj, reader: Reader): void {
 }
 
 /** claude -p --output-format stream-json --verbose: subagent events carry the Agent tool call's id. */
-function claudeReader(): (event: Obj, reader: Reader) => void {
+function claudeReader(): ReadEvent {
   const counted = new Set<string>();
   return (event, reader) => {
     const agent = txt(event["parent_tool_use_id"]) || "main";
@@ -246,11 +252,7 @@ const claudeHome = (): string => process.env["CLAUDE_CONFIG_DIR"] || join(homedi
  * claude does not always stream a subagent's own steps; it keeps them in
  * <config>/projects/<cwd, every non-alphanumeric as "-">/<session>/subagents/agent-<task>.jsonl.
  */
-function mergeClaudeSubagents(
-  reader: Reader,
-  cwd: string,
-  read: (event: Obj, reader: Reader) => void,
-): void {
+function mergeClaudeSubagents(reader: Reader, cwd: string, read: ReadEvent): void {
   const dir = join(
     claudeHome(),
     "projects",
@@ -261,7 +263,8 @@ function mergeClaudeSubagents(
   for (const [task, tool] of reader.tasks) {
     const file = join(dir, `agent-${task}.jsonl`);
     const streamed = reader.events.some((event) => event.agent === tool);
-    if (!reader.session || !TASK_ID.test(task) || streamed || !existsSync(file)) {
+    const needsTranscript = reader.session && TASK_ID.test(task) && !streamed && existsSync(file);
+    if (!needsTranscript) {
       continue;
     }
     for (const line of readFileSync(file, "utf8").split("\n")) {
@@ -274,7 +277,7 @@ function mergeClaudeSubagents(
 }
 
 /** opencode run --format json: tokens arrive per step; another session id is a subagent's. */
-function opencodeReader(): (event: Obj, reader: Reader) => void {
+function opencodeReader(): ReadEvent {
   let main = "";
   return (event, reader) => {
     const part = obj(event["part"]);
@@ -323,12 +326,15 @@ function opencodeReader(): (event: Obj, reader: Reader) => void {
 }
 
 /** kiro-cli --output-format stream-json speaks ACP session updates; it reports credits, not tokens. */
-function kiroReader(): (event: Obj, reader: Reader) => void {
+function kiroReader(): ReadEvent {
   return (event, reader) => {
     const data = obj(event["data"]);
     const update = obj(data["update"]);
     const kind = update["sessionUpdate"];
     const last = reader.events.at(-1);
+    const toolCallFinished =
+      kind === "tool_call_update" &&
+      (update["status"] === "completed" || update["status"] === "failed");
     if (kind === "agent_message_chunk") {
       const chunk = textOf([update["content"]]);
       if (last?.kind === "text") {
@@ -348,10 +354,7 @@ function kiroReader(): (event: Obj, reader: Reader) => void {
           update["toolCallId"],
         ),
       );
-    } else if (
-      kind === "tool_call_update" &&
-      (update["status"] === "completed" || update["status"] === "failed")
-    ) {
+    } else if (toolCallFinished) {
       reader.events.push(
         withRef(
           {
@@ -376,15 +379,18 @@ function kiroReader(): (event: Obj, reader: Reader) => void {
   };
 }
 
-const READERS: Record<string, () => (event: Obj, reader: Reader) => void> = {
-  claude: claudeReader,
-  opencode: opencodeReader,
-  kiro: kiroReader,
+const PARSERS: Record<string, () => HarnessParser> = {
+  claude: () => {
+    const read = claudeReader();
+    return { read, mergeSubagents: (reader, cwd) => mergeClaudeSubagents(reader, cwd, read) };
+  },
+  opencode: () => ({ read: opencodeReader() }),
+  kiro: () => ({ read: kiroReader() }),
 };
 
 function alive(pid: unknown): boolean {
   try {
-    process.kill(num(pid), 0);
+    process.kill(num(pid), PROBE_SIGNAL);
     return true;
   } catch {
     return false;
@@ -399,7 +405,7 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
   const [head = "", ...lines] = readFileSync(path, "utf8").split("\n");
   const meta = parseObj(head) ?? {};
   const harness = txt(meta["harness"]);
-  const read = READERS[harness]?.() ?? null;
+  const parser = PARSERS[harness]?.() ?? null;
   const reader: Reader = {
     events: [],
     agents: {},
@@ -418,21 +424,19 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     const event = parseObj(line);
     if (event?.["alphonse"] === "end") {
       end = event;
-    } else if (event && read) {
-      read(event, reader);
+    } else if (event && parser) {
+      parser.read(event, reader);
     } else {
       // Plain text: a custom stage_command or a CLI run without JSON output.
       reader.final = reader.final ? `${reader.final}\n${line}` : line;
       reader.events.push({ agent: "main", kind: "text", title: "", body: clip(line) });
     }
   }
-  if (harness === "claude" && read) {
-    mergeClaudeSubagents(reader, txt(meta["cwd"]) || ROOT, read);
-  }
+  parser?.mergeSubagents?.(reader, txt(meta["cwd"]) || ROOT);
   const ended = "end" in end;
   if (ended) {
     // A subagent with no status of its own ends as its run did.
-    const outcome = end["exit"] === 0 ? "done" : "failed";
+    const outcome = end["exit"] === EXIT.ok ? "done" : "failed";
     for (const agent of Object.values(reader.agents)) {
       agent.status = agent.status === "live" ? outcome : agent.status;
     }
@@ -470,10 +474,12 @@ const summaries = new Map<string, { size: number; mtimeMs: number; summary: RunS
 function summaryOf(name: string): RunSummary | null {
   const { size, mtimeMs } = statSync(join(RUNS_DIR, name));
   const cached = summaries.get(name);
-  if (cached && cached.size === size && cached.mtimeMs === mtimeMs && !cached.summary.live) {
+  const unchangedAndFinished =
+    cached && cached.size === size && cached.mtimeMs === mtimeMs && !cached.summary.live;
+  if (unchangedAndFinished) {
     return cached.summary;
   }
-  const run = readRun(name.slice(0, -".jsonl".length));
+  const run = readRun(runIdOf(name));
   if (!run) {
     return null;
   }

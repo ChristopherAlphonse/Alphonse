@@ -79,7 +79,9 @@ const logFailure = (what) => (error) => {
 };
 
 const send = (message) => {
-  if (socket && socket === trustedSocket && socket.readyState === WebSocket.OPEN) {
+  const isTrustedAndOpen =
+    socket && socket === trustedSocket && socket.readyState === WebSocket.OPEN;
+  if (isTrustedAndOpen) {
     socket.send(JSON.stringify(message));
   }
 };
@@ -168,13 +170,15 @@ async function answer(message) {
 }
 
 async function connect() {
-  if (connecting || (socket && socket.readyState <= WebSocket.OPEN)) {
+  const isSocketLive = socket && socket.readyState <= WebSocket.OPEN;
+  if (connecting || isSocketLive) {
     return;
   }
   connecting = true;
   try {
     const { pairKey, pairCode } = await pairingState();
-    if ((pairKey || pairCode) && (await bridgeReachable())) {
+    const canConnect = (pairKey || pairCode) && (await bridgeReachable());
+    if (canConnect) {
       const ws = new WebSocket(`${"ws:"}//127.0.0.1:${BRIDGE_PORT}/ext`);
       const handshake = new ExtensionHandshake({ key: pairKey, code: pairCode });
       let queue = Promise.resolve();
@@ -213,11 +217,13 @@ async function connect() {
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "managed" || changes.settings) {
+  const settingsChanged = area === "managed" || changes.settings;
+  if (settingsChanged) {
     void currentSettings();
   }
   const forgotten = changes.pairKey && !changes.pairKey.newValue;
-  if (changes.pairCode?.newValue || forgotten) {
+  const pairingChanged = changes.pairCode?.newValue || forgotten;
+  if (pairingChanged) {
     socket?.close();
     void connect();
   }
@@ -453,7 +459,8 @@ async function describeTarget(tabId, selector) {
   });
   if (outcome.exceptionDetails) {
     const reason = outcome.exceptionDetails.exception?.description ?? outcome.exceptionDetails.text;
-    throw new Error(String(reason ?? "could not describe the element").split("\n")[0]);
+    const [firstLine] = String(reason ?? "could not describe the element").split("\n");
+    throw new Error(firstLine);
   }
   return String(outcome.result?.value ?? "");
 }
@@ -471,38 +478,26 @@ async function checkSelector(tabId, selector) {
   }
 }
 
-async function handle(message, entry) {
-  const settings = await currentSettings();
-  checkOp(message.op, settings);
-  if (message.op === "rules") {
-    return settings;
-  }
-  if (message.op === "tabs") {
-    return grantedTabs();
-  }
-  if (message.op === "open") {
-    return openTab();
-  }
-  const tabId = Number(message.tab);
-  if (message.op === "handoffStatus") {
-    return checkHandoff(tabId);
-  }
-  if (message.op === "handoffEnd") {
+const TAB_FREE_OPS = {
+  rules: ({ settings }) => settings,
+  tabs: () => grantedTabs(),
+  open: () => openTab(),
+  handoffStatus: ({ tabId }) => checkHandoff(tabId),
+  async handoffEnd({ tabId }) {
     await hideHandoff(tabId);
     await writeHandoffs(endHandoff(await readHandoffs(), tabId));
     return "ended";
-  }
-  const tab = await grantedTab(tabId);
-  if (!tab) {
-    throw new Error(
-      `tab ${message.tab} is not in the ${GROUP_TITLE} group; click the extension icon on it to grant access`,
-    );
-  }
-  entry.site = hostOf(
-    message.op === "cdp" && message.method === "Page.navigate" ? message.params?.url : tab.url,
-  );
-  checkAgentTurn(await readHandoffs(), tabId);
-  if (message.op === "handoff") {
+  },
+};
+
+async function grantedFrames({ settings, tabId, pageUrl }) {
+  checkTarget(pageUrl, settings);
+  await attach(tabId);
+  return framesOf(await chrome.debugger.sendCommand({ tabId }, "Page.getFrameTree"));
+}
+
+const GRANTED_OPS = {
+  async handoff({ message, tabId }) {
     if (message.untilGone) {
       await checkSelector(tabId, message.untilGone);
     }
@@ -517,21 +512,20 @@ async function handle(message, entry) {
     });
     await showHandoff(tabId);
     return "waiting";
-  }
-  if (message.op === "close") {
+  },
+  async close({ tabId }) {
     await chrome.tabs.remove(tabId);
     return "closed";
-  }
-  const pageUrl = tab.url || tab.pendingUrl || "about:blank";
-  if (message.op === "intent") {
+  },
+  async intent({ message, entry, settings, tabId, pageUrl }) {
     checkTarget(pageUrl, settings);
     entry.intent = true;
     entry.action = message.action.slice(0, INTENT_LENGTH_MAX);
     const label = message.target ? await describeTarget(tabId, message.target) : "";
     entry.action = [message.action, label].filter(Boolean).join(" ").slice(0, INTENT_LENGTH_MAX);
     return label;
-  }
-  if (message.op === "body") {
+  },
+  async body({ message, entry, settings, tabId, pageUrl }) {
     checkTarget(pageUrl, settings);
     const request = requestLog.latest(tabId, message.match);
     if (!request) {
@@ -547,14 +541,11 @@ async function handle(message, entry) {
       request.url,
       await chrome.debugger.sendCommand({ tabId }, "Network.getResponseBody", { requestId }),
     );
-  }
-  if (message.op === "frames" || message.op === "frameEval") {
-    checkTarget(pageUrl, settings);
-    await attach(tabId);
-    const frames = framesOf(await chrome.debugger.sendCommand({ tabId }, "Page.getFrameTree"));
-    if (message.op === "frames") {
-      return frames;
-    }
+  },
+  frames: grantedFrames,
+  async frameEval(context) {
+    const { message, entry, settings, tabId } = context;
+    const frames = await grantedFrames(context);
     const frame = frames.find((candidate) => candidate.id === message.frame);
     if (!frame) {
       throw new Error(`no frame ${message.frame} in tab ${message.tab}; run frames again`);
@@ -575,14 +566,35 @@ async function handle(message, entry) {
       awaitPromise: true,
       returnByValue: true,
     });
-  }
-  if (message.op === "cdp") {
+  },
+  async cdp({ message, settings, tabId, pageUrl }) {
     guard(message.method, message.params, settings, pageUrl);
     lastAction = { at: Date.now(), tab: String(tabId) };
     await attach(tabId);
     return chrome.debugger.sendCommand({ tabId }, message.method, message.params);
+  },
+};
+
+async function handle(message, entry) {
+  const settings = await currentSettings();
+  checkOp(message.op, settings);
+  const context = { message, entry, settings, tabId: Number(message.tab) };
+  if (Object.hasOwn(TAB_FREE_OPS, message.op)) {
+    return TAB_FREE_OPS[message.op](context);
   }
-  throw new Error(`unknown op ${message.op}`);
+  const tab = await grantedTab(context.tabId);
+  if (!tab) {
+    throw new Error(
+      `tab ${message.tab} is not in the ${GROUP_TITLE} group; click the extension icon on it to grant access`,
+    );
+  }
+  const isNavigation = message.op === "cdp" && message.method === "Page.navigate";
+  entry.site = hostOf(isNavigation ? message.params?.url : tab.url);
+  checkAgentTurn(await readHandoffs(), context.tabId);
+  if (!Object.hasOwn(GRANTED_OPS, message.op)) {
+    throw new Error(`unknown op ${message.op}`);
+  }
+  return GRANTED_OPS[message.op]({ ...context, pageUrl: tab.url || tab.pendingUrl || "about:blank" });
 }
 
 const RULES_MENU = "rules";
@@ -619,7 +631,8 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
-  if (!changeInfo.status && !changeInfo.url) {
+  const pageChanged = changeInfo.status || changeInfo.url;
+  if (!pageChanged) {
     return;
   }
   const handoff = handoffEntry(await readHandoffs(), tabId);
@@ -663,10 +676,11 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.downloads.onCreated.addListener(async (item) => {
-  if (
-    Date.now() - lastAction.at > DOWNLOAD_BLOCK_WINDOW_MS ||
-    !(await currentSettings()).blockDownloads
-  ) {
+  const followsAgentAction = Date.now() - lastAction.at <= DOWNLOAD_BLOCK_WINDOW_MS;
+  if (!followsAgentAction) {
+    return;
+  }
+  if (!(await currentSettings()).blockDownloads) {
     return;
   }
   await chrome.downloads.cancel(item.id).catch(logFailure("cancel download"));

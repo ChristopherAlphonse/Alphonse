@@ -3,6 +3,7 @@ import { afterEach, beforeAll, expect, mock, spyOn, test } from "bun:test";
 
 type Handler = () => void;
 const noop = (): undefined => undefined;
+const VIEW_COLUMN_ACTIVE = -1;
 const state = {
   clis: undefined as unknown,
   handler: undefined as Handler | undefined,
@@ -12,7 +13,7 @@ const state = {
 };
 
 mock.module("vscode", () => ({
-  ViewColumn: { Active: -1 },
+  ViewColumn: { Active: VIEW_COLUMN_ACTIVE },
   commands: {
     registerCommand: (_id: string, handler: Handler) => {
       state.handler = handler;
@@ -70,8 +71,9 @@ test("launches the first configured CLI that is installed", () => {
 test("skips a CLI that is not installed and takes the next one", () => {
   present("kiro-cli");
   run();
-  expect(state.terminals[0]?.name).toBe("Alphonse (kiro)");
-  expect(state.terminals[0]?.location).toEqual({ viewColumn: -1 });
+  const [terminal] = state.terminals;
+  expect(terminal?.name).toBe("Alphonse (kiro)");
+  expect(terminal?.location).toEqual({ viewColumn: VIEW_COLUMN_ACTIVE });
   expect(state.sent).toEqual(['kiro-cli chat "Use the alphonse skill"']);
 });
 

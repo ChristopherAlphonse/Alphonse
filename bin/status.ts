@@ -16,6 +16,9 @@ const SHOWN = 2;
 const PERCENT = 100;
 const DEFAULT_WINDOW_TOKENS = 200_000;
 const DEFAULT_COMPACT_PERCENT = 50;
+const USER_ARGS_START = 2;
+const NOT_FOUND = -1;
+const NEXT_ARG = 1;
 
 type Job = { id?: unknown; stage: string; round?: unknown; progress?: unknown };
 
@@ -101,8 +104,8 @@ type Start = { folder: string; transcript: string };
 
 async function startFolder(argv: string[]): Promise<Start> {
   const at = argv.indexOf("--root");
-  if (at >= 0) {
-    return { folder: resolve(argv[at + 1] ?? ""), transcript: "" };
+  if (at !== NOT_FOUND) {
+    return { folder: resolve(argv[at + NEXT_ARG] ?? ""), transcript: "" };
   }
   if (argv.includes("--claude")) {
     const data: { workspace?: { current_dir?: string }; cwd?: string; transcript_path?: string } =
@@ -187,5 +190,5 @@ async function main(argv: string[]): Promise<void> {
 }
 
 if (import.meta.main) {
-  await main(process.argv.slice(2));
+  await main(process.argv.slice(USER_ARGS_START));
 }

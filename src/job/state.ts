@@ -21,6 +21,9 @@ const RADIX_36 = 36;
 const DEFAULT_ERROR_LINES = 4;
 const ERROR_LINE_CHARS = 200;
 const GLOB_PREFIX = "**/";
+const RANDOM_FRACTION_PREFIX = "0.";
+const RULE_BULLET = "- ";
+const NEGATED_CLASS = "!";
 
 export const ROOT = realpathSync(resolve(process.env["ALPHONSE_ROOT"] || process.cwd()));
 export const STATE = join(ROOT, ".planning", "alphonse");
@@ -120,7 +123,6 @@ function isJob(value: unknown): value is Job {
   );
 }
 
-/** Whether the current call comes from a person at the board. Set only around a board action. */
 let human = false;
 export const isHuman = (): boolean => human;
 export function asHuman<Result>(fn: () => Result): Result {
@@ -168,7 +170,10 @@ export function loadJob(jid: string): Job {
 
 export function saveJob(job: Job): void {
   const dir = jobdir(job.id);
-  const tmp = join(dir, `.${process.pid}.${Math.random().toString(RADIX_36).slice(2)}.tmp`);
+  const tmp = join(
+    dir,
+    `.${process.pid}.${Math.random().toString(RADIX_36).slice(RANDOM_FRACTION_PREFIX.length)}.tmp`,
+  );
   writeFileSync(tmp, pyDumps(job, { indent: 2 }));
   renameSync(tmp, join(dir, "job.json"));
 }
@@ -265,7 +270,7 @@ function fnmatch(name: string, pat: string): boolean {
       re += ".";
     } else if (char === "[") {
       let end = index + 1;
-      if (pat[end] === "!") {
+      if (pat[end] === NEGATED_CLASS) {
         end++;
       }
       if (pat[end] === "]") {
@@ -278,8 +283,8 @@ function fnmatch(name: string, pat: string): boolean {
         re += "\\[";
       } else {
         let stuff = pat.slice(index + 1, end).replaceAll("\\", "\\\\");
-        if (stuff.startsWith("!")) {
-          stuff = `^${stuff.slice(1)}`;
+        if (stuff.startsWith(NEGATED_CLASS)) {
+          stuff = `^${stuff.slice(NEGATED_CLASS.length)}`;
         } else if (stuff.startsWith("^")) {
           stuff = `\\${stuff}`;
         }
@@ -310,7 +315,8 @@ export function pathMatches(file: string, pats: string[]): boolean {
 export const suffix = (file: string): string => {
   const name = basename(file);
   const dot = name.lastIndexOf(".");
-  return dot <= 0 || dot === name.length - 1 ? "" : name.slice(dot);
+  const hasExtension = dot > 0 && dot < name.length - 1;
+  return hasExtension ? name.slice(dot) : "";
 };
 
 const STACK_RULES: [string, Set<string>, Set<string>][] = [
@@ -391,8 +397,8 @@ export function standingRules(): string[] {
   try {
     return readFileSync(join(STATE, "standing.md"), "utf8")
       .split(/\r?\n/)
-      .filter((line) => line.startsWith("- "))
-      .map((line) => line.slice(2).trim());
+      .filter((line) => line.startsWith(RULE_BULLET))
+      .map((line) => line.slice(RULE_BULLET.length).trim());
   } catch {
     return [];
   }

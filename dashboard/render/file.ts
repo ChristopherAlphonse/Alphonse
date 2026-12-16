@@ -56,8 +56,9 @@ export async function openFileEditor(fileName: string, target?: StoredEditor): P
     return;
   }
   const snapshot = await readFileSnapshot(boardId, jobId, fileName);
-  if (!snapshot || state.editorsByKey.has(key)) {
-    return; // a second click on the same file opened it while this one was reading
+  const openedWhileReading = state.editorsByKey.has(key);
+  if (!snapshot || openedWhileReading) {
+    return;
   }
   const editorHandle = openEditor({
     jobId,
@@ -118,7 +119,6 @@ export async function openFileEditor(fileName: string, target?: StoredEditor): P
   persistEditors();
 }
 
-// The editor covers the board, so a board control first takes you back to the board.
 export function leaveEditorIfOpen(): boolean {
   if (!state.activeEditorKey) {
     return false;

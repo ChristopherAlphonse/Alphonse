@@ -17,21 +17,22 @@ import { own, str } from "./util.ts";
 const MAX_BODY = 65_536;
 const ISO_SECONDS = "YYYY-MM-DDTHH:MM:SS".length;
 const SAVE_KIND = "save";
+const CHAT_BAR_ONLY_ACTS = true;
 
 const contentLength = (req: Request): number => Number(req.headers.get("content-length") || 0);
 
 async function postAsk({ body, jid }: PostReq): Promise<Response> {
-  const out = await ask(
-    str(body, "board"),
+  const out = await ask({
+    board: str(body, "board"),
     jid,
-    str(body, "question"),
-    str(body, "session"),
-    str(body, "engine"),
-    str(body, "model"),
-    str(body, "effort"),
-    true, // the board's chat bar only acts; there is no read-only chat mode
-    Object.keys(BOARD_SPECS),
-  );
+    question: str(body, "question"),
+    session: str(body, "session"),
+    engine: str(body, "engine"),
+    model: str(body, "model"),
+    effort: str(body, "effort"),
+    act: CHAT_BAR_ONLY_ACTS,
+    boards: Object.keys(BOARD_SPECS),
+  });
   if (!out["error"]) {
     out["answer"] = `${txt(out["answer"])}\n\n${applyForAct()}`.trim();
   }
@@ -85,7 +86,8 @@ function runAction(path: string, action: (jid: string, body: Obj) => void, req: 
 
 async function readBody(req: Request): Promise<Obj | null> {
   const length = contentLength(req);
-  if (!Number.isInteger(length) || length < 0 || length > MAX_BODY) {
+  const isAcceptableLength = Number.isInteger(length) && length >= 0 && length <= MAX_BODY;
+  if (!isAcceptableLength) {
     return null;
   }
   try {
@@ -109,7 +111,8 @@ function postBoardAction(path: string, post: PostReq): Response {
     return notFound();
   }
   const reply = runAction(path, action, post);
-  if (kind === "postcomments" && reply.status === HTTP.ok) {
+  const isCommentPostAccepted = kind === "postcomments" && reply.status === HTTP.ok;
+  if (isCommentPostAccepted) {
     void postByAgent(post.jid);
   }
   return reply;

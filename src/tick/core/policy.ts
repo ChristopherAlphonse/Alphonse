@@ -34,6 +34,11 @@ export const BLOCKED: string[][] = [
 const KIRO_WRAPPERS = ["env", "xargs", "eval", "exec", "nohup", "sudo", "command", "builtin"];
 // `git --no-pager commit` and every other global option hide the verb, so match the verb anywhere after `git`.
 const KIRO_GIT_ANYWHERE = GIT_WRITES.flatMap((verb) => [`git * ${verb}`, `git * ${verb} *`]);
+const HARNESS_DENY: Record<Harness, string[]> = {
+  claude: [],
+  opencode: [],
+  kiro: [...KIRO_WRAPPERS.map((wrapper) => `${wrapper} *`), ...KIRO_GIT_ANYWHERE],
+};
 export const NO_WRITE = [
   "**/.kiro/**",
   "**/.claude/**",
@@ -119,12 +124,11 @@ function loadPolicy(harness: Harness): Rules {
     }
     die(`${file}: cannot read the policy (${String(error)})`);
   }
-  if (
-    !Object.values(out).every(
-      (patterns) =>
-        patterns.length && patterns.every((pattern) => typeof pattern === "string" && pattern),
-    )
-  ) {
+  const everyKindHasPatterns = Object.values(out).every(
+    (patterns) =>
+      patterns.length && patterns.every((pattern) => typeof pattern === "string" && pattern),
+  );
+  if (!everyKindHasPatterns) {
     die(`${file}: needs at least one deny, ask, and allow pattern, each a non-empty string`);
   }
   return out;
@@ -148,12 +152,16 @@ function shadowed(allow: string, rules: string[]): boolean {
 function projectAllow(): string[] {
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
   const extra = cfg["allow"] ?? [];
-  if (!(Array.isArray(extra) && extra.every((item) => typeof item === "string" && item.trim()))) {
+  const isAllowList =
+    Array.isArray(extra) && extra.every((item) => typeof item === "string" && item.trim());
+  if (!isAllowList) {
     die(`${CONFIG}: \`allow\` must be a list of non-empty strings`);
   }
   const checks = cfg["checks"] ?? "";
   let cmds: string[];
-  if (isObj(checks) && Object.values(checks).every((command) => typeof command === "string")) {
+  const isCheckMap =
+    isObj(checks) && Object.values(checks).every((command) => typeof command === "string");
+  if (isCheckMap) {
     cmds = Object.values(checks).map(txt);
   } else if (typeof checks === "string") {
     cmds = [checks];
@@ -165,23 +173,19 @@ function projectAllow(): string[] {
     cmds.push(cov["command"]);
   }
   cmds = cmds.map((command) => command.trim()).filter(Boolean);
-  const parts = cmds
+  const partsTheHarnessChecks = cmds
     .flatMap((command) => command.split(/&&|;/))
     .map((part) => part.trim())
-    .filter(Boolean); // harness checks each part
-  return uniq([...strs(extra).map((command) => command.trim()), ...cmds, ...parts]);
+    .filter(Boolean);
+  return uniq([...strs(extra).map((command) => command.trim()), ...cmds, ...partsTheHarnessChecks]);
 }
 
 export function shellPolicy(harness: Harness): Rules {
   const base = loadPolicy(harness);
-  let stricter = BLOCKED.map((blocked) => `${blocked.join(" ")} *`);
-  if (harness === "kiro") {
-    stricter = [
-      ...stricter,
-      ...KIRO_WRAPPERS.map((wrapper) => `${wrapper} *`),
-      ...KIRO_GIT_ANYWHERE,
-    ];
-  }
+  const stricter = [
+    ...BLOCKED.map((blocked) => `${blocked.join(" ")} *`),
+    ...HARNESS_DENY[harness],
+  ];
   const deny = uniq([...base.deny, ...stricter]);
   const ask = uniq(base.ask);
   const allow = [...base.allow, ...SKILL_COMMANDS, ...projectAllow()].filter(

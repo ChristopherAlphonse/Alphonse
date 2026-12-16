@@ -2,6 +2,7 @@ import type { BoardDefinition, Job, Stage } from "@/store/types.ts";
 
 const BUILD_COLUMNS = 4;
 const REVIEW_COLUMNS = 3;
+const PROVE_COLUMNS = 2;
 const SHORT_SHA_LENGTH = 7;
 
 const BUILD_STAGES: Stage[] = [
@@ -168,7 +169,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     stages: PROVE_STAGES,
     lane: "Acceptance jobs",
-    columns: 2,
+    columns: PROVE_COLUMNS,
     homeStage: "prove",
     doneLabel: "Proved",
     intro: "Runs the real thing and writes a UAT. Nothing is edited, committed, pushed or posted.",

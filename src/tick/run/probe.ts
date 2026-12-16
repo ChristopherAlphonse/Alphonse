@@ -47,7 +47,8 @@ export async function probeCli(harness: Harness, signal?: AbortSignal): Promise<
   const code = await runAgent(harness, prompt, { source: "probe" }, signal);
   const got = existsSync(target) ? readFileSync(target, "utf8").trim() : null;
   rmSync(dir, { recursive: true, force: true });
-  if (code !== 0 && got === null) {
+  const failedBeforeWriting = code !== 0 && got === null;
+  if (failedBeforeWriting) {
     die(
       `${version} exited with code ${code} before the permission check finished. See its output above.`,
     );

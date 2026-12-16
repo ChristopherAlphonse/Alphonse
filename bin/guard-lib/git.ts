@@ -5,6 +5,10 @@ import { block } from "./block.ts";
 import { isRecord } from "./rules.ts";
 import { words } from "./shell.ts";
 
+const NOT_FOUND = -1;
+const NEXT_WORD = 1;
+const FORCE_OR_DELETE_PREFIXES = ["+", ":", "--force", "--delete", "--mirror", "--prune"];
+
 const gitOut = (cwd: string, ...args: string[]) => {
   const result = spawnSync("git", args, { cwd, encoding: "utf8" });
   return result.status === 0 ? result.stdout.trim() : "";
@@ -16,6 +20,15 @@ function trunks(cwd: string): string[] {
     "",
   );
   return ["main", "master", head].filter(Boolean);
+}
+
+function pushDestinations(commandWords: string[], at: number) {
+  const args = commandWords.slice(at + NEXT_WORD);
+  const [, ...refs] = args.filter((arg) => !arg.startsWith("-"));
+  const destinations = refs.map((ref) =>
+    (ref.includes(":") ? (ref.split(":").pop() ?? "") : ref).replace(/^\+|^refs\/heads\//g, ""),
+  );
+  return { args, destinations };
 }
 
 const TRUNK_HELP =
@@ -36,14 +49,12 @@ function checkTrunk(
     }
     return;
   }
-  const args = commandWords.slice(at + 1);
-  const refs = args.filter((arg) => !arg.startsWith("-")).slice(1);
-  const dest = refs.map((ref) =>
-    (ref.includes(":") ? (ref.split(":").pop() ?? "") : ref).replace(/^\+|^refs\/heads\//g, ""),
-  );
+  const { args, destinations } = pushDestinations(commandWords, at);
   const toTrunk =
-    dest.some((name) => trunk.includes(name) || (name === "HEAD" && trunk.includes(here))) ||
-    (!refs.length && trunk.includes(here)) ||
+    destinations.some(
+      (name) => trunk.includes(name) || (name === "HEAD" && trunk.includes(here)),
+    ) ||
+    (!destinations.length && trunk.includes(here)) ||
     args.includes("--all");
   if (toTrunk) {
     block(`\`${segment}\` pushes to the default branch. ${TRUNK_HELP}`);
@@ -75,7 +86,7 @@ const readJob = (path: string): Json => {
   }
 };
 
-/** Jobs that review a branch Alphonse did not make for the user. A review of a build job's own branch is the user's to push. */
+// A review of a build job's own branch is the user's to push.
 function foreignReviews(cwd: string): ReviewJob[] {
   const root = alphonseRoot(cwd);
   if (!root) {
@@ -106,7 +117,6 @@ const realOrSame = (path: string): string => {
 const REVIEW_HELP =
   "A review is read-only. Leave your findings as comments on the merge request, never as commits on the reviewed branch. Do not retry here, rename around it, or look for a bypass.";
 
-/** A commit or push must never reach a branch under review that Alphonse did not make for the user. */
 function checkReview(
   segment: string,
   commandWords: string[],
@@ -129,14 +139,9 @@ function checkReview(
   if (verb === "commit") {
     return;
   }
-  const args = commandWords.slice(at + 1);
-  const refs = args.filter((arg) => !arg.startsWith("-")).slice(1);
+  const { args, destinations } = pushDestinations(commandWords, at);
   const current = gitOut(cwd, "rev-parse", "--abbrev-ref", "HEAD");
-  const dest = refs.length
-    ? refs.map((ref) =>
-        (ref.includes(":") ? (ref.split(":").pop() ?? "") : ref).replace(/^\+|^refs\/heads\//g, ""),
-      )
-    : [current];
+  const dest = destinations.length ? destinations : [current];
   const hit = reviews.find((job) =>
     dest.some((name) => name === job.head || (name === "HEAD" && current === job.head)),
   );
@@ -152,25 +157,23 @@ function checkReview(
 export function checkPush(segment: string, cwd: string) {
   const commandWords = words(segment);
   const at = commandWords.findIndex((word) => word === "push" || word === "commit");
-  if (at < 0 || !commandWords.slice(0, at).includes("git")) {
+  const isGitCommitOrPush = at !== NOT_FOUND && commandWords.slice(0, at).includes("git");
+  if (!isGitCommitOrPush) {
     return;
   }
   const verb = commandWords[at] ?? "";
   const dashC = commandWords.slice(0, at).lastIndexOf("-C");
-  const dir = dashC >= 0 ? resolve(cwd, commandWords[dashC + 1] ?? ".") : cwd;
+  const dir = dashC === NOT_FOUND ? cwd : resolve(cwd, commandWords[dashC + NEXT_WORD] ?? ".");
   checkTrunk(segment, commandWords, at, verb, dir);
   checkReview(segment, commandWords, at, verb, dir);
   if (verb === "commit") {
     return;
   }
-  for (const arg of commandWords.slice(at + 1)) {
+  for (const arg of commandWords.slice(at + NEXT_WORD)) {
     const shortForce = arg.startsWith("-") && !arg.startsWith("--") && arg.includes("f");
-    if (
-      shortForce ||
-      ["+", ":", "--force", "--delete", "--mirror", "--prune"].some((prefix) =>
-        arg.startsWith(prefix),
-      )
-    ) {
+    const rewritesRemote =
+      shortForce || FORCE_OR_DELETE_PREFIXES.some((prefix) => arg.startsWith(prefix));
+    if (rewritesRemote) {
       block(`\`${segment}\` force-pushes or deletes a remote ref`);
     }
   }

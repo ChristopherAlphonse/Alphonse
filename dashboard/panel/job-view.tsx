@@ -5,6 +5,7 @@ import { openFileEditor } from "@/render/file.ts";
 import { editorKeyFor, state } from "@/store/state.ts";
 import type { BoardView, Job, Needs } from "@/store/types.ts";
 
+const NOTE_ROWS = 2;
 const GIT_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-12 3-12 8"/></svg>';
 
@@ -124,7 +125,7 @@ function StageNote({ job }: { job: Job }) {
       <textarea
         key={`${job.id}:${job.stage}:${saved}`}
         ref={note}
-        rows={2}
+        rows={NOTE_ROWS}
         placeholder={`Note for the ${job.stage} stage. The next agent follows it.`}
         defaultValue={saved}
       />

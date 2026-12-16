@@ -44,7 +44,9 @@ function parseCreateArgs(given: string[]): CreateArgs {
   let repo: string | null = null;
   const lastOpt = opts.at(-1);
   const route = ROUTE_FLAGS.get(lastOpt ?? "");
-  opts = route ? opts.slice(0, -1) : opts;
+  if (route) {
+    opts.pop();
+  }
   const onlyOpt = opts.length === 1 ? opts.join() : undefined;
   const [flag, repoDir, ...afterRepo] = opts;
   if (flag === "--repo") {

@@ -9,6 +9,7 @@ export type Route = {
 };
 
 const FILTERS: readonly Filter[] = ["all", "needs", "done"];
+const PATH_AND_SEARCH = 2;
 
 const isFilter = (value: string): value is Filter => FILTERS.some((filter) => filter === value);
 
@@ -31,7 +32,7 @@ export function formatRoute(route: Route): string {
 }
 
 export function parseRoute(hash: string): Route {
-  const [path = "", search = ""] = hash.replace(/^#\/?/, "").split("?", 2);
+  const [path = "", search = ""] = hash.replace(/^#\/?/, "").split("?", PATH_AND_SEARCH);
   const [board = "", job = "", file = ""] = path.split("/").map((part) => {
     try {
       return decodeURIComponent(part);

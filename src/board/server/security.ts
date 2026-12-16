@@ -14,7 +14,6 @@ export const token = (size: number): string => randomBytes(size).toString("base6
 
 export const cookieName = (port: number): string => `${COOKIE}-${port}`;
 
-/** hostOk and sessionOk guard pages and assets; trusted (plus the custom header) guards the API. */
 export function accessOf(req: Request, port: number): Access {
   const hostOk = [`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.get("host") ?? "");
   const cookie = new Bun.CookieMap(req.headers.get("cookie") ?? "").get(cookieName(port)) ?? "";

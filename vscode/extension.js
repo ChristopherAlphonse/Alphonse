@@ -4,6 +4,8 @@ const os = require("node:os");
 const path = require("node:path");
 
 const PROMPT = "Use the alphonse skill";
+const PRIMARY_WORKSPACE_FOLDER = 0;
+const MISSING_BINARY_CODES = new Set(["ENOENT", "EACCES", "ENOTDIR"]);
 
 const CLIS = {
   claude: { bin: "claude", line: (prompt) => `claude ${prompt}` },
@@ -30,7 +32,7 @@ const installed = (bin) =>
       fs.accessSync(path.join(dir, bin), fs.constants.X_OK);
       return true;
     } catch (error) {
-      if (error.code === "ENOENT" || error.code === "EACCES" || error.code === "ENOTDIR") {
+      if (MISSING_BINARY_CODES.has(error.code)) {
         return false;
       }
       throw error;
@@ -47,7 +49,7 @@ function open() {
   }
   const terminal = vscode.window.createTerminal({
     name: `Alphonse (${name})`,
-    cwd: vscode.workspace.workspaceFolders?.[0]?.uri,
+    cwd: vscode.workspace.workspaceFolders?.[PRIMARY_WORKSPACE_FOLDER]?.uri,
     location: { viewColumn: vscode.ViewColumn.Active },
   });
   terminal.show();

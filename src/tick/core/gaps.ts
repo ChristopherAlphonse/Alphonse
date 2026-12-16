@@ -62,9 +62,10 @@ function claudeGaps(pol: Rules): string[] {
       ask.add(rule);
     }
   }
+  const covered = (pattern: string) => deny.has(`Bash(${pattern})`) || ask.has(`Bash(${pattern})`);
   const gaps = [
     ...pol.deny.filter((pattern) => !deny.has(`Bash(${pattern})`)),
-    ...pol.ask.filter((pattern) => !deny.has(`Bash(${pattern})`) && !ask.has(`Bash(${pattern})`)),
+    ...pol.ask.filter((pattern) => !covered(pattern)),
     ...NO_WRITE.filter((glob) => !deny.has(`Edit(${glob})`)).map((glob) => `write ${glob}`),
   ];
   const hooksNow = obj(readJson(join(ROOT, CLAUDE_SETTINGS)))["hooks"];
@@ -92,12 +93,12 @@ function opencodeGaps(pol: Rules): string[] {
     ["deny", "ask"].filter(
       (kind) => rules.has(`shell\0${pattern}\0${kind}`) || legacy[pattern] === kind,
     );
+  const editDenied = (glob: string) =>
+    rules.has(`edit\0${glob}\0deny`) || legacyEdit[glob] === "deny";
   const gaps = [
     ...pol.deny.filter((pattern) => !effect(pattern).includes("deny")),
     ...pol.ask.filter((pattern) => !effect(pattern).length),
-    ...NO_WRITE.filter(
-      (glob) => !rules.has(`edit\0${glob}\0deny`) && legacyEdit[glob] !== "deny",
-    ).map((glob) => `write ${glob}`),
+    ...NO_WRITE.filter((glob) => !editDenied(glob)).map((glob) => `write ${glob}`),
   ];
   const agents = obj(cfg["agent"]);
   const expected = opencodeStageAgents();
@@ -137,7 +138,8 @@ function kiroGaps(pol: Rules): string[] {
   ];
   const hooksNow = cfg["hooks"];
   gaps.push(...guardGaps("kiro", hooksNow));
-  if (!isObj(hooksNow) || !same(hooksNow["agentSpawn"], kiroHooks()["agentSpawn"])) {
+  const hasSetupHook = isObj(hooksNow) && same(hooksNow["agentSpawn"], kiroHooks()["agentSpawn"]);
+  if (!hasSetupHook) {
     gaps.push(`the kiro config must carry the ${SKILL} session-start setup hook`);
   }
   if (cfg["allowedTools"]) {

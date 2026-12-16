@@ -70,11 +70,10 @@ async function fetchJobs(boardView: BoardView): Promise<void> {
     }
     boardView.payloadSignature = payloadSignature;
     boardView.jobs = parseJobs(parseJson(jobsText, "jobs"));
-    // A filter whose tab just disappeared would leave an empty board with nothing selected.
-    if (
+    const isFilterTabGone =
       (boardView.filter === "needs" && needsHumanCount(boardView) === 0) ||
-      (boardView.filter === "done" && !boardView.jobs.some(isFinished))
-    ) {
+      (boardView.filter === "done" && !boardView.jobs.some(isFinished));
+    if (isFilterTabGone) {
       boardView.filter = "all";
     }
     applyStages(boardView, parseStages(parseJson(stagesText, "stages")));

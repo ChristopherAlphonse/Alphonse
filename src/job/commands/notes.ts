@@ -35,6 +35,10 @@ const HEX = 16;
 
 const BASE36 = 36;
 
+const RANDOM_FRACTION_PREFIX = "0.";
+
+const HEX_BYTE_DIGITS = 2;
+
 export function cmdNote(jid: string, text: string): void {
   serialized(() => {
     need(text.trim(), "note text is empty");
@@ -80,7 +84,7 @@ export function pyRepr(text: string): string {
     } else if (ch === "\t") {
       out += "\\t";
     } else if (code < FIRST_PRINTABLE || code === ASCII_DEL) {
-      out += `\\x${code.toString(HEX).padStart(2, "0")}`;
+      out += `\\x${code.toString(HEX).padStart(HEX_BYTE_DIGITS, "0")}`;
     } else {
       out += ch;
     }
@@ -113,7 +117,7 @@ export function cmdEdit(jid: string, name: string, oldText: string, newText: str
     need(editAllowed(text, out), "that edit changes a STATUS:-style line, which steers the stages");
     const tmp = join(
       resolve(path, ".."),
-      `.edit-${process.pid}-${Math.random().toString(BASE36).slice(2)}`,
+      `.edit-${process.pid}-${Math.random().toString(BASE36).slice(RANDOM_FRACTION_PREFIX.length)}`,
     );
     writeFileSync(tmp, out);
     renameSync(tmp, path);
@@ -141,15 +145,12 @@ export function cmdStanding(...args: string[]): void {
     need(fromChatBar(), "standing rules change only from the board's chat bar");
     const [op, ...rest] = args;
     let text = rest.join(" ").split(/\s+/).filter(Boolean).join(" ").slice(0, STANDING_RULE_CHARS);
+    const ruleNumber = Number(text);
+    const isRuleNumber = /^\d+$/.test(text) && ruleNumber >= 1 && ruleNumber <= rules.length;
     if (op === "add" && text) {
       rules.push(text);
-    } else if (
-      op === "rm" &&
-      /^\d+$/.test(text) &&
-      Number(text) >= 1 &&
-      Number(text) <= rules.length
-    ) {
-      const [removed = ""] = rules.splice(Number(text) - 1, 1);
+    } else if (op === "rm" && isRuleNumber) {
+      const [removed = ""] = rules.splice(ruleNumber - 1, 1);
       text = removed;
     } else {
       die("usage: standing | standing add <text> | standing rm <number>");

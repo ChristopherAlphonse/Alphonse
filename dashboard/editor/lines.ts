@@ -8,7 +8,6 @@ export function guardedLines(text: string): string[] {
   return text.match(GUARDED_LINE_PATTERN) ?? [];
 }
 
-/** 1-based numbers of the lines that steer the board. */
 export function guardedLineNumbers(text: string): Set<number> {
   return new Set(
     text
@@ -57,7 +56,7 @@ export function squashQuote(quote: string): string {
   return quote.trim().replace(WHITESPACE_RUN, " ").slice(0, MAX_QUOTE_LENGTH);
 }
 
-/** The text sent to the agent. The quote is the anchor; the line range is a hint that can drift after an edit. */
+// The quote is the anchor; the line range is a hint that can drift after an edit.
 export function buildCommentText(
   jobId: string,
   fileName: string,

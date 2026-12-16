@@ -15,7 +15,7 @@ export type Parsed =
   | { error: string }
   | { answer: string; session: string; reported?: number; counted?: string; model?: string };
 
-/** A chat turn's command line and how to read its output. Only claude can limit the shell commands; the others run with the user's own tools. */
+// Only claude can limit the shell commands; opencode and kiro run with the user's own tools.
 export type Driver = {
   args: (turn: Turn) => [string[], string | null];
   parse: (done: Done, state: { session: string; seed: string }) => Parsed;

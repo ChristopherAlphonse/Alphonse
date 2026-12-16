@@ -7,7 +7,8 @@ const plain = (text: string): string => text.replace(ANSI, "").trim();
 export const opencode: Driver = {
   args({ exe, system, question, session, model, effort }) {
     const prompt = `${system}\n\nUser: ${question.slice(0, MAX_QUESTION_CHARS)}`;
-    const pick = model && effort && !model.includes("#") ? `${model}#${effort}` : model;
+    const canAppendEffort = model && effort && !model.includes("#");
+    const pick = canAppendEffort ? `${model}#${effort}` : model;
     return [
       [
         exe,

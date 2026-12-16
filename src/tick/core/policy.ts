@@ -64,6 +64,9 @@ const SKILL_COMMANDS = [
 
 type Rules = { deny: string[]; ask: string[]; allow: string[] };
 
+const isEffect = (value: unknown): value is keyof Rules =>
+  value === "deny" || value === "ask" || value === "allow";
+
 function bashPattern(rule: unknown, file: string): string {
   const match = /^Bash\((.+)\)$/.exec(txt(rule));
   if (!match) {
@@ -73,39 +76,43 @@ function bashPattern(rule: unknown, file: string): string {
   return pattern;
 }
 
+const READ_RULES: Record<Harness, (data: Obj, file: string, out: Rules) => void> = {
+  claude: (data, file, out) => {
+    for (const kind of ["deny", "ask", "allow"] as const) {
+      for (const rule of arr(obj(data["permissions"])[kind])) {
+        out[kind].push(bashPattern(rule, file));
+      }
+    }
+  },
+  opencode: (data, file, out) => {
+    for (const [pattern, effect] of Object.entries(obj(obj(data["permission"])["bash"]))) {
+      if (!isEffect(effect)) {
+        die(`${file}: effect must be deny, ask, or allow, got ${JSON.stringify(effect)}`);
+      }
+      out[effect].push(pattern);
+    }
+  },
+  kiro: (data, file, out) => {
+    for (const rule of arr(obj(data["permissions"])["rules"])) {
+      const record = obj(rule);
+      const effect = record["effect"];
+      const isShellRule = record["capability"] === "shell" && isEffect(effect);
+      if (!isShellRule) {
+        die(
+          `${file}: only shell rules with deny, ask, or allow belong here, got ${JSON.stringify(rule)}`,
+        );
+      }
+      out[effect].push(...strs(record["match"]));
+    }
+  },
+};
+
 function loadPolicy(harness: Harness): Rules {
   const file = POLICY_FILES[harness];
   const out: Rules = { deny: [], ask: [], allow: [] };
   try {
     const data = obj(stripJsonc(readFileSync(join(POLICY_DIR, "policy", file), "utf8")));
-    if (harness === "claude") {
-      for (const kind of ["deny", "ask", "allow"] as const) {
-        for (const rule of arr(obj(data["permissions"])[kind])) {
-          out[kind].push(bashPattern(rule, file));
-        }
-      }
-    } else if (harness === "opencode") {
-      for (const [pattern, effect] of Object.entries(obj(obj(data["permission"])["bash"]))) {
-        if (effect !== "deny" && effect !== "ask" && effect !== "allow") {
-          die(`${file}: effect must be deny, ask, or allow, got ${JSON.stringify(effect)}`);
-        }
-        out[effect].push(pattern);
-      }
-    } else {
-      for (const rule of arr(obj(data["permissions"])["rules"])) {
-        const record = obj(rule);
-        const effect = record["effect"];
-        if (
-          record["capability"] !== "shell" ||
-          (effect !== "deny" && effect !== "ask" && effect !== "allow")
-        ) {
-          die(
-            `${file}: only shell rules with deny, ask, or allow belong here, got ${JSON.stringify(rule)}`,
-          );
-        }
-        out[effect].push(...strs(record["match"]));
-      }
-    }
+    READ_RULES[harness](data, file, out);
   } catch (error) {
     if (error instanceof Refused) {
       throw error;

@@ -30,18 +30,20 @@ function stageGaps(harness: Harness): string[] {
   ];
 }
 
+const HAS_GUARD_HOOK: Record<Harness, (hooksNow: Json | undefined, hooks: Json) => boolean> = {
+  claude: (hooksNow, hooks) => {
+    const [guardHook] = arr(obj(hooks)["PreToolUse"]);
+    const projectAndGuardHooks = isObj(hooksNow) ? arr(hooksNow["PreToolUse"]) : [];
+    return projectAndGuardHooks.some((hook) => same(hook, guardHook));
+  },
+  opencode: (hooksNow, hooks) => (hooksNow ?? null) === hooks,
+  kiro: (hooksNow, hooks) =>
+    isObj(hooksNow) && same(hooksNow["preToolUse"], obj(hooks)["preToolUse"]),
+};
+
 function guardGaps(harness: Harness, hooksNow: Json | undefined): string[] {
   const [files, hooks] = guardFiles(harness);
-  let have: boolean;
-  if (harness === "claude") {
-    // the settings file also holds the project's own hooks
-    const [expectedHook] = arr(obj(hooks)["PreToolUse"]);
-    have = isObj(hooksNow) && arr(hooksNow["PreToolUse"]).some((hook) => same(hook, expectedHook));
-  } else if (harness === "kiro") {
-    have = isObj(hooksNow) && same(hooksNow["preToolUse"], obj(hooks)["preToolUse"]);
-  } else {
-    have = (hooksNow ?? null) === hooks;
-  }
+  const have = HAS_GUARD_HOOK[harness](hooksNow, hooks);
   return [
     ...(have ? [] : [`the ${harness} config must carry the ${SKILL} guard hook`]),
     ...differing(files, harness),
@@ -144,10 +146,10 @@ function kiroGaps(pol: Rules): string[] {
   return [...gaps, ...stageGaps("kiro")];
 }
 
-export function policyGaps(harness: Harness): string[] {
-  const pol = shellPolicy(harness);
-  if (harness === "claude") {
-    return claudeGaps(pol);
-  }
-  return harness === "opencode" ? opencodeGaps(pol) : kiroGaps(pol);
-}
+const GAPS: Record<Harness, (pol: Rules) => string[]> = {
+  claude: claudeGaps,
+  opencode: opencodeGaps,
+  kiro: kiroGaps,
+};
+
+export const policyGaps = (harness: Harness): string[] => GAPS[harness](shellPolicy(harness));

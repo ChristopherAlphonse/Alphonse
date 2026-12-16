@@ -16,8 +16,12 @@ export const arr = (value: unknown): Json[] => (isArr(value) ? value : []);
 export const strs = (value: unknown): string[] =>
   arr(value).filter((item): item is string => typeof item === "string");
 
-export const same = (left: unknown, right: unknown): boolean =>
-  pyDumps(left, { sortKeys: true }) === pyDumps(right, { sortKeys: true });
+export const same = (left: unknown, right: unknown): boolean => {
+  const isEitherMissing = left === undefined || right === undefined;
+  return isEitherMissing
+    ? left === right
+    : pyDumps(left, { sortKeys: true }) === pyDumps(right, { sortKeys: true });
+};
 
 export const uniq = <Item>(items: Item[]): Item[] => [...new Set(items)];
 

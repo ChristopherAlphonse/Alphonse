@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.0
+
+- feat(browser): handoffs that survive sign-in, exact clicks, a readable log, fewer round trips (#138)
+
 ## 1.29.0
 
 - feat(browser): allow guarded file uploads and drop code comments (#135)

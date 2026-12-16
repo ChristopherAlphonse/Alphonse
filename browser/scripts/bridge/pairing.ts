@@ -128,8 +128,7 @@ export class BridgeHandshake {
   }
 
   private async pair(message: Handshake): Promise<Step> {
-    const canPair = this.store.hasPending() && message.pub;
-    if (!canPair) {
+    if (!this.store.hasPending() || !message.pub) {
       return { fail: "no pairing code is waiting; run `browse pair` first" };
     }
     const pair = await newKeyPair();

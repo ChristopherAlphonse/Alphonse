@@ -47,10 +47,14 @@ function open() {
   const name = knownConfigured.find(isKnownAndInstalled);
   if (!name) {
     if (knownConfigured.length === 0) {
-      vscode.window.showErrorMessage(`Alphonse: no known CLIs configured. Known: ${Object.keys(CLIS).join(", ")}.`);
+      vscode.window.showErrorMessage(
+        `Alphonse: no known CLIs configured. Known: ${Object.keys(CLIS).join(", ")}.`,
+      );
       return;
     }
-    vscode.window.showErrorMessage(`Alphonse: none of ${knownConfigured.join(", ")} found on this machine.`);
+    vscode.window.showErrorMessage(
+      `Alphonse: none of ${knownConfigured.join(", ")} found on this machine.`,
+    );
     return;
   }
   const terminal = vscode.window.createTerminal({

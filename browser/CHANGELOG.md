@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.31.0
+
+- feat: add tests for 'same' function and improve its handling of undefined values (#141)
+
 ## 1.30.0
 
 - feat(browser): handoffs that survive sign-in, exact clicks, a readable log, fewer round trips (#138)

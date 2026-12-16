@@ -171,7 +171,6 @@ const SUMMARY_KEYS = [
   "prompt",
 ];
 
-/** One readable line for a tool call: its command, file or description instead of raw JSON. */
 export function toolSummary(body: string): string {
   let input: unknown;
   try {
@@ -198,7 +197,6 @@ export interface Step {
   text: RunEvent | null;
 }
 
-/** Pairs each result with its call (by ref, else the agent's oldest open call), so a call and its output are one row. */
 export function steps(events: RunEvent[]): Step[] {
   const list: Step[] = [];
   const open: Step[] = [];

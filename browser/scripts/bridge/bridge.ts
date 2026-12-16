@@ -100,7 +100,8 @@ export function parseRequest(body: unknown): (Request & Params) | null {
     if (key === "op") {
       continue;
     }
-    if (!allowed.includes(key) || !FIELD_CHECKS[key]?.(value)) {
+    const isValidField = allowed.includes(key) && FIELD_CHECKS[key]?.(value);
+    if (!isValidField) {
       return null;
     }
     request[key] = value;
@@ -125,14 +126,12 @@ function parseMessage(raw: string): ExtensionMessage {
   const event = record(field(fields, "event"));
   const tab = field(event, "tab");
   const method = field(event, "method");
+  const isEvent = typeof tab === "string" && typeof method === "string";
   return {
     id: typeof id === "number" ? id : undefined,
     result: field(fields, "result"),
     error: typeof error === "string" ? error : undefined,
-    event:
-      typeof tab === "string" && typeof method === "string"
-        ? { tab, method, params: record(field(event, "params")) }
-        : undefined,
+    event: isEvent ? { tab, method, params: record(field(event, "params")) } : undefined,
   };
 }
 

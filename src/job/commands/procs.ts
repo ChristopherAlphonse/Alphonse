@@ -28,6 +28,9 @@ const SECONDS_PER_HOUR = 3600;
 const STAGE_WIDTH = 14;
 const VISITS_WIDTH = 7;
 const TIME_WIDTH = 9;
+const LAUNCHD_PID = 1;
+const HALF = 2;
+const LSOF_NAME_FIELD = "n";
 
 const AGENT_CLIS = new Set(["claude", "opencode", "opencode-pty", "kiro", "kiro-cli"]);
 const runDir = join(STATE, "run");
@@ -62,7 +65,7 @@ function scanAgents(): { managed: Set<number>; table: ReturnType<typeof procTabl
   for (let pid = process.pid; table.has(pid) && !mine.has(pid); pid = table.get(pid)?.ppid ?? 0) {
     mine.add(pid);
   }
-  mine.delete(1); // launchd is everyone's ancestor, so it would call every detached process yours
+  mine.delete(LAUNCHD_PID); // launchd is everyone's ancestor, so it would call every detached process yours
   const rows: Row[] = [...table]
     .sort(([leftPid], [rightPid]) => leftPid - rightPid)
     .filter(([, proc]) => AGENT_CLIS.has(exeName(proc.command)) && !managed.has(proc.pgid))
@@ -90,8 +93,8 @@ export function cmdProcs(): void {
     const cwd =
       out
         .split("\n")
-        .find((line) => line.startsWith("n"))
-        ?.slice(1) ?? "?";
+        .find((line) => line.startsWith(LSOF_NAME_FIELD))
+        ?.slice(LSOF_NAME_FIELD.length) ?? "?";
     console.log(
       `${label.padEnd(LABEL_WIDTH)} pid ${pid}  ppid ${ppid}  since ${String(procStart(pid))}  cwd ${cwd}\n           ${command.slice(0, COMMAND_CHARS)}`,
     );
@@ -107,7 +110,6 @@ export function cmdProcs(): void {
   console.log(`${managed.size} managed group(s), ${rows.length} other agent process(es)`);
 }
 
-/** Stop one UNMANAGED agent process and its children, only when config.json says `"unmanaged": "stop"`. */
 export function cmdStopProc(pid: string): void {
   need(
     config()["unmanaged"] === "stop",
@@ -130,10 +132,10 @@ export function cmdStopProc(pid: string): void {
     try {
       terminate(victim);
     } catch (error) {
-      if (
-        !(error instanceof ProcessGone) &&
-        !(error instanceof Error && "code" in error && error.code === "EPERM")
-      ) {
+      const alreadyGone =
+        error instanceof ProcessGone ||
+        (error instanceof Error && "code" in error && error.code === "EPERM");
+      if (!alreadyGone) {
         throw error;
       }
     }
@@ -170,7 +172,8 @@ export function cmdCleanup(): void {
       runRecord = obj(JSON.parse(readFileSync(rec, "utf8")));
       pgid = Number(runRecord["pgid"]);
       start = runRecord["start"];
-      if (!Number.isInteger(pgid) || !("tick" in runRecord) || !("start" in runRecord)) {
+      const wellFormed = Number.isInteger(pgid) && "tick" in runRecord && "start" in runRecord;
+      if (!wellFormed) {
         throw new TypeError("bad record");
       }
     } catch {
@@ -213,7 +216,8 @@ function stageSpans(lines: ReturnType<typeof auditLines>): [string, string, numb
     }
     const stage = auditedState(jid, [entry]).stage;
     const [enteredStage] = entered.get(jid) ?? [];
-    if (stage && entry["action"] !== "now" && enteredStage === stage) {
+    const sameStageAgain = stage && entry["action"] !== "now" && enteredStage === stage;
+    if (sameStageAgain) {
       continue; // `create` then `start` name the same first stage
     }
     if (entry["action"] === "now" || stage) {
@@ -251,8 +255,9 @@ export function cmdTimes(): void {
   const sum = (ts: number[]) => ts.reduce((total, value) => total + value, 0);
   for (const [stage, list] of [...by].sort(([, left], [, right]) => sum(right) - sum(left))) {
     const ts = [...list].sort((left, right) => left - right);
+    const median = ts[Math.floor(ts.length / HALF)] ?? 0;
     console.log(
-      `${stage.padEnd(STAGE_WIDTH)}${String(ts.length).padStart(VISITS_WIDTH)}${fmt(ts[Math.floor(ts.length / 2)] ?? 0).padStart(TIME_WIDTH)}${fmt(ts.at(-1) ?? 0).padStart(TIME_WIDTH)}${fmt(sum(ts)).padStart(TIME_WIDTH)}`,
+      `${stage.padEnd(STAGE_WIDTH)}${String(ts.length).padStart(VISITS_WIDTH)}${fmt(median).padStart(TIME_WIDTH)}${fmt(ts.at(-1) ?? 0).padStart(TIME_WIDTH)}${fmt(sum(ts)).padStart(TIME_WIDTH)}`,
     );
   }
   console.log(

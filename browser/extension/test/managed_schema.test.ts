@@ -9,9 +9,9 @@ type Schema = { properties: Record<string, Property> };
 type Manifest = { storage?: { managed_schema?: string } };
 
 const here = join(import.meta.dir, "..");
-// eslint-disable-next-line typescript/no-unsafe-type-assertion
+// eslint-disable-next-line typescript/no-unsafe-type-assertion -- the test checks every field below
 const schema = JSON.parse(readFileSync(join(here, "managed_schema.json"), "utf8")) as Schema;
-// eslint-disable-next-line typescript/no-unsafe-type-assertion
+// eslint-disable-next-line typescript/no-unsafe-type-assertion -- the test checks every field below
 const manifest = JSON.parse(readFileSync(join(here, "manifest.json"), "utf8")) as Manifest;
 const optionsHtml = readFileSync(join(here, "options.html"), "utf8");
 

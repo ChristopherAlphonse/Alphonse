@@ -12,7 +12,6 @@ import { dirname } from "node:path";
 
 const CLOSES_NEXT = /\s*[}\]]/y;
 
-/** Drop the commas before a closing bracket that JSONC allows (the formatter writes them), never inside a string. */
 function dropTrailingCommas(text: string): string {
   let out = "";
   let inString = false;
@@ -52,13 +51,14 @@ export function readJson(path: string, jsonc = false): unknown {
 const PRIVATE_FILE_MODE = 0o600;
 const RADIX_36 = 36;
 const RADIX_16 = 16;
+const RANDOM_FRACTION_PREFIX = "0.";
 const UNICODE_DIGITS = 4;
 const FIRST_PRINTABLE = 0x20;
 const LAST_PRINTABLE = 0x7e;
 
 export function writePrivate(path: string, text: string, mode = PRIVATE_FILE_MODE): void {
   mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.${Math.random().toString(RADIX_36).slice(2)}.tmp`;
+  const tmp = `${path}.${process.pid}.${Math.random().toString(RADIX_36).slice(RANDOM_FRACTION_PREFIX.length)}.tmp`;
   const fd = openSync(tmp, "wx", mode);
   try {
     try {

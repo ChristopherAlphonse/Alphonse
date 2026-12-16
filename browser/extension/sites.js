@@ -3,6 +3,17 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//;
 const hostPart = (host) => host.replace(/^\*\./, "").replace(/^\.+/, "").replace(/\.+$/, "");
 
 const trimSlashes = (path) => path.replace(/\/+$/, "");
+const NOT_FOUND = -1;
+
+export function splitSite(site) {
+  const slash = site.indexOf("/");
+  return slash === NOT_FOUND
+    ? { host: site, path: "" }
+    : { host: site.slice(0, slash), path: trimSlashes(site.slice(slash)) };
+}
+
+export const hasDotSegment = (path) =>
+  path.split("/").some((part) => part === "." || part === "..");
 
 export function hostEntry(value) {
   const text = String(value).trim();
@@ -14,9 +25,7 @@ export function hostEntry(value) {
     const url = new URL(SCHEME.test(bare) ? bare : `https://${bare}`);
     return `${hostPart(url.hostname).toLowerCase()}${trimSlashes(url.pathname)}`;
   } catch {
-    const slash = bare.indexOf("/");
-    const host = slash === -1 ? bare : bare.slice(0, slash);
-    const path = slash === -1 ? "" : trimSlashes(bare.slice(slash));
+    const { host, path } = splitSite(bare);
     return `${hostPart(host).toLowerCase()}${path}`;
   }
 }
@@ -26,8 +35,7 @@ export const siteList = (value) =>
 
 export function folderEntry(value) {
   const text = String(value).trim().replace(/\/+$/, "");
-  const plain =
-    text.startsWith("/") && !text.split("/").some((part) => part === "." || part === "..");
+  const plain = text.startsWith("/") && !hasDotSegment(text);
   return plain ? text : "";
 }
 

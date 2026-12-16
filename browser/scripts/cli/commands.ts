@@ -23,6 +23,8 @@ import {
   HANDOFF_TIMEOUT_S,
   PAIRING_CODE_TTL_MS,
   PAIRING_WAIT_POLL_MS,
+  SMALL_SCREENSHOT_EDGE_MAX,
+  TEXT_CHARS_MAX,
 } from "../shared/config.ts";
 import {
   formatBody,
@@ -48,8 +50,6 @@ import * as page from "../client/page.ts";
 
 const MS_PER_MINUTE = 60_000;
 const SCREENSHOT_FORMAT = "png";
-const SMALL_SCREENSHOT_EDGE_MAX = 1280;
-const TEXT_CHARS_MAX = 6000;
 const FIND_TEXT_SHOWN_MAX = 60;
 const SCROLL_MOVES: ReadonlySet<string> = new Set(["down", "up", "top", "bottom"]);
 const OPENING = "Opening the page";
@@ -73,6 +73,8 @@ const NOT_FOUND = -1;
 const SINGLE_CHARACTER_LENGTH = 1;
 const SINGULAR_COUNT = 1;
 const FIRST_CHARACTER_INDEX = 0;
+const FULL_SCALE = 1;
+const LAST_STEP = -1;
 const PAIR_STEPS =
   "Run `browse pair` and enter its code in the extension's options (right-click its icon, Options).";
 
@@ -96,9 +98,9 @@ async function smallShot(tab: string): Promise<object> {
   const [width, height, ratio] = [
     Number(field(viewport, "width")),
     Number(field(viewport, "height")),
-    Number(field(viewport, "ratio")) || 1,
+    Number(field(viewport, "ratio")) || DEFAULT_DEVICE_SCALE_FACTOR,
   ];
-  const fit = Math.min(1, SMALL_SCREENSHOT_EDGE_MAX / Math.max(width, height));
+  const fit = Math.min(FULL_SCALE, SMALL_SCREENSHOT_EDGE_MAX / Math.max(width, height));
   return {
     format: SCREENSHOT_FORMAT,
     clip: {
@@ -203,7 +205,8 @@ const singleCommands: Record<string, Command> = {
     );
     for (let waited = 0; waited < PAIRING_CODE_TTL_MS; waited += PAIRING_WAIT_POLL_MS) {
       const status = await bridgeReady();
-      if (status?.ext && status.keyId && status.keyId !== before) {
+      const isNewlyPaired = status?.ext && status.keyId && status.keyId !== before;
+      if (isNewlyPaired) {
         return "paired: the extension and this bridge now trust only each other";
       }
       await sleep(PAIRING_WAIT_POLL_MS);
@@ -339,7 +342,9 @@ const singleCommands: Record<string, Command> = {
         const kind = String(await evaluateIn(send, page.fieldKind(target)));
         if (kind === "checkbox" || kind === "radio") {
           const checked = (await evaluateIn(send, page.isChecked(target))) === true;
-          if (checked !== page.wantsChecked(value) && !(kind === "radio" && checked)) {
+          const isCheckedRadio = kind === "radio" && checked;
+          const needsClick = checked !== page.wantsChecked(value) && !isCheckedRadio;
+          if (needsClick) {
             await clickIn(send, target);
           }
         } else if (page.TEXT_KINDS.has(kind)) {
@@ -515,8 +520,9 @@ const loggingFailure =
       return await run(args);
     } catch (error) {
       const [tab] = args;
-      const reason = (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
-      if (tab && !/^(blocked|refused):/.test(reason)) {
+      const [reason = ""] = (error instanceof Error ? error.message : String(error)).split("\n");
+      const shouldAnnounce = tab && !/^(blocked|refused):/.test(reason);
+      if (shouldAnnounce) {
         await announce(tab, `failed: ${reason.slice(FIRST_CHARACTER_INDEX, FAILURE_LOGGED_MAX)}`);
       }
       throw error;
@@ -539,7 +545,7 @@ function splitSteps(words: string[]): string[][] {
     if (word === STEP_SEPARATOR) {
       steps.push([]);
     } else {
-      steps.at(-1)?.push(word);
+      steps.at(LAST_STEP)?.push(word);
     }
   }
   return steps.filter((step) => step.length > 0);

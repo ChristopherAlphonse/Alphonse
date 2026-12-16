@@ -13,7 +13,7 @@ function withNotice(rel: string, text: string): string {
     return text;
   }
   if (/\.(ts|js|jsonc)$/.test(rel)) {
-    const shebang = text.startsWith("#!") ? text.slice(0, text.indexOf("\n") + 1) : "";
+    const shebang = text.startsWith("#!") ? text.slice(0, text.indexOf("\n") + "\n".length) : "";
     return `${shebang}${NOTICE_LINE}${text.slice(shebang.length)}`;
   }
   if (rel.endsWith(".md") && text.startsWith("---\n")) {

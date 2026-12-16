@@ -27,13 +27,13 @@ export async function cmdStop(): Promise<void> {
   }
   const { pid, start } = record;
   const command = commandOf(pid);
-  if (
-    start === null ||
-    start === undefined ||
-    procStart(pid) !== start ||
-    !command.includes(TICK) ||
-    !command.includes("loop")
-  ) {
+  const isOurLoop =
+    start !== null &&
+    start !== undefined &&
+    procStart(pid) === start &&
+    command.includes(TICK) &&
+    command.includes("loop");
+  if (!isOurLoop) {
     console.log("no loop running");
     return;
   }

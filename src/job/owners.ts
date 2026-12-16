@@ -10,6 +10,8 @@ const MAX_ANCESTOR_STEPS = 40;
 const PS_COLUMNS = 3;
 const MS_PER_SECOND = 1000;
 const DEFAULT_GRACE_SECONDS = 5;
+const DEFAULT_POLL_SECONDS = 2;
+const INIT_PID = 1;
 
 const HARNESS_NAMES = ["claude", "opencode", "kiro"];
 export type Owner = { pid: number; start: number | string | null; harness?: string };
@@ -32,7 +34,7 @@ export function findOwner(): Owner | null {
   }
   let pid = process.ppid;
   let top: number | null = null;
-  for (let step = 0; step < MAX_ANCESTOR_STEPS && pid > 1; step++) {
+  for (let step = 0; step < MAX_ANCESTOR_STEPS && pid > INIT_PID; step++) {
     const row = Bun.spawnSync(["ps", "-o", "ppid=,tty=,command=", "-p", String(pid)])
       .stdout.toString()
       .trim()
@@ -63,7 +65,8 @@ function readOwners(root: string): Owner[] {
     const pid = Number(item["pid"]);
     const start = item["start"];
     const validStart = typeof start === "number" || typeof start === "string" || start === null;
-    if (!Number.isInteger(pid) || pid <= 0 || !validStart) {
+    const validPid = Number.isInteger(pid) && pid > 0;
+    if (!validPid || !validStart) {
       continue;
     }
     const harness = item["harness"];
@@ -107,7 +110,7 @@ function envDelayMs(name: string, fallbackSeconds: number): number {
 
 export async function exitWhenOrphaned(root: string, onExit: () => void): Promise<void> {
   const grace = envDelayMs("ALPHONSE_OWNER_GRACE", DEFAULT_GRACE_SECONDS);
-  const poll = envDelayMs("ALPHONSE_OWNER_POLL", 2);
+  const poll = envDelayMs("ALPHONSE_OWNER_POLL", DEFAULT_POLL_SECONDS);
   let gone: number | null = null;
   for (;;) {
     // unref'd, so a finished loop is not kept alive by this watcher

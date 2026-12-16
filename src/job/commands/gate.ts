@@ -30,6 +30,11 @@ const LOG_TAIL_CHARS = 4000;
 const SOURCE_FILES_SHOWN = 10;
 const PERCENT_DIGITS = 6;
 
+const dropFirstLine = (text: string): string => {
+  const [, ...rest] = text.split("\n");
+  return rest.length ? rest.join("\n") : text;
+};
+
 type Result = [name: string, ok: boolean, why: string, out: string];
 
 function runCheck(
@@ -158,12 +163,7 @@ export function cmdGate(jid: string): void {
     const items: string[] = [];
     for (const [, ok, why, out] of results) {
       if (!ok) {
-        items.push(
-          why,
-          ...firstErrors(out.includes("\n") ? out.slice(out.indexOf("\n") + 1) : out).map(
-            (line) => `  ${line}`,
-          ),
-        );
+        items.push(why, ...firstErrors(dropFirstLine(out)).map((line) => `  ${line}`));
       }
     }
     addLesson(jid, `Round ${job.round}: gate failed after ${job.gate_for || "build"}`, items);

@@ -1,6 +1,5 @@
 import { createElement } from "@/lib/dom.ts";
 
-// Groups: 1 code, 2 strong, 3 em, 4 link text, 5 link URL.
 const INLINE_PATTERN = new RegExp(
   [
     /`([^`]{1,2000})`/,
@@ -12,7 +11,7 @@ const INLINE_PATTERN = new RegExp(
     .join("|"),
   "g",
 );
-const TABLE_HEADER_LINES = 2; // the header row and its `---` separator
+const TABLE_HEADER_AND_SEPARATOR_LINES = 2;
 const LIST_ITEM_PATTERN = /^\s*([-*+]|\d+[.)])\s+/;
 const BLOCK_START_PATTERN = /^(#{1,6}\s|`{3}|~{3}|\s*>)/;
 const HTTP_URL_PATTERN = /^https?:\/\//i;
@@ -20,7 +19,6 @@ const QUOTE_PREFIX_PATTERN = /^\s*>\s?/;
 const MAX_QUOTE_DEPTH = 32;
 const HEADING_TAGS = ["h1", "h2", "h3", "h4"] as const;
 
-// Callers check `index < lines.length` first; a blank line is the harmless answer if one ever slips past.
 function lineAt(lines: readonly string[], index: number): string {
   return lines[index] ?? "";
 }
@@ -132,7 +130,7 @@ function readTableBlock(lines: string[], lineIndex: number): [HTMLDivElement, nu
   };
   const table = createElement("table");
   table.append(rowOf(lineAt(lines, lineIndex), "th"));
-  lineIndex += TABLE_HEADER_LINES;
+  lineIndex += TABLE_HEADER_AND_SEPARATOR_LINES;
   while (
     lineIndex < lines.length &&
     lineAt(lines, lineIndex).includes("|") &&

@@ -1,14 +1,8 @@
 name: npmscan
 
-# Warn-only dependency check. When package.json
-# changes, it sends that file (base and PR versions) to npmscan.com and reports
-# what the PR changes: known malware or vulnerabilities in changed packages, new
-# install scripts, swapped tarballs or checksums, and override changes. No
-# environment variables or GitHub token are intentionally included. Values
-# embedded in dependency files are included, such as registry URLs and scripts.
-# Non-regular checkout inputs are refused before transmission. The check is
-# warning-only and comments on findings; the full report is in the job summary.
-# Runs only when the factory label is applied: only that event starts a run, so no skipped runs.
+# package.json (base and PR versions) is sent to npmscan.com. No environment variables or
+# GitHub token are included, but values embedded in it, such as registry URLs and scripts, are.
+# Non-regular checkout inputs are refused before transmission.
 
 on:
   pull_request:

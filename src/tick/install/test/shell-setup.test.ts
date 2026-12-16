@@ -49,14 +49,17 @@ test("alias run again with the link in place prints nothing", () => {
   expect(again.out).toBe("");
 });
 
-test("alias leaves a file or link of another origin at that path alone", () => {
+test.each([
+  ["a file", (link: string) => writeFileSync(link, "#!/bin/sh\n")],
+  ["a link to another checkout", (link: string) => symlinkSync("/elsewhere/alphonse-stop", link)],
+])("alias replaces %s at that path with this checkout's alphonse-stop", (_, place) => {
   const home = newDir();
   mkdirSync(join(home, ".local", "bin"), { recursive: true });
-  writeFileSync(stopLink(home), "#!/bin/sh\n");
+  place(stopLink(home));
   const run = call("cmdAlias", home);
-  expect(run.out).toContain("alias: skipped");
-  expect(lstatSync(stopLink(home)).isSymbolicLink()).toBe(false);
-  expect(readFileSync(stopLink(home), "utf8")).toBe("#!/bin/sh\n");
+  expect(run.code).toBe(0);
+  expect(readlinkSync(stopLink(home))).toBe(join(BIN, "alphonse-stop"));
+  expect(run.out).toContain("alias: replaced");
 });
 
 test("ALPHONSE_NO_SHELL_ALIAS=1 and shell_alias: false in config.json both turn the alias off", () => {

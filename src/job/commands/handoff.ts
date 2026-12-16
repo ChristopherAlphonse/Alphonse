@@ -9,9 +9,11 @@ const RECENT = 3;
 // Every new session pays for this text, so it is capped. Full briefs stay in job.json.
 const HANDOFF_MAX = 4000;
 const BRIEF_MAX = 200;
+const ELLIPSIS = "…";
 
-const cut = (text: string): string =>
-  text.length > BRIEF_MAX ? `${text.slice(0, BRIEF_MAX - 1)}…` : text;
+const clipTo = (text: string, max: number): string =>
+  text.length > max ? `${text.slice(0, max - ELLIPSIS.length)}${ELLIPSIS}` : text;
+const cut = (text: string): string => clipTo(text, BRIEF_MAX);
 
 const jobLines = (job: Job): string[] => [
   `- ${job.id}: ${job.title}`,
@@ -45,17 +47,14 @@ function buildHandoff(): string {
   const skipped: string[] = [];
   for (const job of open) {
     const lines = jobLines(job);
-    if (!skipped.length && size([...body, ...lines]) + 1 <= room) {
+    if (!skipped.length && size([...body, ...lines]) + "\n".length <= room) {
       body.push(...lines);
     } else {
       skipped.push(job.id);
     }
   }
   if (skipped.length) {
-    const ids = skipped.join(", ");
-    body.push(
-      `- also open (see job.json): ${ids.length > MAX_IDS_CHARS ? `${ids.slice(0, MAX_IDS_CHARS - 1)}…` : ids}`,
-    );
+    body.push(`- also open (see job.json): ${clipTo(skipped.join(", "), MAX_IDS_CHARS)}`);
   }
   return [...head, ...body, ...tail].join("\n").slice(0, HANDOFF_MAX);
 }

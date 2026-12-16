@@ -9,7 +9,6 @@ type DiagramFrameMessage = {
   message?: string | undefined;
 };
 
-// Diagrams are drawn inside a sandboxed frame (see mermaid-frame.ts). The page never runs Mermaid itself.
 const framesByElement = new Map<HTMLIFrameElement, string>();
 const diagramsBySource = new Map<string, DrawnDiagram>();
 let availabilityPromise: Promise<boolean> | null = null;
@@ -90,7 +89,6 @@ function createDiagram(diagramSource: string): HTMLElement {
   return diagramBox;
 }
 
-/** Swaps each ```mermaid block under `root` for a drawn diagram. Call it before `root` is attached; blocks are collected at once. */
 export async function enhanceMermaid(root: ParentNode): Promise<void> {
   const codeBlocks = [...root.querySelectorAll<HTMLElement>("pre.mermaid")];
   if (!codeBlocks.length || !(await isMermaidAvailable())) {

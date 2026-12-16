@@ -6,6 +6,7 @@ const FINDING =
   /^\s*[-*]\s+\[(?<severity>blocker|major|minor|nit)\]\s+`?(?<file>[^\s`:]+):(?<line>\d+)/i;
 const VERIFIED = /VERIFIED \((read|ran)\)/;
 const BLOCKING = new Set(["blocker", "major"]);
+const BULLET_CHARS = "- ".length;
 
 // `- [blocker] path/file.py:42 what is wrong ... VERIFIED (read)`; only a verified blocker or major blocks.
 export function reviewFindings(path: string): Finding[] {
@@ -20,7 +21,7 @@ export function reviewFindings(path: string): Finding[] {
     out.push({
       severity,
       file: groups["file"] ?? "",
-      text: line.trim().slice(2).trim(),
+      text: line.trim().slice(BULLET_CHARS).trim(),
       blocks: BLOCKING.has(severity) && verified,
     });
   }

@@ -1,6 +1,8 @@
 import { field, record, text, type Params } from "../shared/util.ts";
 import { EVENTS_KEPT, EVENT_LINES_PER_QUERY, REQUESTS_TRACKED_MAX } from "../shared/config.ts";
 
+const EVENTS_BUFFER_FACTOR = 2;
+
 export type EventKind = "console" | "net";
 export type Line = { kind: EventKind; text: string };
 const dialogAccepted = (type: string): boolean => type === "alert" || type === "beforeunload";
@@ -99,7 +101,7 @@ export class EventStore {
 
   add(tab: string, line: Line): void {
     this.lines.push({ tab, line });
-    if (this.lines.length > EVENTS_KEPT * 2) {
+    if (this.lines.length > EVENTS_KEPT * EVENTS_BUFFER_FACTOR) {
       this.lines = this.lines.slice(-EVENTS_KEPT);
     }
   }

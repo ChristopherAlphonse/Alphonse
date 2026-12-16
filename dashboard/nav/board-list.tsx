@@ -35,7 +35,9 @@ export function BoardList() {
         onDrop={(event) => {
           event.preventDefault();
           const fromBoardId = event.dataTransfer.getData("text/plain");
-          if (fromBoardId && fromBoardId !== boardId && app.viewsByBoardId.has(fromBoardId)) {
+          const isOtherKnownBoard =
+            fromBoardId && fromBoardId !== boardId && app.viewsByBoardId.has(fromBoardId);
+          if (isOtherKnownBoard) {
             moveBoard(fromBoardId, boardId);
           }
         }}

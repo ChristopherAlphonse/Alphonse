@@ -43,7 +43,8 @@ const lastLine = (text: string): string => text.trim().split("\n").at(-1) ?? "";
 let failedHash = "";
 let rebuilding = false;
 export function rebuildDashboard(): void {
-  if (rebuilding || !existsSync(join(SKILL_DIR, "node_modules", "react"))) {
+  const canRebuild = !rebuilding && existsSync(join(SKILL_DIR, "node_modules", "react"));
+  if (!canRebuild) {
     return;
   }
   rebuilding = true;
@@ -51,7 +52,8 @@ export function rebuildDashboard(): void {
     console.error(`dashboard: ${message}; serving the last build`);
   try {
     const hash = dashboardSourceHash(SKILL_DIR);
-    if (!distIsStale(hash) || failedHash === hash) {
+    const needsRebuild = distIsStale(hash) && failedHash !== hash;
+    if (!needsRebuild) {
       return;
     }
     failedHash = hash;
@@ -60,7 +62,8 @@ export function rebuildDashboard(): void {
       encoding: "utf8",
       timeout: BUILD_TIMEOUT_MS,
     });
-    if (result.error || result.status) {
+    const buildFailed = result.error || result.status;
+    if (buildFailed) {
       warn(`rebuild failed (${lastLine(result.stderr) || "no output"})`);
       return;
     }

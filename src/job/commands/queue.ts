@@ -20,11 +20,11 @@ export function cmdQueue(): void {
   let running = 0;
   const lines = auditLines();
   for (let job of allJobs()) {
-    if (
+    const hasIntegrityProblem =
       !TERMINAL.has(job.stage) &&
       job.stage !== "needs-human" &&
-      integrityProblems(job, lines).length
-    ) {
+      integrityProblems(job, lines).length > 0;
+    if (hasIntegrityProblem) {
       try {
         serialized(() => enforce(loadJob(job.id)));
       } catch (err) {

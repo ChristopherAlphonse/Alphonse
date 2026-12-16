@@ -1,14 +1,8 @@
+import { quoteForPage as quote } from "./describe.js";
+
 const CARD_ID = "__browse_handoff";
 const BLUE = "#1a73e8";
 const Z_INDEX_MAX = 2_147_483_647;
-const HEX_RADIX = 16;
-const UNICODE_ESCAPE_DIGITS = 4;
-
-const quote = (value) =>
-  JSON.stringify(value).replace(
-    /[<>\u2028\u2029]/g,
-    (char) => `\\u${char.charCodeAt(0).toString(HEX_RADIX).padStart(UNICODE_ESCAPE_DIGITS, "0")}`,
-  );
 
 export function handoffCardScript(agent, message, continuesByItself) {
   const footer = continuesByItself

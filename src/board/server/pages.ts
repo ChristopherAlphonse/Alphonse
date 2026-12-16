@@ -16,7 +16,8 @@ export function servePage(ctx: Ctx, query: URLSearchParams, access: Access): Res
   const given = query.get("c") ?? "";
   // The page moves itself to "/", not a 303: a redirect from a link opened by a script or a
   // DevTools-driven browser counts as cross-site, so Chrome would hold back the SameSite=Strict cookie.
-  if (given && secrets.code && eq(given, secrets.code)) {
+  const isSignInLink = given && secrets.code && eq(given, secrets.code);
+  if (isSignInLink) {
     return send(HTTP.ok, TO_ROOT, HTML, {
       "Set-Cookie": `${cookieName(ctx.port)}=${secrets.session}; HttpOnly; SameSite=Strict; Path=/`,
     });

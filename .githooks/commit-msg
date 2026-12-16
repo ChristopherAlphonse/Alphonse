@@ -1,5 +1,4 @@
 #!/bin/sh
-# Reject commit messages with a Co-Authored-By trailer.
 hook_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 "$hook_dir/../scripts/check-commit-message" "$1" || exit $?
 

@@ -67,7 +67,8 @@ export function tabClosed(handoffs, tabId) {
 
 export function handoffStatus(handoffs, tabId) {
   const state = entry(handoffs, tabId)?.state;
-  return state === undefined || state === "ended" ? "none" : state;
+  const isOver = state === undefined || state === "ended";
+  return isOver ? "none" : state;
 }
 
 export const handoffEntry = (handoffs, tabId) => entry(handoffs, tabId);

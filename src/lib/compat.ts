@@ -22,8 +22,10 @@ export function assertPosix(what: string): void {
   }
 }
 
-// field 22 of /proc/<pid>/stat, counted after the closing paren of the command name
-const STARTTIME_FIELD = 19;
+const STAT_STARTTIME_FIELD = 22;
+const STAT_FIRST_FIELD_AFTER_COMMAND = 3;
+const STARTTIME_INDEX_AFTER_COMMAND = STAT_STARTTIME_FIELD - STAT_FIRST_FIELD_AFTER_COMMAND;
+const COMMAND_END = ")";
 const PS_TIMEOUT_MS = 5000;
 const errCode = (error: unknown) =>
   error instanceof Error && "code" in error ? error.code : undefined;
@@ -57,9 +59,9 @@ export function procStart(pid: number): number | string | null {
   if (stat !== null) {
     const ticks = Number(
       stat
-        .slice(stat.lastIndexOf(")") + 1)
+        .slice(stat.lastIndexOf(COMMAND_END) + COMMAND_END.length)
         .trim()
-        .split(/\s+/)[STARTTIME_FIELD],
+        .split(/\s+/)[STARTTIME_INDEX_AFTER_COMMAND],
     );
     if (Number.isInteger(ticks)) {
       return ticks;

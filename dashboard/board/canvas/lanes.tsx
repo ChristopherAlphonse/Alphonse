@@ -7,15 +7,21 @@ import type { BoardView, Job, Stage } from "@/store/types.ts";
 
 const COMPACT_COLUMN_WIDTH = "180px";
 
+const STAGE_NEEDS_HUMAN = "needs-human";
+const STAGE_GATE = "gate";
+const STAGE_REJECTED = "rejected";
+const STAGE_BUILD = "build";
+const STAGE_READY = "ready";
+
 function stageIdFor(boardView: BoardView, job: Job): string {
-  if (job.stage === "needs-human") {
+  if (job.stage === STAGE_NEEDS_HUMAN) {
     return job.parkedFrom ?? boardView.definition.homeStage;
   }
-  if (job.stage === "gate") {
-    return "build";
+  if (job.stage === STAGE_GATE) {
+    return STAGE_BUILD;
   }
-  if (job.stage === "rejected") {
-    return "ready";
+  if (job.stage === STAGE_REJECTED) {
+    return STAGE_READY;
   }
   return job.stage;
 }

@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 # Automatically commit and push working-tree changes.
 #

@@ -35,7 +35,6 @@ export function fromCustom(job: Job, cur: string, to: string): string {
   return to;
 }
 
-// Returns the real target and mutates job.
 export function justify(job: Job, cur: string, to: string): string {
   const dir = jobdir(job.id);
   const roundDir = join(dir, `round-${job.round}`);

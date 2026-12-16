@@ -460,7 +460,6 @@ export function compileState(state: State): Record<string, Comp> {
 
 let cache: { key: string; comp: Record<string, Comp> } | null = null;
 
-/** The compiled pipeline. Rebuilt only when pipeline.json changes. */
 export function pipeline(root: string): Record<string, Comp> {
   let key = "0:0";
   try {

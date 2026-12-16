@@ -2,6 +2,8 @@ type Point = [left: number, top: number];
 
 const DEFAULT_CORNER_RADIUS = 12;
 const ELBOW_OFFSET = 28;
+const MIN_ROUTE_SEGMENT_LENGTH = 1;
+const PORT_RADIUS = 4.5;
 const SVG_PATH_DATA = "d";
 const SVG_RADIUS = "r";
 
@@ -11,6 +13,9 @@ interface Bounds {
   top: number;
   bottom: number;
 }
+
+const half = (length: number): number => length / 2;
+const midpoint = (from: number, to: number): number => half(from + to);
 
 function pointAt(points: readonly Point[], index: number): Point {
   const point = points[index];
@@ -30,9 +35,9 @@ function routeWithRoundedCorners(
     const [previousX, previousY] = pointAt(points, pointIndex - 1);
     const [cornerX, cornerY] = pointAt(points, pointIndex);
     const [nextX, nextY] = pointAt(points, pointIndex + 1);
-    const incomingLength = Math.hypot(cornerX - previousX, cornerY - previousY) || 1;
-    const outgoingLength = Math.hypot(nextX - cornerX, nextY - cornerY) || 1;
-    const cornerRadius = Math.min(radius, incomingLength / 2, outgoingLength / 2);
+    const incomingLength = Math.hypot(cornerX - previousX, cornerY - previousY) || MIN_ROUTE_SEGMENT_LENGTH;
+    const outgoingLength = Math.hypot(nextX - cornerX, nextY - cornerY) || MIN_ROUTE_SEGMENT_LENGTH;
+    const cornerRadius = Math.min(radius, half(incomingLength), half(outgoingLength));
     pathData += ` L${cornerX - ((cornerX - previousX) / incomingLength) * cornerRadius},${cornerY - ((cornerY - previousY) / incomingLength) * cornerRadius} Q${cornerX},${cornerY} ${cornerX + ((nextX - cornerX) / outgoingLength) * cornerRadius},${cornerY + ((nextY - cornerY) / outgoingLength) * cornerRadius}`;
   }
   const [lastX, lastY] = pointAt(points, points.length - 1);
@@ -74,22 +79,22 @@ export function drawWires(svg: HTMLElement, lanes: HTMLElement, scale: number): 
       const fromBounds = relativeBounds(fromNode.getBoundingClientRect());
       const toBounds = relativeBounds(toNode.getBoundingClientRect());
       const isLit = fromNode.classList.contains("lit") ? " lit" : "";
-      const fromCenterY = (fromBounds.top + fromBounds.bottom) / 2;
-      const toCenterY = (toBounds.top + toBounds.bottom) / 2;
+      const fromCenterY = midpoint(fromBounds.top, fromBounds.bottom);
+      const toCenterY = midpoint(toBounds.top, toBounds.bottom);
       const wrapsBelow = toBounds.top > fromBounds.bottom;
       const wireRoute: readonly [Point, ...Point[]] = wrapsBelow
         ? [
             [fromBounds.right, fromCenterY],
             [fromBounds.right + ELBOW_OFFSET, fromCenterY],
-            [fromBounds.right + ELBOW_OFFSET, (fromBounds.bottom + toBounds.top) / 2],
-            [toBounds.left - ELBOW_OFFSET, (fromBounds.bottom + toBounds.top) / 2],
+            [fromBounds.right + ELBOW_OFFSET, midpoint(fromBounds.bottom, toBounds.top)],
+            [toBounds.left - ELBOW_OFFSET, midpoint(fromBounds.bottom, toBounds.top)],
             [toBounds.left - ELBOW_OFFSET, toCenterY],
             [toBounds.left, toCenterY],
           ]
         : [
             [fromBounds.right, fromCenterY],
-            [(fromBounds.right + toBounds.left) / 2, fromCenterY],
-            [(fromBounds.right + toBounds.left) / 2, toCenterY],
+            [midpoint(fromBounds.right, toBounds.left), fromCenterY],
+            [midpoint(fromBounds.right, toBounds.left), toCenterY],
             [toBounds.left, toCenterY],
           ];
       wireShapes.push(
@@ -104,7 +109,7 @@ export function drawWires(svg: HTMLElement, lanes: HTMLElement, scale: number): 
         wireShapes.push(
           createSvgElement(
             "circle",
-            { cx: String(endpointX), cy: String(endpointY), [SVG_RADIUS]: "4.5" },
+            { cx: String(endpointX), cy: String(endpointY), [SVG_RADIUS]: String(PORT_RADIUS) },
             `port${isLit}`,
           ),
         );

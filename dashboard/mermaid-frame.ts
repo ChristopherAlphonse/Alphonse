@@ -1,4 +1,3 @@
-// This stays a classic script: mermaid.html loads it without type="module".
 type MermaidLibrary = {
   initialize(config: object): void;
   render(id: string, source: string): Promise<{ svg: string }>;

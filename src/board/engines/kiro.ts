@@ -53,8 +53,10 @@ function parse(done: Done, state: { session: string; seed: string }): Parsed {
     answer: "",
     error: "",
   };
-  if (done.code || error || !answer) {
-    if (state.session || state.seed) {
+  const failed = done.code || error || !answer;
+  if (failed) {
+    const hadConversation = state.session || state.seed;
+    if (hadConversation) {
       saveSession("");
     }
     return {

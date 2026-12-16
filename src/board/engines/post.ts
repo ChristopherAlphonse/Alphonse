@@ -17,7 +17,6 @@ const postPrompt = (jid: string): string =>
   "Post the rest once, as one review, with the gitlab save_merge_request_review tool and method submit_review: one inline comment per `file:line` block (new_line), no approval. " +
   `Then write .planning/alphonse/jobs/${jid}/posted.md with a Markdown link to each posted note. Never approve, merge, push or edit code, and never post twice.`;
 
-/** The Post comments click: a kiro run trusted for the posting tool and nothing else on GitLab. Without kiro, or on failure, the request stays and JOB queue shows it as a post row for a session. */
 export async function postByAgent(jid: string): Promise<void> {
   const dir = join(STATE, "jobs", jid);
   const fail = (why: string): void => {

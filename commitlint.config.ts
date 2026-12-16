@@ -1,10 +1,11 @@
 const HEADER_MAX_LENGTH = 100;
+const ERROR = 2;
 
 export default {
   extends: ["@commitlint/config-conventional"],
   rules: {
     "type-enum": [
-      2,
+      ERROR,
       "always",
       [
         "feat",
@@ -20,7 +21,7 @@ export default {
         "revert",
       ],
     ],
-    "subject-case": [2, "never", ["sentence-case", "start-case", "pascal-case", "upper-case"]],
-    "header-max-length": [2, "always", HEADER_MAX_LENGTH],
+    "subject-case": [ERROR, "never", ["sentence-case", "start-case", "pascal-case", "upper-case"]],
+    "header-max-length": [ERROR, "always", HEADER_MAX_LENGTH],
   },
 };

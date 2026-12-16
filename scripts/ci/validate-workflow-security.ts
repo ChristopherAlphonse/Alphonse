@@ -2,6 +2,12 @@
 import fs from "node:fs";
 import path from "node:path";
 
+const WORKFLOWS_ALLOWED_CONTENTS_WRITE = [
+  "release.yml",
+  "vscode-publish.yml",
+  "browser-publish.yml",
+];
+
 export function validateText(text: string, name: string): string[] {
   const issues: string[] = [];
   const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map(([, target = ""]) => target);
@@ -20,9 +26,10 @@ export function validateText(text: string, name: string): string[] {
   if (text.includes("actions/checkout@") && !/persist-credentials:\s*false/.test(text)) {
     issues.push(`${name}: checkout keeps the GitHub token`);
   }
-  // Publishing a release needs contents: write; only these release workflows may hold it.
-  const writeAllowed = ["release.yml", "vscode-publish.yml", "browser-publish.yml"].includes(name);
-  if (/\bwrite-all\b/.test(text) || (!writeAllowed && /^\s*contents:\s*write\s*$/m.test(text))) {
+  const writeAllowed = WORKFLOWS_ALLOWED_CONTENTS_WRITE.includes(name);
+  const grantsBroadWrite =
+    /\bwrite-all\b/.test(text) || (!writeAllowed && /^\s*contents:\s*write\s*$/m.test(text));
+  if (grantsBroadWrite) {
     issues.push(`${name}: grants broad write permissions`);
   }
   if (!/timeout-minutes:\s*\d+/.test(text)) {

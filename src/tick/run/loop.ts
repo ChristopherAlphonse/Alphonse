@@ -32,7 +32,6 @@ function alertUnmanaged(seen: Set<string>): Set<string> {
   return now;
 }
 
-/** Takes the project's single loop slot; the returned fd stays open for as long as the lock is held. */
 function claimLoopSlot(): void {
   const state = join(ROOT, ".planning", "alphonse");
   mkdirSync(state, { recursive: true });

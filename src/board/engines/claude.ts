@@ -61,14 +61,17 @@ export const claude: Driver = {
     if (parsed["is_error"]) {
       return { error: (answer || "claude reported an error").slice(0, ERROR_TAIL_CHARS) };
     }
-    // claude reports the real size of the last request, so use it over the estimate.
     const usage = obj(parsed["usage"]);
     const reported = USAGE_KEYS.reduce((total, key) => {
       const count = usage[key];
       return total + (typeof count === "number" ? count : 0);
     }, 0);
-    // claude reports which model answered; that is how the board can show what "default" means.
-    const [model = ""] = Object.keys(obj(parsed["modelUsage"]));
-    return { answer, session: txt(parsed["session_id"]), reported, ...(model ? { model } : {}) };
+    const [answeringModel = ""] = Object.keys(obj(parsed["modelUsage"]));
+    return {
+      answer,
+      session: txt(parsed["session_id"]),
+      reported,
+      ...(answeringModel ? { model: answeringModel } : {}),
+    };
   },
 };

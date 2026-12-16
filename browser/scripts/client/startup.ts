@@ -11,9 +11,11 @@ import {
 import { bridgeReady, forgetToken } from "./client.ts";
 import { refuseElevated, sleep } from "../shared/util.ts";
 
+const EXISTENCE_CHECK_SIGNAL = 0;
+
 const isAlive = (pidFile: string): boolean => {
   try {
-    process.kill(Number(readFileSync(pidFile, "utf8")), 0);
+    process.kill(Number(readFileSync(pidFile, "utf8")), EXISTENCE_CHECK_SIGNAL);
     return true;
   } catch {
     return false;

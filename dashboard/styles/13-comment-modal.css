@@ -1,4 +1,3 @@
-/* Comment modal in the full-screen editor (opens on text selection) */
 .ed .edside {
   position: absolute;
   top: calc(72px + 10rem);

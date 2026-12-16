@@ -344,6 +344,8 @@
       "Bash(make fmt*)",
       "Bash(*/bin/job)",
       "Bash(*/bin/job *)",
+      "Bash(bin/job)",
+      "Bash(bin/job *)",
       "Bash(bun bin/job)",
       "Bash(bun bin/job *)"
     ]

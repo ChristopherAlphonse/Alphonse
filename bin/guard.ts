@@ -26,6 +26,7 @@ const WRITE_TOOLS = new Set([
   "patch",
 ]);
 const FD_DUP = /\d*>&\d+-?/g; // `2>&1` is not a second command
+const UNCHECKED_REDIRECT_TARGETS = ["/dev/null", "&1", "&2"];
 const REDIRECT = />>?\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g;
 
 function checkShell(rules: Rules, startCwd: string, command: string) {
@@ -44,7 +45,8 @@ function checkShell(rules: Rules, startCwd: string, command: string) {
   }
   for (const segment of segments) {
     const [verb, target, ...rest] = words(segment);
-    if (verb === "cd" && target && !rest.length && !target.includes("$")) {
+    const isResolvableCd = verb === "cd" && target && !rest.length && !target.includes("$");
+    if (isResolvableCd) {
       cwd = resolve(cwd, target.replace(/^~(?=\/|$)/, homedir()));
     }
     checkPush(segment, cwd);
@@ -59,7 +61,7 @@ function checkShell(rules: Rules, startCwd: string, command: string) {
     if (target.includes("$")) {
       block(`a redirect to ${target}, which the guard cannot resolve`);
     }
-    if (!["/dev/null", "&1", "&2"].includes(target)) {
+    if (!UNCHECKED_REDIRECT_TARGETS.includes(target)) {
       checkWrite(rules, startCwd, target);
     }
   }

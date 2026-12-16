@@ -21,7 +21,11 @@ export class RequestLog {
   latest(tabId, match) {
     const requests = [...(this.tabs.get(tabId) ?? new Map())].toReversed();
     const hit = requests.find(([, url]) => url.includes(match));
-    return hit ? { requestId: hit[0], url: hit[1] } : null;
+    if (!hit) {
+      return null;
+    }
+    const [requestId, url] = hit;
+    return { requestId, url };
   }
 
   forgetTab(tabId) {

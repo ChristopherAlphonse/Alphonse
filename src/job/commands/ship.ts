@@ -31,6 +31,7 @@ import { cmdCreate } from "./create.ts";
 import { humanOnly, serialized } from "./shared.ts";
 
 const COMMIT_ERROR_CHARS = 600;
+const FIRST_REPEAT_SUFFIX = 2;
 
 export function cmdCommit(jid: string): void {
   serialized(() => {
@@ -83,7 +84,7 @@ export function cmdReviewBranch(jid: string): void {
     const tip = job.tip || job.commit;
     need(base && tip && base !== tip, `${jid} has no commit to review`);
     let rid = `${jid}-review`;
-    for (let num = 2; existsSync(jobdir(rid)); num++) {
+    for (let num = FIRST_REPEAT_SUFFIX; existsSync(jobdir(rid)); num++) {
       rid = `${jid}-review-${num}`;
     }
     cmdCreate(

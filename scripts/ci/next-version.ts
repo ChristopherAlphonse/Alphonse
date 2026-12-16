@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 
 const SHOWN_TAGS = 3;
-const USER_ARGS_START = 2;
+const FIRST_USER_ARG = 2;
 
 const FIRST_RELEASE = "1.0.0";
 const PATCH_TYPES = new Set(["fix", "perf", "refactor", "revert"]);
@@ -65,7 +65,7 @@ function git(...args: string[]): string {
 }
 
 function main(): void {
-  const [prefix = "v", commitPath] = process.argv.slice(USER_ARGS_START);
+  const [prefix = "v", commitPath] = process.argv.slice(FIRST_USER_ARG);
   let lastTag = "";
   try {
     lastTag = git("describe", "--tags", "--abbrev=0", "--match", `${prefix}[0-9]*`);

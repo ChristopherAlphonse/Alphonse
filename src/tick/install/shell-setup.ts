@@ -37,8 +37,7 @@ export function cmdAlias(): void {
     return;
   }
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
-  const isAliasOff =
-    process.env["ALPHONSE_NO_SHELL_ALIAS"] === "1" || cfg["shell_alias"] === false;
+  const isAliasOff = process.env["ALPHONSE_NO_SHELL_ALIAS"] === "1" || cfg["shell_alias"] === false;
   if (isAliasOff) {
     return;
   }
@@ -46,7 +45,10 @@ export function cmdAlias(): void {
   ensureZshenvPath(home);
   const link = join(home, ".local", "bin", "alphonse-stop");
   const present = lstatSync(link, { throwIfNoEntry: false });
-  if (present?.isSymbolicLink() && realpathOfExistingPrefix(link) === realpathOfExistingPrefix(STOP_SCRIPT)) {
+  if (
+    present?.isSymbolicLink() &&
+    realpathOfExistingPrefix(link) === realpathOfExistingPrefix(STOP_SCRIPT)
+  ) {
     return;
   }
   if (present) {

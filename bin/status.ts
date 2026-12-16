@@ -16,7 +16,7 @@ const SHOWN = 2;
 const PERCENT = 100;
 const DEFAULT_WINDOW_TOKENS = 200_000;
 const DEFAULT_COMPACT_PERCENT = 50;
-const USER_ARGS_START = 2;
+const FIRST_USER_ARG = 2;
 const NOT_FOUND = -1;
 const NEXT_ARG = 1;
 
@@ -190,5 +190,5 @@ async function main(argv: string[]): Promise<void> {
 }
 
 if (import.meta.main) {
-  await main(process.argv.slice(USER_ARGS_START));
+  await main(process.argv.slice(FIRST_USER_ARG));
 }

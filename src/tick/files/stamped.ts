@@ -26,9 +26,7 @@ function opencodeIsOurs(src: string): boolean {
   } catch {
     return false;
   }
-  const hasOnlyOurKeys =
-    isObj(cfg) && Object.keys(cfg).every((key) => key === "permissions" || key === "agent");
-  if (!hasOnlyOurKeys) {
+  if (!isObj(cfg) || Object.keys(cfg).some((key) => key !== "permissions" && key !== "agent")) {
     return false;
   }
   if (!same(cfg["permissions"], opencodeRules())) {

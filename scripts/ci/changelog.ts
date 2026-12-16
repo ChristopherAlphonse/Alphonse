@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 
-const USER_ARGS_START = 2;
+const FIRST_USER_ARG = 2;
 const RELEASE_COMMIT = /^chore(\([^)]*\))?: release /;
 
 export function prepend(changelog: string, version: string, subjects: string[]): string {
@@ -16,7 +16,7 @@ export function prepend(changelog: string, version: string, subjects: string[]):
 
 function main(): void {
   const [version, prefix = "v", path = ".", file = "CHANGELOG.md"] =
-    process.argv.slice(USER_ARGS_START);
+    process.argv.slice(FIRST_USER_ARG);
   if (!version) {
     throw new Error("usage: changelog.ts VERSION [prefix] [path] [file]");
   }

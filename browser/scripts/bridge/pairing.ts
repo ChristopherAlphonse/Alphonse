@@ -128,7 +128,8 @@ export class BridgeHandshake {
   }
 
   private async pair(message: Handshake): Promise<Step> {
-    if (!this.store.hasPending() || !message.pub) {
+    const canPair = this.store.hasPending() && message.pub;
+    if (!canPair) {
       return { fail: "no pairing code is waiting; run `browse pair` first" };
     }
     const pair = await newKeyPair();
@@ -145,9 +146,13 @@ export class BridgeHandshake {
       return this.store.claim(this.bits, this.nonce, extensionNonce, extensionProof);
     }
     const key = this.store.key();
-    return key &&
-      sameText(extensionProof, await proof(key, "extension", this.nonce, extensionNonce))
-      ? key
-      : null;
+    if (!key) {
+      return null;
+    }
+    const proven = sameText(
+      extensionProof,
+      await proof(key, "extension", this.nonce, extensionNonce),
+    );
+    return proven ? key : null;
   }
 }

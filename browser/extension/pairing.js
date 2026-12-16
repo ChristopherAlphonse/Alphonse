@@ -5,12 +5,15 @@ const NONCE_BYTES = 32;
 const KEY_BITS = 256;
 const HKDF_INFO = "alphonse-browse pairing v1";
 const HEX = 16;
+const HEX_DIGITS_PER_BYTE = 2;
 const CODE_PATTERN = new RegExp(`^[${ALPHABET}]{${CODE_LENGTH}}$`);
 const HEX_256_PATTERN = /^[0-9a-f]{64}$/;
 
 const encoder = new TextEncoder();
 const hex = (bytes) =>
-  [...new Uint8Array(bytes)].map((byte) => byte.toString(HEX).padStart(2, "0")).join("");
+  [...new Uint8Array(bytes)]
+    .map((byte) => byte.toString(HEX).padStart(HEX_DIGITS_PER_BYTE, "0"))
+    .join("");
 const fromHex = (text) =>
   new Uint8Array(text.match(/../g).map((pair) => Number.parseInt(pair, HEX)));
 
@@ -89,7 +92,9 @@ export async function proof(key, role, bridgeNonce, extensionNonce) {
 }
 
 export function sameText(left, right) {
-  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) {
+  const isComparable =
+    typeof left === "string" && typeof right === "string" && left.length === right.length;
+  if (!isComparable) {
     return false;
   }
   let diff = 0;

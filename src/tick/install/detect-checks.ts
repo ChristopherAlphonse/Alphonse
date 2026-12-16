@@ -35,8 +35,7 @@ function detectedChecks(): Checks {
   const scripts = existsSync(pkgPath) ? obj(obj(readJson(pkgPath))["scripts"]) : {};
   const py = readText(join(ROOT, "pyproject.toml")) ?? "";
   const test = scripts["test"];
-  const hasRealTestScript =
-    typeof test === "string" && test && !test.includes("no test specified");
+  const hasRealTestScript = typeof test === "string" && test && !test.includes("no test specified");
   if (hasRealTestScript) {
     return npmChecks(scripts);
   }

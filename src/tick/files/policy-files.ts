@@ -47,7 +47,10 @@ function skillDirs(): string[] {
   if (!existsSync(dir)) {
     return [];
   }
-  return uniq([dir, ...readdirSync(dir).map((name) => dirname(realpathOfExistingPrefix(join(dir, name))))]);
+  return uniq([
+    dir,
+    ...readdirSync(dir).map((name) => dirname(realpathOfExistingPrefix(join(dir, name)))),
+  ]);
 }
 
 function claudePolicyFiles(): Files {

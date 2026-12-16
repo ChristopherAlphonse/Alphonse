@@ -23,7 +23,10 @@ export function excludeFromGit(rels: string[]): void {
     have.pop();
   }
   const add = rels
-    .map((rel) => `/${relative(realpathOfExistingPrefix(top), realpathOfExistingPrefix(resolve(ROOT, rel)))}`)
+    .map(
+      (rel) =>
+        `/${relative(realpathOfExistingPrefix(top), realpathOfExistingPrefix(resolve(ROOT, rel)))}`,
+    )
     .filter((path) => !have.includes(path));
   if (add.length) {
     mkdirSync(dirname(excludePath), { recursive: true });

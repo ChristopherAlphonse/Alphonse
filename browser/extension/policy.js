@@ -1,4 +1,4 @@
-import { folderList, siteList } from "./sites.js";
+import { folderList, hasDotSegment, siteList, splitSite } from "./sites.js";
 
 export const ALLOWED_METHODS = new Set([
   "Page.navigate",
@@ -148,15 +148,11 @@ export function checkNavigation(url) {
 }
 
 function covers(site, parsed) {
-  const slash = site.indexOf("/");
-  const host = slash === -1 ? site : site.slice(0, slash);
-  const path = slash === -1 ? "" : site.slice(slash).replace(/\/+$/, "");
-  const hostname = parsed.hostname;
-  const pathname = parsed.pathname;
-  return (
-    (hostname === host || hostname.endsWith(`.${host}`)) &&
-    (!path || pathname === path || pathname.startsWith(`${path}/`))
-  );
+  const { host, path } = splitSite(site);
+  const { hostname, pathname } = parsed;
+  const hostMatches = hostname === host || hostname.endsWith(`.${host}`);
+  const pathMatches = !path || pathname === path || pathname.startsWith(`${path}/`);
+  return hostMatches && pathMatches;
 }
 
 export function checkSite(url, settings) {
@@ -175,7 +171,9 @@ export function checkSite(url, settings) {
     );
   }
   const host = parsed.hostname;
-  if (settings.blockCodeSites && CODE_EXECUTION_SITES.some((site) => covers(site, parsed))) {
+  const isBlockedCodeSite =
+    settings.blockCodeSites && CODE_EXECUTION_SITES.some((site) => covers(site, parsed));
+  if (isBlockedCodeSite) {
     throw new Error(
       `blocked: ${host} runs code remotely, and code-execution sites are off in the extension's rules`,
     );
@@ -183,7 +181,9 @@ export function checkSite(url, settings) {
   if (settings.blockedSites.some((site) => covers(site, parsed))) {
     throw new Error(`blocked: ${host} is on the blocked sites list in the extension's options`);
   }
-  if (settings.allowedSites.length && !settings.allowedSites.some((site) => covers(site, parsed))) {
+  const isOutsideAllowList =
+    settings.allowedSites.length && !settings.allowedSites.some((site) => covers(site, parsed));
+  if (isOutsideAllowList) {
     throw new Error(
       `blocked: ${host || parsed.protocol} is not on the allowed sites list in the extension's options`,
     );
@@ -192,10 +192,11 @@ export function checkSite(url, settings) {
 
 export function checkScript(expression) {
   const code = String(expression).replace(STRINGS, '""');
-  const hit = SENSITIVE.exec(code) ?? COMPUTED_GLOBAL.exec(code) ?? IDENTIFIER_ESCAPE.exec(code);
-  if (hit) {
+  const [touched] =
+    SENSITIVE.exec(code) ?? COMPUTED_GLOBAL.exec(code) ?? IDENTIFIER_ESCAPE.exec(code) ?? [];
+  if (touched !== undefined) {
     throw new Error(
-      `blocked: scripts may not touch "${hit[0].trim()}" (cookies, storage, downloads and similar are off limits)`,
+      `blocked: scripts may not touch "${touched.trim()}" (cookies, storage, downloads and similar are off limits)`,
     );
   }
 }
@@ -212,7 +213,8 @@ export function checkOp(op, settings) {
   if (op === "body" && settings.blockResponseBodies) {
     throw new Error("blocked: reading response bodies is off in the extension's rules");
   }
-  if ((op === "frames" || op === "frameEval") && settings.blockFrames) {
+  const isFrameOp = op === "frames" || op === "frameEval";
+  if (isFrameOp && settings.blockFrames) {
     throw new Error("blocked: working inside frames is off in the extension's rules");
   }
 }
@@ -229,8 +231,7 @@ const UPLOAD_OPTIONS = new Set(["objectId", "files"]);
 
 // shortcut: the folder check reads the path as text and cannot see symlinks; `browse upload` resolves them first,
 // so keep upload folders free of links to private files.
-const insideFolder = (file, folder) =>
-  file.startsWith(`${folder}/`) && !file.split("/").some((part) => part === "." || part === "..");
+const insideFolder = (file, folder) => file.startsWith(`${folder}/`) && !hasDotSegment(file);
 
 export function checkUpload(params, settings) {
   if (settings.blockUploads) {
@@ -282,7 +283,9 @@ export function guard(method, params = {}, settings = resolveSettings(), pageUrl
     checkUpload(params, settings);
   }
   if (method === "Runtime.evaluate") {
-    if (params.contextId !== undefined || params.uniqueContextId !== undefined) {
+    const targetsAnotherContext =
+      params.contextId !== undefined || params.uniqueContextId !== undefined;
+    if (targetsAnotherContext) {
       throw new Error("blocked: scripts may only run in the tab's top page, not another frame");
     }
     const extra = Object.keys(params).find((key) => !EVALUATE_OPTIONS.has(key));

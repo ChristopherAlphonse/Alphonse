@@ -160,6 +160,7 @@ for (const field of listFields) {
 }
 
 const AUDIT_SHOWN = 200;
+const SINGLE_OCCURRENCE = 1;
 
 function auditRow({ at, action, site, outcome, count, detail }) {
   const row = document.createElement("li");
@@ -171,7 +172,9 @@ function auditRow({ at, action, site, outcome, count, detail }) {
   tag.textContent = outcome;
   const what = document.createElement("span");
   what.className = "what";
-  what.textContent = [action, site, count > 1 ? `×${count}` : ""].filter(Boolean).join("  ");
+  what.textContent = [action, site, count > SINGLE_OCCURRENCE ? `×${count}` : ""]
+    .filter(Boolean)
+    .join("  ");
   what.title = what.textContent;
   row.append(time, tag, what);
   if (detail) {
@@ -196,13 +199,15 @@ for (const element of switches) {
 one("#maximum").addEventListener("click", () => void saveRules(MAXIMUM_SECURITY));
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "managed" || changes.settings) {
+  const settingsChanged = area === "managed" || changes.settings;
+  if (settingsChanged) {
     void fillRules();
   }
   if (changes[AUDIT_KEY]) {
     void renderAudit();
   }
-  if (changes.pairKey || changes.pairCode || changes.pairStatus) {
+  const pairingChanged = changes.pairKey || changes.pairCode || changes.pairStatus;
+  if (pairingChanged) {
     void renderStatus();
   }
 });

@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "fs";
 import { extname, join } from "path";
 
 const PORCELAIN_PATH_OFFSET = 3;
-const USER_ARGS_START = 2;
+const FIRST_USER_ARG = 2;
 const NOT_FOUND = -1;
 const NEXT_ARG = 1;
 
@@ -260,7 +260,7 @@ function check(rules?: Rules): number {
   return errors.length > 0 ? 1 : 0;
 }
 
-const args = process.argv.slice(USER_ARGS_START);
+const args = process.argv.slice(FIRST_USER_ARG);
 const checkFlag = args.includes("--check");
 const jsonFlag = args.includes("--json");
 const filesIdx = args.indexOf("--files");

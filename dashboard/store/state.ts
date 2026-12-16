@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import type { EditorHandle } from "@/editor/types.ts";
 import type { BoardView, Job } from "@/store/types.ts";
 
-export const MIN_ZOOM = 0.3;
+const DEFAULT_MIN_ZOOM = 0.3;
+export const MIN_ZOOM = DEFAULT_MIN_ZOOM;
 
 export type TabbedEditor = EditorHandle & {
   fileName: string;

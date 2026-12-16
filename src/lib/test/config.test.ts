@@ -33,13 +33,8 @@ test("defaults apply when there is no config.json", () => {
 
 test("protected paths keep the floor first and add each extra once", () => {
   const cfg = loadConfig(state({ protected_paths: ["x/**", ".env", "x/**"] }));
-  expect(cfg.protected_paths.slice(0, PROTECTED_FLOOR.length)).toEqual(
-    PROTECTED_FLOOR,
-  );
-  expect(cfg.protected_paths.slice(PROTECTED_FLOOR.length)).toEqual([
-    "x/**",
-    "x/**",
-  ]);
+  expect(cfg.protected_paths.slice(0, PROTECTED_FLOOR.length)).toEqual(PROTECTED_FLOOR);
+  expect(cfg.protected_paths.slice(PROTECTED_FLOOR.length)).toEqual(["x/**", "x/**"]);
 });
 
 test("bad path lists are refused", () => {
@@ -73,13 +68,9 @@ test("checkCommands refuses reserved, malformed and empty entries", () => {
     ["x"],
     5,
   ]) {
-    expect(() => checkCommands(JSON.parse(JSON.stringify({ checks })))).toThrow(
-      Refused,
-    );
+    expect(() => checkCommands(JSON.parse(JSON.stringify({ checks })))).toThrow(Refused);
   }
-  expect(() => checkCommands({ checks: { gate: "x" } })).toThrow(
-    /not coverage, gate, protected/,
-  );
+  expect(() => checkCommands({ checks: { gate: "x" } })).toThrow(/not coverage, gate, protected/);
 });
 
 test("a config.json that is broken or not an object is refused, not crashed on", () => {

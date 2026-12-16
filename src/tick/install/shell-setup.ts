@@ -2,12 +2,11 @@ import { existsSync, lstatSync, mkdirSync, symlinkSync, unlinkSync, writeFileSyn
 import { dirname, join, resolve } from "node:path";
 import { readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
-import { BIN, CONFIG } from "../core/env.ts";
-import { out, readText, realLoose } from "./fs-util.ts";
+import { BIN, CONFIG, SKILLS_HOME } from "../core/env.ts";
+import { out, readText, realpathOfExistingPrefix } from "./fs-util.ts";
 
 const STOP_SCRIPT = join(BIN, "alphonse-stop");
 const ZSHENV_MARK = "# added by alphonse tick setup";
-const SKILL_DIRS = [".claude/skills", ".kiro/skills", ".config/opencode/skills"];
 const PATH_CANDIDATES = [
   { dir: "$HOME/.cargo/bin", path: (home: string) => join(home, ".cargo", "bin") },
   { dir: "/opt/homebrew/bin", path: () => "/opt/homebrew/bin" },
@@ -38,14 +37,16 @@ export function cmdAlias(): void {
     return;
   }
   const cfg = existsSync(CONFIG) ? obj(readJson(CONFIG)) : {};
-  if (process.env["ALPHONSE_NO_SHELL_ALIAS"] === "1" || cfg["shell_alias"] === false) {
+  const isAliasOff =
+    process.env["ALPHONSE_NO_SHELL_ALIAS"] === "1" || cfg["shell_alias"] === false;
+  if (isAliasOff) {
     return;
   }
   const home = homeDir();
   ensureZshenvPath(home);
   const link = join(home, ".local", "bin", "alphonse-stop");
   const present = lstatSync(link, { throwIfNoEntry: false });
-  if (present?.isSymbolicLink() && realLoose(link) === realLoose(STOP_SCRIPT)) {
+  if (present?.isSymbolicLink() && realpathOfExistingPrefix(link) === realpathOfExistingPrefix(STOP_SCRIPT)) {
     return;
   }
   if (present) {
@@ -61,16 +62,12 @@ const isAlphonseCopy = (dir: string): boolean =>
   existsSync(join(dir, "bin", "tick.ts")) &&
   /^name: alphonse$/m.test(readText(join(dir, "SKILL.md")) ?? "");
 
-/**
- * Link this skill and its browser skill into each agent's skills folder that exists.
- * A link to another Alphonse checkout is moved here, so the copy that ran setup is the one agents load.
- * A real folder, or a link to anything else, is the user's: leave it.
- */
+// A link to another Alphonse checkout is moved here, so the copy that ran setup is the one agents load.
 export function cmdLinkSkills(): void {
   const home = homeDir();
   const root = resolve(BIN, "..");
   const links = { alphonse: root, browser: join(root, "browser") };
-  for (const dir of SKILL_DIRS) {
+  for (const dir of Object.values(SKILLS_HOME)) {
     const base = join(home, dir);
     if (!existsSync(base)) {
       continue;
@@ -79,12 +76,13 @@ export function cmdLinkSkills(): void {
       const link = join(base, name);
       const present = lstatSync(link, { throwIfNoEntry: false });
       if (present) {
-        const current = realLoose(link);
-        if (current === realLoose(target)) {
+        const current = realpathOfExistingPrefix(link);
+        if (current === realpathOfExistingPrefix(target)) {
           continue;
         }
         const copy = name === "alphonse" ? current : dirname(current);
-        if (!present.isSymbolicLink() || !isAlphonseCopy(copy)) {
+        const isMovableLink = present.isSymbolicLink() && isAlphonseCopy(copy);
+        if (!isMovableLink) {
           out(`skills: ${link} is not this skill's, left alone.`);
           continue;
         }

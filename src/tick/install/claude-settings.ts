@@ -6,6 +6,7 @@ import { CLAUDE_SETTINGS, ROOT, SETUP_HOOK_MARK, SKILL, die } from "../core/env.
 import { out, readText } from "./fs-util.ts";
 
 const PERMISSION_KINDS = ["deny", "ask", "allow", "additionalDirectories"];
+const LEGACY_SETUP_HOOK_MARK = SETUP_HOOK_MARK.replace("bun ", "python3 ");
 
 const isAlphonseCommand = (text: Json | undefined): boolean =>
   typeof text === "string" &&
@@ -15,7 +16,7 @@ const isAlphonseCommand = (text: Json | undefined): boolean =>
     `${SKILL}-status.py`,
     `${SKILL}-status.ts`,
     SETUP_HOOK_MARK,
-    SETUP_HOOK_MARK.replace("bun ", "python3 "), // an older install
+    LEGACY_SETUP_HOOK_MARK,
   ].some((marker) => text.includes(marker));
 
 const hookIsOurs = (hook: Json): boolean =>
@@ -47,7 +48,8 @@ function mergeHooks(existing: Obj, ours: Obj): Obj {
   for (const event of events) {
     const foreign = arr(hooks[event]).filter((hook) => !hookIsOurs(hook));
     hooks[event] = [...foreign, ...arr(ours[event])];
-    if (!arr(hooks[event]).length && !(event in ours)) {
+    const isEmptyForeignEvent = !arr(hooks[event]).length && !(event in ours);
+    if (isEmptyForeignEvent) {
       delete hooks[event];
     }
   }
@@ -63,13 +65,14 @@ function mergeClaudeSettings(existing: Obj, ours: Obj, managed: Obj): [Obj, Obj]
   );
   result["permissions"] = perms;
   result["hooks"] = mergeHooks(obj(result["hooks"]), obj(ours["hooks"]));
-  if (!result["statusLine"] || isAlphonseCommand(obj(result["statusLine"])["command"])) {
+  const isStatusLineOurs =
+    !result["statusLine"] || isAlphonseCommand(obj(result["statusLine"])["command"]);
+  if (isStatusLineOurs) {
     result["statusLine"] = ours["statusLine"] ?? null;
   }
   return [result, added];
 }
 
-/** Drop the sections an older install left empty after its rules were taken out. */
 function pruneEmptySections(merged: Obj): void {
   if (merged["statusLine"] === null) {
     delete merged["statusLine"];
@@ -107,10 +110,8 @@ function unmergeSharedSettings(side: string): void {
   pruneEmptySections(merged);
   const backup = join(dirname(shared), "settings.json.alphonse-backup");
   const original = readText(backup);
-  writeFileSync(
-    shared,
-    original !== null && same(readJson(backup), merged) ? original : json(merged),
-  );
+  const backupMatchesMerged = original !== null && same(readJson(backup), merged);
+  writeFileSync(shared, backupMatchesMerged ? original : json(merged));
   if (existsSync(backup)) {
     unlinkSync(backup);
   }

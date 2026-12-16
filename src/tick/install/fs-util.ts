@@ -1,5 +1,5 @@
 import { readFileSync, realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 
 export const out = (line: string) => process.stdout.write(`${line}\n`);
 
@@ -11,11 +11,13 @@ export const readText = (path: string): string | null => {
   }
 };
 
-/** realpath for a path whose tail may not exist yet. */
-export const realLoose = (path: string): string => {
+export const realpathOfExistingPrefix = (path: string): string => {
   try {
     return realpathSync(path);
   } catch {
-    return join(realLoose(dirname(path)), path.slice(dirname(path).length + 1));
+    return join(
+      realpathOfExistingPrefix(dirname(path)),
+      path.slice(dirname(path).length + sep.length),
+    );
   }
 };

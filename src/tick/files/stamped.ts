@@ -7,9 +7,10 @@ import { stageFiles } from "./agents.ts";
 import { type Files, NOTICE_LINE, read } from "./shared.ts";
 import { STAMP } from "./stamp.ts";
 
-const AGENT_GLOB: Partial<Record<Harness, [string, string]>> = {
+const AGENT_GLOB: Record<Harness, [string, string] | null> = {
   kiro: [".kiro/agents", "json"],
   claude: [".claude/agents", "md"],
+  opencode: null,
 };
 
 export const isGeneratedAgent = (name: string, agent: Json | undefined): boolean => {
@@ -25,7 +26,9 @@ function opencodeIsOurs(src: string): boolean {
   } catch {
     return false;
   }
-  if (!isObj(cfg) || Object.keys(cfg).some((key) => key !== "permissions" && key !== "agent")) {
+  const hasOnlyOurKeys =
+    isObj(cfg) && Object.keys(cfg).every((key) => key === "permissions" || key === "agent");
+  if (!hasOnlyOurKeys) {
     return false;
   }
   if (!same(cfg["permissions"], opencodeRules())) {

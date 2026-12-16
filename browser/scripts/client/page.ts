@@ -1,4 +1,4 @@
-import { LABEL_FUNCTION } from "../../extension/describe.js";
+import { LABEL_FUNCTION, quoteForPage } from "../../extension/describe.js";
 import { CURSOR_GLIDE_MS, OVERLAY_FADE_DELAY_MS, SCROLL_PAGE_FRACTION } from "../shared/config.ts";
 
 const BLUE = "#1a73e8";
@@ -9,17 +9,14 @@ const REF_ATTRIBUTE = "data-browse-ref";
 const FADE_TRANSITION_MS = 400;
 const RING_GAP_PX = 4;
 const RING_SIDES = 2;
-const HEX_RADIX = 16;
-const UNICODE_ESCAPE_DIGITS = 4;
+const REF_PREFIX = "@";
+const FIELD_PAIR_SIZE = 2;
+const VALUE_AFTER_TARGET = 1;
 
-export const quote = (value: unknown): string =>
-  JSON.stringify(value).replace(
-    /[<>\u2028\u2029]/g,
-    (char) => `\\u${char.charCodeAt(0).toString(HEX_RADIX).padStart(UNICODE_ESCAPE_DIGITS, "0")}`,
-  );
+export const quote: (value: unknown) => string = quoteForPage;
 
 export const cssFor = (target: string): string =>
-  /^@\d+$/.test(target) ? `[${REF_ATTRIBUTE}="${target.slice(1)}"]` : target;
+  /^@\d+$/.test(target) ? `[${REF_ATTRIBUTE}="${target.slice(REF_PREFIX.length)}"]` : target;
 
 export const elementOrThrow = (target: string): string =>
   `(() => { const e = document.querySelector(${quote(cssFor(target))}); if (!e) throw new Error(${quote(`no match for ${target}`)}); return e; })()`;
@@ -68,11 +65,14 @@ export const TEXT_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 export function fieldPairs(args: readonly string[]): [string, string][] {
-  if (args.length === 0 || args.length % 2 !== 0) {
+  const isPaired = args.length > 0 && args.length % FIELD_PAIR_SIZE === 0;
+  if (!isPaired) {
     throw new Error("fill takes TAB, then pairs of SEL|@N and VALUE: fill TAB @3 alice @4 on");
   }
   return args.flatMap((target, index) =>
-    index % 2 === 0 ? [[target, args[index + 1] ?? ""] satisfies [string, string]] : [],
+    index % FIELD_PAIR_SIZE === 0
+      ? [[target, args[index + VALUE_AFTER_TARGET] ?? ""] satisfies [string, string]]
+      : [],
   );
 }
 

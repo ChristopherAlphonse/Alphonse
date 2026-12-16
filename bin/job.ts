@@ -51,11 +51,11 @@ const COMMANDS: Record<string, Fn> = {
 // These take a rest parameter and check the extra arguments themselves.
 const VARIADIC = new Set(["create", "pipeline", "standing", "status"]);
 const HUMAN_ONLY = new Set(["approve", "commit", "unblock", "review-branch", "post-comments"]);
-const FIRST_CLI_ARG = 2;
+const FIRST_USER_ARG = 2;
 const DEFAULT_ARG: Record<string, string> = { serve: "8765", watch: "8766", wait: "90" };
 
 runMain(() => {
-  const [name = "", ...rest] = process.argv.slice(FIRST_CLI_ARG);
+  const [name = "", ...rest] = process.argv.slice(FIRST_USER_ARG);
   let args = rest;
   if (HUMAN_ONLY.has(name)) {
     die(`${name} is a human action: use the board`);

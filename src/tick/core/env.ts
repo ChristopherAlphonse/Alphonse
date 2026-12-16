@@ -12,6 +12,11 @@ export const CLAUDE_SETTINGS = ".claude/settings.local.json"; // Claude Code rea
 export const SETUP_HOOK_MARK = `ALPHONSE_ROOT="$CLAUDE_PROJECT_DIR" bun `;
 export const HARNESSES = ["claude", "opencode", "kiro"] as const;
 export type Harness = (typeof HARNESSES)[number];
+export const SKILLS_HOME: Record<Harness, string> = {
+  claude: ".claude/skills",
+  kiro: ".kiro/skills",
+  opencode: ".config/opencode/skills",
+};
 export const isHarness = (value: unknown): value is Harness =>
   HARNESSES.some((known) => known === value);
 

@@ -3,16 +3,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pyDumps, readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
-import { type Harness, die } from "../core/env.ts";
+import { type Harness, SKILLS_HOME, die } from "../core/env.ts";
 import { runAgent } from "./agent.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { STATE, log } from "./state.ts";
-
-const SKILLS_HOME: Record<Harness, string> = {
-  claude: ".claude/skills",
-  opencode: ".config/opencode/skills",
-  kiro: ".kiro/skills",
-};
 
 function cliVersion(harness: Harness): string {
   const [program = ""] = stageArgv(customStageCommand(), harness, "");

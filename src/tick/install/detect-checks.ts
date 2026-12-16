@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { readJson } from "../../lib/json.ts";
 import { type Json, type Obj, obj } from "../../lib/value.ts";
@@ -30,6 +30,17 @@ function pytestChecks(py: string): Checks {
   return found;
 }
 
+function dotnetSolution(): string | null {
+  for (const dir of ["", "src"]) {
+    const names = existsSync(join(ROOT, dir)) ? readdirSync(join(ROOT, dir)) : [];
+    const sln = names.filter((name) => /\.slnx?$/.test(name)).sort()[0];
+    if (sln) {
+      return dir ? `${dir}/${sln}` : sln;
+    }
+  }
+  return null;
+}
+
 function detectedChecks(): Checks {
   const pkgPath = join(ROOT, "package.json");
   const scripts = existsSync(pkgPath) ? obj(obj(readJson(pkgPath))["scripts"]) : {};
@@ -41,6 +52,10 @@ function detectedChecks(): Checks {
   }
   if (existsSync(join(ROOT, "go.mod"))) {
     return { test: "go test ./...", lint: "go vet ./..." };
+  }
+  const sln = dotnetSolution();
+  if (sln) {
+    return { test: `dotnet test ${sln}` };
   }
   if (existsSync(join(ROOT, "pytest.ini")) || py.includes("pytest")) {
     return pytestChecks(py);

@@ -98,3 +98,16 @@ test("pyproject adds ruff and mypy only when it configures them", () => {
 test("a pyproject that never mentions pytest has no checks", () => {
   expect(detect({ "pyproject.toml": "[tool.ruff]\n" })).toBe("");
 });
+
+test("a .NET solution wins over a pyproject that only carries deploy tooling", () => {
+  expect(
+    detect({
+      "pyproject.toml": "[tool.pytest.ini_options]\n",
+      "src/App.sln": "",
+    }),
+  ).toBe("dotnet test src/App.sln");
+});
+
+test("a root solution is preferred over one under src", () => {
+  expect(detect({ "App.slnx": "", "src/Other.sln": "" })).toBe("dotnet test App.slnx");
+});

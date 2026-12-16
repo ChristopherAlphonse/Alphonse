@@ -1,6 +1,6 @@
 import { BOARD_DEFINITIONS } from "@/board/boards.ts";
 
-export function BoardIcon({ boardId }: { boardId: string }) {
+export function BoardIcon({ boardId }: Readonly<{ boardId: string }>) {
   return (
     <span
       className="bico"

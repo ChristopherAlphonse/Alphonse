@@ -1,6 +1,6 @@
 import { MAX_QUESTION_CHARS, tail, type Driver } from "./types.ts";
 
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- matching escape codes is the point
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
 const plain = (text: string): string => text.replace(ANSI, "").trim();
 

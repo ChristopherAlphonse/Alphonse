@@ -15,6 +15,7 @@ const READABLE_DIR = 0o755;
 const staging = mkdtempSync(join(dir, ".build-"));
 const hash = dashboardSourceHash(root);
 
+// mermaid.html loads mermaid-frame.js without type="module", so it stays an IIFE.
 const bundles: { entry: string; format: "esm" | "iife" }[] = [
   { entry: "app.ts", format: "esm" },
   { entry: "mermaid-frame.ts", format: "iife" },

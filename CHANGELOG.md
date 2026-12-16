@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.39.0
+
+- feat(dashboard): show last commit message and 12-hour date on update button
+
 ## 1.38.0
 
 - feat: add tests for 'same' function and improve its handling of undefined values (#141)

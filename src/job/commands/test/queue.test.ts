@@ -79,3 +79,18 @@ test("wait returns at once when no job waits on the user", () => {
   expect(r.code).toBe(0);
   expect(r.out).toContain("nothing waits on you");
 });
+
+test("a review stage hint names every reviewer file and the investigate target", () => {
+  expect(job(root, ["create", "q-inv", "Queue investigate", "--investigate"]).code).toBe(0);
+  writeFileSync(
+    join(root, ".planning", "alphonse", "jobs", "q-inv", "scope.md"),
+    "STATUS: READY\n",
+  );
+  expect(job(root, ["advance", "q-inv", "review"]).code).toBe(0);
+  expect(job(root, ["route", "q-inv", "architecture"]).code).toBe(0);
+  const hint = rows().find((row) => row[1] === "q-inv")?.[3] ?? "";
+  expect(hint).toContain(
+    "write every one of: round-1/review-code.md, round-1/review-qa.md, round-1/review-test.md, round-1/review-architecture.md",
+  );
+  expect(hint).toContain("investigate job, no diff");
+});

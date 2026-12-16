@@ -119,15 +119,6 @@ export async function openFileEditor(fileName: string, target?: StoredEditor): P
   persistEditors();
 }
 
-export function leaveEditorIfOpen(): boolean {
-  if (!state.activeEditorKey) {
-    return false;
-  }
-  state.activeEditorKey = null;
-  renderAll();
-  return true;
-}
-
 export function setEdside(collapsed: boolean): void {
   document.body.classList.toggle("edside", collapsed);
   const handle = requireElement("edside-toggle");

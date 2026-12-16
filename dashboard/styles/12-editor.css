@@ -9,6 +9,9 @@
   color: var(--text);
   padding-top: env(safe-area-inset-top, 0);
 }
+body.settled .ed {
+  transition: left 0.25s;
+}
 .ed button {
   padding: var(--s1) var(--s3);
   border: 0;

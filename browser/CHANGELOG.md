@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29.0
+
+- feat(browser): allow guarded file uploads and drop code comments (#135)
+
 ## 1.28.1
 
 - fix(browser): spend the pairing code once and bound the handshake in time (#132)

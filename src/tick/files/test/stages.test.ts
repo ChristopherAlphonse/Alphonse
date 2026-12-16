@@ -69,7 +69,7 @@ test("each area says where the agent may write", () => {
     "You may write only your own notes in the job folder under .planning/alphonse/jobs/.",
   );
   expect(stagePrompt(stage, "code")).toContain("the job's worktree under .worktrees/");
-  expect(stagePrompt(stage, "code")).toContain("never force-push, merge");
+  expect(stagePrompt(stage, "code")).toContain("never git commit, git push, force-push, merge");
 });
 
 test("every stage is told to cd into the worktree in the same command as git", () => {
@@ -80,17 +80,15 @@ test("every stage is told to cd into the worktree in the same command as git", (
   }
 });
 
-test("only commit-push and ship may open the PR or MR", () => {
-  for (const sid of ["commit-push", "ship"]) {
-    const prompt = stagePrompt({ sid, skill: "", brief: "" }, "notes");
-    expect(prompt).toContain("only after pr-body.md is written");
-    expect(prompt).toContain("`gh pr create --body-file`");
-    expect(prompt).toContain("never force-push or merge");
-  }
-  for (const sid of ["build", "polish", "review"]) {
-    expect(stagePrompt({ sid, skill: "", brief: "" }, "code")).toContain(
-      "never force-push, merge, or open a PR or MR",
-    );
+test("only commit-push may commit, push or open the PR or MR", () => {
+  const prompt = stagePrompt({ sid: "commit-push", skill: "", brief: "" }, "notes");
+  expect(prompt).toContain("only after pr-body.md is written");
+  expect(prompt).toContain("`gh pr create --body-file`");
+  expect(prompt).toContain("never force-push or merge");
+  for (const sid of ["build", "polish", "review", "ship"]) {
+    const other = stagePrompt({ sid, skill: "", brief: "" }, "code");
+    expect(other).toContain("never git commit, git push, force-push, merge, or open a PR or MR");
+    expect(other).toContain("only a commit-push stage may push");
   }
 });
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- feat: add tests for 'same' function and improve its handling of undefined values (#141)
+
 ## 0.1.4
 
 - refactor(repo): split large modules into folders and move tests beside code (#95)

@@ -82,7 +82,7 @@ test("GET API routes need a trusted request", async () => {
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual([
     { id: "build", label: "Feature" },
-    { id: "review", label: "Audit" },
+    { id: "review", label: "Code review" },
     { id: "prove", label: "Acceptance" },
   ]);
 });

@@ -69,7 +69,7 @@ To set the checks that must pass before review, edit `.planning/alphonse/config.
 | Mode               | Ask                                | What you get                                                             |
 | ------------------ | ---------------------------------- | ------------------------------------------------------------------------ |
 | Build (Feature)    | `<feature idea>`                   | The idea taken to a reviewed, committed local branch, with a PR body.    |
-| Review (Audit)     | `review <branch>` or `review A..B` | Verified findings and comments ready to paste. Read-only.                |
+| Code review        | `review <branch>` or `review A..B` | Verified findings and comments ready to paste. Read-only.                |
 | Prove (Acceptance) | `prove <what to check>`            | The finished work run for real, and Pass or Fail in `uat.md`. Read-only. |
 
 A review can also answer a question about the project, with no branch, such as "how good is the contrast of our themes?".

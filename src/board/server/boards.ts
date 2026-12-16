@@ -7,7 +7,7 @@ export type BoardSpec = { label: string; pick: (job: Job) => boolean };
 
 export const BOARD_SPECS: Record<string, BoardSpec> = {
   build: { label: "Feature", pick: (job) => !job.review && !job.prove },
-  review: { label: "Audit", pick: (job) => Boolean(job.review) },
+  review: { label: "Code review", pick: (job) => Boolean(job.review) },
   prove: { label: "Acceptance", pick: (job) => Boolean(job.prove) },
 };
 

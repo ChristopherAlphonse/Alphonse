@@ -29,7 +29,7 @@
   position: fixed;
   top: var(--top-h);
   left: calc(var(--side-w) - 1px);
-  right: var(--pw);
+  right: 0;
   height: var(--tabs-h);
   z-index: 6;
   display: none;
@@ -46,13 +46,8 @@
 body.has-files #edtabs {
   display: flex;
 }
-body.editing #edtabs {
-  right: 0;
-}
 body.settled #edtabs {
-  transition:
-    left 0.25s,
-    right 0.25s;
+  transition: left 0.25s;
 }
 #edtabs::-webkit-scrollbar {
   height: 4px;

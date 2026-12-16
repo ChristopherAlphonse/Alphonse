@@ -3,14 +3,15 @@ import { join } from "node:path";
 import { die, need } from "./errors.ts";
 
 const SECONDS_PER_MINUTE = 60;
-const CHECKS_TIMEOUT_MINUTES = 30;
-const DEFAULT_MAX_ROUNDS = 3;
+export const CHECKS_TIMEOUT_MINUTES = 30;
+export const DEFAULT_MAX_ROUNDS = 6;
 const CHECK_NAME_MAX_LENGTH = 24;
 const DEFAULT_CHECK_NAME = "test";
 export const CONFIG_FILE = "config.json";
+export const DEFAULT_CONCURRENCY = 3;
 
 const DEFAULTS = {
-  concurrency: 1,
+  concurrency: DEFAULT_CONCURRENCY,
   max_rounds: DEFAULT_MAX_ROUNDS,
   checks: "" as string | Record<string, string>,
   checks_timeout: CHECKS_TIMEOUT_MINUTES * SECONDS_PER_MINUTE,

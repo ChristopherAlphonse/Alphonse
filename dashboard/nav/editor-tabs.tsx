@@ -1,9 +1,4 @@
-import {
-  useLayoutEffect,
-  useRef,
-  type KeyboardEvent,
-  type MouseEvent,
-} from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { closeEditorTab, MIDDLE_BUTTON } from "@/nav/close-tab.ts";
 import { focusEditor } from "@/render/nav.ts";
 import { state, type TabbedEditor, useBoardState } from "@/store/state.ts";
@@ -46,9 +41,8 @@ function useMarkBodyWhileFilesAreOpen(openCount: number, editing: boolean) {
 
 function jobTitle(handle: TabbedEditor): string {
   return (
-    state.viewsByBoardId
-      .get(handle.boardId)
-      ?.jobs.find((job) => job.id === handle.jobId)?.title ?? handle.jobId
+    state.viewsByBoardId.get(handle.boardId)?.jobs.find((job) => job.id === handle.jobId)?.title ??
+    handle.jobId
   );
 }
 
@@ -65,10 +59,7 @@ function EditorTab({
   const dirty = handle.dirty();
   const close = () => closeEditorTab(handle, () => focusEditor(editorKey));
   const activateOnEnterOrSpace = (event: KeyboardEvent) => {
-    if (
-      event.target === event.currentTarget &&
-      (event.key === "Enter" || event.key === " ")
-    ) {
+    if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       focusEditor(editorKey);
     }
@@ -111,16 +102,8 @@ function EditorTab({
 export function EditorTabs() {
   const app = useBoardState();
   useHideInactiveEditors(app.editorsByKey, app.activeEditorKey);
-  useMarkBodyWhileFilesAreOpen(
-    app.editorsByKey.size,
-    app.activeEditorKey !== null,
-  );
+  useMarkBodyWhileFilesAreOpen(app.editorsByKey.size, app.activeEditorKey !== null);
   return [...app.editorsByKey].map(([key, handle]) => (
-    <EditorTab
-      key={key}
-      editorKey={key}
-      handle={handle}
-      active={key === app.activeEditorKey}
-    />
+    <EditorTab key={key} editorKey={key} handle={handle} active={key === app.activeEditorKey} />
   ));
 }

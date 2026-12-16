@@ -73,6 +73,11 @@
 .sync-run:disabled {
   opacity: 0.5;
 }
+.sync-commit {
+  margin: var(--s2) 0 0;
+  font-size: var(--t2);
+  color: var(--text-2);
+}
 .sync-log {
   margin: var(--s3) 0 0;
   font-size: var(--t2);

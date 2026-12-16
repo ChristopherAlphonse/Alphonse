@@ -81,6 +81,16 @@ async function skillVersion(): Promise<string> {
   );
 }
 
+async function skillCommit(): Promise<{ commit_subject: string; commit_time: string }> {
+  const log = await gitText(
+    ["-C", SKILL_DIR, "log", "-1", "--format=%s%x00%cI"],
+    ROOT,
+    GIT_REV_TIMEOUT_MS,
+  );
+  const [subject = "", time = ""] = (log ?? "").split("\0");
+  return { commit_subject: subject, commit_time: time };
+}
+
 const runTick = (arg: string, timeoutMs = TICK_TIMEOUT_MS) =>
   exec([process.execPath, TICK, arg], ROOT, timeoutMs, { ...process.env, ALPHONSE_ROOT: ROOT });
 
@@ -110,6 +120,7 @@ export async function syncStatus(boardStale: boolean): Promise<Obj> {
     policy_current: result?.code === EXIT.ok,
     board_stale: boardStale,
     version: await skillVersion(),
+    ...(await skillCommit()),
     last: log.at(-1) ?? null,
     log,
   };

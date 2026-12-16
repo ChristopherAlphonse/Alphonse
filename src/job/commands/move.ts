@@ -4,7 +4,13 @@ import { waitingOnHuman } from "../logic/human.ts";
 import { justify } from "../logic/justify.ts";
 import { justifyReview } from "../logic/justify-review.ts";
 import { compOf, transitions, workflowOf } from "../logic/workflow.ts";
-import { buildFiles, detectStackFiles, releaseWorktree, reviewFiles } from "../repo/repo.ts";
+import {
+  buildFiles,
+  detectStackFiles,
+  releaseWorktree,
+  reviewFiles,
+  switchToJobBranch,
+} from "../repo/repo.ts";
 import {
   BASE_REVIEWERS,
   EXTRA_REVIEWERS,
@@ -13,6 +19,7 @@ import {
   dropGateLogs,
   loadJob,
   now,
+  repoOf,
   saveJob,
 } from "../state.ts";
 import { announceBoard, serialized } from "./shared.ts";
@@ -53,6 +60,11 @@ function applyMove(jid: string, to: string): void {
     dropGateLogs(jid);
     releaseWorktree(job);
     saveJob(job);
+    const notSwitched =
+      real === "ready" && !job.worktree && switchToJobBranch(repoOf(job), job.branch, job.target);
+    if (notSwitched) {
+      console.error(notSwitched);
+    }
   }
   console.log(`${jid}: ${cur} -> ${real}${real !== to ? " (round limit hit)" : ""}`);
   if (waitingOnHuman(job)) {

@@ -4,10 +4,15 @@ import {
   checkAgentTurn,
   clickAction,
   endHandoff,
+  handoffEntry,
   handoffStatus,
+  observePage,
   startHandoff,
   tabClosed,
+  waitsForPage,
 } from "./handoff.js";
+import { REMOVE_CARD_SCRIPT, handoffCardScript } from "./handoff-card.js";
+import { describeScript } from "./describe.js";
 import { AUDIT_KEY, appendAudit, hostOf } from "./audit.js";
 import { ExtensionHandshake } from "./pairing.js";
 import {
@@ -30,6 +35,19 @@ import {
 import { parseCommand } from "./schema.js";
 
 const ACTION_LENGTH_MAX = 80;
+const INTENT_LENGTH_MAX = 160;
+const READABLE_OPS = {
+  tabs: "list agent tabs",
+  rules: "read the rules",
+  open: "open a new tab",
+  close: "close the tab",
+  handoff: "hand the tab to the user",
+  handoffStatus: "wait for the user",
+  handoffEnd: "take the tab back",
+  body: "read a response body",
+  frames: "list frames",
+  frameEval: "run a script in a frame",
+};
 const ISOLATED_WORLD = "alphonse-agent";
 const requestLog = new RequestLog();
 const BRIDGE_PORT = 9223;
@@ -44,6 +62,9 @@ const WAKE_ALARM = "wake";
 const WAKE_ALARM_PERIOD_MINUTES = 0.5;
 const DOWNLOAD_BLOCK_WINDOW_MS = 8000;
 const NO_GROUP = -1;
+const ACTION_TITLE = "Give or take back agent access to this tab";
+const HANDOFF_TITLE = "Click when you are done: hand the tab back to the agent";
+const DEFAULT_AGENT = "The agent";
 
 const attached = new Set();
 let socket = null;
@@ -124,9 +145,14 @@ const bridgeReachable = () =>
 async function answer(message) {
   const entry = {
     at: Date.now(),
-    action: String(message?.method ?? message?.op).slice(0, ACTION_LENGTH_MAX),
+    action: String(message?.method ?? READABLE_OPS[message?.op] ?? message?.op).slice(
+      0,
+      ACTION_LENGTH_MAX,
+    ),
     site: "",
     outcome: "allowed",
+    tab: typeof message?.tab === "string" ? message.tab : "",
+    ...(message?.op === "cdp" ? { step: true } : {}),
   };
   try {
     send({ id: message.id, result: await handle(parseCommand(message), entry) });
@@ -322,6 +348,128 @@ const readHandoffs = async () => (await chrome.storage.session.get(HANDOFF_KEY))
 const writeHandoffs = (handoffs) => chrome.storage.session.set({ [HANDOFF_KEY]: handoffs });
 const badge = (tabId, text) =>
   chrome.action.setBadgeText({ tabId, text }).catch(logFailure("badge"));
+const actionTitle = (tabId, title) =>
+  chrome.action.setTitle({ tabId, title }).catch(logFailure("action title"));
+
+const cardFor = (handoff) =>
+  handoffCardScript(
+    handoff.agent || DEFAULT_AGENT,
+    handoff.message,
+    Boolean(handoff.untilGone || handoff.untilUrl),
+  );
+
+const evaluateInTab = (tabId, expression) =>
+  chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", { expression });
+
+async function markWaiting(tabId) {
+  await badge(tabId, BADGE_TEXT);
+  await actionTitle(tabId, HANDOFF_TITLE);
+}
+
+async function showHandoff(tabId) {
+  const handoff = handoffEntry(await readHandoffs(), tabId);
+  if (handoff?.state !== "waiting") {
+    return;
+  }
+  await markWaiting(tabId);
+  await attach(tabId);
+  const source = cardFor(handoff);
+  const added = await chrome.debugger
+    .sendCommand({ tabId }, "Page.addScriptToEvaluateOnNewDocument", { source })
+    .catch(logFailure("handoff card for new pages"));
+  await evaluateInTab(tabId, source).catch(logFailure("handoff card"));
+  const handoffs = await readHandoffs();
+  const current = handoffEntry(handoffs, tabId);
+  if (added?.identifier && current) {
+    await writeHandoffs({ ...handoffs, [String(tabId)]: { ...current, card: added.identifier } });
+  }
+}
+
+async function hideHandoff(tabId) {
+  await badge(tabId, "");
+  await actionTitle(tabId, ACTION_TITLE);
+  const handoffs = await readHandoffs();
+  const current = handoffEntry(handoffs, tabId);
+  if (current?.card) {
+    await chrome.debugger
+      .sendCommand({ tabId }, "Page.removeScriptToEvaluateOnNewDocument", {
+        identifier: current.card,
+      })
+      .catch(logFailure("remove handoff card for new pages"));
+    const rest = { ...current };
+    delete rest.card;
+    await writeHandoffs({ ...handoffs, [String(tabId)]: rest });
+  }
+  if (attached.has(tabId)) {
+    await evaluateInTab(tabId, REMOVE_CARD_SCRIPT).catch(logFailure("remove handoff card"));
+  }
+}
+
+async function pageState(tabId, selector) {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (!selector) {
+      return { url: tab.url };
+    }
+    await attach(tabId);
+    const { root } = await chrome.debugger.sendCommand({ tabId }, "DOM.getDocument", {
+      depth: 0,
+    });
+    const { nodeId } = await chrome.debugger.sendCommand({ tabId }, "DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector,
+    });
+    const present = nodeId > 0;
+    const settled = tab.status === "complete";
+    return { url: tab.url, ...(present || settled ? { present } : {}) };
+  } catch (error) {
+    console.log(`could not read tab ${tabId} during a handoff: ${error?.message ?? error}`);
+    return null;
+  }
+}
+
+async function checkHandoff(tabId) {
+  const handoffs = await readHandoffs();
+  if (!waitsForPage(handoffs, tabId)) {
+    return handoffStatus(handoffs, tabId);
+  }
+  const page = await pageState(tabId, handoffEntry(handoffs, tabId).untilGone);
+  if (!page) {
+    return handoffStatus(handoffs, tabId);
+  }
+  const observed = observePage(await readHandoffs(), tabId, page);
+  await writeHandoffs(observed.handoffs);
+  if (observed.finished) {
+    await hideHandoff(tabId);
+  }
+  return handoffStatus(observed.handoffs, tabId);
+}
+
+async function describeTarget(tabId, selector) {
+  await attach(tabId);
+  const outcome = await chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", {
+    expression: describeScript(selector),
+    returnByValue: true,
+  });
+  if (outcome.exceptionDetails) {
+    const reason = outcome.exceptionDetails.exception?.description ?? outcome.exceptionDetails.text;
+    throw new Error(String(reason ?? "could not describe the element").split("\n")[0]);
+  }
+  return String(outcome.result?.value ?? "");
+}
+
+async function checkSelector(tabId, selector) {
+  await attach(tabId);
+  const { root } = await chrome.debugger.sendCommand({ tabId }, "DOM.getDocument", { depth: 0 });
+  try {
+    await chrome.debugger.sendCommand({ tabId }, "DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector,
+    });
+  } catch {
+    throw new Error(`refused: "${selector}" is not a CSS selector the page accepts`);
+  }
+}
 
 async function handle(message, entry) {
   const settings = await currentSettings();
@@ -337,11 +485,11 @@ async function handle(message, entry) {
   }
   const tabId = Number(message.tab);
   if (message.op === "handoffStatus") {
-    return handoffStatus(await readHandoffs(), tabId);
+    return checkHandoff(tabId);
   }
   if (message.op === "handoffEnd") {
+    await hideHandoff(tabId);
     await writeHandoffs(endHandoff(await readHandoffs(), tabId));
-    await badge(tabId, "");
     return "ended";
   }
   const tab = await grantedTab(tabId);
@@ -355,8 +503,19 @@ async function handle(message, entry) {
   );
   checkAgentTurn(await readHandoffs(), tabId);
   if (message.op === "handoff") {
-    await writeHandoffs(startHandoff(await readHandoffs(), tabId, message.message ?? ""));
-    await badge(tabId, BADGE_TEXT);
+    if (message.untilGone) {
+      await checkSelector(tabId, message.untilGone);
+    }
+    const started = startHandoff(await readHandoffs(), tabId, message.message ?? "", Date.now(), {
+      gone: message.untilGone,
+      url: message.untilUrl,
+    });
+    const handoff = handoffEntry(started, tabId);
+    await writeHandoffs({
+      ...started,
+      [String(tabId)]: { ...handoff, agent: message.agent ?? "" },
+    });
+    await showHandoff(tabId);
     return "waiting";
   }
   if (message.op === "close") {
@@ -364,6 +523,14 @@ async function handle(message, entry) {
     return "closed";
   }
   const pageUrl = tab.url || tab.pendingUrl || "about:blank";
+  if (message.op === "intent") {
+    checkTarget(pageUrl, settings);
+    entry.intent = true;
+    entry.action = message.action.slice(0, INTENT_LENGTH_MAX);
+    const label = message.target ? await describeTarget(tabId, message.target) : "";
+    entry.action = [message.action, label].filter(Boolean).join(" ").slice(0, INTENT_LENGTH_MAX);
+    return label;
+  }
   if (message.op === "body") {
     checkTarget(pageUrl, settings);
     const request = requestLog.latest(tabId, message.match);
@@ -448,17 +615,43 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   if (isPopupGranted(popups, tabId)) {
     await writePopups(forgetPopup(popups, tabId));
   }
-  const handoffs = await readHandoffs();
-  if (handoffStatus(handoffs, tabId) === "waiting") {
-    await writeHandoffs(tabClosed(handoffs, tabId));
+  await writeHandoffs(tabClosed(await readHandoffs(), tabId));
+});
+
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
+  if (!changeInfo.status && !changeInfo.url) {
+    return;
+  }
+  const handoff = handoffEntry(await readHandoffs(), tabId);
+  if (handoff?.state !== "waiting") {
+    return;
+  }
+  await markWaiting(tabId);
+  if (changeInfo.status === "complete" && attached.has(tabId)) {
+    await evaluateInTab(tabId, cardFor(handoff)).catch(logFailure("handoff card"));
   }
 });
 
+chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
+  const handoffs = await readHandoffs();
+  const moved = handoffEntry(handoffs, removedTabId);
+  if (moved?.state !== "waiting") {
+    return;
+  }
+  const rest = { ...handoffs, [String(addedTabId)]: { ...moved, card: undefined } };
+  delete rest[String(removedTabId)];
+  await writeHandoffs(rest);
+  await showHandoff(addedTabId);
+});
+
 chrome.action.onClicked.addListener(async (tab) => {
-  const handoff = clickAction(await readHandoffs(), tab.id);
+  const before = await readHandoffs();
+  const handoff = clickAction(before, tab.id);
   if (handoff.consumed) {
-    await writeHandoffs(handoff.handoffs);
-    await badge(tab.id, "");
+    if (handoff.handoffs !== before) {
+      await writeHandoffs(handoff.handoffs);
+      await hideHandoff(tab.id);
+    }
     return;
   }
   if (await grantedTab(tab.id)) {

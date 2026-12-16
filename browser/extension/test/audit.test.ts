@@ -33,3 +33,55 @@ describe("activity log", () => {
     expect(hostOf("not a url")).toBe("");
   });
 });
+
+describe("activity log by command", () => {
+  const command = (at: number, action: string, tab = "5") => ({
+    at,
+    action,
+    site: "a.test",
+    outcome: "allowed",
+    tab,
+    intent: true,
+  });
+  const step = (at: number, tab = "5", outcome = "allowed") => ({
+    at,
+    action: "Runtime.evaluate",
+    site: "a.test",
+    outcome,
+    tab,
+    step: true,
+  });
+
+  test("one line per command, naming what it acted on, with its protocol calls folded in", () => {
+    const log = [
+      command(0, 'click button "Sign in"'),
+      step(10),
+      step(20),
+      step(30),
+      command(1000, 'type 3 characters into input[email] "Email"'),
+      step(1010),
+    ].reduce(appendAudit, [] as unknown[]);
+    expect(log).toMatchObject([
+      { action: 'click button "Sign in"', steps: 3, count: 1 },
+      { action: 'type 3 characters into input[email] "Email"', steps: 1, count: 1 },
+    ]);
+  });
+
+  test("a refused call, another tab's call, or a raw call after a long pause gets its own line", () => {
+    const log = [
+      command(0, "click button"),
+      step(10, "5", "blocked"),
+      step(20, "6"),
+      step(120_000),
+    ].reduce(appendAudit, [] as unknown[]);
+    expect(log).toHaveLength(4);
+  });
+
+  test("the same command repeated quickly shows once with a count", () => {
+    const log = [command(0, "scroll down"), command(1000, "scroll down")].reduce(
+      appendAudit,
+      [] as unknown[],
+    );
+    expect(log).toMatchObject([{ action: "scroll down", count: 2 }]);
+  });
+});

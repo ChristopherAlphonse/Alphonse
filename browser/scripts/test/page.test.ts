@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 // @ts-expect-error plain JS module shared with the extension
 import { checkScript } from "../../extension/policy.js";
+import { LABEL_FUNCTION, describeScript } from "../../extension/describe.js";
 import {
   TEXT_KINDS,
   commitChange,
@@ -8,10 +9,10 @@ import {
   elementOrThrow,
   fieldKind,
   fieldPairs,
-  handoffCard,
   isChecked,
   overlay,
-  removeHandoffCard,
+  pointFor,
+  snapshot,
   wantsChecked,
 } from "../client/page.ts";
 
@@ -56,11 +57,21 @@ test("fill's page scripts pass the script guard and transpile", () => {
   expect(TEXT_KINDS.has("file")).toBe(false);
 });
 
-test("the handoff card shows any message as text, passes the script guard and transpiles", () => {
-  const script = handoffCard("Claude Code", 'Log in "here" </div><img src=x onerror=alert(1)>');
+test("the overlay script avoids innerHTML so Trusted Types pages accept it, and still transpiles", () => {
+  const script = overlay("a", "b");
   expect(script).not.toContain("innerHTML");
-  expect(script).toContain("textContent");
-  for (const code of [script, removeHandoffCard()]) {
+  expect(() =>
+    new Bun.Transpiler({ loader: "js" }).transformSync(`function f(){${script}}`),
+  ).not.toThrow();
+});
+
+test("the click point, snapshot and element label scripts pass the script guard and transpile", () => {
+  for (const code of [
+    pointFor("@3"),
+    pointFor('a[title="x"]'),
+    snapshot(""),
+    describeScript("#a"),
+  ]) {
     expect(() => checkScript(code)).not.toThrow();
     expect(() =>
       new Bun.Transpiler({ loader: "js" }).transformSync(`function f(){return ${code}}`),
@@ -68,10 +79,14 @@ test("the handoff card shows any message as text, passes the script guard and tr
   }
 });
 
-test("the overlay script avoids innerHTML so Trusted Types pages accept it, and still transpiles", () => {
-  const script = overlay("a", "b");
-  expect(script).not.toContain("innerHTML");
-  expect(() =>
-    new Bun.Transpiler({ loader: "js" }).transformSync(`function f(){${script}}`),
-  ).not.toThrow();
+test("labels never read what a person typed, except on buttons", () => {
+  expect(LABEL_FUNCTION).toContain('const holdsTyping = tag === "input" || tag === "textarea"');
+  expect(LABEL_FUNCTION).toContain('(buttonLike ? e.value : "")');
+  expect(snapshot("")).not.toMatch(/\|\| e\.value \|\|/);
+});
+
+test("scrolling is instant, so the cursor and the click see the same position", () => {
+  expect(pointFor("#a")).toContain('behavior: "instant"');
+  expect(overlay("a", "b", "#a")).toContain('behavior: "instant"');
+  expect(overlay("a", "b", "#a")).not.toMatch(/scrollIntoView\(\{ block: "center" \}\)/);
 });

@@ -45,7 +45,7 @@ const present = (...bins: string[]) =>
 const run = () => state.handler?.();
 
 beforeAll(async () => {
-  const { activate } = await import(".././extension.js");
+  const { activate } = await import("../extension.js");
   activate({ subscriptions: [] });
 });
 

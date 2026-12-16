@@ -21,7 +21,8 @@ import { mountBoardViews } from "@/views.tsx";
 
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 1.2;
-const NARROW = window.matchMedia("(max-width: 800px)");
+const NARROW_MAX_WIDTH_PX = 800;
+const NARROW = window.matchMedia(`(max-width: ${NARROW_MAX_WIDTH_PX}px)`);
 
 requireElement("zoom-in").onclick = () => {
   currentView().zoomOverride = Math.min(MAX_ZOOM, state.currentScale * ZOOM_STEP);

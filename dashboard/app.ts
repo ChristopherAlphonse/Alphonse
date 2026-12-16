@@ -6,7 +6,7 @@ import { requireElement } from "@/lib/dom.ts";
 import { parseBoards, parseEngines, request } from "@/store/payloads.ts";
 import { pollBoard, pollLoop } from "@/store/poll.ts";
 import { applyScale, renderAll } from "@/render/canvas.ts";
-import { leaveEditorIfOpen, openFileEditor, setEdside } from "@/render/file.ts";
+import { openFileEditor, setEdside } from "@/render/file.ts";
 import { focusEditor, openBoard, setSidebarCollapsed } from "@/render/nav.ts";
 import { popovers } from "@/lib/popovers.ts";
 import { installRouting } from "@/lib/router.ts";
@@ -50,9 +50,7 @@ requireElement("edside-toggle").onclick = () => {
   applyScale();
 };
 requireElement("side-toggle").onclick = () => {
-  if (!leaveEditorIfOpen()) {
-    setSidebarCollapsed(!state.sidebarCollapsed);
-  }
+  setSidebarCollapsed(!state.sidebarCollapsed);
 };
 
 const canvas = requireElement("canvas");

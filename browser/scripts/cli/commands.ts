@@ -23,6 +23,8 @@ import {
   HANDOFF_TIMEOUT_S,
   PAIRING_CODE_TTL_MS,
   PAIRING_WAIT_POLL_MS,
+  SMALL_SCREENSHOT_EDGE_MAX,
+  TEXT_CHARS_MAX,
 } from "../shared/config.ts";
 import {
   formatBody,
@@ -48,8 +50,6 @@ import * as page from "../client/page.ts";
 
 const MS_PER_MINUTE = 60_000;
 const SCREENSHOT_FORMAT = "png";
-const SMALL_SCREENSHOT_EDGE_MAX = 1280;
-const TEXT_CHARS_MAX = 6000;
 const FIND_TEXT_SHOWN_MAX = 60;
 const SCROLL_MOVES: ReadonlySet<string> = new Set(["down", "up", "top", "bottom"]);
 const OPENING = "Opening the page";

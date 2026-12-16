@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_MAX_ROUNDS } from "../../../lib/config.ts";
 import { asHuman, job, jobDir, makeRoot, patchJob, readJob, removeRoot } from "./fixture.ts";
 
 let root = "";
@@ -62,7 +63,7 @@ test("unblock sends a parked build back to build with a fresh round budget and a
   expect(r.code).toBe(0);
   const after = readJob(root, "cl-build");
   expect(after).toMatchObject({ stage: "build", polished: false, note: "" });
-  expect(after.round_limit).toBe(after.round + 3);
+  expect(after.round_limit).toBe(after.round + DEFAULT_MAX_ROUNDS);
   expect(readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8")).toContain(
     `"action": "unblock", "job": "cl-build", "detail": "-> build; round limit ${after.round_limit}"`,
   );

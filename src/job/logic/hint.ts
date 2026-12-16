@@ -55,6 +55,18 @@ function securityHint(job: Job): string {
   return ` | sensitive paths in the diff (${hot.slice(0, LISTED_PATHS).join(", ")}): run \`job route <id> ${names}\` to add the security reviewer`;
 }
 
+function reviewersHint(job: Job): string {
+  if (job.stage !== "review" || !job.review) {
+    return "";
+  }
+  const files = job.reviewers.map((reviewer) => `round-1/review-${reviewer}.md`).join(", ");
+  const target =
+    job.review.mode === "investigate"
+      ? "; investigate job, no diff: review the findings scope.md points to"
+      : "";
+  return ` | write every one of: ${files}${target}`;
+}
+
 function lessonsHint(job: Job): string {
   if (job.stage === "build" && existsSync(join(jobdir(job.id), LESSONS_FILE))) {
     return ` | ${LESSONS_FILE} in the job folder lists what failed in earlier rounds: read it before you start`;
@@ -97,6 +109,7 @@ export function hintFor(job: Job): string {
     advanceHint(job) +
     stackHint(job) +
     securityHint(job) +
+    reviewersHint(job) +
     lessonsHint(job) +
     reReviewHint(job) +
     noteHint(job) +

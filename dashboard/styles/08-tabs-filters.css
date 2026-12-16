@@ -141,6 +141,9 @@ body.settled #edtabs {
   padding: 0 var(--s6);
   min-width: 0;
 }
+body.editing #boardbar {
+  display: none;
+}
 body.settled #boardbar {
   transition:
     left 0.25s,

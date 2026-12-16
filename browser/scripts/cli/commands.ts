@@ -18,6 +18,7 @@ import {
   ELEMENT_WAIT_POLL_MS,
   EXTENSION_CONNECT_POLLS,
   EXTENSION_CONNECT_POLL_MS,
+  HANDOFF_OUTAGE_MAX_MS,
   HANDOFF_POLL_MS,
   HANDOFF_TIMEOUT_S,
   PAIRING_CODE_TTL_MS,
@@ -32,12 +33,34 @@ import {
   type Tab,
 } from "./format.ts";
 import { offerExtensionSetup } from "../client/startup.ts";
-import { agent, clickIn, MS_PER_SECOND, show, waitLoaded, warnOnChallenge } from "../client/tab.ts";
-import { logFailure, record, sleep } from "../shared/util.ts";
+import {
+  agent,
+  announce,
+  clickIn,
+  drawOverlay,
+  MS_PER_SECOND,
+  show,
+  waitLoaded,
+  warnOnChallenge,
+} from "../client/tab.ts";
+import { field, logFailure, record, sleep } from "../shared/util.ts";
 import * as page from "../client/page.ts";
 
 const MS_PER_MINUTE = 60_000;
 const SCREENSHOT_FORMAT = "png";
+const SMALL_SCREENSHOT_EDGE_MAX = 1280;
+const TEXT_CHARS_MAX = 6000;
+const FIND_TEXT_SHOWN_MAX = 60;
+const SCROLL_MOVES: ReadonlySet<string> = new Set(["down", "up", "top", "bottom"]);
+const OPENING = "Opening the page";
+
+function openAction(url: string): string {
+  try {
+    return `open ${new URL(url).host || url.slice(FIRST_CHARACTER_INDEX, FIND_TEXT_SHOWN_MAX)}`;
+  } catch {
+    return "open a page";
+  }
+}
 const DEFAULT_DEVICE_SCALE_FACTOR = 1;
 const TAB_ARG = 0;
 const FIRST_ARG = 0;
@@ -55,6 +78,90 @@ const PAIR_STEPS =
 
 export type Command = (args: string[]) => Promise<unknown>;
 
+const described = (target: string, label: string): string =>
+  label && label !== target ? `${target} ${label}` : target;
+
+function capped(text: string, max: number, tab: string): string {
+  if (text.length <= max) {
+    return text;
+  }
+  const more = text.length - max;
+  return `${text.slice(FIRST_CHARACTER_INDEX, max)}\n… ${more} more characters; \`text ${tab} --max ${text.length}\` shows them, \`find ${tab} TEXT\` finds a control`;
+}
+
+async function smallShot(tab: string): Promise<object> {
+  const viewport = record(
+    await evaluate(tab, "({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio })"),
+  );
+  const [width, height, ratio] = [
+    Number(field(viewport, "width")),
+    Number(field(viewport, "height")),
+    Number(field(viewport, "ratio")) || 1,
+  ];
+  const fit = Math.min(1, SMALL_SCREENSHOT_EDGE_MAX / Math.max(width, height));
+  return {
+    format: SCREENSHOT_FORMAT,
+    clip: {
+      // oxlint-disable-next-line id-length -- DevTools names this parameter x
+      x: 0,
+      // oxlint-disable-next-line id-length -- DevTools names this parameter y
+      y: 0,
+      width,
+      height,
+      scale: fit / ratio,
+    },
+  };
+}
+
+const LOGIN_FIELD = 'input[type="password"]';
+
+function flagValue(args: string[], name: string): string | undefined {
+  const at = args.indexOf(name);
+  return at === NOT_FOUND ? undefined : arg(args, at + NEXT_ARG, name);
+}
+
+const handoffSeconds = (args: string[]): number => {
+  const at = args.indexOf("--timeout");
+  return at === NOT_FOUND ? HANDOFF_TIMEOUT_S : intArg(args, at + NEXT_ARG, "--timeout");
+};
+
+function handoffUntil(args: string[]): { untilGone?: string; untilUrl?: string } {
+  const untilGone = args.includes("--login") ? LOGIN_FIELD : flagValue(args, "--until-gone");
+  const untilUrl = flagValue(args, "--until-url");
+  return { ...(untilGone ? { untilGone } : {}), ...(untilUrl ? { untilUrl } : {}) };
+}
+
+async function waitForUser(tab: string, seconds: number): Promise<string> {
+  let failingSince: number | undefined;
+  for (let waited = 0; waited < seconds * MS_PER_SECOND; waited += HANDOFF_POLL_MS) {
+    const state = await bridgeCall<string>({ op: "handoffStatus", tab }).catch((error: unknown) => {
+      failingSince ??= Date.now();
+      if (Date.now() - failingSince > HANDOFF_OUTAGE_MAX_MS) {
+        throw error;
+      }
+      return "unreachable";
+    });
+    if (state !== "unreachable") {
+      failingSince = undefined;
+    }
+    if (state === "continued") {
+      await bridgeCall({ op: "handoffEnd", tab });
+      return "continued: the user is done; the tab is back with the agent";
+    }
+    if (state === "closed") {
+      await bridgeCall({ op: "handoffEnd", tab });
+      throw new Error("the user closed the tab instead of finishing");
+    }
+    if (state === "none") {
+      return "continued: nothing was waiting on this tab; it is with the agent";
+    }
+    await sleep(HANDOFF_POLL_MS);
+  }
+  throw new Error(
+    `still with the user after ${seconds}s; the tab stays theirs. Run \`browse handoff-wait ${tab}\` to keep waiting`,
+  );
+}
+
 // oxlint-disable no-magic-numbers -- this table is where the numbers get their names
 const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
   Enter: { code: "Enter", vk: 13, text: "\r" },
@@ -70,7 +177,7 @@ const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
 };
 // oxlint-enable no-magic-numbers
 
-export const commands: Record<string, Command> = {
+const singleCommands: Record<string, Command> = {
   async launch() {
     for (let poll = 0; poll < EXTENSION_CONNECT_POLLS; poll++) {
       const status = await bridgeReady();
@@ -115,15 +222,18 @@ export const commands: Record<string, Command> = {
   },
   async open(args) {
     const { id } = await bridgeCall<{ id: string }>({ op: "open" });
-    await cdp(id, "Page.navigate", { url: arg(args, FIRST_ARG, "URL") });
+    const url = arg(args, FIRST_ARG, "URL");
+    await announce(id, openAction(url));
+    await cdp(id, "Page.navigate", { url });
     await waitLoaded(id);
     await warnOnChallenge(id).catch(logFailure("challenge check"));
-    await show(id, "Opening page");
+    await drawOverlay(id, OPENING);
     return id;
   },
   async goto(args) {
     const tab = arg(args, TAB_ARG, "TAB");
     const url = arg(args, ARG_AFTER_TAB, "URL");
+    await announce(tab, openAction(url));
 
     const inPage = await evaluate(
       tab,
@@ -138,55 +248,38 @@ export const commands: Record<string, Command> = {
     }
     await waitLoaded(tab);
     await warnOnChallenge(tab).catch(logFailure("challenge check"));
-    await show(tab, "Opening page");
-    return "ok";
+    await drawOverlay(tab, OPENING);
+    return `at ${String(await evaluate(tab, "location.href"))}`;
   },
   async handoff(args) {
     const tab = arg(args, TAB_ARG, "TAB");
     const message = arg(args, ARG_AFTER_TAB, "MESSAGE");
-    const timeoutAt = args.indexOf("--timeout");
-    const seconds =
-      timeoutAt === NOT_FOUND ? HANDOFF_TIMEOUT_S : intArg(args, timeoutAt + NEXT_ARG, "--timeout");
-    await evaluate(tab, page.handoffCard(agent(), message)).catch(logFailure("handoff card"));
-    await bridgeCall({ op: "handoff", tab, message });
-    const end = async () => {
-      await bridgeCall({ op: "handoffEnd", tab });
-      await evaluate(tab, page.removeHandoffCard()).catch(logFailure("handoff card"));
-    };
-    for (let waited = 0; waited < seconds * MS_PER_SECOND; waited += HANDOFF_POLL_MS) {
-      const state = await bridgeCall<string>({ op: "handoffStatus", tab });
-      if (state === "continued") {
-        await end();
-        return "continued: the user finished; the tab is back with the agent";
-      }
-      if (state === "closed") {
-        await bridgeCall({ op: "handoffEnd", tab });
-        throw new Error("the user closed the tab instead of finishing");
-      }
-      await sleep(HANDOFF_POLL_MS);
-    }
-    await end();
-    throw new Error(`the user did not finish in ${seconds}s; the tab is back with the agent`);
+    await bridgeCall({ op: "handoff", tab, message, agent: agent(), ...handoffUntil(args) });
+    return waitForUser(tab, handoffSeconds(args));
   },
+  "handoff-wait": (args) => waitForUser(arg(args, TAB_ARG, "TAB"), handoffSeconds(args)),
   async text(args) {
     const tab = arg(args, TAB_ARG, "TAB");
-    await show(tab, "Reading page");
-    return evaluate(tab, "document.body.innerText");
+    const maxAt = args.indexOf("--max");
+    const max = maxAt === NOT_FOUND ? TEXT_CHARS_MAX : intArg(args, maxAt + NEXT_ARG, "--max");
+    await show(tab, { doing: "Reading the page", action: "read page text" });
+    return capped(String(await evaluate(tab, "document.body.innerText")), max, tab);
   },
   async snapshot(args) {
     const tab = arg(args, TAB_ARG, "TAB");
-    await show(tab, "Checking page");
+    await show(tab, { doing: "Listing what can be clicked", action: "list clickable elements" });
     return evaluate(tab, page.snapshot(""));
   },
   async find(args) {
     const tab = arg(args, TAB_ARG, "TAB");
     const text = arg(args, ARG_AFTER_TAB, "TEXT");
-    await show(tab, `Looking for "${text}"`);
+    const shown = text.slice(FIRST_CHARACTER_INDEX, FIND_TEXT_SHOWN_MAX);
+    await show(tab, { doing: `Looking for "${shown}"`, action: `find "${shown}"` });
     return evaluate(tab, page.snapshot(text));
   },
   async eval(args) {
     const tab = arg(args, TAB_ARG, "TAB");
-    await show(tab, "Running script");
+    await show(tab, { doing: "Running a script", action: "run script" });
     return evaluate(tab, arg(args, ARG_AFTER_TAB, "JS"));
   },
   async body(args) {
@@ -218,30 +311,31 @@ export const commands: Record<string, Command> = {
   async click(args) {
     const tab = arg(args, TAB_ARG, "TAB");
     const target = arg(args, ARG_AFTER_TAB, "SEL|@N");
-    await show(tab, "Clicking", target);
+    const label = await show(tab, { doing: "Clicking", action: "click" }, target);
     return session(tab, async (send) => {
       await clickIn(send, target);
-      return "clicked";
+      return `clicked ${described(target, label)}`;
     });
   },
   async type(args) {
     const tab = arg(args, TAB_ARG, "TAB");
     const target = arg(args, ARG_AFTER_TAB, "SEL|@N");
     const text = arg(args, ARG_AFTER_TARGET, "TEXT");
-    await show(tab, "Typing", target);
+    const typed = `${text.length} character${text.length === SINGULAR_COUNT ? "" : "s"}`;
+    const label = await show(tab, { doing: "Typing into", action: `type ${typed} into` }, target);
     return session(tab, async (send) => {
       await evaluateIn(send, page.focusAndSelect(target));
       await send("Input.insertText", { text });
-      return "typed";
+      return `typed ${typed} into ${described(target, label)}`;
     });
   },
-  async fill(args) {
+  fill(args) {
     const tab = arg(args, TAB_ARG, "TAB");
     const fields = page.fieldPairs(args.slice(ARG_AFTER_TAB));
-    await show(tab, `Filling ${fields.length} field${fields.length === SINGULAR_COUNT ? "" : "s"}`);
     return session(tab, async (send) => {
       const filled: string[] = [];
       for (const [target, value] of fields) {
+        const label = await show(tab, { doing: "Filling", action: "fill" }, target);
         const kind = String(await evaluateIn(send, page.fieldKind(target)));
         if (kind === "checkbox" || kind === "radio") {
           const checked = (await evaluateIn(send, page.isChecked(target))) === true;
@@ -257,7 +351,7 @@ export const commands: Record<string, Command> = {
             `${target} is a ${kind} field; fill handles text fields, checkboxes and radios (filled so far: ${filled.join(", ") || "none"})`,
           );
         }
-        filled.push(`${target} ${kind}`);
+        filled.push(described(target, label));
       }
       return `filled ${filled.join(", ")}`;
     });
@@ -273,7 +367,12 @@ export const commands: Record<string, Command> = {
       }
       return real;
     });
-    await show(tab, `Uploading ${files.map((file) => basename(file)).join(", ")}`);
+    const names = files.map((file) => basename(file)).join(", ");
+    await show(
+      tab,
+      { doing: `Uploading ${names} into`, action: `upload ${files.length} file(s) into` },
+      target,
+    );
     return session(tab, async (send) => {
       const input = await send<{ result: { objectId?: string } } & EvalOutcome>(
         "Runtime.evaluate",
@@ -304,7 +403,7 @@ export const commands: Record<string, Command> = {
       vk: key.toUpperCase().charCodeAt(FIRST_CHARACTER_INDEX),
       text: key,
     };
-    await show(tab, `Pressing ${key}`);
+    await show(tab, { doing: `Pressing ${key}`, action: `press ${key}` });
     return session(tab, async (send) => {
       const event = { key, code, windowsVirtualKeyCode: vk };
       await send("Input.dispatchKeyEvent", {
@@ -313,14 +412,18 @@ export const commands: Record<string, Command> = {
         text,
       });
       await send("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
-      return "pressed";
+      return `pressed ${key}`;
     });
   },
   async scroll(args) {
     const tab = arg(args, TAB_ARG, "TAB");
-    await show(tab, "Scrolling");
     const [, direction = "down"] = args;
-    return evaluate(tab, page.scrollTo(direction));
+    const isMove = SCROLL_MOVES.has(direction);
+    const label = isMove
+      ? await show(tab, { doing: `Scrolling ${direction}`, action: `scroll ${direction}` })
+      : await show(tab, { doing: "Scrolling to", action: "scroll to" }, direction);
+    const top = await evaluate(tab, page.scrollTo(direction));
+    return `scrolled ${isMove ? direction : `to ${described(direction, label)}`}; top of view at ${String(top)}px`;
   },
   async wait(args) {
     const tab = arg(args, TAB_ARG, "TAB");
@@ -329,6 +432,7 @@ export const commands: Record<string, Command> = {
       await sleep(Number(target));
       return "ok";
     }
+    await announce(tab, `wait for ${target.slice(FIRST_CHARACTER_INDEX, FIND_TEXT_SHOWN_MAX)}`);
     for (let poll = 0; poll < ELEMENT_WAIT_POLLS; poll++) {
       if (await evaluate(tab, `!!document.querySelector(${page.quote(page.cssFor(target))})`)) {
         return "found";
@@ -350,24 +454,133 @@ export const commands: Record<string, Command> = {
   async shot(args) {
     const tab = arg(args, TAB_ARG, "TAB");
     const file = arg(args, ARG_AFTER_TAB, "FILE");
-    const [, , overlayFlag] = args;
-    if (overlayFlag !== "--overlay") {
+    await announce(tab, "take a screenshot");
+    if (!args.includes("--overlay")) {
       await evaluate(tab, page.removeOverlay());
     }
-    const { data } = await cdp<{ data: string }>(tab, "Page.captureScreenshot", {
-      format: SCREENSHOT_FORMAT,
-    });
+    const full = args.includes("--full");
+    const { data } = await cdp<{ data: string }>(
+      tab,
+      "Page.captureScreenshot",
+      full ? { format: SCREENSHOT_FORMAT } : await smallShot(tab),
+    );
     await Bun.write(file, Buffer.from(data, "base64"));
     return file;
   },
   async resize(args) {
-    await cdp(arg(args, TAB_ARG, "TAB"), "Emulation.setDeviceMetricsOverride", {
-      width: intArg(args, WIDTH_ARG, "W"),
-      height: intArg(args, HEIGHT_ARG, "H"),
+    const tab = arg(args, TAB_ARG, "TAB");
+    const [width, height] = [intArg(args, WIDTH_ARG, "W"), intArg(args, HEIGHT_ARG, "H")];
+    await announce(tab, `resize the page to ${width}x${height}`);
+    await cdp(tab, "Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
       deviceScaleFactor: DEFAULT_DEVICE_SCALE_FACTOR,
       mobile: false,
     });
     return "ok";
   },
   close: (args) => bridgeCall({ op: "close", tab: arg(args, TAB_ARG, "TAB") }),
+};
+
+const SNAP_FLAG = "--snap";
+const STEP_SEPARATOR = "--";
+const SNAPPABLE = ["goto", "click", "type", "fill", "key", "scroll", "upload"];
+const BATCHABLE: ReadonlySet<string> = new Set([
+  ...SNAPPABLE,
+  "text",
+  "snapshot",
+  "find",
+  "eval",
+  "wait",
+  "shot",
+  "console",
+  "network",
+]);
+
+const outputText = (value: unknown): string =>
+  typeof value === "string" ? value : JSON.stringify(value);
+
+async function pageAfter(tab: string): Promise<string> {
+  await waitLoaded(tab);
+  const where = String(await evaluate(tab, "document.title + ' | ' + location.href"));
+  return `now on ${where}\n${outputText(await evaluate(tab, page.snapshot("")))}`;
+}
+
+const FAILURE_LOGGED_MAX = 100;
+
+const loggingFailure =
+  (run: Command): Command =>
+  async (args) => {
+    try {
+      return await run(args);
+    } catch (error) {
+      const [tab] = args;
+      const reason = (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
+      if (tab && !/^(blocked|refused):/.test(reason)) {
+        await announce(tab, `failed: ${reason.slice(FIRST_CHARACTER_INDEX, FAILURE_LOGGED_MAX)}`);
+      }
+      throw error;
+    }
+  };
+
+const withSnap =
+  (run: Command): Command =>
+  async (args) => {
+    if (!args.includes(SNAP_FLAG)) {
+      return run(args);
+    }
+    const done = await run(args.filter((word) => word !== SNAP_FLAG));
+    return `${outputText(done)}\n${await pageAfter(arg(args, TAB_ARG, "TAB"))}`;
+  };
+
+function splitSteps(words: string[]): string[][] {
+  const steps: string[][] = [[]];
+  for (const word of words) {
+    if (word === STEP_SEPARATOR) {
+      steps.push([]);
+    } else {
+      steps.at(-1)?.push(word);
+    }
+  }
+  return steps.filter((step) => step.length > 0);
+}
+
+async function runSteps(args: string[]): Promise<string> {
+  const tab = arg(args, TAB_ARG, "TAB");
+  const steps = splitSteps(args.slice(ARG_AFTER_TAB));
+  if (steps.length === 0) {
+    throw new Error('do needs steps: do TAB click @3 -- type @4 "Ada" -- key Enter --snap');
+  }
+  const lines: string[] = [];
+  for (const [index, [name = "", ...rest]] of steps.entries()) {
+    const number = index + 1;
+    const command = BATCHABLE.has(name) ? commands[name] : undefined;
+    try {
+      if (!command) {
+        throw new Error(`${name} cannot run inside do; use ${[...BATCHABLE].join(", ")}`);
+      }
+      lines.push(`${number} ${outputText(await command([tab, ...rest]))}`);
+    } catch (error) {
+      if (lines.length > 0) {
+        console.log(lines.join("\n"));
+      }
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`step ${number} (${name}) failed, later steps skipped: ${reason}`, {
+        cause: error,
+      });
+    }
+  }
+  return lines.join("\n");
+}
+
+export const commands: Record<string, Command> = {
+  ...singleCommands,
+  ...Object.fromEntries(
+    [...BATCHABLE].flatMap((name) => {
+      const run = singleCommands[name];
+      const snaps = SNAPPABLE.includes(name);
+      return run ? [[name, loggingFailure(snaps ? withSnap(run) : run)]] : [];
+    }),
+  ),
+  do: runSteps,
 };

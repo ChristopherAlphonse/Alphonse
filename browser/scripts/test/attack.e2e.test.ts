@@ -462,7 +462,7 @@ describe("the real extension code under attack", () => {
         { op: "close", tab },
         { op: "handoff", tab, message: "a second one" },
       ]) {
-        expect((await bridge.call(blocked)).error).toContain("handed to the user");
+        expect((await bridge.call(blocked)).error).toContain("is with the user");
       }
 
       await extension.fire("action.onClicked", [{ id: HARNESS_TAB + 1, windowId: 1 }]);
@@ -480,6 +480,64 @@ describe("the real extension code under attack", () => {
       await bridge.call({ op: "handoff", tab, message: "Pay" });
       await extension.fire("tabs.onRemoved", [HARNESS_TAB]);
       expect(await status()).toBe("closed");
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
+    "a handoff keeps its badge through page loads, finishes when the page says so, and a late click keeps the tab",
+    async () => {
+      const bridge = await startBridge();
+      const extension = startExtension(bridge.port, { pairCode: await bridge.pairCode() });
+      await until(
+        async () => field(record((await bridge.call({ op: "status" })).result), "ext") === true,
+        "the extension to pair",
+      );
+      const tab = String(HARNESS_TAB);
+      const badges = () =>
+        extension.lines
+          .filter((line) => field(line, "call") === "action.setBadgeText")
+          .map((line) => field(record([field(line, "args")].flat()[0]), "text"));
+      const calls = (method: string) =>
+        extension.lines.filter(
+          (line) =>
+            field(line, "call") === "debugger.sendCommand" &&
+            [field(line, "args")].flat()[1] === method,
+        ).length;
+
+      expect(
+        await bridge.call({
+          op: "handoff",
+          tab,
+          message: "Please log in",
+          agent: "Kiro",
+          untilUrl: "/dashboard",
+        }),
+      ).toEqual({ result: "waiting" });
+      expect(calls("Page.addScriptToEvaluateOnNewDocument")).toBe(1);
+      expect(badges()).toEqual(["WAIT"]);
+
+      await extension.fire("tabs.onUpdated", [HARNESS_TAB, { status: "loading" }]);
+      expect(badges()).toEqual(["WAIT", "WAIT"]);
+      await extension.fire("tabs.onUpdated", [HARNESS_TAB, { title: "x" }]);
+      expect(badges()).toEqual(["WAIT", "WAIT"]);
+
+      expect((await bridge.call({ op: "handoffStatus", tab })).result).toBe("waiting");
+      await bridge.call({ op: "handoffEnd", tab });
+
+      await bridge.call({ op: "handoff", tab, message: "Log in", untilUrl: "example.com" });
+      expect((await bridge.call({ op: "handoffStatus", tab })).result).toBe("continued");
+      expect(await bridge.call({ op: "handoffEnd", tab })).toEqual({ result: "ended" });
+
+      const ungroups = () =>
+        extension.lines.filter((line) => field(line, "call") === "tabs.ungroup").length;
+      await extension.fire("action.onClicked", [{ id: HARNESS_TAB, windowId: 1 }]);
+      expect(ungroups()).toBe(0);
+      expect((await bridge.call({ op: "handoffStatus", tab })).result).toBe("none");
+
+      expect(
+        (await bridge.call({ op: "handoff", tab, message: "x", untilGone: "a\nb" })).error,
+      ).toContain("malformed");
     },
     E2E_TIMEOUT_MS,
   );

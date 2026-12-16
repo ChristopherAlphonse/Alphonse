@@ -23,8 +23,10 @@ agent → browse.ts (CLI) → bridge (127.0.0.1:9223) → extension → a tab in
 | `browser/extension/background.js`       | service worker: tab group, DevTools relay, download block |
 | `browser/extension/policy.js`           | what the extension refuses, whatever the CLI asks         |
 | `browser/extension/sites.js`            | one site entry: host, `*.host`, or `host/path`            |
-| `browser/extension/handoff.js`          | which agent has the turn, tracked in session storage      |
-| `browser/extension/audit.js`            | the last 200 actions, with repeats folded into one line   |
+| `browser/extension/handoff.js`          | which agent has the turn, and when a page says it is done |
+| `browser/extension/handoff-card.js`     | the "Your turn" card, drawn on every page of a handoff    |
+| `browser/extension/describe.js`         | names an element by its label, never by what is typed     |
+| `browser/extension/audit.js`            | the last 200 commands, with their DevTools calls folded   |
 | `browser/extension/pairing.js`          | the key exchange that pairs the bridge and the extension  |
 | `browser/extension/options.html`        | the options page: pairing and agent rules                 |
 | `browser/extension/options.css`         | the options page styles                                   |
@@ -40,6 +42,18 @@ Rules are stored in `chrome.storage.local`, edited only on the options page. `ba
 
 Every switch is a restriction, so on is stricter. By default, code-execution sites, downloads and guarded scripts are refused; the other restrictions start off. Site lists start empty, which allows every site until the user fills them. A site entry covers its subdomains and may include a path (`example.com/app`). `blockCodeSites` refuses a built-in list of online IDEs and cloud shells, so a new or self-hosted one is not on it: an allow list is the only guarantee. The script guard is a best effort, and `Runtime.evaluate` is refused when it targets another frame, whose origin the tab URL does not describe.
 
+## Handoff
+
+The extension owns everything the user sees during a handoff, because a page load wipes anything a command drew. It registers the card with `Page.addScriptToEvaluateOnNewDocument`, draws it on the current page, and sets the WAIT badge and the icon title again on each `tabs.onUpdated`, since Chrome clears a tab's badge on a cross-site navigation. The card is a closed shadow root, so page styles cannot hide it.
+
+`handoffStatus` also checks the page when the handoff has a condition. `--until-gone` counts only after the element has been seen, and reads presence with `DOM.querySelector`, so page scripts cannot fake it, and absence only once the tab has finished loading, so the blank document in the middle of a redirect does not end the handoff early. `--until-url` reads the tab's URL from Chrome.
+
+Ending a handoff leaves a tombstone for `ICON_GRACE_MS`, so a late click on the icon is not read as "take back access". When the CLI's wait runs out, the handoff stays with the user; only a click, the page condition, closing the tab or `handoffEnd` ends it.
+
+## Activity log
+
+Each CLI command first sends an `intent` op naming the command and, with a target, the selector. The extension names the element with `describe.js`, logs one line, and folds the command's DevTools calls into it as `steps`. A refused or failed call still gets its own line. The CLI adds a `failed:` line when a command fails after its intent was logged.
+
 ## Develop
 
 ```sh
@@ -48,4 +62,4 @@ bun run check       # format, lint, types, tests
 bun run ci:local    # the same checks on Linux in Docker
 ```
 
-Reload the extension after changing `browser/extension/`. Change the port in `browser/scripts/shared/config.ts` and `browser/extension/background.js` together.
+Reload the extension after changing `browser/extension/`. A CLI that sends an op the loaded extension does not know gets a refusal that says to reload it. `PROTOCOL_VERSION` in `config.ts` restarts a bridge left running from older code; raise it whenever the bridge's ops or fields change. Change the port in `browser/scripts/shared/config.ts` and `browser/extension/background.js` together.

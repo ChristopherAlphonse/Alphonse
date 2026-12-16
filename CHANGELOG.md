@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.39.1
+
+- fix(setup): detect a .NET solution before pytest when choosing gate checks (#152)
+- fix: remove outdated commands and settings section from README
+- fix: update terminology from "Audit" to "Code review" across documentation and codebase
+- fix: remove leaveEditorIfOpen function and adjust sidebar toggle behavior
+- fix: update boardbar visibility in editing state and adjust editor position
+- fix: adjust positioning and styling of tabs for improved layout and transitions
+- test: unblock budget follows the default max rounds (#151)
+- fix(review): name every reviewer file in the review hint and handle investigate jobs (#150)
+- fix: the ship stage never commits, the Commit locally click does (#149)
+- fix: update default concurrency and max rounds in configuration
+- fix: switch the checkout to the job branch when a build job reaches ready (#147)
+
 ## 1.39.0
 
 - feat(dashboard): show last commit message and 12-hour date on update button

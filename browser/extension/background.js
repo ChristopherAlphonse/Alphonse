@@ -594,7 +594,10 @@ async function handle(message, entry) {
   if (!Object.hasOwn(GRANTED_OPS, message.op)) {
     throw new Error(`unknown op ${message.op}`);
   }
-  return GRANTED_OPS[message.op]({ ...context, pageUrl: tab.url || tab.pendingUrl || "about:blank" });
+  return GRANTED_OPS[message.op]({
+    ...context,
+    pageUrl: tab.url || tab.pendingUrl || "about:blank",
+  });
 }
 
 const RULES_MENU = "rules";

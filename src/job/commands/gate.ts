@@ -163,10 +163,7 @@ export function cmdGate(jid: string): void {
     const items: string[] = [];
     for (const [, ok, why, out] of results) {
       if (!ok) {
-        items.push(
-          why,
-          ...firstErrors(dropFirstLine(out)).map((line) => `  ${line}`),
-        );
+        items.push(why, ...firstErrors(dropFirstLine(out)).map((line) => `  ${line}`));
       }
     }
     addLesson(jid, `Round ${job.round}: gate failed after ${job.gate_for || "build"}`, items);

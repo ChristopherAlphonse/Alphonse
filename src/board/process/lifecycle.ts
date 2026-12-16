@@ -228,7 +228,7 @@ function shutDown(): void {
   process.exit(EXIT.ok);
 }
 
-export async function cmdWatch(port: string): Promise<void> {
+export function cmdWatch(port: string): void {
   rebuildDashboard();
   secrets.session = token(TOKEN_BYTES);
   secrets.code = token(CODE_BYTES);

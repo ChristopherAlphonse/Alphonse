@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.42.0
+
+- feat(tests): add test for claude deny rules to ensure only Edit paths are used
+
 ## 1.41.0
 
 - feat(runs): record compactions and their tool mix; route wide searches to a read-only explore agent (#162)

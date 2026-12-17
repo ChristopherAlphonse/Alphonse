@@ -87,7 +87,6 @@ Agents handle the work from start to finish: creating, advancing, and editing jo
 - Posting review comments. Nothing is posted without your approval.
 - Merging pull requests.
 
-
 # Licence
 
 MIT. See [LICENCE](LICENCE).

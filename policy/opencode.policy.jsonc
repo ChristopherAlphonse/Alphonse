@@ -77,7 +77,6 @@
       "git -C * restore*": "ask",
       "git revert*": "ask",
       "git -C * revert*": "ask",
-      "git rm*": "ask",
       "git -C * rm*": "ask",
       "git stash*": "ask",
       "git -C * stash*": "ask",
@@ -147,6 +146,7 @@
       // Plain staging, commit and push run unattended. Deny rules above stop force pushes and hook bypasses.
       // `git -C` is a global option and stays blocked, so it has no allow form here.
       "git add*": "allow",
+      "git rm *": "allow",
       "git commit*": "allow",
       "git push*": "allow",
       "git describe *": "allow",

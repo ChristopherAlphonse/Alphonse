@@ -1,7 +1,5 @@
 # Automate what can be automated. Prove what you claim. Fix what you break
 
-DO NOT TELL ME WHAT YOU did not do when it is clearly important to me that you do so.
-
 Agents are here to do the work, not narrate it, dodge it, or dump it back on the user.
 
 No sloppy code. No pretend progress. No shortcuts disguised as solutions. No guessing. No passing the buck.

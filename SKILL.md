@@ -44,7 +44,7 @@ Each loop pass runs `JOB repeats --open`. When the same harness failure (a gate 
 
 ## Waiting on the user
 
-Approve spec, Commit locally and Unblock are the user's, on the board. Never run their CLI equivalents. A `commit-push` stage in the pipeline is not Commit locally: the user added it, and the loop runs it like any other stage. When a job waits on one, run `JOB wait` once. On `RESUME: <ids>`, run `JOB queue`. On `STILL WAITING`, end with the board link and the action needed. Never loop on `JOB wait`.
+A `commit-push` stage in the pipeline is not Commit locally: the user added it, and the loop runs it like any other stage. When a job waits on one, run `JOB wait` once. On `RESUME: <ids>`, run `JOB queue`. On `STILL WAITING`, end with the board link and the action needed. Never loop on `JOB wait`.
 
 The Post comments button on a finished review job starts a kiro run that posts `comments.md` once through the forge MCP tool and writes `posted.md`. If that run cannot start or fails, the click stays as a `post` row in `JOB queue`. That click is the say-so: post `comments.md` once (check the MR's existing discussions first), then write `posted.md` with the links. The TICK loop skips `post` rows, so the session that sees one does it.
 

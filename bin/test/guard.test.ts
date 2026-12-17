@@ -162,3 +162,42 @@ test("cd into a worktree before a commit checks the worktree's branch", () => {
   expect(onMain.exitCode).toBe(2);
   expect(onMain.stderr.toString()).toContain("commits to main");
 });
+
+test("git rm deletes named files only", () => {
+  const rmRules = rulesFile.replace("rules", "rm-rules");
+  writeFileSync(
+    rmRules,
+    JSON.stringify({
+      deny: ["git -C * rm*"],
+      ask: [],
+      allow: ["git rm *"],
+      no_write: [],
+      write_only: [],
+    }),
+  );
+  const check = (command: string) =>
+    Bun.spawnSync(["bun", guard, rmRules], {
+      cwd: dir,
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: dir }),
+      ),
+    }).exitCode;
+  expect(check("git rm src/A.cs")).toBe(0);
+  expect(check("git rm --cached src/A.cs")).toBe(0);
+  expect(check("git rm src/my-file.cs")).toBe(0);
+  const refused = [
+    "git rm -r src",
+    "git rm -rf src",
+    "git rm -f src/A.cs",
+    "git rm --force src/A.cs",
+    "git rm .",
+    "git rm '*.cs'",
+    "git rm src/*.cs",
+    "git rm ':/'",
+    "git -C wt rm src/A.cs",
+    "git --no-pager rm src/A.cs",
+  ];
+  for (const command of refused) {
+    expect(check(command)).toBe(2);
+  }
+});

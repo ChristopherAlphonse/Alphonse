@@ -42,6 +42,7 @@ const UNSAFE_FLAGS: Record<string, Unsafe> = {
   "git diff": { long: ["--output"] },
   "git log": { long: ["--output"] },
   "git show": { long: ["--output"] },
+  "git rm": { short: "rf", long: ["--force"] },
   "git branch": { short: "dDmMcCf", long: BRANCH_LONG },
   "git tag": {
     short: "dfsau",
@@ -50,6 +51,7 @@ const UNSAFE_FLAGS: Record<string, Unsafe> = {
 };
 const GIT_RULE_NAME_WORDS = 2;
 const MAX_UNIQ_FILES = 1;
+const GIT_RM_BROAD_TARGET = /^(\.{1,2}|:.*)$|[*?[]/;
 const SED_PRINT = /^[\w$]+,[\w$]+p$/; // the only sed script allowed: print a range, never `w`, `e`, `r` or `;`
 
 export function checkFlags(segment: string) {
@@ -82,6 +84,9 @@ export function checkFlags(segment: string) {
   const [firstPlain = ""] = plain;
   if (name === "sed" && !SED_PRINT.test(firstPlain)) {
     block(`\`${segment}\`: sed may only print a line range, like sed -n '1,20p' FILE`);
+  }
+  if (name === "git rm" && plain.some((arg) => GIT_RM_BROAD_TARGET.test(arg))) {
+    block(`\`${segment}\`: git rm takes named files, not a directory, glob or pathspec`);
   }
   if (name === "uniq" && plain.length > MAX_UNIQ_FILES) {
     block(`\`${segment}\`: a second file for uniq is written`);

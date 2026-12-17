@@ -49,6 +49,7 @@ export type RunSummary = RunLabel & {
   live: boolean;
   model: string;
   tokens: Tokens | null;
+  credits: number | null;
   agents: Record<string, Agent>;
 };
 
@@ -100,6 +101,7 @@ type Reader = {
   /** Every agent's stream usage; a reported total replaces it. */
   streamed: Tokens | null;
   reported: Tokens | null;
+  credits: number | null;
   model: string;
   final: string;
   session: string;
@@ -366,6 +368,13 @@ function kiroReader(): ReadEvent {
           update["toolCallId"],
         ),
       );
+    } else if (event["type"] === "metadata") {
+      const metered = Array.isArray(data["meteringUsage"]) ? data["meteringUsage"] : [];
+      const credits = metered.map(obj).filter((usage) => usage["unit"] === "credit");
+      reader.credits = credits.reduce(
+        (sum, usage) => sum + num(usage["value"]),
+        reader.credits ?? 0,
+      );
     } else if (event["type"] === "runFinished") {
       reader.final = txt(data["finalText"]);
     } else if (event["type"] === "runError") {
@@ -411,6 +420,7 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     agents: {},
     streamed: null,
     reported: null,
+    credits: null,
     model: "",
     final: "",
     session: "",
@@ -453,6 +463,7 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     live: !ended && alive(meta["pid"]),
     model: reader.model,
     tokens: reader.reported ?? reader.streamed,
+    credits: reader.credits,
     agents: reader.agents,
     events: reader.events.slice(-MAX_EVENTS),
     final: reader.final,

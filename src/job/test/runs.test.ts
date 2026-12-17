@@ -125,6 +125,8 @@ const KIRO = lines(
       update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "lo" } },
     },
   },
+  { type: "metadata", data: { meteringUsage: [{ value: 0.1, unit: "credit" }] } },
+  { type: "metadata", data: { meteringUsage: [{ value: 0.15, unit: "credit" }] } },
   {
     type: "runError",
     data: { stage: "prompt", message: "You've reached your monthly usage limit." },
@@ -246,6 +248,7 @@ test("kiro: message chunks join into one text, a run error shows, and tokens are
     `console.log(JSON.stringify(runDetail("2026-12-13T10-00-00Z-4")));`,
   );
   expect(run.tokens).toBeNull();
+  expect(run.credits).toBeCloseTo(0.25);
   expect(run.events).toEqual([
     { agent: "main", kind: "text", title: "", body: "Hello" },
     {

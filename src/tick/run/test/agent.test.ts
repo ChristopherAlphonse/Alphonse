@@ -17,6 +17,7 @@ function agent(
   harness = "claude",
   brief = "the brief",
   prepare?: (root: string) => void,
+  inherited: Record<string, string> = {},
 ): { root: string; outcome: Outcome } {
   const root = makeRoot();
   roots.push(root);
@@ -28,7 +29,7 @@ function agent(
      try { console.log(JSON.stringify({ code: await runAgent(${JSON.stringify(harness)}, process.env.BRIEF) })); }
      catch (error) { console.log(JSON.stringify({ err: error.message })); }
      process.exit(0); // the stop grace timer would otherwise keep the process alive for 5 more seconds`,
-    { BRIEF: brief },
+    { BRIEF: brief, ...inherited },
   );
   return { root, outcome: answer(run) };
 }
@@ -123,6 +124,27 @@ test("auto_compact: false sets no compaction variable", () => {
   });
   expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("unset");
   expect(auditText(root)).toContain("auto-compact off: no compaction setting applied");
+});
+
+test("a threshold tick inherited from its own shell never reaches the pass", () => {
+  const inherited = { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "92" };
+  const read = 'printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt';
+  const off = agent(
+    { auto_compact: false, stage_command: sh(read) },
+    "claude",
+    "b",
+    undefined,
+    inherited,
+  );
+  expect(readFileSync(join(off.root, "pct.txt"), "utf8")).toBe("unset");
+  const on = agent(
+    { compact_at: 40, stage_command: sh(read) },
+    "claude",
+    "b",
+    undefined,
+    inherited,
+  );
+  expect(readFileSync(join(on.root, "pct.txt"), "utf8")).toBe("40");
 });
 
 test("kiro is told to compact at compact_at percent through the project's cli.json, keeping its other keys", () => {

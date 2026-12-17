@@ -99,20 +99,23 @@ function rulesHint(): string {
     : "";
 }
 
-export function hintFor(job: Job): string {
+export type HintParts = { stage: string; job: string };
+
+// The stage part is the same for every job at that stage and the job part differs, so the prompt puts the job part last to keep a cacheable prefix.
+export function hintParts(job: Job): HintParts {
   const hint = compOf(job).hints[job.stage] ?? "";
   if (!hint) {
-    return "";
+    return { stage: "", job: "" };
   }
-  return (
-    hint +
-    advanceHint(job) +
-    stackHint(job) +
-    securityHint(job) +
-    reviewersHint(job) +
-    lessonsHint(job) +
-    reReviewHint(job) +
-    noteHint(job) +
-    rulesHint()
-  );
+  return {
+    stage: hint + advanceHint(job),
+    job:
+      rulesHint() +
+      stackHint(job) +
+      securityHint(job) +
+      reviewersHint(job) +
+      lessonsHint(job) +
+      reReviewHint(job) +
+      noteHint(job),
+  };
 }

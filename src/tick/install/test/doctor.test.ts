@@ -61,3 +61,12 @@ test("claude and opencode get only the shared checks", () => {
     "policy files",
   ]);
 });
+
+test("a wanted read_write mode fails while memory is disabled and passes once it is read_write", () => {
+  expect(failing(diagnose("kiro", probe(HEALTHY), [], "read_write"))).toEqual(["kiro memory"]);
+  const on = {
+    ...HEALTHY,
+    "kiro-cli settings memory.mode": { code: 0, out: 'memory.mode = "read_write" (global)' },
+  };
+  expect(failing(diagnose("kiro", probe(on), [], "read_write"))).toEqual([]);
+});

@@ -35,6 +35,10 @@ The baseline shell rules (deny, ask, allow) live in `policy/`, one file per harn
 - Each stage names a model tier (`large`, `mid`, `small`) that maps to that harness's models. Claude Code uses opus, sonnet and haiku.
 - The Claude Code settings file is merged, not replaced: your own rules, hooks and keys stay, and the original is kept as `settings.local.json.alphonse-backup`. It is not committed.
 
+## Kiro memory
+
+Set `"kiro_memory": "disabled" | "read_only" | "read_write"` in `.planning/alphonse/config.json`. `tick install kiro` then runs `kiro-cli settings memory.mode <value>` and `kiro-cli settings memory.reflection false`. Kiro refuses these per project, so the write is user-level and applies to every new Kiro session on the machine. Without the key, install changes nothing and `tick doctor kiro` expects `disabled`. Reflection stays off so memory is not updated automatically after each turn. Claude Code and OpenCode have no equivalent setting.
+
 ## Installing and checking
 
 ```sh

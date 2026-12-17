@@ -18,6 +18,16 @@ Alphonse runs its agents through one of three harnesses. The project's `harness`
 | `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only) |
 | `opencode` | Not applied: its `compaction` block takes tokens, not a percentage, so it keeps its own   |
 
+## Prompt cache
+
+A stage prompt opens with text that is the same for every job at that stage: the run rules, `nodes/rules.md`, the stage hint, the stage's `on_demand` rules and the user's standing rules. The job's own details (lessons, notes, stack, reviewers) come last, after `For this job:`, so a provider's prompt cache can reuse everything before them. `job queue` prints the two parts as separate columns. `src/tick/test/run.test.ts` fails if two jobs at one stage stop sharing that prefix.
+
+| Harness    | Cache hit rate on the board                                                         |
+| ---------- | ----------------------------------------------------------------------------------- |
+| `claude`   | Shown per run: cache reads over all input, from the run's `modelUsage` totals       |
+| `opencode` | Shown per run, from the `tokens.cache` counts of each `step_finish` event           |
+| `kiro`     | Not shown: its stream-json output reports credits, not tokens, so there is no count |
+
 ## Memory
 
 | Harness    | What Alphonse does about persistent memory                                                                           |

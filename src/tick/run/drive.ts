@@ -24,7 +24,7 @@ export async function driveRows(
   }
   await probeCli(harness, signal);
   const done: string[] = [];
-  for (const [, id = "", stage = "", hint = ""] of rows) {
+  for (const [, id = "", stage = "", hint = "", jobHint = ""] of rows) {
     if (signal.aborted) {
       throw new Interrupted();
     }
@@ -34,7 +34,7 @@ export async function driveRows(
     }
     const code = await runAgent(
       harness,
-      stagePrompt(id, stage, hint),
+      stagePrompt(id, stage, hint, jobHint),
       { source: "stage", job: id, stage },
       signal,
     );

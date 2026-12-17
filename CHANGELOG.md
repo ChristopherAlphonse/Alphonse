@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.40.0
+
+- feat(tick): add tick doctor for kiro (#153)
+- feat(tick): add tick doctor with kiro login, --v3 and memory checks
+
 ## 1.39.1
 
 - fix(setup): detect a .NET solution before pytest when choosing gate checks (#152)

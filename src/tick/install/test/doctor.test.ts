@@ -1,0 +1,63 @@
+import { expect, test } from "bun:test";
+import { diagnose, type Probe } from "../doctor.ts";
+
+const probe = (replies: Record<string, { code: number; out: string }>, present = true): Probe => ({
+  which: (program) => (present ? `/bin/${program}` : null),
+  run: (program, args) => replies[`${program} ${args.join(" ")}`] ?? { code: 1, out: "" },
+});
+
+const HEALTHY = {
+  "kiro-cli --version": { code: 0, out: "kiro-cli 3.11.1" },
+  "kiro-cli chat --help": { code: 0, out: "--v3  engine" },
+  "kiro-cli whoami": { code: 0, out: "Logged in\nEmail: a@b" },
+  "kiro-cli settings memory.mode": {
+    code: 0,
+    out: 'memory.mode = "disabled" (global)',
+  },
+};
+
+const failing = (found: ReturnType<typeof diagnose>) =>
+  found.filter((finding) => !finding.ok).map((finding) => finding.name);
+
+test("a healthy kiro setup passes every check", () => {
+  expect(failing(diagnose("kiro", probe(HEALTHY), []))).toEqual([]);
+});
+
+test("kiro with memory on, no --v3, no login and policy drift fails each of those checks", () => {
+  const sick = {
+    ...HEALTHY,
+    "kiro-cli chat --help": { code: 0, out: "no engine flag" },
+    "kiro-cli whoami": { code: 1, out: "" },
+    "kiro-cli settings memory.mode": {
+      code: 0,
+      out: 'memory.mode = "enabled" (global)',
+    },
+  };
+  expect(failing(diagnose("kiro", probe(sick), ["a differs"]))).toEqual([
+    "policy files",
+    "kiro --v3 flag",
+    "kiro login",
+    "kiro memory",
+  ]);
+});
+
+test("an unset memory.mode counts as off, since Kiro defaults to off", () => {
+  const unset = {
+    ...HEALTHY,
+    "kiro-cli settings memory.mode": { code: 1, out: "No value" },
+  };
+  expect(failing(diagnose("kiro", probe(unset), []))).toEqual([]);
+});
+
+test("a missing CLI fails on PATH and skips the kiro-only checks", () => {
+  const found = diagnose("kiro", probe({}, false), []);
+  expect(found.map((finding) => finding.name)).toEqual(["kiro-cli on PATH", "policy files"]);
+  expect(failing(found)).toEqual(["kiro-cli on PATH"]);
+});
+
+test("claude and opencode get only the shared checks", () => {
+  expect(diagnose("claude", probe({}), []).map((finding) => finding.name)).toEqual([
+    "claude on PATH",
+    "policy files",
+  ]);
+});

@@ -7,7 +7,7 @@ import { pyDumps, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
-import { applyCompaction } from "./compaction.ts";
+import { applyCompaction, passEnv } from "./compaction.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { STATE, log } from "./state.ts";
 import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
@@ -113,7 +113,7 @@ export async function runAgent(
     const child = spawnDetached([program, ...programArgs], {
       cwd: ROOT,
       stdio: ["inherit", runOut, "inherit"],
-      env: { ...process.env, ...applied?.env },
+      env: passEnv(process.env, applied),
     });
     const pid = child.pid ?? die(`${program} did not start`);
     const exited = new Promise<number>((resolve) => {

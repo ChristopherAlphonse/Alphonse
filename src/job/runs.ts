@@ -41,6 +41,7 @@ export type RunEvent = { agent: string; kind: string; title: string; body: strin
 const withRef = (event: RunEvent, ref: unknown): RunEvent =>
   txt(ref) ? { ...event, ref: txt(ref) } : event;
 type Agent = { label: string; status: "live" | "done" | "failed"; tokens: Tokens | null };
+export type ToolMix = Record<string, number>[];
 export type RunSummary = RunLabel & {
   id: string;
   start: string;
@@ -51,6 +52,8 @@ export type RunSummary = RunLabel & {
   tokens: Tokens | null;
   credits: number | null;
   agents: Record<string, Agent>;
+  compactions: number;
+  toolMix: ToolMix;
 };
 
 const runIdOf = (name: string): string => name.replace(/\.jsonl$/, "");
@@ -76,6 +79,7 @@ export function closeRun(path: string, exit: number): void {
 }
 
 const num = (value: unknown): number => (typeof value === "number" ? value : 0);
+const MAIN = "main";
 const clip = (text: string): string =>
   text.length > MAX_BODY
     ? `${text.slice(0, MAX_BODY)}\n… ${text.length - MAX_BODY} more chars`
@@ -125,7 +129,7 @@ function agentOf(reader: Reader, id: string, label = "subagent"): Agent {
 
 function countTokens(reader: Reader, agent: string, add: Tokens): void {
   reader.streamed = plus(reader.streamed, add);
-  if (agent !== "main") {
+  if (agent !== MAIN) {
     const sub = agentOf(reader, agent);
     sub.tokens = plus(sub.tokens, add);
   }
@@ -158,19 +162,38 @@ function claudeStatus(event: Obj, reader: Reader): void {
   }
 }
 
+function claudeSystem(event: Obj, agent: string, reader: Reader): void {
+  if (event["subtype"] === "init") {
+    reader.model ||= txt(event["model"]);
+    reader.session ||= txt(event["session_id"]);
+  } else if (txt(event["subtype"]).startsWith("task_")) {
+    claudeStatus(event, reader);
+  } else if (event["subtype"] === "compact_boundary") {
+    const meta = obj(event["compact_metadata"]);
+    reader.events.push({
+      agent,
+      kind: "compact",
+      title: txt(meta["trigger"]),
+      body: `${num(meta["pre_tokens"])} → ${num(meta["post_tokens"])} tokens`,
+    });
+  } else if (event["compact_result"] === "failed") {
+    reader.events.push({
+      agent,
+      kind: "error",
+      title: "compaction failed",
+      body: txt(event["compact_error"]),
+    });
+  }
+}
+
 /** claude -p --output-format stream-json --verbose: subagent events carry the Agent tool call's id. */
 function claudeReader(): ReadEvent {
   const counted = new Set<string>();
   return (event, reader) => {
-    const agent = txt(event["parent_tool_use_id"]) || "main";
+    const agent = txt(event["parent_tool_use_id"]) || MAIN;
     const message = obj(event["message"]);
     if (event["type"] === "system") {
-      if (event["subtype"] === "init") {
-        reader.model ||= txt(event["model"]);
-        reader.session ||= txt(event["session_id"]);
-      } else if (txt(event["subtype"]).startsWith("task_")) {
-        claudeStatus(event, reader);
-      }
+      claudeSystem(event, agent, reader);
     }
     if (event["type"] === "assistant") {
       const id = txt(message["id"]);
@@ -238,7 +261,7 @@ function claudeReader(): ReadEvent {
       reader.final = txt(event["result"]);
       if (event["is_error"]) {
         reader.events.push({
-          agent: "main",
+          agent: MAIN,
           kind: "error",
           title: txt(event["subtype"]),
           body: clip(reader.final),
@@ -285,8 +308,8 @@ function opencodeReader(): ReadEvent {
     const part = obj(event["part"]);
     const session = txt(event["sessionID"]);
     main ||= session;
-    const agent = session && session !== main ? session : "main";
-    if (agent !== "main") {
+    const agent = session && session !== main ? session : MAIN;
+    if (agent !== MAIN) {
       agentOf(reader, agent, `session ${session.slice(-SESSION_TAIL)}`);
     }
     if (event["type"] === "text") {
@@ -327,6 +350,28 @@ function opencodeReader(): ReadEvent {
   };
 }
 
+const COMPACTION_ENDS: Record<string, (update: Obj) => RunEvent> = {
+  completed: (update) => ({
+    agent: MAIN,
+    kind: "compact",
+    title: "",
+    body: txt(update["compactionId"]),
+  }),
+  failed: (update) => ({
+    agent: MAIN,
+    kind: "error",
+    title: "compaction failed",
+    body: clip(txt(update["error"]) || show(update["error"] ?? "")),
+  }),
+};
+
+function kiroCompaction(update: Obj, reader: Reader): void {
+  const ended = COMPACTION_ENDS[txt(update["status"])];
+  if (ended) {
+    reader.events.push(ended(update));
+  }
+}
+
 /** kiro-cli --output-format stream-json speaks ACP session updates; it reports credits, not tokens. */
 function kiroReader(): ReadEvent {
   return (event, reader) => {
@@ -342,13 +387,13 @@ function kiroReader(): ReadEvent {
       if (last?.kind === "text") {
         last.body = clip(last.body + chunk);
       } else {
-        reader.events.push({ agent: "main", kind: "text", title: "", body: chunk });
+        reader.events.push({ agent: MAIN, kind: "text", title: "", body: chunk });
       }
     } else if (kind === "tool_call") {
       reader.events.push(
         withRef(
           {
-            agent: "main",
+            agent: MAIN,
             kind: "tool",
             title: txt(update["title"] ?? update["kind"]),
             body: show(update["rawInput"] ?? ""),
@@ -360,7 +405,7 @@ function kiroReader(): ReadEvent {
       reader.events.push(
         withRef(
           {
-            agent: "main",
+            agent: MAIN,
             kind: update["status"] === "failed" ? "error" : "result",
             title: "",
             body: clip(textOf(update["content"]) || show(update["rawOutput"] ?? "")),
@@ -368,6 +413,8 @@ function kiroReader(): ReadEvent {
           update["toolCallId"],
         ),
       );
+    } else if (kind === "compaction_update") {
+      kiroCompaction(update, reader);
     } else if (event["type"] === "metadata") {
       const metered = Array.isArray(data["meteringUsage"]) ? data["meteringUsage"] : [];
       const credits = metered.map(obj).filter((usage) => usage["unit"] === "credit");
@@ -379,7 +426,7 @@ function kiroReader(): ReadEvent {
       reader.final = txt(data["finalText"]);
     } else if (event["type"] === "runError") {
       reader.events.push({
-        agent: "main",
+        agent: MAIN,
         kind: "error",
         title: txt(data["stage"]),
         body: clip(txt(data["message"])),
@@ -396,6 +443,19 @@ const PARSERS: Record<string, () => HarnessParser> = {
   opencode: () => ({ read: opencodeReader() }),
   kiro: () => ({ read: kiroReader() }),
 };
+
+export function toolMixOf(events: RunEvent[]): ToolMix {
+  const mix: ToolMix = [{}];
+  for (const event of events.filter((each) => each.agent === MAIN)) {
+    if (event.kind === "compact") {
+      mix.push({});
+    } else if (event.kind === "tool") {
+      const segment = mix.at(-1) ?? {};
+      segment[event.title] = (segment[event.title] ?? 0) + 1;
+    }
+  }
+  return mix;
+}
 
 function alive(pid: unknown): boolean {
   try {
@@ -439,7 +499,7 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     } else {
       // Plain text: a custom stage_command or a CLI run without JSON output.
       reader.final = reader.final ? `${reader.final}\n${line}` : line;
-      reader.events.push({ agent: "main", kind: "text", title: "", body: clip(line) });
+      reader.events.push({ agent: MAIN, kind: "text", title: "", body: clip(line) });
     }
   }
   parser?.mergeSubagents?.(reader, txt(meta["cwd"]) || ROOT);
@@ -451,6 +511,7 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
       agent.status = agent.status === "live" ? outcome : agent.status;
     }
   }
+  const toolMix = toolMixOf(reader.events);
   return {
     id,
     source: txt(meta["source"]),
@@ -465,6 +526,8 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     tokens: reader.reported ?? reader.streamed,
     credits: reader.credits,
     agents: reader.agents,
+    compactions: toolMix.length - 1,
+    toolMix,
     events: reader.events.slice(-MAX_EVENTS),
     final: reader.final,
   };

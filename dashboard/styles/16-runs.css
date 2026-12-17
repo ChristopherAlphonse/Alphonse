@@ -198,6 +198,7 @@
 }
 .ss-facts {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px 24px;
@@ -209,6 +210,11 @@
   color: var(--text-3);
   font-size: 1.2rem;
   font-weight: 500;
+}
+.ss-facts .ss-mix {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 400;
 }
 .ss-link {
   padding: 0;
@@ -232,6 +238,13 @@
   margin: 8px 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.ss-compact {
+  margin: 8px 0;
+  padding: 4px 0;
+  border-top: 1px dashed rgba(var(--ink), 0.2);
+  color: var(--text-3);
+  font-size: 12px;
 }
 .ss-agent {
   display: block;

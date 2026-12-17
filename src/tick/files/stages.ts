@@ -34,12 +34,15 @@ export const pickModel = (table: Record<string, string>, sid: string): string =>
     .map((tool) => table[tool])
     .find(Boolean) ?? "";
 
+export const EXPLORE_AGENT = `${SKILL}-explore`;
+const RESERVED_AGENT_NAMES = new Set([`${SKILL}-guard`, EXPLORE_AGENT]);
+
 export type Stage = { sid: string; skill: string; brief: string };
 
 function assertNoClash(sids: string[]): void {
   const names = sids.map((stage) => `${SKILL}-${stage}`);
   const clash = names.filter(
-    (name, index) => name === `${SKILL}-guard` || names.indexOf(name) !== index,
+    (name, index) => RESERVED_AGENT_NAMES.has(name) || names.indexOf(name) !== index,
   );
   if (clash.length) {
     die(`stage id would clash with a generated file: ${[...new Set(clash)].sort().join(", ")}`);

@@ -167,7 +167,13 @@ test("git rm deletes named files only", () => {
   const rmRules = rulesFile.replace("rules", "rm-rules");
   writeFileSync(
     rmRules,
-    JSON.stringify({ deny: ["git -C * rm*"], ask: [], allow: ["git rm *"], no_write: [], write_only: [] }),
+    JSON.stringify({
+      deny: ["git -C * rm*"],
+      ask: [],
+      allow: ["git rm *"],
+      no_write: [],
+      write_only: [],
+    }),
   );
   const check = (command: string) =>
     Bun.spawnSync(["bun", guard, rmRules], {

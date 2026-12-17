@@ -39,6 +39,10 @@ Files Alphonse wrote carry a stamp (`alphonse-gen v1 sha256:...`). `install` alw
 
 Generated files go in `.git/info/exclude`, so `git status` stays clean.
 
+## Doctor
+
+`bin/tick doctor [harness]` checks the CLI is on PATH, the policy files match `tick print`, and, for `kiro`, that `kiro-cli chat` still offers `--v3`, that you are signed in, and that `memory.mode` is off or unset. Each failure prints the one command that fixes it. Kiro refuses `memory.mode` and `memory.reflection` per project (`kiro-cli settings --workspace` errors), so Alphonse reports it and cannot pin it. Claude and OpenCode get the PATH and policy checks only: neither has a login or memory check that Alphonse reads.
+
 ## Switching harness
 
 Change `harness` in `config.json`, then run `bin/tick setup`.

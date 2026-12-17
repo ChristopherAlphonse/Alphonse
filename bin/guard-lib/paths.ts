@@ -1,23 +1,12 @@
-import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { resolve, sep } from "node:path";
 import { block } from "./block.ts";
 import { anyMatch, pathGlob } from "./glob.ts";
+import { checkPeerPath, realpathOfExistingPrefix } from "./peers.ts";
 import type { Args, Rules } from "./rules.ts";
 
 const PATH_KEYS = ["path", "file_path", "filePath", "notebook_path"];
 const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (?<file>.+)$/gm; // a move writes its destination too
-
-function realpathOfExistingPrefix(path: string): string {
-  let head = resolve(path);
-  let tail = "";
-  while (!existsSync(head) && dirname(head) !== head) {
-    tail = join(basename(head), tail);
-    head = dirname(head);
-  }
-  const real = existsSync(head) ? realpathSync(head) : head;
-  return tail ? join(real, tail) : real;
-}
 
 const asGlobPath = (path: string) => path.split(sep).join("/");
 
@@ -25,6 +14,7 @@ export function checkWrite(rules: Rules, cwd: string, raw: string) {
   const expanded =
     raw === "~" || raw.startsWith("~/") ? `${homedir()}${raw.slice("~".length)}` : raw;
   const path = asGlobPath(realpathOfExistingPrefix(resolve(cwd, expanded)));
+  checkPeerPath(cwd, raw);
   if (anyMatch(rules.no_write, path, pathGlob)) {
     block(`writing ${path}`);
   }

@@ -64,7 +64,7 @@ function checkTrunk(
 type ReviewJob = { id: string; head: string; worktree: string };
 type Json = Record<string, unknown>;
 
-function alphonseRoot(cwd: string): string | null {
+export function alphonseRoot(cwd: string): string | null {
   const fromEnv = process.env["ALPHONSE_ROOT"];
   if (fromEnv && existsSync(join(fromEnv, ".planning", "alphonse"))) {
     return fromEnv;
@@ -77,7 +77,7 @@ function alphonseRoot(cwd: string): string | null {
   return null;
 }
 
-const readJob = (path: string): Json => {
+export const readJob = (path: string): Json => {
   try {
     const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
     return isRecord(raw) ? raw : {};
@@ -106,7 +106,7 @@ function foreignReviews(cwd: string): ReviewJob[] {
   });
 }
 
-const realOrSame = (path: string): string => {
+export const realOrSame = (path: string): string => {
   try {
     return realpathSync(path);
   } catch {

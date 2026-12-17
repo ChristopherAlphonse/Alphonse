@@ -18,6 +18,14 @@ Alphonse runs its agents through one of three harnesses. The project's `harness`
 | `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only) |
 | `opencode` | Not applied: its `compaction` block takes tokens, not a percentage, so it keeps its own   |
 
+## Memory
+
+| Harness    | What Alphonse does about persistent memory                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- |
+| `kiro`     | `tick doctor` reports `memory.mode`. Kiro refuses it per project, so only the user's global setting can turn it off. |
+| `claude`   | Not read or set by Alphonse. A pass relies on `CLAUDE.md`, the job files and the handoff.                            |
+| `opencode` | Not read or set by Alphonse. A pass relies on the job files and the handoff.                                         |
+
 ## What the policy does
 
 The baseline shell rules (deny, ask, allow) live in `policy/`, one file per harness in its own format: `claude.json`, `opencode.policy.jsonc` and `kiro.json`. `tick` reads them when it installs the policy for a project.

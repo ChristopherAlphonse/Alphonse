@@ -6,7 +6,7 @@ import { snapshot } from "../../job/logic/snapshot.ts";
 import { BASE_ORDER, pipeline } from "../../job/pipeline/pipeline.ts";
 import { proposalSummary } from "../../job/pipeline/commands.ts";
 import { earlierRunCount, listRuns, runDetail } from "../../job/runs.ts";
-import { listSessions } from "../../job/sessions.ts";
+import { currentSessionStart, listSessions } from "../../job/sessions.ts";
 import { ROOT, STATE, allJobs, auditLines } from "../../job/state.ts";
 import { syncStatus, worktreeReport } from "../process/admin.ts";
 import { compactSetting } from "../engines/compact.ts";
@@ -18,6 +18,7 @@ import { distStamp, rebuildDashboard } from "./dashboard.ts";
 import { forbidden, jsonRes, notFound, send, type Reply } from "./http.ts";
 import { favicon } from "./markup.ts";
 import { servePage } from "./pages.ts";
+import { auditSince, tickSince } from "./session-logs.ts";
 import { sha, type Access } from "./security.ts";
 import type { Ctx } from "./types.ts";
 import { own } from "./util.ts";
@@ -51,7 +52,11 @@ const AUDIT_LINES = 300;
 
 function tickLog(): string[] {
   const path = join(STATE, "loop.log");
-  return existsSync(path) ? readFileSync(path, "utf8").split("\n").slice(-TICK_LOG_LINES) : [];
+  return existsSync(path)
+    ? tickSince(readFileSync(path, "utf8").split("\n"), currentSessionStart()).slice(
+        -TICK_LOG_LINES,
+      )
+    : [];
 }
 
 const QUERY_API: Record<string, (query: URLSearchParams) => Reply> = {
@@ -65,7 +70,9 @@ const QUERY_API: Record<string, (query: URLSearchParams) => Reply> = {
   "/api/tick-log": () => jsonRes(HTTP.ok, JSON.stringify(tickLog())),
   "/api/audit": (query) => {
     const job = query.get("job") ?? "";
-    const lines = auditLines().filter((line) => !job || line["job"] === job);
+    const lines = auditSince(auditLines(), currentSessionStart()).filter(
+      (line) => !job || line["job"] === job,
+    );
     return jsonRes(HTTP.ok, JSON.stringify(lines.slice(-AUDIT_LINES)));
   },
 };

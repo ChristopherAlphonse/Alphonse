@@ -1,4 +1,4 @@
-import { localTime, type AuditLine } from "@/board/sessions-data.ts";
+import { localTime, twelveHourLine, type AuditLine } from "@/board/sessions-data.ts";
 import { Empty, Feed, PaneFacts } from "@/board/runs/pane.tsx";
 
 export function TickPane({ lines }: { lines: string[] }) {
@@ -7,7 +7,8 @@ export function TickPane({ lines }: { lines: string[] }) {
       <PaneFacts>The last 400 lines of loop.log</PaneFacts>
       <Feed>
         <pre className="ss-log">
-          {lines.join("\n") || "loop.log is empty or missing: the tick loop has not run here."}
+          {lines.map(twelveHourLine).join("\n") ||
+            "loop.log is empty or missing: the tick loop has not run here."}
         </pre>
       </Feed>
     </>

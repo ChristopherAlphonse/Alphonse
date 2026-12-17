@@ -147,6 +147,21 @@ export function localTime(utc: string): string {
   return `${date.toLocaleDateString("en-CA")} ${date.toLocaleTimeString("en-US", { hour12: true })}`;
 }
 
+const LOOP_CLOCK = /^(\d{2}):(\d{2}):(\d{2})(?= )/;
+const NOON = 12;
+const MINUTE_GROUP = 2;
+const SECOND_GROUP = 3;
+
+export function twelveHourLine(line: string): string {
+  const match = LOOP_CLOCK.exec(line);
+  if (!match) {
+    return line;
+  }
+  const hour = Number(match[1]);
+  const clock = `${hour % NOON || NOON}:${match[MINUTE_GROUP]}:${match[SECOND_GROUP]} ${hour >= NOON ? "PM" : "AM"}`;
+  return clock + line.slice(match[0].length);
+}
+
 export function duration(run: Run): string {
   const start = Date.parse(run.start);
   const end = run.end ? Date.parse(run.end) : Date.now();

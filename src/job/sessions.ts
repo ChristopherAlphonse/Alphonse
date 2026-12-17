@@ -51,6 +51,14 @@ export function currentSession(): number {
   return row?.id ?? startSession();
 }
 
+export function currentSessionStart(): string {
+  currentSession();
+  const row = db()
+    .query<{ started: string }, []>("SELECT started FROM sessions ORDER BY id DESC LIMIT 1")
+    .get();
+  return row?.started ?? now();
+}
+
 export function recordRun(id: string, job: string): void {
   db()
     .query("INSERT OR IGNORE INTO runs (id, session, job) VALUES ($id, $session, $job)")

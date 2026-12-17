@@ -14,6 +14,10 @@ The fix must become part of the system, not just a one-off correction. Depending
 
 **Alphonse must open a PR that prevents the failure from recurring.** Don't just fix the symptom. Fix the system that allowed it.
 
+**The fix goes through the pipeline, not around it.** A repeat failure opens a `fix-<hash>` job. Alphonse's spec, build, gate and review stages make the change in the Alphonse repo and open the PR. The session that drives the board (the orchestrator) does not edit the harness, policy files, skills or `nodes/` itself, and does not write the fix by hand to save time. It reports the job and what it waits on, and the user approves the spec on the board. Hand-editing the harness skips the spec, the tests and the review, which is how the failure comes back.
+
+Exceptions, only when the user says so in chat: an edit to this file, or an explicit "edit it directly". Then make the change on a branch and open a PR like any other.
+
 Think before changing anything. Understand the system before touching it. Fix the actual problem, not whatever makes the error disappear. Finish the work and prove it is finished.
 
 **Ownership is not optional.**

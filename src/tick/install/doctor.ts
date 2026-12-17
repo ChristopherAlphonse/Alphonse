@@ -1,6 +1,7 @@
 import { type Harness, die } from "../core/env.ts";
 import { policyGaps } from "../core/gaps.ts";
 import { out } from "./fs-util.ts";
+import { type KiroMemoryMode, configuredKiroMemory, currentKiroMemory } from "./kiro-memory.ts";
 
 export interface Probe {
   which: (program: string) => string | null;
@@ -19,7 +20,7 @@ const PROGRAM: Record<Harness, string> = {
   opencode: "opencode",
   kiro: "kiro-cli",
 };
-const KIRO_MEMORY_OFF = "disabled";
+const DEFAULT_MEMORY: KiroMemoryMode = "disabled";
 
 export const realProbe: Probe = {
   which: (program) => Bun.which(program),
@@ -35,18 +36,11 @@ export const realProbe: Probe = {
   },
 };
 
-function kiroFindings(probe: Probe): Finding[] {
+function kiroFindings(probe: Probe, wantedMemory: KiroMemoryMode): Finding[] {
   const help = probe.run("kiro-cli", ["chat", "--help"]);
   const login = probe.run("kiro-cli", ["whoami"]);
-  const memory = probe.run("kiro-cli", ["settings", "memory.mode"]);
-  const memoryMode =
-    memory.code === 0
-      ? memory.out
-          .replace(/\s*\(.*$/, "")
-          .replace(/^.*=\s*/, "")
-          .replaceAll('"', "")
-      : "";
-  const isMemoryOff = memory.code !== 0 || memoryMode === KIRO_MEMORY_OFF;
+  const memoryMode = currentKiroMemory(probe);
+  const isMemoryRight = memoryMode === wantedMemory;
   return [
     {
       name: "kiro --v3 flag",
@@ -62,14 +56,19 @@ function kiroFindings(probe: Probe): Finding[] {
     },
     {
       name: "kiro memory",
-      ok: isMemoryOff,
-      detail: `memory.mode=${memoryMode || "unset (default: off)"}; a user-level setting, Kiro refuses it per project`,
-      fix: `run \`kiro-cli settings memory.mode ${KIRO_MEMORY_OFF}\` so a pass depends on files, not hidden memory`,
+      ok: isMemoryRight,
+      detail: `memory.mode=${memoryMode}, wanted ${wantedMemory}; a user-level setting, Kiro refuses it per project`,
+      fix: `run \`tick install kiro\` after setting "kiro_memory" in config.json, or \`kiro-cli settings memory.mode ${wantedMemory}\``,
     },
   ];
 }
 
-export function diagnose(harness: Harness, probe: Probe, gaps: string[]): Finding[] {
+export function diagnose(
+  harness: Harness,
+  probe: Probe,
+  gaps: string[],
+  wantedMemory: KiroMemoryMode = DEFAULT_MEMORY,
+): Finding[] {
   const program = PROGRAM[harness];
   const path = probe.which(program);
   const version = path ? probe.run(program, ["--version"]) : null;
@@ -89,11 +88,16 @@ export function diagnose(harness: Harness, probe: Probe, gaps: string[]): Findin
       fix: `run \`tick install ${harness}\``,
     },
   ];
-  return path && harness === "kiro" ? [...base, ...kiroFindings(probe)] : base;
+  return path && harness === "kiro" ? [...base, ...kiroFindings(probe, wantedMemory)] : base;
 }
 
 export function cmdDoctor(harness: Harness, probe: Probe = realProbe): void {
-  const findings = diagnose(harness, probe, policyGaps(harness));
+  const findings = diagnose(
+    harness,
+    probe,
+    policyGaps(harness),
+    configuredKiroMemory() ?? DEFAULT_MEMORY,
+  );
   for (const { name, ok, detail, fix } of findings) {
     out(ok ? `ok    ${name}: ${detail}` : `FAIL  ${name}: ${detail}\n      fix: ${fix}`);
   }

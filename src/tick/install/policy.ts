@@ -10,7 +10,9 @@ import { isStamped, stampedOrphans } from "../files/stamped.ts";
 import { policyGaps } from "../core/gaps.ts";
 import { installClaudeSettings } from "./claude-settings.ts";
 import { out, readText } from "./fs-util.ts";
+import { realProbe } from "./doctor.ts";
 import { excludeFromGit } from "./git-exclude.ts";
+import { applyKiroMemory, configuredKiroMemory } from "./kiro-memory.ts";
 
 const LEGACY_MARKS = [`the ${SKILL} policy`, '"no_write"', `project's ${SKILL} jobs`]; // text only a file we wrote holds
 const OWN_GENERATED = /^alphonse-(guard|status)/;
@@ -93,6 +95,10 @@ export function cmdInstall(harness: Harness): void {
     out(`removed ${rel}`);
   }
   writeChanged(files);
+  const memory = harness === "kiro" ? configuredKiroMemory() : null;
+  if (memory) {
+    applyKiroMemory(memory, realProbe);
+  }
 }
 
 export function cmdPrint(harness: Harness): void {

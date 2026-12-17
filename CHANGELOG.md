@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.41.0
+
+- feat(runs): record compactions and their tool mix; route wide searches to a read-only explore agent (#162)
+- feat(guard): keep each job out of another job's worktree and branch (#157)
+- perf(tick): put the job's own details last so stage prompts share a cacheable prefix (#160)
+- feat(spec): state the whole end state in Done means and check it at review (#158)
+- feat(job): open a fix job when the same harness failure repeats (#156)
+- feat(gate): fail a job that deletes, rewrites or skips an existing test (#155)
+- docs: fix typo in AGENTS.md header
+- docs: enhance guidelines on addressing repeated failures in AGENTS.md
+
 ## 1.40.0
 
 - feat(tick): add tick doctor for kiro (#153)

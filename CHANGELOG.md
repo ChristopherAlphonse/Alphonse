@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.42.1
+
+- fix: show only the current session's audit and loop lines (#167)
+- fix: show audit times in the viewer's local time (#166)
+- allow git rm named paths (#165)
+- docs: repeat-failure fixes go through the Alphonse pipeline (#164)
+
 ## 1.42.0
 
 - feat(tests): add test for claude deny rules to ensure only Edit paths are used

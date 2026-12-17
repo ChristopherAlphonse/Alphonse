@@ -49,6 +49,7 @@ export interface AuditLine {
 
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
+const MS_PER_MINUTE = MS_PER_SECOND * SECONDS_PER_MINUTE;
 const THOUSAND = 1000;
 const MILLION = 1_000_000;
 
@@ -137,6 +138,20 @@ export function short(value: number): string {
     return `${(value / MILLION).toFixed(1)}M`;
   }
   return value >= THOUSAND ? `${Math.round(value / THOUSAND)}k` : String(value);
+}
+
+const DATE_END = 10;
+const CLOCK_START = 11;
+const CLOCK_END = 19;
+
+export function localTime(utc: string): string {
+  const date = new Date(utc);
+  if (Number.isNaN(date.getTime())) {
+    return utc;
+  }
+  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * MS_PER_MINUTE);
+  const iso = shifted.toISOString();
+  return `${iso.slice(0, DATE_END)} ${iso.slice(CLOCK_START, CLOCK_END)}`;
 }
 
 export function duration(run: Run): string {

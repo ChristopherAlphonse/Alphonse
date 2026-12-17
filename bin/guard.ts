@@ -7,6 +7,7 @@ import { checkFlags } from "./guard-lib/flags.ts";
 import { anyMatch, shellGlob } from "./guard-lib/glob.ts";
 import { checkPush } from "./guard-lib/git.ts";
 import { checkWrite, checkWrites } from "./guard-lib/paths.ts";
+import { checkPeers } from "./guard-lib/peers.ts";
 import { isRecord, parseRules, type Rules } from "./guard-lib/rules.ts";
 import { splitCommands, words } from "./guard-lib/shell.ts";
 
@@ -50,6 +51,7 @@ function checkShell(rules: Rules, startCwd: string, command: string) {
       cwd = resolve(cwd, target.replace(/^~(?=\/|$)/, homedir()));
     }
     checkPush(segment, cwd);
+    checkPeers(segment, cwd);
     checkFlags(segment);
     if (!anyMatch(rules.allow, segment, shellGlob)) {
       block(`\`${segment}\` is not on the allow list`);

@@ -25,11 +25,11 @@ beforeAll(() => {
 });
 afterAll(() => removeRoot(root));
 
-test("queue lists every job as action, id, stage and hint, separated by tabs", () => {
+test("queue lists every job as action, id, stage, stage hint and job hint, separated by tabs", () => {
   const all = rows();
   expect(all.map((row) => row[1])).toEqual(["q-1", "q-2", "q-3", "q-4"]);
   for (const row of all) {
-    expect(row).toHaveLength(4);
+    expect(row).toHaveLength(5);
     expect(row[2]).toBe("spec");
     expect(row[3]?.length).toBeGreaterThan(0);
   }
@@ -88,9 +88,21 @@ test("a review stage hint names every reviewer file and the investigate target",
   );
   expect(job(root, ["advance", "q-inv", "review"]).code).toBe(0);
   expect(job(root, ["route", "q-inv", "architecture"]).code).toBe(0);
-  const hint = rows().find((row) => row[1] === "q-inv")?.[3] ?? "";
+  const hint = rows().find((row) => row[1] === "q-inv")?.[4] ?? "";
   expect(hint).toContain(
     "write every one of: round-1/review-code.md, round-1/review-qa.md, round-1/review-test.md, round-1/review-architecture.md",
   );
   expect(hint).toContain("investigate job, no diff");
+  expect(rows().find((row) => row[1] === "q-inv")?.[3]).not.toContain("write every one of");
+});
+
+test("a user note goes in the job hint, so jobs at the same stage print the same stage hint", () => {
+  for (const id of ["q-a", "q-b"]) {
+    expect(job(root, ["create", id, `Queue ${id}`, "--quick"]).code).toBe(0);
+  }
+  expect(job(root, ["brief", "q-a", "spec", "keep it small"]).code).toBe(0);
+  const [a, b] = ["q-a", "q-b"].map((id) => rows().find((row) => row[1] === id) ?? []);
+  expect(a?.[3]).toBe(b?.[3] ?? "");
+  expect(a?.[3]).not.toContain("keep it small");
+  expect(a?.[4]).toContain("USER NOTE for this stage, follow it: keep it small");
 });

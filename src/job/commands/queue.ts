@@ -1,6 +1,6 @@
 import { Refused, need } from "../../lib/errors.ts";
 import { enforce } from "../logic/enforce.ts";
-import { hintFor } from "../logic/hint.ts";
+import { hintParts } from "../logic/hint.ts";
 import { postState, waitingOnHuman } from "../logic/human.ts";
 import { integrityProblems } from "../logic/integrity.ts";
 import { TERMINAL, allJobs, auditLines, config, loadJob } from "../state.ts";
@@ -48,7 +48,8 @@ export function cmdQueue(): void {
     } else {
       action = "wait";
     }
-    console.log(`${action}\t${job.id}\t${stage}\t${action === "post" ? POST_HINT : hintFor(job)}`);
+    const hint = action === "post" ? { stage: POST_HINT, job: "" } : hintParts(job);
+    console.log(`${action}\t${job.id}\t${stage}\t${hint.stage}\t${hint.job}`);
   }
 }
 

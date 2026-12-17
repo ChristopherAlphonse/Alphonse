@@ -1,4 +1,4 @@
-import type { AuditLine } from "@/board/sessions-data.ts";
+import { localTime, type AuditLine } from "@/board/sessions-data.ts";
 import { Empty, Feed, PaneFacts } from "@/board/runs/pane.tsx";
 
 export function TickPane({ lines }: { lines: string[] }) {
@@ -21,7 +21,7 @@ export function AuditPane({ lines, job }: { lines: AuditLine[]; job: string }) {
       <Feed>
         {lines.map((line, index) => (
           <div className="ss-audit" key={index}>
-            <time>{line.ts.replace("T", " ").replace("Z", "")}</time>
+            <time>{localTime(line.ts)}</time>
             <span className={`ss-actor ${line.actor}`}>{line.actor}</span>
             <b>{line.action}</b>
             <span>{[line.job, line.detail].filter(Boolean).join(" · ")}</span>

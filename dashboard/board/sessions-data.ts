@@ -139,6 +139,14 @@ export function short(value: number): string {
   return value >= THOUSAND ? `${Math.round(value / THOUSAND)}k` : String(value);
 }
 
+export function localTime(utc: string): string {
+  const date = new Date(utc);
+  if (Number.isNaN(date.getTime())) {
+    return utc;
+  }
+  return `${date.toLocaleDateString("en-CA")} ${date.toLocaleTimeString("en-US", { hour12: true })}`;
+}
+
 export function duration(run: Run): string {
   const start = Date.parse(run.start);
   const end = run.end ? Date.parse(run.end) : Date.now();

@@ -489,3 +489,78 @@ test("a new board session hides earlier runs except one still going, and clearin
     left: [1, 1],
   });
 });
+
+const claudeTool = (id: string, name: string) => ({
+  type: "assistant",
+  parent_tool_use_id: null,
+  message: { id, content: [{ type: "tool_use", id: `tu-${id}`, name, input: {} }] },
+});
+
+test("claude: a compaction is an event in the transcript, and the tool mix splits at it", () => {
+  const stream = lines(
+    { type: "system", subtype: "init", model: "claude-sonnet-5-5", session_id: "s1" },
+    claudeTool("a1", "Read"),
+    claudeTool("a2", "Read"),
+    claudeTool("a3", "Grep"),
+    { type: "system", subtype: "status", status: "compacting", compact_output_chars: 0 },
+    { type: "system", subtype: "status", status: null, compact_result: "success" },
+    {
+      type: "system",
+      subtype: "compact_boundary",
+      compact_metadata: { trigger: "auto", pre_tokens: 29_141, post_tokens: 3843 },
+    },
+    claudeTool("a4", "Edit"),
+    {
+      type: "system",
+      subtype: "status",
+      status: null,
+      compact_result: "failed",
+      compact_error: "too_few_groups",
+    },
+  );
+  const run = read(
+    { "2026-12-13T10-00-00Z-20.jsonl": `${head("claude")}\n${stream}\n${end(0)}\n` },
+    `console.log(JSON.stringify(runDetail("2026-12-13T10-00-00Z-20")));`,
+  );
+  expect(run.compactions).toBe(1);
+  expect(run.toolMix).toEqual([{ Read: 2, Grep: 1 }, { Edit: 1 }]);
+  expect(run.events.filter((event: { kind: string }) => event.kind !== "tool")).toEqual([
+    { agent: "main", kind: "compact", title: "auto", body: "29141 → 3843 tokens" },
+    { agent: "main", kind: "error", title: "compaction failed", body: "too_few_groups" },
+  ]);
+});
+
+test("kiro: an ACP compaction_update that completes is a compaction, one that fails is an error", () => {
+  const update = (body: object) => ({ type: "sessionUpdate", data: { update: body } });
+  const stream = lines(
+    update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "read", rawInput: {} }),
+    update({ sessionUpdate: "compaction_update", compactionId: "c1", status: "in_progress" }),
+    update({ sessionUpdate: "compaction_update", compactionId: "c1", status: "completed" }),
+    update({ sessionUpdate: "tool_call", toolCallId: "t2", title: "shell", rawInput: {} }),
+    update({
+      sessionUpdate: "compaction_update",
+      compactionId: "c2",
+      status: "failed",
+      error: "summary too long",
+    }),
+  );
+  const run = read(
+    { "2026-12-13T10-00-00Z-21.jsonl": `${head("kiro")}\n${stream}\n${end(0)}\n` },
+    `console.log(JSON.stringify(runDetail("2026-12-13T10-00-00Z-21")));`,
+  );
+  expect(run.compactions).toBe(1);
+  expect(run.toolMix).toEqual([{ read: 1 }, { shell: 1 }]);
+  expect(run.events.filter((event: { kind: string }) => event.kind !== "tool")).toEqual([
+    { agent: "main", kind: "compact", title: "", body: "c1" },
+    { agent: "main", kind: "error", title: "compaction failed", body: "summary too long" },
+  ]);
+});
+
+test("a run with no compaction has one tool mix segment, and a subagent's tools stay out of it", () => {
+  const run = read(
+    { "2026-12-13T10-00-00Z-22.jsonl": `${head("claude")}\n${CLAUDE}\n${end(0)}\n` },
+    `console.log(JSON.stringify(runDetail("2026-12-13T10-00-00Z-22")));`,
+  );
+  expect(run.compactions).toBe(0);
+  expect(run.toolMix).toEqual([{ Agent: 1 }]);
+});

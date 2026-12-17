@@ -1,7 +1,7 @@
 import { status, steps, toolSummary, type Run, type Step } from "@/board/sessions-data.ts";
 import { RunsIcon } from "@/board/runs/icons.tsx";
 import { Empty, Feed, PaneFacts } from "@/board/runs/pane.tsx";
-import { tokenLine } from "@/board/runs/stats.tsx";
+import { tokenLine, toolMixLines } from "@/board/runs/stats.tsx";
 
 function CallRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter: string }) {
   const { call, output } = step;
@@ -36,6 +36,14 @@ function CallRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter
 
 function MessageRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter: string }) {
   const event = step.text;
+  if (event?.kind === "compact") {
+    return (
+      <div className="ss-compact">
+        Context compacted{event.title ? ` (${event.title})` : ""}
+        {event.body ? `: ${event.body}` : ""}
+      </div>
+    );
+  }
   return (
     <div className="ss-msg">
       {event && event.agent !== "main" && !agentFilter && (
@@ -66,7 +74,9 @@ export function RunPane({
     run.model,
     state,
     tokenLine(worker ? worker.tokens : run.tokens),
+    run.compactions ? `${run.compactions} compacted` : "",
   ].filter(Boolean);
+  const mix = worker ? [] : toolMixLines(run.toolMix);
   return (
     <>
       <PaneFacts>
@@ -76,6 +86,11 @@ export function RunPane({
           </button>
         )}
         <span>{facts.join(" · ")}</span>
+        {mix.map((line) => (
+          <span key={line} className="ss-mix">
+            {line}
+          </span>
+        ))}
       </PaneFacts>
       <Feed>
         {shown.map((step, index) =>

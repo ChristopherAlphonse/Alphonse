@@ -5,7 +5,7 @@ import { NO_WRITE, WRITE_AREAS, kiroPermissions, opencodeRules } from "../core/p
 import { GUARD_DIR, guardCommand, guardRules } from "./guard.ts";
 import { type Files, withNotices } from "./shared.ts";
 import { stamp } from "./stamp.ts";
-import { areaOf, pickModel, pipelineStages, stagePrompt } from "./stages.ts";
+import { EXPLORE_AGENT, areaOf, pickModel, pipelineStages, stagePrompt } from "./stages.ts";
 
 export const KIRO_TOOLS = ["read", "write", "shell", "grep", "glob", "subagent"];
 const STAGE_TOOLS = KIRO_TOOLS.filter((tool) => tool !== "subagent"); // only the orchestrator spawns agents
@@ -21,6 +21,19 @@ const CLAUDE_TOOLS = [
   "Skill",
 ];
 const OPENCODE_DROPPED = ["task", "webfetch", "websearch", "codesearch"];
+const EXPLORE_AREA = "notes";
+const EXPLORE_TIER = "small";
+const EXPLORE_DESCRIPTION =
+  "Read-only search across many files. Give it a question; it answers with the conclusion and the file:line evidence, not the files.";
+const EXPLORE_PROMPT = [
+  "You are the alphonse explore agent. You only read: find what the question asks across the repository and answer it.",
+  "Answer with the conclusion first, then the evidence as file:line references and the shortest quotes that prove it.",
+  "Never paste whole files or long listings: the agent that asked keeps only your answer, so every line you return costs its context.",
+  "If the files do not settle the question, say what you searched and what is still unknown.",
+].join(" ");
+const CLAUDE_EXPLORE_TOOLS = ["Read", "Grep", "Glob"];
+const KIRO_EXPLORE_TOOLS = ["read", "grep", "glob"];
+const OPENCODE_EXPLORE_DROPPED = [...OPENCODE_DROPPED, "bash", "edit", "write", "patch"];
 const CLAUDE_TIER: Record<string, string> = {
   large: "opus",
   mid: "sonnet",
@@ -60,6 +73,24 @@ function kiroStageFiles(): Files {
     };
     files[`.kiro/agents/${SKILL}-${sid}.json`] = `${pyDumps(agent, { indent: 2 })}\n`;
   }
+  const explore: Json = {
+    name: EXPLORE_AGENT,
+    description: `${EXPLORE_DESCRIPTION} ${mark}`,
+    prompt: EXPLORE_PROMPT,
+    model: KIRO_TIER[EXPLORE_TIER] ?? "",
+    tools: KIRO_EXPLORE_TOOLS,
+    resources: [],
+    hooks: {
+      preToolUse: [
+        {
+          matcher: "*",
+          command: guardCommand("kiro", `${GUARD_DIR.kiro}/${SKILL}-guard-${EXPLORE_AREA}.json`),
+        },
+      ],
+    },
+    permissions: { rules: [{ capability: "fs_read", effect: "allow" }] },
+  };
+  files[`.kiro/agents/${EXPLORE_AGENT}.json`] = `${pyDumps(explore, { indent: 2 })}\n`;
   return files;
 }
 
@@ -78,6 +109,14 @@ function claudeStageFiles(): Files {
     files[`.claude/agents/${SKILL}-${sid}.md`] =
       `---\n${head.join("\n")}\n---\n\n${stagePrompt(stage, areaOf(sid))}\n`;
   }
+  const explore = [
+    `name: ${EXPLORE_AGENT}`,
+    `description: ${EXPLORE_DESCRIPTION} ${mark}`,
+    `tools: ${CLAUDE_EXPLORE_TOOLS.join(", ")}`,
+    `model: ${CLAUDE_TIER[EXPLORE_TIER] ?? ""}`,
+  ];
+  files[`.claude/agents/${EXPLORE_AGENT}.md`] =
+    `---\n${explore.join("\n")}\n---\n\n${EXPLORE_PROMPT}\n`;
   return files;
 }
 
@@ -108,6 +147,13 @@ export function opencodeStageAgents(): Obj {
       permission: { edit, bash: shell },
     };
   }
+  agents[EXPLORE_AGENT] = {
+    description: `${EXPLORE_DESCRIPTION} ${mark}`,
+    mode: "subagent",
+    prompt: EXPLORE_PROMPT,
+    tools: Object.fromEntries(OPENCODE_EXPLORE_DROPPED.map((tool) => [tool, false])),
+    permission: { edit: { "*": "deny" }, bash: { "*": "deny" } },
+  };
   return agents;
 }
 

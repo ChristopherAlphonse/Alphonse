@@ -49,7 +49,13 @@ const opencode = Object.fromEntries(
     txt(obj(a)["prompt"]),
   ]),
 );
-const prompts: Record<string, Record<string, string>> = { claude, kiro, opencode };
+const stagesOnly = (byName: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(byName).filter(([name]) => name !== "explore"));
+const prompts: Record<string, Record<string, string>> = {
+  claude: stagesOnly(claude),
+  kiro: stagesOnly(kiro),
+  opencode: stagesOnly(opencode),
+};
 
 test("every CLI's stage agents and the TICK loop brief open with the shared rules", () => {
   for (const [cli, byStage] of Object.entries(prompts)) {

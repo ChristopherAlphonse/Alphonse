@@ -34,6 +34,8 @@ export interface Run {
   model: string;
   tokens: Tokens | null;
   agents: Record<string, Agent>;
+  compactions: number;
+  toolMix: Record<string, number>[];
   events: RunEvent[];
 }
 
@@ -62,6 +64,14 @@ function parseTokens(raw: unknown): Tokens | null {
         output: count(raw["output"]),
       }
     : null;
+}
+
+function parseToolMix(raw: unknown): Record<string, number>[] {
+  return (Array.isArray(raw) ? raw : [])
+    .filter(isRecord)
+    .map((segment) =>
+      Object.fromEntries(Object.entries(segment).map(([tool, calls]) => [tool, count(calls)])),
+    );
 }
 
 function parseAgents(raw: unknown): Record<string, Agent> {
@@ -100,6 +110,8 @@ export function parseRun(raw: unknown): Run | null {
     model: text(raw["model"]),
     tokens: parseTokens(raw["tokens"]),
     agents: parseAgents(raw["agents"]),
+    compactions: count(raw["compactions"]),
+    toolMix: parseToolMix(raw["toolMix"]),
     events: events.filter(isRecord).map((event) => ({
       agent: text(event["agent"]),
       kind: text(event["kind"]),
@@ -201,7 +213,7 @@ export function steps(events: RunEvent[]): Step[] {
   const list: Step[] = [];
   const open: Step[] = [];
   for (const event of events) {
-    if (event.kind === "text") {
+    if (event.kind === "text" || event.kind === "compact") {
       list.push({ call: null, output: null, text: event });
     } else if (event.kind === "tool") {
       const step = { call: event, output: null, text: null };

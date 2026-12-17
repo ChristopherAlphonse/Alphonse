@@ -25,15 +25,15 @@ test("opencode keeps its stage agents inside opencode.jsonc, so it has no stage 
   expect(stageFiles("opencode")).toEqual({});
 });
 
-test("kiro writes one agent per stage plus one guard rules file per write area", () => {
+test("kiro writes one agent per stage, the explore agent, and one guard rules file per write area", () => {
   const files = stageFiles("kiro");
-  for (const sid of sids) {
+  for (const sid of [...sids, "explore"]) {
     expect(files[`.kiro/agents/alphonse-${sid}.json`]).toBeDefined();
   }
   for (const area of Object.keys(WRITE_AREAS)) {
     expect(files[`.kiro/hooks/alphonse-guard-${area}.json`]).toBeDefined();
   }
-  expect(Object.keys(files)).toHaveLength(sids.length + Object.keys(WRITE_AREAS).length);
+  expect(Object.keys(files)).toHaveLength(sids.length + 1 + Object.keys(WRITE_AREAS).length);
 });
 
 test("each kiro guard rules file limits writes to its own area", () => {
@@ -102,18 +102,20 @@ test("a claude stage agent gets a model line only when its node names a model th
   }
 });
 
-test("claude writes one agent per stage and nothing else", () => {
+test("claude writes one agent per stage plus the explore agent, and nothing else", () => {
   const names = Object.keys(stageFiles("claude"));
-  expect(names).toHaveLength(sids.length);
+  expect(names).toHaveLength(sids.length + 1);
+  expect(names).toContain(".claude/agents/alphonse-explore.md");
   for (const name of names) {
     expect(name).toMatch(/^\.claude\/agents\/alphonse-[a-z-]+\.md$/);
   }
 });
 
 test("opencode stage agents are subagents with web tools off and shell rules from the policy", () => {
-  expect(Object.keys(JSON.parse(JSON.stringify(opencodeStageAgents())))).toEqual(
-    sids.map((sid) => `alphonse-${sid}`),
-  );
+  expect(Object.keys(JSON.parse(JSON.stringify(opencodeStageAgents())))).toEqual([
+    ...sids.map((sid) => `alphonse-${sid}`),
+    "alphonse-explore",
+  ]);
   const build = opencodeAgent("build");
   expect(build.mode).toBe("subagent");
   expect(build.description).toMatch(STAMP);
@@ -140,4 +142,24 @@ test("an opencode stage agent denies every edit except its area, and the no-writ
 test("a stage with a narrower area gets a narrower edit rule", () => {
   expect(opencodeAgent("review").permission.edit["**/.worktrees/**"]).toBeUndefined();
   expect(opencodeAgent("build").permission.edit["**/.worktrees/**"]).toBe("allow");
+});
+
+test("the explore agent only reads, on every CLI, and runs on the small model tier", () => {
+  const claudeExplore = stageFiles("claude")[".claude/agents/alphonse-explore.md"] ?? "";
+  expect(claudeExplore).toContain("tools: Read, Grep, Glob\n");
+  expect(claudeExplore).toContain("model: haiku\n");
+  expect(claudeExplore).toMatch(STAMP);
+
+  const kiroExplore = kiroAgent("explore");
+  expect(kiroExplore.tools).toEqual(["read", "grep", "glob"]);
+  expect(kiroExplore.permissions.rules).toEqual([{ capability: "fs_read", effect: "allow" }]);
+  expect(kiroExplore.model).toBe("claude-haiku-4.5");
+  expect(kiroExplore.hooks.preToolUse[0].command).toContain("alphonse-guard-notes.json");
+
+  const opencodeExplore = opencodeAgent("explore");
+  expect(opencodeExplore.mode).toBe("subagent");
+  for (const tool of ["task", "bash", "edit", "write", "patch", "webfetch", "websearch"]) {
+    expect(opencodeExplore.tools[tool]).toBe(false);
+  }
+  expect(opencodeExplore.permission).toEqual({ edit: { "*": "deny" }, bash: { "*": "deny" } });
 });

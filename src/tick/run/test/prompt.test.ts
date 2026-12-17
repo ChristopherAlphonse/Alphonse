@@ -29,3 +29,10 @@ test("each part is separated by one space and the whole brief is one line per pa
     ),
   ).toBe(true);
 });
+
+test("the brief sends wide searches to the read-only explore agent, in the part every job shares", () => {
+  const prompt = stagePrompt("jb-1", "build", "do the build");
+  const at = (text: string) => prompt.indexOf(text);
+  expect(at("hand it to the alphonse-explore agent")).toBeGreaterThan(0);
+  expect(at("hand it to the alphonse-explore agent")).toBeLessThan(at("Stage build:"));
+});

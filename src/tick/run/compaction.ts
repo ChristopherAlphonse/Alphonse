@@ -13,10 +13,11 @@ interface CompactionApplied {
 type CompactionAdapter = (pct: number) => CompactionApplied;
 
 const KIRO_SETTINGS = join(ROOT, ".kiro", "settings", "cli.json");
+const CLAUDE_COMPACT_ENV = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
 const KIRO_THRESHOLD_KEY = "compaction.autoCompactionThreshold";
 
 function claude(pct: number): CompactionApplied {
-  const env = { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(pct) };
+  const env = { [CLAUDE_COMPACT_ENV]: String(pct) };
   return { env, settings: Object.entries(env).map(([key, value]) => `${key}=${value}`) };
 }
 
@@ -49,4 +50,12 @@ export function applyCompaction(harness: Harness): {
     ? `auto-compact on: ${applied.settings.join(" ")}`
     : "auto-compact on: no compaction setting known for this CLI";
   return { applied, note };
+}
+
+export function passEnv(
+  inherited: NodeJS.ProcessEnv,
+  applied: CompactionApplied | null,
+): NodeJS.ProcessEnv {
+  const { [CLAUDE_COMPACT_ENV]: _inheritedThreshold, ...rest } = inherited;
+  return { ...rest, ...applied?.env };
 }

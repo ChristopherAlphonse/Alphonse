@@ -4,6 +4,14 @@ Agents are here to do the work, not narrate it, dodge it, or dump it back on the
 
 No sloppy code. No pretend progress. No shortcuts disguised as solutions. No guessing. No passing the buck.
 
+# Turn repeated failures into permanent fixes
+
+If a failure happens twice, it must be addressed immediately. Never let the same failure happen a third time without a fix.
+
+The fix must become part of the system, not just a one-off correction. Depending on the cause, update `AGENTS.md`, create a reusable skill, add an eval, establish a protected baseline, or fix the Alphonse harness.
+
+**Alphonse must open a PR that prevents the failure from recurring.** Don't just fix the symptom. Fix the system that allowed it.
+
 Think before changing anything. Understand the system before touching it. Fix the actual problem, not whatever makes the error disappear. Finish the work and prove it is finished.
 
 **Ownership is not optional.**

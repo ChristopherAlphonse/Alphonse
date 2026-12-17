@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { CLAUDE_SETTINGS, JOB, SETUP_HOOK_MARK, TICK } from "../../core/env.ts";
-import { claudeRules, opencodeRules } from "../../core/policy.ts";
+import { NO_WRITE, claudeRules, opencodeRules } from "../../core/policy.ts";
 import { answer, inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts";
 import { stageFiles } from "../agents.ts";
 import { guardFiles } from "../guard.ts";
@@ -25,6 +25,12 @@ test("claude settings carry the permission rules, the hooks and the status line"
   expect(settings.permissions.allow).toEqual(claudeRules("allow"));
   expect(Object.keys(settings.hooks).sort()).toEqual(["PostToolUse", "PreToolUse", "SessionStart"]);
   expect(settings.statusLine.command).toContain(".claude/hooks/alphonse-status.ts");
+});
+
+test("claude deny rules use Edit paths only, since Edit rules cover Write", () => {
+  const deny = claudeRules("deny");
+  expect(deny.filter((rule) => rule.startsWith("Write("))).toEqual([]);
+  expect(deny).toEqual(expect.arrayContaining(NO_WRITE.map((glob) => `Edit(${glob})`)));
 });
 
 test("the claude session start hooks refresh the policy and print the handoff, both marked as ours", () => {

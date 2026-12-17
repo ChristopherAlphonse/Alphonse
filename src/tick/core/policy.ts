@@ -199,7 +199,7 @@ export function claudeRules(kind: keyof Rules): string[] {
   if (kind === "deny") {
     rules.push(
       ...GIT_WRITES.flatMap((verb) => [`Bash(git * ${verb} *)`, `Bash(git * ${verb})`]),
-      ...NO_WRITE.flatMap((glob) => [`Edit(${glob})`, `Write(${glob})`]),
+      ...NO_WRITE.map((glob) => `Edit(${glob})`),
     );
   }
   if (kind === "allow") {

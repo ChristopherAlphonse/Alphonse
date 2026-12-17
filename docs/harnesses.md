@@ -18,6 +18,16 @@ Alphonse runs its agents through one of three harnesses. The project's `harness`
 | `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only) |
 | `opencode` | Not applied: its `compaction` block takes tokens, not a percentage, so it keeps its own   |
 
+## Prompt cache
+
+A stage prompt opens with text that is the same for every job at that stage: the run rules, `nodes/rules.md`, the stage hint, the stage's `on_demand` rules and the user's standing rules. The job's own details (lessons, notes, stack, reviewers) come last, after `For this job:`, so a provider's prompt cache can reuse everything before them. `job queue` prints the two parts as separate columns. `src/tick/test/run.test.ts` fails if two jobs at one stage stop sharing that prefix.
+
+| Harness    | Cache hit rate on the board                                                         |
+| ---------- | ----------------------------------------------------------------------------------- |
+| `claude`   | Shown per run: cache reads over all input, from the run's `modelUsage` totals       |
+| `opencode` | Shown per run, from the `tokens.cache` counts of each `step_finish` event           |
+| `kiro`     | Not shown: its stream-json output reports credits, not tokens, so there is no count |
+
 ## Memory
 
 | Harness    | What Alphonse does about persistent memory                                                                           |
@@ -30,7 +40,7 @@ Alphonse runs its agents through one of three harnesses. The project's `harness`
 
 The baseline shell rules (deny, ask, allow) live in `policy/`, one file per harness in its own format: `claude.json`, `opencode.policy.jsonc` and `kiro.json`. `tick` reads them when it installs the policy for a project.
 
-- A guard hook runs before every tool call and blocks what the policy forbids, even where the harness's own permission modes would let it through: force pushes, hook bypasses, writes to protected paths and others.
+- A guard hook runs before every tool call and blocks what the policy forbids, even where the harness's own permission modes would let it through: force pushes, hook bypasses, writes to protected paths, reaching into another job's worktree or pulling in its branch (`bin/guard-lib/peers.ts`), and others. All three harnesses run the same guard files.
 - Each stage agent loses the tools its stage does not need: subagents, web fetch and web search.
 - Each stage names a model tier (`large`, `mid`, `small`) that maps to that harness's models. Claude Code uses opus, sonnet and haiku.
 - The Claude Code settings file is merged, not replaced: your own rules, hooks and keys stay, and the original is kept as `settings.local.json.alphonse-backup`. It is not committed.

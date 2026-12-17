@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { stageArgv } from ".././run/argv.ts";
+import { stageRules } from "../../job/pipeline/pipeline.ts";
 import { stagePrompt } from ".././run/prompt.ts";
 
 test("the built-in harness command gets the brief as its last argument", () => {
@@ -49,4 +50,25 @@ test("stage briefs share their fixed start and end with the job id, so a prompt 
   expect(fixed.length).toBeGreaterThan(50);
   expect(b.startsWith(fixed)).toBe(true);
   expect(a.endsWith("Alphonse job aa-1.")).toBe(true);
+});
+
+test("two jobs at the same stage share every byte before the job part, so the stage rules stay cached", () => {
+  const hint = "swe, one task at a time";
+  const a = stagePrompt(
+    "aa-1",
+    "build",
+    hint,
+    " | lessons.md lists what failed | USER NOTE: keep it small",
+  );
+  const b = stagePrompt("bb-2", "build", hint, " | suggested stack skills: a.ts -> ts");
+  const shared = a.slice(0, a.indexOf("For this job: "));
+  expect(b.startsWith(shared)).toBe(true);
+  expect(shared).toContain(stageRules("build"));
+  expect(a.indexOf(stageRules("build"))).toBeLessThan(a.indexOf("lessons.md lists what failed"));
+  expect(a).toContain("For this job: lessons.md lists what failed | USER NOTE: keep it small");
+});
+
+test("a job with no job part adds no empty job section", () => {
+  expect(stagePrompt("aa-1", "build", "x", "")).not.toContain("For this job");
+  expect(stagePrompt("aa-1", "build", "x", "  ")).not.toContain("For this job");
 });

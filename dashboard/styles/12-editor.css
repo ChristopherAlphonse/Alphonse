@@ -174,7 +174,13 @@ body.settled .ed {
   color: var(--text-2);
 }
 .ed .edprev table {
+  display: block;
+  max-width: min(1100px, 100%);
+  overflow-x: auto;
   border-collapse: collapse;
+}
+.ed .edprev td code {
+  overflow-wrap: anywhere;
 }
 .ed .edprev th,
 .ed .edprev td {

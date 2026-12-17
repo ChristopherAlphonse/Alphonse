@@ -5,6 +5,7 @@ import { EXIT, need } from "../../lib/errors.ts";
 import { sourceAndTests } from "../logic/changes.ts";
 import { enforce } from "../logic/enforce.ts";
 import { justify } from "../logic/justify.ts";
+import { oracleProblems } from "../logic/oracle.ts";
 import { transitions } from "../logic/workflow.ts";
 import { fingerprint, protectedHits } from "../repo/repo.ts";
 import {
@@ -75,6 +76,19 @@ function testsTouched(job: Job, cwd: string): Result {
   ];
 }
 
+function testsKept(job: Job, cwd: string): Result {
+  const problems = oracleProblems(job, cwd);
+  if (!problems.length) {
+    return ["tests-kept", true, "", ""];
+  }
+  return [
+    "tests-kept",
+    false,
+    "existing tests were weakened",
+    `${problems.join("\n")}\nExisting tests are the oracle: add new tests instead of changing old ones. If the change is intended, name each path in spec.md and have the user approve the spec again.`,
+  ];
+}
+
 const pct = (percent: number): string => String(Number(percent.toPrecision(PERCENT_DIGITS)));
 
 /** Opt-in: {"command": ..., "min": 80}. The command prints the changed-line coverage; the last percentage counts. */
@@ -137,6 +151,7 @@ export function cmdGate(jid: string): void {
       ]);
     }
     results.push(testsTouched(job, cwd));
+    results.push(testsKept(job, cwd));
     if (cfg["coverage"]) {
       results.push(coverageCheck(cfg["coverage"], cwd, env, cfg.checks_timeout));
     }

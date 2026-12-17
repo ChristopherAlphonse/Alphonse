@@ -45,7 +45,7 @@ Each boundary below is a place where input must be checked before it changes sta
 
 ## Threat summary
 
-Nine threats (T1 to T9) cover state forgery, destructive commands, drift, board abuse and untrusted code. Each row names the code that mitigates it.
+Ten threats (T1 to T10) cover state forgery, destructive commands, drift, board abuse and untrusted code. Each row names the code that mitigates it.
 
 | ID  | Threat                                            | Mitigation                                                                                                                                                                                                                                                                          |
 | --- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -58,6 +58,7 @@ Nine threats (T1 to T9) cover state forgery, destructive commands, drift, board 
 | T7  | Review edits code or posts without consent        | Reviews read the exact reviewed commit; drift parks the job; `nodes/review.json` states the read-only rule and `SKILL.md` the never-post rule; `src/tick/test/stage-rules.test.ts` fails if either stage rule leaves the prompts                                                    |
 | T8  | Audit log or state is rewritten                   | `audit` records actor, action, job and detail; `auditedState` rebuilds state from the log; mismatches park the job (`src/job/`)                                                                                                                                                     |
 | T9  | Untrusted repository code runs during checks      | No sandbox is provided. This is a documented limit; `checks` is user-owned and the gate binds its result to a tree fingerprint                                                                                                                                                      |
+| T10 | Agent weakens the tests that judge its own change | `oracleProblems` fails the gate when a job deletes a test file, removes or changes a line in an existing test, or adds a skip or only marker; only a path named in the human-approved spec is exempt (`src/job/logic/oracle.ts`, `src/job/test/flow.test.ts`)                       |
 
 ## Secure design principles
 

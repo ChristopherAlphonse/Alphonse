@@ -14,6 +14,7 @@ import { cmdBrief, cmdEdit, cmdNote, cmdStanding } from "../src/job/commands/not
 import { cmdQueue, cmdWait } from "../src/job/commands/queue.ts";
 import { cmdClose } from "../src/job/commands/ship.ts";
 import { cmdGate } from "../src/job/commands/gate.ts";
+import { cmdRepeats } from "../src/job/commands/repeats.ts";
 import { cmdHandoff } from "../src/job/commands/handoff.ts";
 import { cmdPipeline } from "../src/job/pipeline/commands.ts";
 import { cmdCleanup, cmdProcs, cmdStopProc, cmdTimes } from "../src/job/commands/procs.ts";
@@ -47,9 +48,10 @@ const COMMANDS: Record<string, Fn> = {
   procs: cmdProcs,
   "stop-proc": cmdStopProc,
   retire: cmdRetire,
+  repeats: cmdRepeats,
 };
 // These take a rest parameter and check the extra arguments themselves.
-const VARIADIC = new Set(["create", "pipeline", "standing", "status"]);
+const VARIADIC = new Set(["create", "pipeline", "standing", "status", "repeats"]);
 const HUMAN_ONLY = new Set(["approve", "commit", "unblock", "review-branch", "post-comments"]);
 const FIRST_USER_ARG = 2;
 const DEFAULT_ARG: Record<string, string> = { serve: "8765", watch: "8766", wait: "90" };

@@ -177,6 +177,42 @@ test("the gate itself moves a passing job on, without an advance call", async ()
   expect(stage("fl-5")).not.toBe("gate");
 });
 
+const gateEditingTest = async (id: string, spec: string) => {
+  const keep = "keep.test.ts";
+  if (!existsSync(join(root, keep))) {
+    writeFileSync(join(root, keep), "test('kept', () => expect(1).toBe(1));\n");
+    git(root, "add", keep);
+    git(root, "commit", "-qm", "add a test");
+  }
+  expect(job("create", id, "Oracle", "--quick").code).toBe(0);
+  writeFileSync(join(dir(id), "spec.md"), `STATUS: READY\n\n${spec}\n`);
+  await post("/api/build/approve", { id });
+  expect(job("status", id, "READY").code).toBe(0);
+  writeFileSync(
+    join(root, ".worktrees", id, keep),
+    "test('kept', () => expect(1).toBe(2));\ntest.skip('later', () => {});\n",
+  );
+  expect(job("advance", id, "gate").code).toBe(0);
+  const gatedRound = round(id);
+  const out = job("gate", id).out;
+  return { out, checks: readFileSync(join(dir(id), `round-${gatedRound}`, "checks.md"), "utf8") };
+};
+
+test("the gate fails a job that rewrites or skips an existing test", async () => {
+  const gate = await gateEditingTest("or-1", "spec");
+  expect(gate.out).toContain("GATE: FAIL");
+  expect(gate.checks).toContain("TESTS-KEPT: FAIL");
+  expect(gate.checks).toContain("removed or changed lines in existing tests: keep.test.ts");
+  expect(gate.checks).toContain("skip or only markers added: keep.test.ts");
+  expect(stage("or-1")).toBe("build");
+});
+
+test("an existing test named in the approved spec may change", async () => {
+  const gate = await gateEditingTest("or-2", "Change keep.test.ts: the expected value moves to 2.");
+  expect(gate.checks).toContain("TESTS-KEPT: PASS");
+  expect(gate.out).toContain("GATE: PASS");
+});
+
 test("advance auto refuses with the reason when no move is justified", () => {
   expect(job("create", "au-1", "Auto", "--quick").code).toBe(0);
   const r = job("advance", "au-1", "auto");

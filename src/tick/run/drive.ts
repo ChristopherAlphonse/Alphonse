@@ -44,6 +44,7 @@ export async function driveRows(
     done.push(`${id} ${stage} exit ${code}: ${outcome}`);
   }
   jobCommand("cleanup");
+  jobCommand("repeats", "--open");
   if (jobsFingerprint() === before) {
     stalls.set(before, (stalls.get(before) ?? 0) + 1);
   }

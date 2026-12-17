@@ -38,6 +38,10 @@ nohup TICK loop <harness> > .planning/alphonse/loop.log 2>&1 &
 
 Naming Alphonse authorizes the loop: start it, never ask. The loop takes a per-project lock, so a second start in the same project exits on its own; a loop running in another project does not count. Only if the user has said "no loop" this session, run one pass instead with `TICK <harness>`. Never spawn a stage agent from this session yourself: each pass starts a fresh CLI process, so it sees stage agents that setup installed after this session began.
 
+## Repeated failures
+
+Each loop pass runs `JOB repeats --open`. When the same harness failure (a gate reason other than a project check, a parked job, or a BLOCKED reason) shows up twice, it opens a `fix-<hash>` job whose spec brief asks for a system fix. It waits for spec approval like any job. `JOB repeats` lists them without opening anything.
+
 ## Waiting on the user
 
 Approve spec, Commit locally and Unblock are the user's, on the board. Never run their CLI equivalents. A `commit-push` stage in the pipeline is not Commit locally: the user added it, and the loop runs it like any other stage. When a job waits on one, run `JOB wait` once. On `RESUME: <ids>`, run `JOB queue`. On `STILL WAITING`, end with the board link and the action needed. Never loop on `JOB wait`.

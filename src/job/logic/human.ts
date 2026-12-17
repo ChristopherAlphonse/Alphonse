@@ -44,7 +44,7 @@ const APPROVE_SPEC: Obj = {
   action: "Approve spec",
   files: "spec.md",
   why: "Nothing is built until you approve spec.md, and editing it later cancels the approval.",
-  todo: "Read spec.md under Files, then click Approve spec.",
+  todo: "Read spec.md under Files, check its Done means line is the whole result you want, then click Approve spec.",
 };
 
 const COMMIT_LOCALLY: Obj = {

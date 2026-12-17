@@ -13,6 +13,9 @@ import { stagePrompt } from ".././run/prompt.ts";
 // Rules that moved out of SKILL.md into stage prompts. Dropping one from nodes/ fails here, not silently in a job.
 const MOVED: [string, string][] = [
   ["spec", "## Enterprise checklist"],
+  ["spec", "Done means: <the whole end state"],
+  ["spec", "Out of scope: <what this job will not do>"],
+  ["build-review", "delivers all of spec.md's `Done means:` line"],
   ["build", "lessons.md"],
   ["build", "progress <id> <done> <total>"],
   ["build-review", "a new finding cannot send the work back"],

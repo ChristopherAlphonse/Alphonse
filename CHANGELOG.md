@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.43.1
+
+- fix: block work-specific names in commit identity, messages and pushed history (#175)
+- fix: refine comment guidelines and update polish job description for clarity
+
 ## 1.43.0
 
 - fix: polish removes ticket-number and history comments, code-quality rules for all stages (#172)

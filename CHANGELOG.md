@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.43.0
+
+- fix: polish removes ticket-number and history comments, code-quality rules for all stages (#172)
+- feat(vscode): launch Claude and Kiro with claude-opus-5.5 at high effort (#169)
+
 ## 1.42.1
 
 - fix: show only the current session's audit and loop lines (#167)

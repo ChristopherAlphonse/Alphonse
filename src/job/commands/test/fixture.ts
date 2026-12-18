@@ -44,6 +44,11 @@ export function asHuman(root: string, body: string): Result {
   const code = `
     import { asHuman } from ${JSON.stringify(join(SRC, "job", "state.ts"))};
     import { cmdApprove } from ${JSON.stringify(join(SRC, "job", "commands", "approve.ts"))};
+    import { cmdRestoreAudit } from ${JSON.stringify(join(SRC, "job", "commands", "restore-audit.ts"))};
+    import { integrityProblems } from ${JSON.stringify(join(SRC, "job", "logic", "integrity.ts"))};
+    import { enforce } from ${JSON.stringify(join(SRC, "job", "logic", "enforce.ts"))};
+    import { audit as writeAudit } from ${JSON.stringify(join(SRC, "lib", "time.ts"))};
+    import { loadJob, STATE } from ${JSON.stringify(join(SRC, "job", "state.ts"))};
     import { cmdArchiveFinished, cmdUnblock } from ${JSON.stringify(join(SRC, "job", "commands", "cleanup.ts"))};
     asHuman(() => { ${body} });
   `;

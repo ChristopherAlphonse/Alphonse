@@ -26,6 +26,32 @@ function NeedsCallout({ needs, job, boardView }: { needs: Needs; job: Job; board
         className="btn"
         onClick={() => void postAction(boardView.definition.humanActionPath(job), { id: job.id })}
       />
+      {job.canRestoreAudit && (
+        <Button
+          label="Restore audit history"
+          className="btn ghost"
+          onClick={() => void postAction("restoreaudit", { id: job.id })}
+        />
+      )}
+    </div>
+  );
+}
+
+function OpenPr({ job }: { job: Job }) {
+  const opening = job.openPrPending === true;
+  return (
+    <div className="actions">
+      <Button
+        label={job.prUrl ? "Update PR/MR" : "Open PR/MR"}
+        className="btn ghost"
+        disabled={opening}
+        onClick={() => void postAction("openpr", { id: job.id })}
+      />
+      {job.prUrl && (
+        <a href={job.prUrl} target="_blank" rel="noreferrer">
+          {job.prUrl}
+        </a>
+      )}
     </div>
   );
 }
@@ -183,6 +209,7 @@ export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) 
             <span>{place}</span>
           </div>
         )}
+        {job.canOpenPr && <OpenPr job={job} />}
         <div className="gap" />
         <Stats pairs={definition.stats(job)} />
       </Section>

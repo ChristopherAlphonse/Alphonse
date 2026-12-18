@@ -12,7 +12,7 @@ import {
 } from "../src/job/commands/move.ts";
 import { cmdBrief, cmdEdit, cmdNote, cmdStanding } from "../src/job/commands/notes.ts";
 import { cmdQueue, cmdWait } from "../src/job/commands/queue.ts";
-import { cmdClose } from "../src/job/commands/ship.ts";
+import { cmdClose, cmdOpenPrQueued } from "../src/job/commands/ship.ts";
 import { cmdGate } from "../src/job/commands/gate.ts";
 import { cmdRepeats } from "../src/job/commands/repeats.ts";
 import { cmdHandoff } from "../src/job/commands/handoff.ts";
@@ -43,6 +43,7 @@ const COMMANDS: Record<string, Fn> = {
   edit: cmdEdit,
   wait: cmdWait,
   close: cmdClose,
+  openpr: cmdOpenPrQueued,
   prune: cmdPrune,
   cleanup: cmdCleanup,
   procs: cmdProcs,
@@ -52,7 +53,14 @@ const COMMANDS: Record<string, Fn> = {
 };
 // These take a rest parameter and check the extra arguments themselves.
 const VARIADIC = new Set(["create", "pipeline", "standing", "status", "repeats"]);
-const HUMAN_ONLY = new Set(["approve", "commit", "unblock", "review-branch", "post-comments"]);
+const HUMAN_ONLY = new Set([
+  "approve",
+  "commit",
+  "unblock",
+  "restore-audit",
+  "review-branch",
+  "post-comments",
+]);
 const FIRST_USER_ARG = 2;
 const DEFAULT_ARG: Record<string, string> = { serve: "8765", watch: "8766", wait: "90" };
 

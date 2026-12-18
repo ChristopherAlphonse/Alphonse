@@ -35,3 +35,5 @@ Each stage agent gets its compact skill text from `skills/` straight in its prom
 | What the board chat assistant knows | [board-agent.md](../board-agent.md)    |
 | The browser skill's internals       | [Browser internals](browser.md)        |
 | How releases and versions work      | [Releases](releases.md)                |
+
+The ship stage only writes `pr-body.md`. The board's Open PR/MR button then pushes the job branch and opens or updates the PR/MR from it (see `docs/dashboard.md`).

@@ -52,7 +52,14 @@ const COMMANDS: Record<string, Fn> = {
 };
 // These take a rest parameter and check the extra arguments themselves.
 const VARIADIC = new Set(["create", "pipeline", "standing", "status", "repeats"]);
-const HUMAN_ONLY = new Set(["approve", "commit", "unblock", "review-branch", "post-comments"]);
+const HUMAN_ONLY = new Set([
+  "approve",
+  "commit",
+  "unblock",
+  "restore-audit",
+  "review-branch",
+  "post-comments",
+]);
 const FIRST_USER_ARG = 2;
 const DEFAULT_ARG: Record<string, string> = { serve: "8765", watch: "8766", wait: "90" };
 

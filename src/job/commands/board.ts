@@ -5,6 +5,7 @@ import { type Obj } from "../../lib/value.ts";
 import { ACT_MINUTES, cmdAct, cmdApprove } from "./approve.ts";
 import { cmdArchiveFinished, cmdUnblock } from "./cleanup.ts";
 import { cmdBrief } from "./notes.ts";
+import { cmdRestoreAudit } from "./restore-audit.ts";
 import { ensureWatcher, stopHint } from "./shared.ts";
 import { cmdCommit, cmdPostComments, cmdReviewBranch } from "./ship.ts";
 import { cmdPipeline } from "../pipeline/commands.ts";
@@ -19,6 +20,7 @@ export const ACTIONS: Record<string, (jid: string, body: Obj) => void> = {
   actoff: () => cmdAct("off"),
   commit: (jid) => cmdCommit(jid),
   unblock: (jid) => cmdUnblock(jid),
+  restoreaudit: (jid) => cmdRestoreAudit(jid),
   archivefinished: () => cmdArchiveFinished(),
   reviewbranch: (jid) => cmdReviewBranch(jid),
   postcomments: (jid) => cmdPostComments(jid),

@@ -2,9 +2,7 @@
   "id": "ship",
   "workflow": "build",
   "skill": "pr-body-style",
-  "model": [
-    "small"
-  ],
+  "model": ["small"],
   "writes": "notes",
   "hint": "pr-body-style (+ demo-script) -> pr-body.md. Before writing the Title, read the last 10 commit subjects (`git log --format=%s -10`) and the repo's commit-msg or pre-receive pattern, and copy their form exactly, scope and ticket key included or left out; add no scope the history does not use. The file has a `Title: type(scope): subject` line (written in the repo's own form), which becomes the commit message, and a `Review notes` section listing the non-blocking findings from build-review.md, if any), then stop: the commit is the user's Commit locally click, never yours; commit only the tree the gate passed",
   "on_demand": "Load demo-script only if the brief asks for a demo. Write no commit.md. If tasks.md still has an unchecked `- [ ]` for work that is finished and verified, tick it; name any task left open in pr-body.md. The PR body covers customer impact, rollout and rollback, migration, flags, ticket and tests. Push only the job's branch, never the default or a protected branch; if the push is rejected (GH013, protected branch, PR required), stop. Never force or bypass."

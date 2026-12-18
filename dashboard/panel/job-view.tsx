@@ -26,6 +26,13 @@ function NeedsCallout({ needs, job, boardView }: { needs: Needs; job: Job; board
         className="btn"
         onClick={() => void postAction(boardView.definition.humanActionPath(job), { id: job.id })}
       />
+      {job.canRestoreAudit && (
+        <Button
+          label="Restore audit history"
+          className="btn ghost"
+          onClick={() => void postAction("restoreaudit", { id: job.id })}
+        />
+      )}
     </div>
   );
 }

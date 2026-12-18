@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { BROKEN_SEAL_REASON } from "../../lib/time.ts";
 import type { Obj } from "../../lib/value.ts";
 import { CHECKS_FILE, type Job, jobdir, kv } from "../state.ts";
 import { needsYou, postState, waitingOnHuman } from "./human.ts";
@@ -54,6 +55,7 @@ export function snapshot(job: Job): Obj {
     stage_skill: stageSkill(job),
     can_approve: job.stage === "spec" && waiting,
     can_commit: job.stage === "ship" && waiting,
+    can_restore_audit: job.stage === "needs-human" && job.note.includes(BROKEN_SEAL_REASON),
     can_post: postState(job) === "ready",
     post_state: postState(job),
     can_review: canReview(job),

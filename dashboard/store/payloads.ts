@@ -235,6 +235,7 @@ function parseJob(value: unknown): Job {
     files: stringArray(raw["files"], "job.files"),
     canApprove: optionalBoolean(raw["can_approve"], "job.can_approve"),
     canCommit: optionalBoolean(raw["can_commit"], "job.can_commit"),
+    canRestoreAudit: optionalBoolean(raw["can_restore_audit"], "job.can_restore_audit"),
     canUnblock: optionalBoolean(raw["can_unblock"], "job.can_unblock"),
     canReview: optionalBoolean(raw["can_review"], "job.can_review"),
     canPost: optionalBoolean(raw["can_post"], "job.can_post"),

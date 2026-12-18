@@ -48,6 +48,7 @@ export const NO_WRITE = [
   "**/.git/**",
   "**/.planning/**/job.json",
   "**/.planning/**/audit.log",
+  "**/.planning/**/audit.seal",
   "**/.planning/**/config.json",
   "**/.planning/**/standing.md",
 ];

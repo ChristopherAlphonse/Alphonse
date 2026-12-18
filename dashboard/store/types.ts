@@ -48,6 +48,7 @@ interface JobFields {
   files: string[];
   canApprove?: boolean | undefined;
   canCommit?: boolean | undefined;
+  canRestoreAudit?: boolean | undefined;
   canUnblock?: boolean | undefined;
   canReview?: boolean | undefined;
   canPost?: boolean | undefined;

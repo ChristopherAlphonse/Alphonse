@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- feat(vscode): launch Claude and Kiro with claude-opus-5.5 at high effort (#169)
+- test: unblock budget follows the default max rounds (#151)
+
 ## Unreleased
 
 - feat(vscode): start Claude and Kiro with `--model claude-opus-5.5 --effort high`; OpenCode is not pinned (it needs a `provider/model` id and has no effort flag)

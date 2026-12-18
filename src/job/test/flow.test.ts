@@ -455,3 +455,66 @@ test("the Post comments click hands comments.md to a kiro run that may only use 
   expect(args).toContain("alphonse job pc-2");
   expect(job("queue").out).toMatch(/^done\tpc-2\tready\t/m);
 });
+
+const openPrJob = (id: string, ticket: number) => {
+  expect(job("create", id, "Open PR").code).toBe(0);
+  const wt = join(root, ".worktrees", id);
+  expect(git(root, "worktree", "add", "-q", wt, `feature/OP-${ticket}`).exitCode).toBe(0);
+  const file = join(dir(id), "job.json");
+  const base = git(root, "rev-parse", "HEAD").stdout.toString().trim();
+  writeFileSync(
+    file,
+    JSON.stringify({
+      ...JSON.parse(readFileSync(file, "utf8")),
+      branch: `feature/OP-${ticket}`,
+      worktree: wt,
+      base_commit: base,
+    }),
+  );
+  writeFileSync(
+    join(dir(id), "pr-body.md"),
+    "STATUS: READY\n\nTitle: feat: op\n\n## Tests\n\nran\n",
+  );
+  writeFileSync(join(wt, `${id}.ts`), "export const o = 1;\n");
+};
+
+test("the Open PR/MR click pushes the branch and opens the PR on the board's own process, or leaves an openpr row", async () => {
+  const remote = mkdtempSync(join(tmpdir(), "alphonse-flow-remote-"));
+  git(remote, "init", "-q", "--bare", "-b", "main");
+  git(root, "remote", "add", "origin", "https://github.com/o/r.git");
+  git(root, "config", `url.${remote}.pushInsteadOf`, "https://github.com/o/r.git");
+  writeFileSync(
+    join(fakeBin, "gh"),
+    `#!/bin/sh
+case "$1 $2" in
+  "repo view") echo '{"defaultBranchRef":{"name":"main"}}' ;;
+  "pr list") echo '[]' ;;
+  "pr create") cat > /dev/null; echo "https://github.com/o/r/pull/5" ;;
+esac
+`,
+  );
+  chmodSync(join(fakeBin, "gh"), 0o755);
+  openPrJob("op-1", 1);
+  const before = readFileSync(join(dir("op-1"), "job.json"), "utf8");
+  expect((await post("/api/build/openpr", { id: "op-1" })).status).toBe(200);
+  for (let i = 0; i < 100 && !existsSync(join(dir("op-1"), "pr-url.md")); i++) {
+    await Bun.sleep(100);
+  }
+  expect(readFileSync(join(dir("op-1"), "pr-url.md"), "utf8")).toBe(
+    "https://github.com/o/r/pull/5\ndraft\n",
+  );
+  expect(existsSync(join(dir("op-1"), "openpr-requested.md"))).toBe(false);
+  expect(readFileSync(join(dir("op-1"), "job.json"), "utf8")).toBe(before);
+  expect(git(remote, "branch", "--list", "feature/OP-1").stdout.toString()).toContain("OP-1");
+
+  git(root, "remote", "set-url", "origin", "git@bitbucket.org:o/r.git");
+  openPrJob("op-2", 2);
+  expect((await post("/api/build/openpr", { id: "op-2" })).status).toBe(200);
+  const requested = join(dir("op-2"), "openpr-requested.md");
+  for (let i = 0; i < 100 && !readFileSync(requested, "utf8").includes("bitbucket.org"); i++) {
+    await Bun.sleep(100);
+  }
+  expect(readFileSync(requested, "utf8")).toContain("bitbucket.org");
+  expect(job("queue").out).toMatch(/^openpr\top-2\t/m);
+  rmSync(remote, { recursive: true, force: true });
+});

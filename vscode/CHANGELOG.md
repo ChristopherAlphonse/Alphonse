@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feat(vscode): start Claude and Kiro with `--model claude-opus-5.5 --effort high`; OpenCode is not pinned (it needs a `provider/model` id and has no effort flag)
+
 ## 0.2.0
 
 - feat: add tests for 'same' function and improve its handling of undefined values (#141)

@@ -48,6 +48,8 @@ Think before changing anything. Understand the system before touching it. Fix th
 
 - **Report the repository state.** End every reply that touched Git with one line: `checkout: <branch> · open PRs: <numbers or none> · unpushed: <count>`.
 
+- **Keep employer details out.** Never write an employer, internal host, ticket key or work email into code, tests, docs, commit messages or git identity. The `.githooks` and `scripts/check-private-*` guards read a private pattern list outside the repo and block the commit or push.
+
 - **Make ownership explicit.** End every reply with either `done` or `waiting on you for X`. Never leave the user guessing who is responsible for the next step.
 
 ## Code quality

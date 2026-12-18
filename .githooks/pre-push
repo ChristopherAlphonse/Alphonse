@@ -1,0 +1,11 @@
+#!/bin/sh
+hook_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+zero="0000000000000000000000000000000000000000"
+while read -r _ local_sha _ remote_sha; do
+    [ "$local_sha" = "$zero" ] && continue
+    if [ "$remote_sha" = "$zero" ]; then
+        "$hook_dir/../scripts/check-private-history" "$local_sha" --not --remotes || exit $?
+    else
+        "$hook_dir/../scripts/check-private-history" "$remote_sha..$local_sha" || exit $?
+    fi
+done

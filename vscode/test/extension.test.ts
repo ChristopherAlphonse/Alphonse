@@ -42,6 +42,10 @@ const present = (...bins: string[]) =>
     }
   }) as typeof fs.accessSync);
 
+const CLAUDE_LINE = 'claude --model claude-opus-5.5 --effort high "Use the alphonse skill"';
+const KIRO_LINE = 'kiro-cli chat --model claude-opus-5.5 --effort high "Use the alphonse skill"';
+const OPENCODE_LINE = 'opencode --prompt "Use the alphonse skill"';
+
 const run = () => state.handler?.();
 
 beforeAll(async () => {
@@ -65,7 +69,7 @@ test("launches the first configured CLI that is installed", () => {
   present("claude", "kiro-cli");
   run();
   expect(state.terminals).toEqual([expect.objectContaining({ name: "Alphonse (claude)" })]);
-  expect(state.sent).toEqual(['claude "Use the alphonse skill"']);
+  expect(state.sent).toEqual([CLAUDE_LINE]);
 });
 
 test("skips a CLI that is not installed and takes the next one", () => {
@@ -74,14 +78,33 @@ test("skips a CLI that is not installed and takes the next one", () => {
   const [terminal] = state.terminals;
   expect(terminal?.name).toBe("Alphonse (kiro)");
   expect(terminal?.location).toEqual({ viewColumn: VIEW_COLUMN_ACTIVE });
-  expect(state.sent).toEqual(['kiro-cli chat "Use the alphonse skill"']);
+  expect(state.sent).toEqual([KIRO_LINE]);
+});
+
+test("Claude and Kiro carry the same model and effort flags", () => {
+  const flags = (line: string | undefined) => /--model \S+ --effort \S+/.exec(line ?? "")?.[0];
+  present("claude", "kiro-cli");
+  state.clis = ["claude"];
+  run();
+  state.clis = ["kiro"];
+  run();
+  const [claudeLine, kiroLine] = state.sent;
+  expect(flags(claudeLine)).toBe("--model claude-opus-5.5 --effort high");
+  expect(flags(kiroLine)).toBe(flags(claudeLine));
+});
+
+test("OpenCode is not pinned to a model or effort", () => {
+  present("opencode");
+  state.clis = ["opencode"];
+  run();
+  expect(state.sent).toEqual([OPENCODE_LINE]);
 });
 
 test("the configured order wins over the default order", () => {
   present("claude", "opencode");
   state.clis = ["opencode", "claude"];
   run();
-  expect(state.sent).toEqual(['opencode --prompt "Use the alphonse skill"']);
+  expect(state.sent).toEqual([OPENCODE_LINE]);
 });
 
 test("shows an error and opens no terminal when nothing is installed", () => {
@@ -95,12 +118,12 @@ test("ignores unknown CLI names and a setting that is not a list", () => {
   present("claude");
   state.clis = ["vim", "claude"];
   run();
-  expect(state.sent).toEqual(['claude "Use the alphonse skill"']);
+  expect(state.sent).toEqual([CLAUDE_LINE]);
 
   state.sent = [];
   state.clis = "claude";
   run();
-  expect(state.sent).toEqual(['claude "Use the alphonse skill"']);
+  expect(state.sent).toEqual([CLAUDE_LINE]);
 });
 
 test("an unexpected filesystem error is not swallowed", () => {

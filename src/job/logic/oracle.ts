@@ -70,7 +70,7 @@ export function testChanges(cwd: string, base: string): TestChanges {
   );
   return readTestChanges(
     scoped(["diff", "--name-status", "--no-renames"]),
-    scoped(["diff", "--no-renames", "--no-ext-diff", "-U0"]),
+    scoped(["diff", "--no-renames", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "-U0"]),
     freshFiles,
   );
 }

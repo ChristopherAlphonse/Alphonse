@@ -63,6 +63,8 @@ Comments are not a substitute for readable code. Do not use them to explain away
 - Never narrate what a variable, function, type, class, or adjacent line of code already communicates.
 - Never write documentation comments that simply restate a function, class, or constant name.
 - No TSDoc or JSDoc blocks (`@param`, `@returns`, `@remarks`, `@beta`, `{@link}`) that repeat what the signature and types already say. A `getAverage(x: number, y: number): number` does not need "Returns the average of two numbers", a `@param` per argument, or a stability tag. Types carry that, and tooling checks it.
+- No comment on a guard clause or early `return`. The condition above it already says why.
+- Before committing, scan `git diff` for added comment lines (`//`, `#`, `///`) and delete every one that does not meet the exception above. Reviewers read the diff line by line, so each extra comment costs review time.
 - Comments are written for human readers. An agent-written comment can drift from the code or state something false, and nothing fails when it does. If you cannot verify a claim from the code in front of you, do not write it.
 
 **The code must explain what it does. Comments exist only to explain why something non-obvious must be done.**

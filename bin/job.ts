@@ -12,7 +12,7 @@ import {
 } from "../src/job/commands/move.ts";
 import { cmdBrief, cmdEdit, cmdNote, cmdStanding } from "../src/job/commands/notes.ts";
 import { cmdQueue, cmdWait } from "../src/job/commands/queue.ts";
-import { cmdClose } from "../src/job/commands/ship.ts";
+import { cmdClose, cmdOpenPrQueued } from "../src/job/commands/ship.ts";
 import { cmdGate } from "../src/job/commands/gate.ts";
 import { cmdRepeats } from "../src/job/commands/repeats.ts";
 import { cmdHandoff } from "../src/job/commands/handoff.ts";
@@ -43,6 +43,7 @@ const COMMANDS: Record<string, Fn> = {
   edit: cmdEdit,
   wait: cmdWait,
   close: cmdClose,
+  openpr: cmdOpenPrQueued,
   prune: cmdPrune,
   cleanup: cmdCleanup,
   procs: cmdProcs,

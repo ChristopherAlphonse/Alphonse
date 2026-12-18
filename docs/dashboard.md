@@ -79,3 +79,14 @@ The board server rebuilds when the page is served and on each jobs poll, wheneve
 There is no separate dev server. Edit a `.ts` or `.tsx` file under `dashboard/` and save: the open board reloads with the change within about two seconds. Each jobs poll (`dashboard/store/poll.ts`, every 2 s) asks the server to rebuild if sources changed, and the server returns the bundle stamp in `X-Dist`. When the stamp changes, the page reloads and restores its layout and open editors from storage. It does not reload while an editor has unsaved text.
 
 Bun's own HMR is not used: it serves pages through `Bun.serve` routes, which bypass the board's session and host checks in `src/board/server/`.
+
+## Open PR/MR button
+
+A job with `pr-body.md` that is not a review job shows an Open PR/MR button under the branch chip (`can_open_pr` in the snapshot). The click is the say-so: the `openpr` action writes `openpr-requested.md` and the board server runs `openPr` (`src/job/repo/open-pr.ts`) itself, with `git` and `gh` or `glab`, so no agent and no harness difference.
+
+1. The body is `pr-body.md` from the `Title:` line to the end of the Tests section, without `STATUS:` lines and the Review notes section. The `Title:` value is the PR/MR title.
+2. A dirty worktree is committed with that title (hooks run), then `git push -u origin <branch>`. Never forced. A default branch, a review job or protected paths refuse.
+3. The host comes from `git remote get-url origin` (`github` gives `gh`, `gitlab` gives `glab`, anything else is refused). The base is the forge's default branch. An open PR/MR is edited, a merged or closed one is only linked, and none is created as a draft when the round has no passing gate.
+4. The link goes in `pr-url.md` (URL, then state), shown as a plain link under the chip; the button then reads Update PR/MR. `job.json` is not touched.
+
+On failure the reason is appended to `openpr-requested.md` and the job shows as an `openpr` row in `JOB queue`; a session fixes the cause and runs `JOB openpr <id>`. Remove the `openpr` entry from `ACTIONS` in `src/job/commands/board.ts` to switch the feature off.

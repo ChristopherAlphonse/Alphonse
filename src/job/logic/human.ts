@@ -3,7 +3,15 @@ import { join } from "node:path";
 import type { Obj } from "../../lib/value.ts";
 import { commitTitle } from "../repo/commit-prep.ts";
 import { branchHasCommit } from "../repo/repo.ts";
-import { HUMAN_STAGES, type Job, POST_REQUEST_FILE, SPEC_FILE, fileSha, jobdir } from "../state.ts";
+import {
+  HUMAN_STAGES,
+  type Job,
+  OPEN_PR_REQUEST_FILE,
+  POST_REQUEST_FILE,
+  SPEC_FILE,
+  fileSha,
+  jobdir,
+} from "../state.ts";
 
 export const specApproved = (job: Job): boolean => {
   const spec = join(jobdir(job.id), SPEC_FILE);
@@ -71,3 +79,9 @@ export function needsYou(job: Job): Obj | null {
     todo: " ",
   };
 }
+
+export const canOpenPr = (job: Job): boolean =>
+  !job.review && Boolean(job.branch) && existsSync(join(jobdir(job.id), "pr-body.md"));
+
+export const openPrPending = (job: Job): boolean =>
+  existsSync(join(jobdir(job.id), OPEN_PR_REQUEST_FILE));

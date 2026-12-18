@@ -37,6 +37,25 @@ function NeedsCallout({ needs, job, boardView }: { needs: Needs; job: Job; board
   );
 }
 
+function OpenPr({ job }: { job: Job }) {
+  const opening = job.openPrPending === true;
+  return (
+    <div className="actions">
+      <Button
+        label={job.prUrl ? "Update PR/MR" : "Open PR/MR"}
+        className="btn ghost"
+        disabled={opening}
+        onClick={() => void postAction("openpr", { id: job.id })}
+      />
+      {job.prUrl && (
+        <a href={job.prUrl} target="_blank" rel="noreferrer">
+          {job.prUrl}
+        </a>
+      )}
+    </div>
+  );
+}
+
 function PostComments({ job }: { job: Job }) {
   const primary = job.needs === null;
   return (
@@ -190,6 +209,7 @@ export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) 
             <span>{place}</span>
           </div>
         )}
+        {job.canOpenPr && <OpenPr job={job} />}
         <div className="gap" />
         <Stats pairs={definition.stats(job)} />
       </Section>

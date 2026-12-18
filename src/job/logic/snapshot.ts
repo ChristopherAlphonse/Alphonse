@@ -3,7 +3,8 @@ import { join, relative } from "node:path";
 import { BROKEN_SEAL_REASON } from "../../lib/time.ts";
 import type { Obj } from "../../lib/value.ts";
 import { CHECKS_FILE, type Job, jobdir, kv } from "../state.ts";
-import { needsYou, postState, waitingOnHuman } from "./human.ts";
+import { prLink } from "../repo/open-pr.ts";
+import { canOpenPr, needsYou, openPrPending, postState, waitingOnHuman } from "./human.ts";
 import { stageSkill, workflowOf } from "./workflow.ts";
 
 const HIDDEN = new Set([CHECKS_FILE, "build.md", "polish.md", "commit.md", "commit-push.md"]);
@@ -56,6 +57,10 @@ export function snapshot(job: Job): Obj {
     can_approve: job.stage === "spec" && waiting,
     can_commit: job.stage === "ship" && waiting,
     can_restore_audit: job.stage === "needs-human" && job.note.includes(BROKEN_SEAL_REASON),
+    can_open_pr: canOpenPr(job),
+    open_pr_pending: openPrPending(job),
+    pr_url: prLink(job.id)?.url ?? null,
+    pr_state: prLink(job.id)?.state ?? null,
     can_post: postState(job) === "ready",
     post_state: postState(job),
     can_review: canReview(job),

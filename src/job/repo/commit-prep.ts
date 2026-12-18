@@ -4,14 +4,11 @@ import { join } from "node:path";
 const COMMIT_HOOK_TIMEOUT_MS = 300_000;
 const FAILURE_TAIL_CHARS = 400;
 
+export const titleIn = (text: string): string =>
+  /^Title:[ \t]*(?<title>\S.*)$/m.exec(text)?.groups?.["title"]?.trim() ?? "";
+
 export function commitTitle(prBody: string): string {
-  if (!existsSync(prBody)) {
-    return "";
-  }
-  return (
-    /^Title:[ \t]*(?<title>\S.*)$/m.exec(readFileSync(prBody, "utf8"))?.groups?.["title"]?.trim() ??
-    ""
-  );
+  return existsSync(prBody) ? titleIn(readFileSync(prBody, "utf8")) : "";
 }
 
 export function hookDepsMissing(wt: string): boolean {

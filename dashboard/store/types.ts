@@ -52,6 +52,10 @@ interface JobFields {
   canUnblock?: boolean | undefined;
   canReview?: boolean | undefined;
   canPost?: boolean | undefined;
+  canOpenPr?: boolean | undefined;
+  openPrPending?: boolean | undefined;
+  prUrl?: string | undefined;
+  prState?: string | undefined;
   postState?: string | undefined;
   reviewJob?: string | undefined;
 }

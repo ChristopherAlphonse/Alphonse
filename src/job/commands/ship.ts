@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { EXIT, need } from "../../lib/errors.ts";
 import { commitTitle, hookDepsMissing, installHookDeps } from "../repo/commit-prep.ts";
 import { enforce } from "../logic/enforce.ts";
-import { postState } from "../logic/human.ts";
+import { canOpenPr, postState } from "../logic/human.ts";
+import { type Opened, openPrRecorded } from "../repo/open-pr.ts";
 import { workflowOf } from "../logic/workflow.ts";
 import {
   branchHasCommit,
@@ -17,6 +18,7 @@ import {
 } from "../repo/repo.ts";
 import {
   CHECKS_FILE,
+  OPEN_PR_REQUEST_FILE,
   POST_REQUEST_FILE,
   audit,
   baseOf,
@@ -111,6 +113,33 @@ export function cmdPostComments(jid: string): void {
     writeFileSync(join(jobdir(jid), POST_REQUEST_FILE), `${now()}\n`);
     audit("post-comments", jid, "requested");
   });
+}
+
+export function cmdOpenPr(jid: string): void {
+  serialized(() => {
+    humanOnly();
+    const job = loadJob(jid);
+    need(canOpenPr(job), `${jid} has no pr-body.md to open a PR/MR from`);
+    writeFileSync(join(jobdir(jid), OPEN_PR_REQUEST_FILE), `${now()}\n`);
+    audit("open-pr", jid, "requested");
+  });
+}
+
+function reportOpened(jid: string, opened: Opened | null): void {
+  if (opened) {
+    console.log(opened.url);
+    return;
+  }
+  console.error(`refused: ${jid} could not open the PR/MR, see openpr-requested.md`);
+  process.exitCode = EXIT.fail;
+}
+
+export function cmdOpenPrQueued(jid: string): void {
+  need(
+    existsSync(join(jobdir(jid), OPEN_PR_REQUEST_FILE)),
+    `${jid} has no openpr-requested.md: the user clicks Open PR/MR first`,
+  );
+  void openPrRecorded(jid).then((opened) => reportOpened(jid, opened));
 }
 
 export function cmdClose(jid: string): void {

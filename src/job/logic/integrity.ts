@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
+import { BROKEN_SEAL_REASON, auditSealBroken } from "../../lib/time.ts";
 import { type Obj, txt } from "../../lib/value.ts";
 import { gitFiles, git } from "../repo/repo.ts";
-import { type Job, auditLines } from "../state.ts";
+import { STATE, type Job, auditLines } from "../state.ts";
 
 const LISTED_PATHS = 5;
 
@@ -12,6 +13,12 @@ const AUDIT_STAGE: Record<string, string> = {
   violation: "needs-human",
   retire: "rejected",
 };
+
+const RESTORE_DETAIL = /^stage=(?<stage>\S+) spec=(?<spec>\S+) commit=(?<commit>\S+)$/;
+const NONE = "-";
+
+export const restoreDetail = (job: Pick<Job, "stage" | "approvals" | "commit">): string =>
+  `stage=${job.stage} spec=${job.approvals.spec ? (job.approvals.spec_sha ?? NONE) : NONE} commit=${job.commit ?? NONE}`;
 
 const UNBLOCK_TARGET = /-> (?<to>\S+?);/;
 
@@ -37,6 +44,11 @@ export function auditedState(jid: string, lines: Obj[] = auditLines()): Audited 
       st.stage = UNBLOCK_TARGET.exec(detail)?.groups?.["to"] ?? "build";
     } else if (action === "approve" && human) {
       st.spec = true;
+    } else if (action === "restore" && human) {
+      const parts = RESTORE_DETAIL.exec(detail)?.groups;
+      st.stage = parts?.["stage"] ?? st.stage;
+      st.spec = Boolean(parts) && parts?.["spec"] !== NONE;
+      st.commit = parts && parts["commit"] !== NONE ? (parts["commit"] ?? null) : null;
     } else if (action === "commit" && human) {
       st.commit = detail;
     }
@@ -76,6 +88,9 @@ export function integrityProblems(job: CheckedJob, lines?: Obj[]): string[] {
   }
   if ((job.commit || null) !== audited.commit) {
     probs.push("commit in job.json does not match a human commit in the audit log");
+  }
+  if (probs.length && auditSealBroken(STATE)) {
+    probs.unshift(BROKEN_SEAL_REASON);
   }
   if (job.worktree && existsSync(job.worktree)) {
     probs.push(...worktreeProblems(job, job.worktree));

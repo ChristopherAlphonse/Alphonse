@@ -7,6 +7,7 @@ import { removeWorktree, runSync } from "../process/admin.ts";
 import { compactSetting, setAutoCompact } from "../engines/compact.ts";
 import { ask } from "../engines/ask.ts";
 import { postByAgent } from "../engines/post.ts";
+import { openPrByBoard } from "../engines/open-pr.ts";
 import { BOARD_SPECS, boardRoute } from "./boards.ts";
 import { applyForAct, chatAppend } from "./chat.ts";
 import { badRequest, EMPTY, jsonRes, notFound, type Reply } from "./http.ts";
@@ -114,6 +115,9 @@ function postBoardAction(path: string, post: PostReq): Response {
   const isCommentPostAccepted = kind === "postcomments" && reply.status === HTTP.ok;
   if (isCommentPostAccepted) {
     void postByAgent(post.jid);
+  }
+  if (kind === "openpr" && reply.status === HTTP.ok) {
+    void openPrByBoard(post.jid);
   }
   return reply;
 }

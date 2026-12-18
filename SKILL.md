@@ -48,6 +48,8 @@ A `commit-push` stage in the pipeline is not Commit locally: the user added it, 
 
 The Post comments button on a finished review job starts a kiro run that posts `comments.md` once through the forge MCP tool and writes `posted.md`. If that run cannot start or fails, the click stays as a `post` row in `JOB queue`. That click is the say-so: post `comments.md` once (check the MR's existing discussions first), then write `posted.md` with the links. The TICK loop skips `post` rows, so the session that sees one does it.
 
+The Open PR/MR button under the branch chip works on any job with `pr-body.md`. The board itself pushes the job branch (no force, hooks apply) and opens or updates the PR/MR with `gh` or `glab`. No agent runs. If that fails, the click stays as an `openpr` row in `JOB queue` with the reason in `openpr-requested.md`: fix the cause, then run `JOB openpr <id>`. The TICK loop skips `openpr` rows.
+
 ## Never
 
 - Edit `job.json` or `config.json`, or run `JOB pipeline apply` (propose with `JOB pipeline propose`).

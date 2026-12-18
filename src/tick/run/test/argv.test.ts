@@ -24,6 +24,7 @@ test("each harness has its own command with the brief as the last argument", () 
     "--v3",
     "--output-format",
     "stream-json",
+    "--trust-tools=read_file",
     "--agent",
     "alphonse",
     "B",

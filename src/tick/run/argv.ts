@@ -6,13 +6,15 @@ import { CONFIG, type Harness } from "../core/env.ts";
 const COMMANDS: Record<Harness, (prompt: string) => string[]> = {
   claude: (prompt) => ["claude", "-p", "--output-format", "stream-json", "--verbose", prompt],
   opencode: (prompt) => ["opencode", "run", "--format", "json", prompt],
-  // stream-json implies --no-interactive.
+  // stream-json implies --no-interactive. Since kiro-cli 3.12.1 a non-interactive run refuses
+  // reads outside the workspace (skills live in ~/.kiro) whatever the agent's fs_read rules say.
   kiro: (prompt) => [
     "kiro-cli",
     "chat",
     "--v3",
     "--output-format",
     "stream-json",
+    "--trust-tools=read_file",
     "--agent",
     "alphonse",
     prompt,

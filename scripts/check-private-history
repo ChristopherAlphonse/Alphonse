@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Fail when a commit identity or commit message mentions a work-specific name.
+#
+#   scripts/check-private-history --ident        the identities git would use for the next commit
+#   scripts/check-private-history --message FILE  a commit message file
+#   scripts/check-private-history <rev-list args>  author, committer and message of those commits
+#
+# Uses the same pattern list as scripts/check-private-names. Prints hashes only, never the matched text.
+set -euo pipefail
+
+list="${PRIVATE_NAMES_FILE:-$HOME/.config/calphonse-skills/private-names}"
+[ -s "$list" ] || { echo "check-private-history: no list at $list" >&2; exit 2; }
+patterns="$(mktemp)"
+trap 'rm -f "$patterns"' EXIT
+grep -Ev '^[[:space:]]*(#|$)' "$list" > "$patterns" || true
+[ -s "$patterns" ] || { echo "check-private-history: $list has no patterns" >&2; exit 2; }
+
+if [ "${1:-}" = "--ident" ]; then
+  idents="$(git var GIT_AUTHOR_IDENT; git var GIT_COMMITTER_IDENT)"
+  if printf '%s\n' "$idents" | grep -qiEf "$patterns"; then
+    echo "commit blocked: your git name or email is work-specific. Run: git config user.email <personal email>" >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+if [ "${1:-}" = "--message" ]; then
+  if grep -viE '^[[:space:]]*#' "$2" | grep -qiEf "$patterns"; then
+    echo "commit blocked: the message mentions a work-specific name" >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+found=0
+while IFS= read -r commit; do
+  if git show -s --format='%an <%ae>%n%cn <%ce>%n%B' "$commit" | grep -qiEf "$patterns"; then
+    echo "$commit: work-specific name in author, committer or message"
+    found=1
+  fi
+done < <(git rev-list "$@")
+
+[ "$found" -eq 0 ] || { echo "push blocked: rewrite these commits before pushing" >&2; exit 1; }

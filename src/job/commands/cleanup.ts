@@ -1,5 +1,7 @@
 import { realpathSync } from "node:fs";
 import { EXIT, need } from "../../lib/errors.ts";
+import { integrityProblems } from "../logic/integrity.ts";
+import { specApproved } from "../logic/human.ts";
 import { compOf } from "../logic/workflow.ts";
 import {
   archiveJob,
@@ -16,6 +18,7 @@ import {
   TERMINAL,
   allJobs,
   audit,
+  auditLines,
   dropGateLogs,
   config,
   loadJob,
@@ -112,15 +115,45 @@ function resumeStage(job: Job): string {
   return job.prove ? parked || "prove" : "build";
 }
 
+type PlannedRow = { action: string; detail: string };
+
+const SPEC_FIX_HINT = "\nIf spec.md changed since approval, approve the spec again.";
+
+function specRerecord(job: Job): PlannedRow[] {
+  const hasHumanApproval = auditLines().some(
+    (entry) =>
+      entry["job"] === job.id && entry["action"] === "approve" && entry["actor"] === "human",
+  );
+  const lost = Boolean(job.approvals.spec) && specApproved(job) && !hasHumanApproval;
+  return lost
+    ? [
+        {
+          action: "approve",
+          detail: `spec re-recorded at unblock; job.json approved ${job.approvals.spec}`,
+        },
+      ]
+    : [];
+}
+
 export function cmdUnblock(jid: string): void {
   serialized(() => {
     humanOnly();
     const job = loadJob(jid);
     need(job.stage === "needs-human", `${jid} is at ${job.stage}`);
     const review = job.review;
-    job.stage = resumeStage(job);
+    const { review: _reviewed, ...unreviewed } = job;
+    const resumed = { ...unreviewed, stage: resumeStage(job) };
+    const roundLimit = job.round + config().max_rounds;
+    const rows: PlannedRow[] = [
+      ...specRerecord(job),
+      { action: "unblock", detail: `-> ${resumed.stage}; round limit ${roundLimit}` },
+    ];
+    const planned = rows.map((row) => ({ actor: "human", job: jid, ...row }));
+    const problems = integrityProblems(resumed, [...auditLines(), ...planned]);
+    need(!problems.length, `${jid} would be parked again:\n${problems.join("\n")}${SPEC_FIX_HINT}`);
+    job.stage = resumed.stage;
     job.polished = false;
-    job.round_limit = job.round + config().max_rounds;
+    job.round_limit = roundLimit;
     job.note = "";
     if (job.worktree) {
       if (review) {
@@ -134,6 +167,8 @@ export function cmdUnblock(jid: string): void {
       job.tip = git(["rev-parse", "HEAD"], job.worktree).stdout.trim();
     }
     saveJob(job);
-    audit("unblock", jid, `-> ${job.stage}; round limit ${job.round_limit}`);
+    for (const row of rows) {
+      audit(row.action, jid, row.detail);
+    }
   });
 }

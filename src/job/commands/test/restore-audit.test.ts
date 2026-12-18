@@ -143,3 +143,64 @@ test("the refusal is identical under every harness, and no harness can write the
   expect(new Set(outcomes.map((o) => JSON.stringify(o))).size).toBe(1);
   expect(NO_WRITE).toContain("**/.planning/**/audit.seal");
 });
+
+test("unblock re-records a spec approval the log lost, then resumes cleanly", () => {
+  const id = "ra-7";
+  expect(job(root, ["create", id, "Lost approval", "--quick"]).code).toBe(0);
+  const spec = join(jobDir(root, id), "spec.md");
+  writeFileSync(spec, "STATUS: READY\n\nspec\n");
+  const sha = new Bun.CryptoHasher("sha256").update(readFileSync(spec)).digest("hex");
+  appendFileSync(
+    logPath(),
+    `${JSON.stringify({ ts: "t", actor: "human", action: "start", job: id, detail: "needs-human" })}\n`,
+  );
+  patchJob(root, id, {
+    stage: "needs-human",
+    parked_from: "build",
+    approvals: { spec: "2026-01-01T00:00:00Z", spec_sha: sha },
+  });
+  expect(unblock(id).code).toBe(0);
+  const rows = readFileSync(logPath(), "utf8").trim().split("\n").slice(-2);
+  expect(rows[0]).toContain('"action": "approve"');
+  expect(rows[0]).toContain("spec re-recorded at unblock");
+  expect(rows[1]).toContain('"action": "unblock"');
+  expect(problems(id)).toEqual([]);
+});
+
+test("unblock refuses a re-park and changes nothing when the spec was edited", () => {
+  const id = "ra-8";
+  expect(job(root, ["create", id, "Edited spec", "--quick"]).code).toBe(0);
+  appendFileSync(
+    logPath(),
+    `${JSON.stringify({ ts: "t", actor: "human", action: "start", job: id, detail: "needs-human" })}\n`,
+  );
+  patchJob(root, id, {
+    stage: "needs-human",
+    parked_from: "build",
+    approvals: { spec: "2026-01-01T00:00:00Z", spec_sha: "0".repeat(64) },
+  });
+  const logBefore = readFileSync(logPath(), "utf8");
+  const jobBefore = readFileSync(join(jobDir(root, id), "job.json"), "utf8");
+  const r = unblock(id);
+  expect(r.code).not.toBe(0);
+  expect(r.err).toContain("would be parked again");
+  expect(r.err).toContain("spec approval in job.json does not match");
+  expect(readFileSync(logPath(), "utf8")).toBe(logBefore);
+  expect(readFileSync(join(jobDir(root, id), "job.json"), "utf8")).toBe(jobBefore);
+});
+
+test("unblock refuses a commit that does not match the log", () => {
+  const id = "ra-9";
+  expect(job(root, ["create", id, "Commit drift", "--quick"]).code).toBe(0);
+  appendFileSync(
+    logPath(),
+    `${JSON.stringify({ ts: "t", actor: "human", action: "start", job: id, detail: "needs-human" })}\n`,
+  );
+  patchJob(root, id, { stage: "needs-human", parked_from: "build", commit: "2".repeat(40) });
+  const logBefore = readFileSync(logPath(), "utf8");
+  const r = unblock(id);
+  expect(r.code).not.toBe(0);
+  expect(r.err).toContain("commit in job.json does not match");
+  expect(readFileSync(logPath(), "utf8")).toBe(logBefore);
+  expect(readJob(root, id).stage).toBe("needs-human");
+});

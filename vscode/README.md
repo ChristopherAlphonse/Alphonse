@@ -15,6 +15,10 @@ Open your agent CLI in an editor tab, ready to work with the [Alphonse](https://
 - It opens a terminal in an editor tab (not the bottom panel) in your workspace folder and starts the first CLI it finds, in the order set by `alphonse.clis`.
 - If none is found, it says so and opens nothing.
 
+## Model and effort
+
+Claude Code and Kiro start with `--model claude-opus-5.5 --effort high`. The flags apply to that session only and nothing is saved to the CLI's settings. OpenCode is not pinned: it needs a `provider/model` id and has no effort flag, so it starts with its own defaults.
+
 ## Settings
 
 | Setting         | Default                          | Description                                                   |

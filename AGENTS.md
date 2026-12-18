@@ -64,7 +64,7 @@ Comments are not a substitute for readable code. Do not use them to explain away
 - Comments are permitted only when explaining something the code cannot communicate: why a rule exists, a non-obvious constraint, a dangerous edge case, or the reason for a lint suppression.
 - Never narrate what a variable, function, type, class, or adjacent line of code already communicates.
 - Never write documentation comments that simply restate a function, class, or constant name.
-- No TSDoc or JSDoc blocks (`@param`, `@returns`, `@remarks`, `@beta`, `{@link}`) that repeat what the signature and types already say. A `getAverage(x: number, y: number): number` does not need "Returns the average of two numbers", a `@param` per argument, or a stability tag. Types carry that, and tooling checks it.
+- Write TSDoc on exported functions, types and constants. Editors show it on hover through the language server, so make it useful to a caller: what it does, when to use it, constraints, side effects, thrown errors, units, and an `@example` for non-obvious usage. Do not add `@param`, `@returns`, or stability tags that only repeat the types. A `getAverage(x: number, y: number): number` does not need "Returns the average of two numbers".
 - No comment on a guard clause or early `return`. The condition above it already says why.
 - Before committing, scan `git diff` for added comment lines (`//`, `#`, `///`) and delete every one that does not meet the exception above. Reviewers read the diff line by line, so each extra comment costs review time.
 - Comments are written for human readers. An agent-written comment can drift from the code or state something false, and nothing fails when it does. If you cannot verify a claim from the code in front of you, do not write it.

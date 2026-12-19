@@ -11,6 +11,8 @@ Investigate: architecture, request flows, data ownership, background jobs, exter
 
 Constraints:
 
+- Rank by consequence (data loss, security, reliability, then cost and scale). A finding without a credible failure or measured cost is dropped. One root cause is one finding.
+
 - Modular monolith over microservices unless independent deploy, scaling or isolation needs justify more. Managed infra when total cost is lower.
 - No new service, queue, cache, database or abstraction without measurable justification. No rewrites for fashion.
 - Mark each finding `VERIFIED` (name the proof: `file:line`, or command plus output), `[ASSUMPTION]`, or `[NEEDS MEASUREMENT]`. Run read-only checks (EXPLAIN, query counts, log search) before using the last mark, and say what access is missing.

@@ -24,6 +24,10 @@ Strict maintainability review of the author's own changes. Be ambitious: look fo
 - Independent work run sequentially, or related updates that can be left half-applied.
 - "Temporary" branching likely to become permanent.
 
+## Bar for a finding
+
+Maintainability is where reviews drift into taste. A finding names the concrete cost (a branch that can now go wrong, a caller that must change in two places, a file that cannot be tested alone) and the smallest simplification. No consequence, no finding. One root cause is one finding. Never raise naming, formatting or a different pattern for working code.
+
 ## Verdict
 
 Do not approve because behavior seems correct. Block when any of these holds unless the author justifies it: avoidable incidental complexity, a file past 1000 lines, tangled existing flow, scattered feature checks, unnecessary abstraction, duplicated helper or wrong layer.

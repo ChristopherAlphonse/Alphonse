@@ -15,6 +15,7 @@ import { FRAME_PREFIX, mermaidLibrary, serveFrame, serveStatic, STATIC_PREFIX } 
 import { BOARD_SPECS, boardRoute, jobFile, type BoardSpec } from "./boards.ts";
 import { chatTail } from "./chat.ts";
 import { distStamp, rebuildDashboard } from "./dashboard.ts";
+import { listDocs, readDoc } from "./docs.ts";
 import { forbidden, jsonRes, notFound, send, type Reply } from "./http.ts";
 import { favicon } from "./markup.ts";
 import { servePage } from "./pages.ts";
@@ -45,6 +46,7 @@ const GET_API: Record<string, (ctx: Ctx) => Reply> = {
   "/api/features": () => jsonRes(HTTP.ok, { mermaid: mermaidLibrary() !== null }),
   "/api/engines": () => jsonRes(HTTP.ok, modelChoices()),
   "/api/compact": () => jsonRes(HTTP.ok, compactSetting()),
+  "/api/docs": () => jsonRes(HTTP.ok, JSON.stringify(listDocs())),
 };
 
 const TICK_LOG_LINES = 400;
@@ -64,6 +66,10 @@ const QUERY_API: Record<string, (query: URLSearchParams) => Reply> = {
   "/api/run": (query) => {
     const run = runDetail(query.get("id") ?? "");
     return run ? jsonRes(HTTP.ok, JSON.stringify(run)) : notFound();
+  },
+  "/api/doc": (query) => {
+    const doc = readDoc(query.get("name") ?? "");
+    return doc ? jsonRes(HTTP.ok, JSON.stringify(doc)) : notFound();
   },
   "/api/sessions": () =>
     jsonRes(HTTP.ok, JSON.stringify({ sessions: listSessions(), earlierRuns: earlierRunCount() })),

@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { type Obj, txt } from "../../lib/value.ts";
 import { askSystem } from "../../job/commands/board.ts";
+import { listDocs } from "../server/docs.ts";
 import { ROOT, SKILL_DIR } from "../../job/state.ts";
 import { claude } from "./claude.ts";
 import {
@@ -45,6 +46,7 @@ export type AskRequest = {
   act: boolean;
   boards: string[];
   summarizing?: boolean;
+  doc?: string;
 };
 
 function choose({
@@ -105,6 +107,7 @@ async function summaryOf(request: AskRequest, engine: string, session: string): 
 
 export async function ask(request: AskRequest): Promise<Obj> {
   const { board, jid, question, boards, act } = request;
+  const doc = listDocs().some((entry) => entry.name === request.doc) ? (request.doc ?? "") : "";
   if (!boards.includes(board)) {
     return { error: `no board '${board}'` };
   }
@@ -127,7 +130,7 @@ export async function ask(request: AskRequest): Promise<Obj> {
   }
   session ||= driver.freshSession?.() ?? "";
   const system =
-    askSystem(jid, board, act) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
+    askSystem(jid, board, act, doc) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
   const [args, stdin] = driver.args({
     exe,
     me: realpathSync(join(SKILL_DIR, "bin", "job")),

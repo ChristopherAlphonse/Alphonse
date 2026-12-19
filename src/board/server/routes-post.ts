@@ -31,6 +31,7 @@ async function postAsk({ body, jid }: PostReq): Promise<Response> {
     engine: str(body, "engine"),
     model: str(body, "model"),
     effort: str(body, "effort"),
+    doc: str(body, "doc"),
     act: CHAT_BAR_ONLY_ACTS,
     boards: Object.keys(BOARD_SPECS),
   });

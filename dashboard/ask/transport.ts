@@ -6,6 +6,7 @@ import {
   questionHeading,
 } from "@/ask/options.ts";
 import { ask, askState } from "@/ask/store.ts";
+import { docsState } from "@/docs/store.ts";
 import { isRecord, parseAskResponse, parseChatTurns, request } from "@/store/payloads.ts";
 import { pollBoard } from "@/store/poll.ts";
 import { currentView, state } from "@/store/state.ts";
@@ -29,6 +30,7 @@ export async function requestAnswer(question: string): Promise<string> {
         engine,
         model,
         effort,
+        doc: docsState().open ? docsState().doc : "",
       }),
       timeoutMs: ASK_REQUEST_TIMEOUT_MS,
     });

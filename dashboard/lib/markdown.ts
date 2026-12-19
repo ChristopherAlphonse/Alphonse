@@ -26,9 +26,9 @@ function lineAt(lines: readonly string[], index: number): string {
 function splitTableCells(line: string): string[] {
   return line
     .trim()
-    .replace(/^\||\|$/g, "")
-    .split("|")
-    .map((cell) => cell.trim());
+    .replace(/^\||(?<!\\)\|$/g, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replaceAll("\\|", "|"));
 }
 
 function isTableSeparator(line: string): boolean {
@@ -62,6 +62,10 @@ function appendInline(text: string, parent: ParentNode): void {
       anchor.target = "_blank";
       anchor.rel = "noopener noreferrer";
       parent.append(anchor);
+    } else if (linkUrl !== undefined) {
+      const reference = createElement("a", "xref", linkText);
+      reference.dataset["href"] = linkUrl;
+      parent.append(reference);
     } else {
       parent.append(linkText);
     }

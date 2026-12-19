@@ -16,6 +16,8 @@ import { initSync } from "@/sync/index.tsx";
 import { initWorktrees } from "@/board/worktrees/index.tsx";
 import { initRuns } from "@/board/runs/index.tsx";
 import { initSettings } from "@/nav/settings.tsx";
+import { initDocs } from "@/docs/index.tsx";
+import { docs } from "@/docs/store.ts";
 import { applyTheme } from "@/store/theme.ts";
 import { mountBoardViews } from "@/views.tsx";
 
@@ -39,6 +41,7 @@ requireElement("zoom-fit").onclick = () => {
 
 requireElement("home-btn").onclick = () => {
   popovers.closeRuns();
+  docs.close();
   state.activeEditorKey = null;
   if (state.activeBoardId) {
     currentView().openId = null;
@@ -147,6 +150,7 @@ async function start(): Promise<void> {
   initWorktrees();
   initRuns();
   initSettings();
+  initDocs();
   await installRouting();
   pollLoop();
 }

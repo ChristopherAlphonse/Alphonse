@@ -22,9 +22,8 @@ Agents do the work. You approve the steps that matter.
 
 # Before you start
 
-- Bun 1.4.5 or later, on macOS, Linux or WSL. On native Windows, only the browser tool and the VS Code launcher work.
-- One agent CLI: Claude Code (`claude`), OpenCode (`opencode`) or Kiro (`kiro-cli`), signed in. Alphonse needs no API key of its own.
-- git, in a repository with at least one commit.
+- Bun 1.4.5 or later.
+- One agent CLI: Claude Code (`claude`), OpenCode (`opencode`) or Kiro (`kiro-cli`).
 
 # Add-ons
 
@@ -61,25 +60,9 @@ Open your project in your agent CLI and ask for Alphonse.
 | Kiro        | `/alphonse <request>` |
 | OpenCode    | `@alphonse <request>` |
 
-The reply starts with a link to your board and a `stop it:` command. Open the link in a browser. The first call sets the project up; there is nothing else to install. Click **Docs** in the board to read the full guide.
+The reply starts with a link to your board. Open the link in a browser. The first call sets the project up; there is nothing else to install.
 
 To set the checks that must pass before review, edit `.planning/alphonse/config.json`. Add `.planning/` and `.worktrees/` to your project's `.gitignore`.
-
-# What setup writes
-
-Setup links the Alphonse skills in your CLI's skills folder, links `alphonse-stop` into `~/.local/bin`, and, for zsh, adds one `PATH` line to `~/.zshenv`. Set `"shell_alias": false` in `config.json` to stop the shell changes.
-
-In your project, Alphonse writes `.planning/`, `.planning/alphonse-board/`, `.worktrees/`, generated policy and hook files for your agent CLI (`.claude/`, `.opencode/`, `.kiro/`, `opencode.jsonc`), and entries in `.git/info/exclude`. An existing Claude settings file is merged and backed up once as `.claude/settings.local.json.alphonse-backup`.
-
-# Your data
-
-Everything runs on your machine. The board listens on `127.0.0.1` only, and Alphonse has no telemetry. Prompts and the files an agent reads go to the model provider of the agent CLI you choose. Pushing, opening a PR or MR, posting comments and the browser tool contact the outside only when you or an agent use them.
-
-# Stopping and removing
-
-`alphonse-stop`, run in your project folder, stops that project's board and loop. The board and loop also stop by themselves shortly after the agent session that started them ends.
-
-There is no uninstall script. To remove Alphonse, delete the `~/.alphonse` checkout, the `alphonse` and `browser` skill links, `~/.local/bin/alphonse-stop`, the `PATH` line in `~/.zshenv`, `~/.cache/browse`, and in each project `.planning/`, `.planning/alphonse-board/`, `.worktrees/` and the generated files above. The board's **Docs**, under Operations runbook, has the full checklist.
 
 # Modes
 

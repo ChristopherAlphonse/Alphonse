@@ -1,7 +1,7 @@
-import { realpathSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { runBridge } from "../bridge/bridge.ts";
-import { arg, intArg } from "./args.ts";
+import { arg, intArg, takeFlag, wholeNumber } from "./args.ts";
 import {
   bridgeCall,
   bridgeReady,
@@ -14,6 +14,10 @@ import {
   type EvalOutcome,
 } from "../client/client.ts";
 import {
+  BASELINE_DIR,
+  BASELINE_DIR_MODE,
+  CHANGES_SHOWN_MAX,
+  DEFAULT_BASELINE,
   ELEMENT_WAIT_POLLS,
   ELEMENT_WAIT_POLL_MS,
   EXTENSION_CONNECT_POLLS,
@@ -25,6 +29,9 @@ import {
   PAIRING_WAIT_POLL_MS,
   SMALL_SCREENSHOT_EDGE_MAX,
   TEXT_CHARS_MAX,
+  MARKS_MAX,
+  TOUR_POLL_MS,
+  TOUR_WAIT_MS,
 } from "../shared/config.ts";
 import {
   formatBody,
@@ -45,8 +52,27 @@ import {
   waitLoaded,
   warnOnChallenge,
 } from "../client/tab.ts";
-import { field, logFailure, record, sleep } from "../shared/util.ts";
+import { field, logFailure, record, sleep, writePrivate } from "../shared/util.ts";
 import * as page from "../client/page.ts";
+import { CLEAR_MARKS, marksFrom, marksScript } from "../client/marks.ts";
+import {
+  diffPages,
+  fingerprintScript,
+  formatChange,
+  markFor,
+  pagePrintFrom,
+  type PagePrint,
+} from "../client/changes.ts";
+import {
+  END_TOUR,
+  presenceScript,
+  stepAfterNavigation,
+  tourScript,
+  tourStateFrom,
+  tourStepsFrom,
+  tourWaitScript,
+  type Tour,
+} from "../client/tour.ts";
 
 const MS_PER_MINUTE = 60_000;
 const SCREENSHOT_FORMAT = "png";
@@ -162,6 +188,112 @@ async function waitForUser(tab: string, seconds: number): Promise<string> {
   throw new Error(
     `still with the user after ${seconds}s; the tab stays theirs. Run \`browse handoff-wait ${tab}\` to keep waiting`,
   );
+}
+
+const BASELINE_NAME = /^[\w.-]{1,64}$/;
+const NO_MARK_FLAG = "--no-mark";
+const DEFAULT_TOUR_TITLE = "Walkthrough";
+const STEP_NUMBER_OFFSET = 1;
+const NEXT_STEP = 1;
+
+function baselineFile(name: string): string {
+  if (!BASELINE_NAME.test(name)) {
+    throw new Error(`a baseline name uses letters, digits, ".", "-" and "_", got "${name}"`);
+  }
+  return `${BASELINE_DIR}/${name}.json`;
+}
+
+const parseJson = (raw: string): unknown => JSON.parse(raw);
+
+const pagePrint = async (tab: string): Promise<PagePrint> =>
+  pagePrintFrom(await evaluate(tab, fingerprintScript()));
+
+function comparisonNotes(before: PagePrint, after: PagePrint): string[] {
+  const notes: string[] = [];
+  if (before.width !== after.width) {
+    notes.push(
+      `note: the page is ${after.width}px wide now and was ${before.width}px for the baseline, so sizes can differ for that reason alone; \`resize TAB ${before.width} <height>\` matches it`,
+    );
+  }
+  if (before.truncated || after.truncated) {
+    notes.push(
+      "note: the page has more elements than a fingerprint keeps; only the first ones were compared",
+    );
+  }
+  return notes;
+}
+
+const stepCount = (count: number): string => `${count} step${count === SINGULAR_COUNT ? "" : "s"}`;
+
+async function resumeTour(
+  tab: string,
+  tour: Tour,
+  last: { step: number; clicked: boolean },
+): Promise<number> {
+  await waitLoaded(tab).catch(logFailure("page load"));
+  const targets = [last.step, last.step + NEXT_STEP].map(
+    (index) => tour.steps[index]?.target ?? page.NO_TARGET,
+  );
+  const present = await evaluate(tab, presenceScript(targets));
+  const [current = true, next = false] = Array.isArray(present)
+    ? present.map((item: unknown) => item === true)
+    : [];
+  const step = stepAfterNavigation(last, {
+    current,
+    next: next && last.step + NEXT_STEP < tour.steps.length,
+  });
+  if (step < tour.steps.length) {
+    await evaluate(tab, tourScript({ ...tour, start: step }));
+  }
+  return step;
+}
+
+async function followTour(tab: string, tour: Tour, seconds: number): Promise<string> {
+  const total = tour.steps.length;
+  const finished = `finished: the user went through all ${stepCount(total)}`;
+  const deadline = Date.now() + seconds * MS_PER_SECOND;
+  let last = { step: tour.start, clicked: false };
+  let failingSince: number | undefined;
+  while (Date.now() < deadline) {
+    let raw: unknown;
+    try {
+      raw = await evaluate(tab, tourWaitScript(Math.min(TOUR_WAIT_MS, deadline - Date.now())));
+      failingSince = undefined;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      failingSince ??= Date.now();
+      const isGivingUp =
+        message.startsWith("blocked:") || Date.now() - failingSince > HANDOFF_OUTAGE_MAX_MS;
+      if (isGivingUp) {
+        throw new Error(
+          `the walkthrough stopped following the page at step ${last.step + STEP_NUMBER_OFFSET} of ${total}: ${message}`,
+          { cause: error },
+        );
+      }
+      await sleep(TOUR_POLL_MS);
+      continue;
+    }
+    const state = tourStateFrom(raw);
+    if (state && state.id !== tour.id) {
+      return `replaced: another walkthrough took over at step ${last.step + STEP_NUMBER_OFFSET} of ${total}`;
+    }
+    if (state?.status === "done") {
+      return finished;
+    }
+    if (state?.status === "closed") {
+      return `closed: the user closed the walkthrough at step ${state.step + STEP_NUMBER_OFFSET} of ${total}`;
+    }
+    if (state?.status === "open") {
+      last = { step: state.step, clicked: state.clicked };
+      continue;
+    }
+    const step = await resumeTour(tab, tour, last);
+    if (step >= total) {
+      return finished;
+    }
+    last = { step, clicked: false };
+  }
+  return `still open at step ${last.step + STEP_NUMBER_OFFSET} of ${total} after ${seconds}s; it stays on the page but no longer follows page loads. Run the same tour with \`--start ${last.step + STEP_NUMBER_OFFSET}\` to keep following it`;
 }
 
 // oxlint-disable no-magic-numbers -- this table is where the numbers get their names
@@ -485,6 +617,113 @@ const singleCommands: Record<string, Command> = {
     return "ok";
   },
   close: (args) => bridgeCall({ op: "close", tab: arg(args, TAB_ARG, "TAB") }),
+  async mark(args) {
+    const tab = arg(args, TAB_ARG, "TAB");
+    if (args.includes("--clear")) {
+      await announce(tab, "clear the marks");
+      return (await evaluate(tab, CLEAR_MARKS)) === true
+        ? "cleared the marks"
+        : "there were no marks to clear";
+    }
+    const { value: title, rest } = takeFlag(args.slice(ARG_AFTER_TAB), "--title");
+    const marks = marksFrom(rest);
+    const count = `${marks.length} element${marks.length === SINGULAR_COUNT ? "" : "s"}`;
+    await show(tab, { doing: `Marking ${count}`, action: `mark ${count}` });
+    const missing = await evaluate(tab, marksScript(marks, title));
+    const missingTargets = (Array.isArray(missing) ? missing : []).map((index: unknown) =>
+      typeof index === "number" ? (marks[index]?.target ?? "") : "",
+    );
+    const drawn = `marked ${marks.length - missingTargets.length} of ${marks.length}`;
+    return missingTargets.length
+      ? `${drawn}; not on the page yet: ${missingTargets.join(", ")}`
+      : drawn;
+  },
+  async baseline(args) {
+    const tab = arg(args, TAB_ARG, "TAB");
+    const name = args[ARG_AFTER_TAB] ?? DEFAULT_BASELINE;
+    const file = baselineFile(name);
+    await show(tab, { doing: "Recording how the page looks", action: `record baseline ${name}` });
+    const print = await pagePrint(tab);
+    mkdirSync(BASELINE_DIR, { recursive: true, mode: BASELINE_DIR_MODE });
+    writePrivate(file, JSON.stringify(print));
+    const cut = print.truncated ? " (the page has more; only these are kept)" : "";
+    return `saved baseline "${name}": ${print.elements.length} elements of ${print.url}${cut}`;
+  },
+  async changes(args) {
+    const tab = arg(args, TAB_ARG, "TAB");
+    const words = args.slice(ARG_AFTER_TAB).filter((word) => word !== NO_MARK_FLAG);
+    const name = words[FIRST_ARG] ?? DEFAULT_BASELINE;
+    const file = baselineFile(name);
+    if (!existsSync(file)) {
+      throw new Error(
+        `no baseline named "${name}"; run \`baseline ${tab} ${name}\` on the page as it was first`,
+      );
+    }
+    const before = pagePrintFrom(parseJson(readFileSync(file, "utf8")));
+    await show(tab, {
+      doing: `Comparing with baseline "${name}"`,
+      action: `compare with baseline ${name}`,
+    });
+    const after = await pagePrint(tab);
+    const found = diffPages(before, after);
+    const notes = comparisonNotes(before, after);
+    const shouldMark = !args.includes(NO_MARK_FLAG);
+    if (found.length === 0) {
+      if (shouldMark) {
+        await evaluate(tab, CLEAR_MARKS);
+      }
+      return [`no visible changes since baseline "${name}" (${before.url})`, ...notes].join("\n");
+    }
+    if (shouldMark) {
+      await evaluate(
+        tab,
+        marksScript(found.slice(FIRST_ARG, MARKS_MAX).map(markFor), `Changes since "${name}"`),
+      );
+    }
+    const hidden = found.length - CHANGES_SHOWN_MAX;
+    const unmarked =
+      shouldMark && found.length > MARKS_MAX
+        ? [`only the first ${MARKS_MAX} are marked on the page`]
+        : [];
+    return [
+      `${found.length} change${found.length === SINGULAR_COUNT ? "" : "s"} since baseline "${name}" (${before.url} → ${after.url})`,
+      ...found.slice(FIRST_ARG, CHANGES_SHOWN_MAX).map(formatChange),
+      ...(hidden > 0 ? [`… ${hidden} more`] : []),
+      ...unmarked,
+      ...notes,
+    ].join("\n");
+  },
+  async tour(args) {
+    const tab = arg(args, TAB_ARG, "TAB");
+    const titled = takeFlag(args.slice(ARG_AFTER_TAB), "--title");
+    const started = takeFlag(titled.rest, "--start");
+    const timeout = takeFlag(started.rest, "--timeout");
+    const tourSteps = tourStepsFrom(timeout.rest);
+    const start =
+      started.value === undefined
+        ? FIRST_ARG
+        : wholeNumber(started.value, "--start") - STEP_NUMBER_OFFSET;
+    if (start < FIRST_ARG || start >= tourSteps.length) {
+      throw new Error(`--start must be a step from 1 to ${tourSteps.length}`);
+    }
+    const seconds =
+      timeout.value === undefined ? HANDOFF_TIMEOUT_S : wholeNumber(timeout.value, "--timeout");
+    const tour: Tour = {
+      id: crypto.randomUUID(),
+      title: titled.value ?? DEFAULT_TOUR_TITLE,
+      steps: tourSteps,
+      start,
+    };
+    await announce(tab, `show a walkthrough of ${stepCount(tourSteps.length)}`);
+    await evaluate(tab, tourScript(tour));
+    return followTour(tab, tour, seconds);
+  },
+  "tour-end": async (args) => {
+    const tab = arg(args, TAB_ARG, "TAB");
+    await announce(tab, "end the walkthrough");
+    await evaluate(tab, END_TOUR);
+    return "ended the walkthrough";
+  },
 };
 
 const SNAP_FLAG = "--snap";
@@ -500,6 +739,7 @@ const BATCHABLE: ReadonlySet<string> = new Set([
   "shot",
   "console",
   "network",
+  "mark",
 ]);
 
 const outputText = (value: unknown): string =>

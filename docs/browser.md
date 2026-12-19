@@ -18,6 +18,9 @@ agent → browse.ts (CLI) → bridge (127.0.0.1:9223) → extension → a tab in
 | `browser/scripts/bridge/bridge.ts`      | local relay between the CLI and the extension             |
 | `browser/scripts/bridge/events.ts`      | console and network lines from DevTools events            |
 | `browser/scripts/client/page.ts`        | scripts that run inside the page, including the overlay   |
+| `browser/scripts/client/marks.ts`       | the page script that draws marks and their corner panel   |
+| `browser/scripts/client/changes.ts`     | page fingerprints, and the diff behind `changes`          |
+| `browser/scripts/client/tour.ts`        | the walkthrough page script and where it resumes          |
 | `browser/scripts/client/agent.ts`       | works out which agent is calling, for the pill            |
 | `browser/scripts/shared/config.ts`      | every port, timeout and limit                             |
 | `browser/extension/background.js`       | service worker: tab group, DevTools relay, download block |
@@ -53,6 +56,14 @@ Ending a handoff leaves a tombstone for `ICON_GRACE_MS`, so a late click on the 
 ## Activity log
 
 Each CLI command first sends an `intent` op naming the command and, with a target, the selector. The extension names the element with `describe.js`, logs one line, and folds the command's DevTools calls into it as `steps`. A refused or failed call still gets its own line. The CLI adds a `failed:` line when a command fails after its intent was logged.
+
+## Marks, changes and tours
+
+All three run as ordinary `Runtime.evaluate` scripts, so they pass the same script guard as `eval` and need no extension change. Each draws into a closed shadow root on `documentElement` with inline styles only, so page CSS cannot restyle it and a strict `style-src` cannot block it. Marks and tours redraw on `requestAnimationFrame`, so they follow scrolling, resizing and layout changes, and they put their host back if the page removes it.
+
+`baseline` and `changes` fingerprint the page in one script. An element is recorded when it is visible and is a control, holds its own text, is media, has an id or test id, or has a background, border or shadow, up to `FINGERPRINT_ELEMENTS_MAX`. Each record has a key (tag, id, test id and own text or label, numbered when repeated), its structural path, its nearest recorded ancestor, its size and a fixed list of computed styles. Fields never contribute text. `diffPages` matches by key, then by path among what is left, so a button whose text changed is a change and not a removal and an addition. It drops styles a child only inherits from a changed parent, border colors while there is no border, size changes explained by a change inside the element, elements inside an added or removed one, and pure moves. Baselines are written to `BASELINE_DIR` with the token file's permissions.
+
+A tour keeps its state in `window.__b_tour`, which a page load wipes. `tour` therefore stays running: it calls `tourWaitScript`, which returns as soon as the step changes, the target is clicked or the tour ends, so a click that navigates is reported before the old page goes. When the state is gone, `stepAfterNavigation` picks the step to redraw: the next one if the target was clicked, or if the current target is gone and the next is present; otherwise the same one.
 
 ## Develop
 

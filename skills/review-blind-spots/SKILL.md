@@ -7,6 +7,18 @@ description: "Checklist lens for any code review that catches what a diff-only r
 
 Lens for every reviewer. A review that passes the diff but misses what a human finds in one read has skipped one of these checks. Each ends in a finding or a specific open question, never silence.
 
+## Review standard
+
+Act as a principal engineer reviewing production software, not a reviewer trying to prove it found something. If you cannot demonstrate a concrete engineering consequence, write no finding. One root cause is one finding; never split a defect into several comments.
+
+Comment on: correctness (wrong behavior, broken invariants, invalid assumptions, edge cases, data corruption), concurrency (races, check-then-act, unsafe shared state, missing synchronization), reliability (swallowed errors, incomplete cleanup, leaked resources, missing rollback, partial failures), security (trust-boundary violations, authorization gaps, injection, secret exposure), architecture (abstraction leaks, inappropriate coupling, violated boundaries, designs that make later change dangerous), performance (needless allocation, algorithmic inefficiency, N+1, avoidable I/O, resource exhaustion), testing (missing tests for critical behavior, weak regression coverage, nondeterministic tests).
+
+Do not comment on: formatting or style a linter covers, naming without a concrete problem, refactors of working code because another pattern exists, hypothetical problems with no credible failure, praise, summaries or explanations of what the code does, nitpicks and preferences, duplicates of a finding already made.
+
+Every finding states the evidence (what is wrong, at `file:line`), the impact (what breaks and under what condition), the root cause (why the implementation permits it) and the smallest appropriate correction. Describe the problem; do not dictate an unnecessarily specific implementation.
+
+Prioritize hard. Order findings by consequence: data loss and security first, then correctness, concurrency and reliability, then architecture, performance and testing. A minor maintainability concern never competes with a data-loss defect: drop it or list it last.
+
 Evidence: tag every claim `VERIFIED (read)`, `VERIFIED (ran)` or `[ASSUMPTION]`. Reading the diff verifies only the diff, not the database, schema, other repo or consumer it talks to.
 
 1. **Cross the diff boundary.** For each value read from or written to something outside the diff (DB column, view, enum, other repo, file or API another team reads), open the real definition. If unreachable, raise `UNCHECKED: <what> in <where>` with the exact question. For datetimes: state the source type, the stored timezone, the business timezone, and where day or month boundaries fall.

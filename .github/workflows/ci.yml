@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    types: [labeled]
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ defaults:
 
 jobs:
   verify:
-    if: github.event.label.name == 'factory'
+    if: github.event.action != 'labeled' || github.event.label.name == 'factory'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

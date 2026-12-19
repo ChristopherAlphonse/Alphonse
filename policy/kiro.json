@@ -237,6 +237,7 @@
           "bun run test*",
           "bun run dashboard:check",
           "bun run dashboard:build",
+          "bun bin/board stop",
           "bun install --frozen-lockfile",
           "bun *browser/scripts/browse.ts*",
           "tsc --noEmit*",

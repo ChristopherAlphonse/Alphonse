@@ -232,6 +232,7 @@
       "Bash(bun run test*)",
       "Bash(bun run dashboard:check)",
       "Bash(bun run dashboard:build)",
+      "Bash(bun bin/board stop)",
       "Bash(bun install --frozen-lockfile)",
       "Bash(bun scripts/ci/*)",
       "Bash(bin/tick setup)",

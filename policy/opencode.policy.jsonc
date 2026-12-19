@@ -232,6 +232,7 @@
       "bun run test*": "allow",
       "bun run dashboard:check": "allow",
       "bun run dashboard:build": "allow",
+      "bun bin/board stop": "allow",
       "bun install --frozen-lockfile": "allow",
       "bun *browser/scripts/browse.ts*": "allow",
       "tsc --noEmit*": "allow",

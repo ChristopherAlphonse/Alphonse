@@ -1,9 +1,9 @@
 import { LABEL_FUNCTION, quoteForPage } from "../../extension/describe.js";
 import { CURSOR_GLIDE_MS, OVERLAY_FADE_DELAY_MS, SCROLL_PAGE_FRACTION } from "../shared/config.ts";
 
-const BLUE = "#1a73e8";
+export const BLUE = "#1a73e8";
 const GLOW = "rgba(66,133,244,.55)";
-const Z_INDEX_MAX = 2_147_483_647;
+export const Z_INDEX_MAX = 2_147_483_647;
 const OVERLAY_ID = "__browse_overlay";
 const REF_ATTRIBUTE = "data-browse-ref";
 const FADE_TRANSITION_MS = 400;
@@ -17,6 +17,67 @@ export const quote: (value: unknown) => string = quoteForPage;
 
 export const cssFor = (target: string): string =>
   /^@\d+$/.test(target) ? `[${REF_ATTRIBUTE}="${target.slice(REF_PREFIX.length)}"]` : target;
+
+export const INTERACTIVE_SELECTOR =
+  'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],[onclick],[contenteditable=""],[contenteditable=true]';
+
+export const NO_TARGET = "-";
+const TEXT_TARGET_PREFIX = "text:";
+
+/**
+ * What a `mark` or `tour` target points at, in a form the page script can resolve:
+ * a CSS selector (from `@N` or a selector), visible text (`text:Save`), or nothing (`-`).
+ */
+export type TargetSpec = { css?: string; text?: string };
+
+/**
+ * Turns a command-line target into a {@link TargetSpec}.
+ *
+ * @example
+ * targetSpec("@3")         // { css: '[data-browse-ref="3"]' }
+ * targetSpec("text:Save")  // { text: "Save" }
+ * targetSpec("-")          // {}
+ */
+export function targetSpec(target: string): TargetSpec {
+  if (target === NO_TARGET) {
+    return {};
+  }
+  if (target.startsWith(TEXT_TARGET_PREFIX)) {
+    return { text: target.slice(TEXT_TARGET_PREFIX.length) };
+  }
+  return { css: cssFor(target) };
+}
+
+/**
+ * A page-side function that resolves a {@link TargetSpec} to an element, or null.
+ * A text target prefers the smallest visible control whose name contains the text,
+ * then the first visible text on the page that contains it. Case is ignored.
+ */
+export const FIND_TARGET_FUNCTION = `(spec) => {
+  if (spec.css) {
+    try { return document.querySelector(spec.css); } catch (error) { return null; }
+  }
+  if (!spec.text) return null;
+  const want = spec.text.toLowerCase();
+  const isVisible = (e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
+  };
+  const isOurs = (e) => !!e.closest('[id^="__browse"]');
+  const named = (e) => String(e.getAttribute("aria-label") || e.innerText || e.title || e.placeholder || "").toLowerCase();
+  const area = (e) => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+  const controls = [...document.querySelectorAll(${quote(INTERACTIVE_SELECTOR)})]
+    .filter((e) => !isOurs(e) && isVisible(e) && named(e).includes(want))
+    .sort((a, b) => area(a) - area(b));
+  if (controls.length) return controls[0];
+  if (!document.body) return null;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const owner = n.parentElement;
+    if (owner && !isOurs(owner) && String(n.nodeValue).toLowerCase().includes(want) && isVisible(owner)) return owner;
+  }
+  return null;
+}`;
 
 export const elementOrThrow = (target: string): string =>
   `(() => { const e = document.querySelector(${quote(cssFor(target))}); if (!e) throw new Error(${quote(`no match for ${target}`)}); return e; })()`;
@@ -64,10 +125,15 @@ export const TEXT_KINDS: ReadonlySet<string> = new Set([
   "contenteditable",
 ]);
 
-export function fieldPairs(args: readonly string[]): [string, string][] {
+/**
+ * Groups `TARGET VALUE TARGET VALUE ...` words into pairs, keeping each word whole.
+ *
+ * @throws Error with `usage` when there are no words or an odd number of them.
+ */
+export function pairUp(args: readonly string[], usage: string): [string, string][] {
   const isPaired = args.length > 0 && args.length % FIELD_PAIR_SIZE === 0;
   if (!isPaired) {
-    throw new Error("fill takes TAB, then pairs of SEL|@N and VALUE: fill TAB @3 alice @4 on");
+    throw new Error(usage);
   }
   return args.flatMap((target, index) =>
     index % FIELD_PAIR_SIZE === 0
@@ -75,6 +141,9 @@ export function fieldPairs(args: readonly string[]): [string, string][] {
       : [],
   );
 }
+
+export const fieldPairs = (args: readonly string[]): [string, string][] =>
+  pairUp(args, "fill takes TAB, then pairs of SEL|@N and VALUE: fill TAB @3 alice @4 on");
 
 export const wantsChecked = (value: string): boolean => /^(on|true|yes|1|checked)$/i.test(value);
 
@@ -140,7 +209,7 @@ export const overlay = (agent: string, label: string, target?: string): string =
 
 export const snapshot = (filter: string): string => `(() => {
   const f = ${quote(filter.toLowerCase())};
-  const sel = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],[onclick],[contenteditable=""],[contenteditable=true]';
+  const sel = ${quote(INTERACTIVE_SELECTOR)};
   window.__b_n = window.__b_n || 0;
   const describe = ${LABEL_FUNCTION};
   return [...document.querySelectorAll(sel)].flatMap((e) => {

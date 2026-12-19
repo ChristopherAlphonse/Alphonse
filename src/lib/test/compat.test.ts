@@ -58,6 +58,20 @@ test("a detached child leads its own group and killGroup stops it and its childr
   expect(() => killGroup(pid, true)).toThrow(ProcessGone);
 });
 
+const ZOMBIE_SETTLE_MS = 300;
+
+test("a zombie, exited but not yet reaped by its parent, counts as gone", async () => {
+  const parent = spawnDetached(["sh", "-c", "sleep 0 & exec sleep 30"], { stdio: "ignore" });
+  const parentPid = parent.pid ?? 0;
+  await wait(ZOMBIE_SETTLE_MS);
+  const [zombie = 0] = [...procTable()].find(([, row]) => row.ppid === parentPid) ?? [];
+  expect(zombie).toBeGreaterThan(0);
+  expect(pidAlive(parentPid)).toBe(true);
+  expect(pidAlive(zombie)).toBe(false);
+  expect(alive(zombie, procStart(zombie))).toBe(false);
+  killGroup(parentPid, true);
+});
+
 test("terminate stops one process and throws ProcessGone once it is gone", async () => {
   const child = spawnDetached(["sleep", "60"], { stdio: "ignore" });
   const pid = child.pid ?? 0;

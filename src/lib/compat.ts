@@ -22,25 +22,16 @@ export function assertPosix(what: string): void {
   }
 }
 
+const STAT_STATE_FIELD = 3;
 const STAT_STARTTIME_FIELD = 22;
 const STAT_FIRST_FIELD_AFTER_COMMAND = 3;
+const STATE_INDEX_AFTER_COMMAND = STAT_STATE_FIELD - STAT_FIRST_FIELD_AFTER_COMMAND;
 const STARTTIME_INDEX_AFTER_COMMAND = STAT_STARTTIME_FIELD - STAT_FIRST_FIELD_AFTER_COMMAND;
 const COMMAND_END = ")";
+const ZOMBIE_STATE = "Z";
 const PS_TIMEOUT_MS = 5000;
 const errCode = (error: unknown) =>
   error instanceof Error && "code" in error ? error.code : undefined;
-
-export function pidAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) {
-    return false;
-  }
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return errCode(error) === "EPERM";
-  }
-}
 
 function readStat(pid: number): string | null {
   try {
@@ -50,6 +41,40 @@ function readStat(pid: number): string | null {
   }
 }
 
+function fieldsAfterCommand(stat: string): string[] {
+  return stat
+    .slice(stat.lastIndexOf(COMMAND_END) + COMMAND_END.length)
+    .trim()
+    .split(/\s+/);
+}
+
+function isZombie(pid: number): boolean {
+  const stat = readStat(pid);
+  if (stat !== null) {
+    return fieldsAfterCommand(stat)[STATE_INDEX_AFTER_COMMAND] === ZOMBIE_STATE;
+  }
+  if (WIN) {
+    return false;
+  }
+  const result = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], {
+    encoding: "utf8",
+    timeout: PS_TIMEOUT_MS,
+  });
+  return !result.error && result.stdout.trim().startsWith(ZOMBIE_STATE);
+}
+
+export function pidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) {
+    return false;
+  }
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    return errCode(error) === "EPERM";
+  }
+  return !isZombie(pid);
+}
+
 export function procStart(pid: number): number | string | null {
   assertPosix("procStart");
   if (!Number.isInteger(pid)) {
@@ -57,12 +82,7 @@ export function procStart(pid: number): number | string | null {
   }
   const stat = readStat(pid);
   if (stat !== null) {
-    const ticks = Number(
-      stat
-        .slice(stat.lastIndexOf(COMMAND_END) + COMMAND_END.length)
-        .trim()
-        .split(/\s+/)[STARTTIME_INDEX_AFTER_COMMAND],
-    );
+    const ticks = Number(fieldsAfterCommand(stat)[STARTTIME_INDEX_AFTER_COMMAND]);
     if (Number.isInteger(ticks)) {
       return ticks;
     }
@@ -75,7 +95,7 @@ export function procStart(pid: number): number | string | null {
 }
 
 export function alive(pid: number, start: number | string | null): boolean {
-  return start !== null && procStart(pid) === start;
+  return start !== null && procStart(pid) === start && !isZombie(pid);
 }
 
 export type ProcRow = { ppid: number; pgid: number; command: string };

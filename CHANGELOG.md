@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.44.0
+
+- docs: technical handoff guide, readable in a new board Docs page (#177)
+- feat(browser): mark what changed on a page and walk the user through a task (#179)
+- fix: run CI on every pull request, treat zombies as dead, correct drifting docs (#178)
+- docs: update TSDoc guidelines to enhance clarity and usefulness for exported functions
+- fix: trust read_file for kiro stages so they can read skills outside the workspace
+
 ## 1.43.1
 
 - fix: block work-specific names in commit identity, messages and pushed history (#175)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.32.0
+
+- feat(browser): mark what changed on a page and walk the user through a task (#179)
+
 ## 1.31.0
 
 - feat: add tests for 'same' function and improve its handling of undefined values (#141)

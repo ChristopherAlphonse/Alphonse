@@ -25,6 +25,11 @@ Agents do the work. You approve the steps that matter.
 </p>
 
 <p align="center">
+  <img src="docs/images/job-panel.png" alt="The side panel open on a job, showing its note, skills and stage note" width="900">
+</p>
+<p align="center"><sub>Click a job to open its panel: its note, files, skills and a stage note for the next agent.</sub></p>
+
+<p align="center">
   <img src="docs/images/docs-chat.png" alt="The Docs page open on a guide, with a question typed into the Alphonse Bot chat box" width="900">
 </p>
 <p align="center"><sub>Read the docs inside the board and ask Alphonse Bot about the page you have open.</sub></p>

@@ -8,6 +8,8 @@ const HEADING = /^#\s+(?<title>.+)$/m;
 const FIRST = [
   "technical-handoff",
   "problem",
+  "board-ui",
+  "bot",
   "workflows",
   "stages",
   "architecture",
@@ -26,6 +28,8 @@ const FIRST = [
   "browser-security",
   "decisions",
   "operations",
+  "cli-reference",
+  "config-reference",
   "quality",
   "supply-chain",
   "dependencies",

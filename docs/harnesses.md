@@ -2,11 +2,13 @@
 
 Alphonse runs its agents through one of three harnesses. The project's `harness` in `.planning/alphonse/config.json` picks it. PATH is never read, and `tick` refuses a harness that differs from the config.
 
-| Harness    | Command a pass runs                                             | Policy files `tick setup` writes                                                                                                                                     |
-| ---------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude`   | `claude -p <prompt>`                                            | `.claude/settings.local.json`, `.claude/hooks/alphonse-guard.ts` and `.json`, `.claude/hooks/alphonse-status.ts`, one `.claude/agents/alphonse-<stage>.md` per stage |
-| `opencode` | `opencode run <prompt>`                                         | `opencode.jsonc`, `.opencode/guard/alphonse-guard.ts` and `.json`, `.opencode/plugins/alphonse-guard.js`                                                             |
-| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, and stage agents under `.kiro/agents/`                                                   |
+| Harness    | Command a pass runs                                             | Policy files `tick setup` writes                                                                                                                                                                                                                                      |
+| ---------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude`   | `claude -p <prompt>`                                            | `.claude/settings.local.json` (merged; original kept as `.alphonse-backup`), `.claude/hooks/alphonse-guard.ts` and `.json`, `alphonse-status.ts`, `alphonse-managed.json`, `guard-lib/*.ts`, `.claude/agents/alphonse-<stage>.md` per stage and `alphonse-explore.md` |
+| `opencode` | `opencode run <prompt>`                                         | `opencode.jsonc`, `.opencode/guard/alphonse-guard.ts` and `.json`, `.opencode/guard/guard-lib/*.ts`, `.opencode/plugins/alphonse-guard.js`                                                                                                                            |
+| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `alphonse-<stage>.json` per stage and `alphonse-explore.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, `.kiro/hooks/guard-lib/*.ts`, `.kiro/settings/cli.json`                                                                    |
+
+The source of each generated file, the merge and backup rules, and the restore steps are in [Configuration reference](config-reference.md#policy-files).
 
 ## Auto-compact
 
@@ -59,7 +61,7 @@ bin/tick print            # print what would be written, without writing
 
 Files Alphonse wrote carry a stamp (`alphonse-gen v1 sha256:...`). `install` always brings its files to the latest. A file of that name it did not write is replaced too, after its text is saved beside it as `<file>.alphonse-backup`. To keep your own changes, copy them back from the backup and merge them by hand.
 
-Generated files go in `.git/info/exclude`, so `git status` stays clean.
+Generated files, `.planning/` and `.worktrees/` go in `.git/info/exclude`, so `git status` stays clean.
 
 ## Doctor
 

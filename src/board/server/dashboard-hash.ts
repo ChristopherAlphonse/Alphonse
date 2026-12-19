@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const BUNDLES = ["app.js", "mermaid-frame.js"];
+
+/** File name of the Mermaid library the build copies into `dashboard/dist/`. */
+export const MERMAID_BUNDLE = "mermaid.js";
 const HASH_MARK = "source-hash: ";
 const FIRST_LINE_ONLY = 1;
 const NOT_FOUND = -1;

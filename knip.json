@@ -18,7 +18,7 @@
       ],
       "project": ["bin/**", "src/**", "dashboard/**", "scripts/**", "browser/**"],
       "ignore": ["dashboard/dist/**", "browser/extension/*.d.ts"],
-      "ignoreDependencies": ["@commitlint/cli"],
+      "ignoreDependencies": ["@commitlint/cli", "mermaid"],
       "ignoreBinaries": ["pbcopy"]
     },
     "vscode": {

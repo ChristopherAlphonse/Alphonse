@@ -40,7 +40,7 @@ function loadMermaidLibrary(): Promise<MermaidLibrary> {
       resolve(library);
     };
     scriptElement.onerror = () =>
-      reject(new Error("ALPHONSE_MERMAID is not set, so diagrams stay as code"));
+      reject(new Error("the Mermaid library is not available, so diagrams stay as code"));
     document.head.append(scriptElement);
   });
 }

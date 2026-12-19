@@ -1,4 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { resolveDocLink, slugify, uniqueSlugs } from "@/docs/links.ts";
 import { docs, docsState, onDocsChange } from "@/docs/store.ts";
 import { parseDocList, parseDocPage } from "@/docs/use-docs-data.ts";
@@ -88,4 +90,34 @@ test("the docs store opens on the last page, moves between sections, and notifie
   stop();
   docs.show();
   expect(calls).toBe(4);
+});
+
+test("every link between the shipped docs pages points at a page and heading that exist", () => {
+  const dir = join(import.meta.dir, "..", "..", "docs");
+  const pages = readdirSync(dir)
+    .filter((file) => file.endsWith(".md"))
+    // claude-hooks.md copies the upstream hooks reference, whose anchors name sections the copy leaves out.
+    .filter((file) => file !== "claude-hooks.md")
+    .map((file) => ({
+      name: file.slice(0, -".md".length),
+      text: readFileSync(join(dir, file), "utf8"),
+    }));
+  const known = pages.map((page) => page.name);
+  const outsideFences = (text: string): string => text.replace(/^```[\s\S]*?^```/gm, "");
+  const anchors = new Map(
+    pages.map((page) => {
+      const headings = [...outsideFences(page.text).matchAll(/^#{1,4} (.+)$/gm)].map(
+        ([, heading = ""]) => heading.replaceAll("`", "").replaceAll("**", ""),
+      );
+      return [page.name, new Set(uniqueSlugs(headings))];
+    }),
+  );
+  const broken = pages.flatMap((page) =>
+    [...outsideFences(page.text).matchAll(/\]\(([^)\s]+)\)/g)].flatMap(([, href = ""]) => {
+      const target = resolveDocLink(href, page.name, known);
+      const isBroken = target && target.section && !anchors.get(target.doc)?.has(target.section);
+      return isBroken ? [`${page.name}: ${href}`] : [];
+    }),
+  );
+  expect(broken).toEqual([]);
 });

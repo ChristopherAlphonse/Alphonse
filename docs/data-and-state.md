@@ -1,0 +1,25 @@
+# Data and state
+
+All Alphonse state lives inside your project, in `.planning/` and `.worktrees/`, as JSON files, an append-only audit log and one SQLite database. This page lists every file, who writes it and what it holds, then explains how sensitive that data is and what leaves the machine.
+
+All state lives in the user’s project, under `.planning/` and `.worktrees/`, which users are told to add to `.gitignore`.
+
+| Path                                             | Format                  | Written by         | Contents                                                                                                                                                        |
+| ------------------------------------------------ | ----------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.planning/alphonse/config.json`                 | JSON                    | User               | `harness`, `checks`, `max_rounds` (6), `concurrency` (3), `checks_timeout` (1,800 s), `protected_paths`, `test_paths`, `coverage`, `compact_at`, `pass_timeout` |
+| `.planning/alphonse/jobs/<id>/job.json`          | JSON                    | `bin/job` only     | Stage, round, approvals (with spec SHA-256), branch, worktree, commit, notes                                                                                    |
+| `.planning/alphonse/jobs/<id>/*.md`              | Markdown + header       | Stage agents, gate | `spec.md`, `tasks.md`, `round-N/checks.md`, `pr-body.md`, review files, `uat.md`, `lessons.md`                                                                  |
+| `.planning/alphonse/audit.log`                   | JSON lines, append-only | Engine, board      | One object per state change: `ts`, `actor` (human, agent or tick), `action`, `job`, `detail`                                                                    |
+| `.planning/alphonse/audit.seal`                  | JSON                    | Engine             | Device, inode and byte length of `audit.log` at the last append                                                                                                 |
+| `.planning/alphonse/human.sha256`, `chat.sha256` | Hex, mode `0600`        | Board at start     | SHA-256 of the board’s per-run keys                                                                                                                             |
+| `.planning/alphonse/alphonse.db`                 | SQLite (WAL)            | Board              | `sessions(id, started)`, `runs(id, session, job)`                                                                                                               |
+| `.planning/alphonse/runs/*.jsonl`                | JSON lines              | Agent CLIs         | Event streams; the newest 200 are kept                                                                                                                          |
+| `.planning/alphonse/pipeline.json`               | JSON                    | Board (apply)      | Per-project stage order and custom stages                                                                                                                       |
+| `.planning/alphonse/standing.md`                 | Markdown list           | Board chat         | Standing rules added to every prompt                                                                                                                            |
+| `.planning/alphonse-board/chat.jsonl`            | JSON lines              | Board              | Chat history                                                                                                                                                    |
+| `.worktrees/<id>/`                               | git worktree            | Engine             | The job’s branch (`feature/<TICKET>`), or a detached head for reviews                                                                                           |
+| `~/.cache/browse/` (`BROWSE_STATE`)              | Files, mode `0600`      | Browser bridge     | `bridge.token`, `browser.key` (pairing key), `bridge.pid`                                                                                                       |
+
+**Data classification.** Alphonse stores source code, prompts, agent transcripts and review notes. It holds no customer data by design: `nodes/rules.md` forbids real customer names, emails, tokens or production identifiers in job files, fixtures, tests or commits. Agent transcripts may still contain whatever the agent read from the repository, so `runs/` should be treated as being as sensitive as the source code itself.
+
+**Data leaving the machine.** Only through (a) the agent CLI, to its model provider, under that provider’s terms, (b) `git push` and `gh`/`glab` calls the user triggers, and (c) the browser tool’s normal web traffic. Alphonse itself has no telemetry and no outbound calls.

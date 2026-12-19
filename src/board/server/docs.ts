@@ -5,7 +5,22 @@ import { SKILL_DIR } from "../../job/state.ts";
 const DOC_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const MARKDOWN = ".md";
 const HEADING = /^#\s+(?<title>.+)$/m;
-const FIRST = ["technical-handoff"];
+const FIRST = [
+  "technical-handoff",
+  "problem",
+  "workflows",
+  "architecture",
+  "components",
+  "data-and-state",
+  "security",
+  "decisions",
+  "operations",
+  "quality",
+  "supply-chain",
+  "risks",
+  "glossary",
+  "evidence",
+];
 
 export type DocEntry = { name: string; title: string };
 export type Doc = DocEntry & { text: string };

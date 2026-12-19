@@ -4,6 +4,7 @@
   "private": true,
   "description": "Developer commands for the alphonse skill. Run from this folder with bun run <script>.",
   "scripts": {
+    "dev": "ALPHONSE_BOARD_IDLE=0 bun --watch bin/board.ts watch",
     "dashboard:build": "bun scripts/build-dashboard.ts",
     "dashboard:check": "bun scripts/build-dashboard.ts --check",
     "lint:js": "oxlint",

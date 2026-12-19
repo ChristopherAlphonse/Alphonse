@@ -33,7 +33,7 @@ New UI is React 19 function components with hooks. React views: the board canvas
 
 ## Docs page
 
-The **Docs** button in the top bar opens the Markdown pages in the Alphonse install's `docs/` folder inside the board, so the handoff guide and the reference pages can be read without leaving it. The page list sits on the left, the article in the middle, and an "On this page" outline on the right that follows the heading you are reading.
+The **Docs** button in the top bar opens the Markdown pages in the Alphonse install's `docs/` folder inside the board, so the technical doc and the reference pages can be read without leaving it. The page list sits on the left, the article in the middle, and an "On this page" outline on the right that follows the heading you are reading.
 
 | Part    | Where                                          | What it does                                                                                                                                                                                                                                                                                    |
 | ------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

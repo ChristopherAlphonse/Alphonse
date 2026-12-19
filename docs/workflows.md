@@ -1,0 +1,71 @@
+# Workflows and why each exists
+
+Alphonse has three workflows, each shown as a board: Build takes an idea to a committed branch, Code review turns a diff into verified findings, and Prove runs finished work for real. This page lists each workflow’s stages, why each stage exists, the board chat, and the decisions that only a human can make.
+
+A user opens a project in an agent CLI and types `/alphonse <request>` (Claude Code, Kiro) or `@alphonse <request>` (OpenCode). The first call sets the project up and returns a board link. There are three workflows, each a board.
+
+## Build (Feature board)
+
+**Purpose.** Take an idea to a reviewed, committed local branch with a PR body.
+
+**Default order** (`src/job/pipeline/pipeline.ts` `BASE_ORDER`): `shape → spec → build → [gate] → build-review → polish → [gate] → ship → ready`.
+
+| Stage          | What it does                                                                                     | Model tier | Why it exists                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------- |
+| `shape`        | Clarifies the request, or rejects it with `rejection.md`.                                        | small      | Stops a vague or bad request before any spec or code is written.                                                     |
+| `spec`         | Writes `spec.md`: decisions, behaviour, non-goals, acceptance criteria, a “Done means” line.     | **large**  | The spec is the contract. It is the one stage where reasoning quality pays for itself, so it gets the largest model. |
+| _human_        | **Approve spec** on the board. Its SHA-256 is recorded, and any later edit cancels the approval. | -          | Nothing is built until a human agrees on what “done” means.                                                          |
+| `build`        | Implements the tasks in a private worktree, ticking `tasks.md`, and reports with `job status`.   | small      | Smaller models are cheap and fast once the spec removes ambiguity.                                                   |
+| `gate`         | Runs the project’s `checks`, plus tests-touched, tests-kept and optional coverage.               | (engine)   | A command’s exit code decides, not the agent.                                                                        |
+| `build-review` | One fast reviewer gives `VERDICT: PASS` or `CHANGES` (verified blockers only).                   | small      | Catches defects before polish, without the cost of a full review panel.                                              |
+| `polish`       | Applies code-quality rules, then the job returns to the gate.                                    | small      | Keeps style and comment hygiene out of the build stage’s focus.                                                      |
+| `ship`         | Writes `pr-body.md`. It never commits.                                                           | small      | The PR body is the hand-off artifact. Its `Title:` line becomes the commit message.                                  |
+| _human_        | **Commit locally** on the board, or a plain `git commit`.                                        | -          | The human decides when code lands on the branch.                                                                     |
+
+**Routes** (`src/job/commands/create.ts`, `src/job/logic/workflow.ts`):
+
+- `--quick`: only `spec → build → ship`. It keeps the spec approval and the gate, and skips the rest. For small, clear fixes.
+- _default_ (“lean”): skips `shape`.
+- `--full`: includes `shape`. For unknown designs or causes.
+
+**Optional catalog stages** (`nodes/catalog/`), added from the board chat: `architecture-review` (mid tier), `qa-review`, `test-review`, `amend` (a one-line plan change) and `commit-push`.
+
+A stage that fails `max_rounds` times (default 6) parks the job as `needs-human`, and the user clicks **Unblock**.
+
+## Code review (Code review board)
+
+**Purpose.** Turn a branch (`review A..B`) into verified findings and paste-ready comments. **Read-only**: it never writes code and never posts unless the user clicks **Post comments**.
+
+**Order:** `scope → review → reconcile → verify → report → ready`.
+
+- `scope` maps the diff and its boundaries.
+- `review` runs the `code`, `qa` and `test` reviewer roles, plus `architecture` and `security` when routed. Security runs only when the diff touches auth, input parsing or secrets.
+- `reconcile` merges the reviewers’ findings and holds the enterprise checklist once.
+- `verify` re-checks findings against the code.
+- `report` writes `report.md` and `comments.md`.
+
+**Why it is shaped this way.** Several narrow reviewers find more than one broad reviewer, but they also produce duplicates and false positives. Reconcile and verify exist to remove both before a human reads anything. The worktree is checked out detached at the reviewed commit, and any edit to tracked files parks the job (`src/job/logic/integrity.ts` `worktreeProblems`).
+
+**Investigate mode** (`--investigate`) is a review with no diff: a question about the project (“how good is the contrast of our themes?”) answered read-only.
+
+## Prove (Acceptance board)
+
+**Purpose.** Run finished work for real and record `STATUS: PASS` or `FAIL` in `uat.md`. One stage, read-only.
+
+**Why.** Unit tests prove code paths. Acceptance proves the feature works as a user would use it. Keeping it separate means it can be run on work Alphonse did not build.
+
+## Board chat (Alphonse Bot)
+
+A chat bar on the board, defined in `board-agent.md`, answers questions about Alphonse and makes a small set of changes: stage notes (`brief`), standing rules, editing a job’s markdown files, starting a job, and **proposing** pipeline changes, which the board then applies. It cannot approve, commit, unblock, advance stages or edit code. It runs on the cheapest model of the chosen engine (`haiku`, low effort) (`src/board/engines/ask.ts`).
+
+## What stays with the human
+
+From `README.md` and enforced in code:
+
+| Decision                | Enforced by                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| Approve spec            | `humanOnly()`; the approval is valid only while `spec.md` matches the recorded SHA-256. |
+| Commit locally (button) | `humanOnly()`; `cmdCommit` needs `GATE: PASS` with the same tree fingerprint.           |
+| Unblock                 | `humanOnly()`                                                                           |
+| Post review comments    | Only a board click writes `post-requested.md`; `SKILL.md` forbids posting without it.   |
+| Merge a PR or MR        | Never done by Alphonse. No code path merges or approves.                                |

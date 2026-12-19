@@ -88,11 +88,11 @@ test("the skill's own docs are served, and an unknown or traversing name is 404"
   expect(list.status).toBe(200);
   expect(await list.json()).toContainEqual({
     name: "technical-handoff",
-    title: "Alphonse: technical handoff and due-diligence guide",
+    title: "Alphonse: technical doc and due diligence",
   });
   const page = await get("/api/doc?name=technical-handoff", TRUSTED);
   expect(page.status).toBe(200);
-  expect(await page.text()).toContain("# Alphonse: technical handoff");
+  expect(await page.text()).toContain("# Alphonse: technical doc and due diligence");
   for (const name of ["nope", "..%2FSKILL", "../SKILL"]) {
     expect((await get(`/api/doc?name=${name}`, TRUSTED)).status).toBe(404);
   }

@@ -4,6 +4,8 @@ type MermaidLibrary = {
 };
 
 const MAX_DIAGRAM_SOURCE_LENGTH = 50_000;
+const DECLARATION_PATTERN = /<!(?:DOCTYPE|ENTITY)/i;
+const LINK_ATTRIBUTES = new Set(["href", "xlink:href", "src"]);
 
 function isMermaidLibrary(value: unknown): value is MermaidLibrary {
   if (typeof value !== "object" || value === null) {
@@ -49,6 +51,9 @@ function reportToParent(message: object): void {
 
 // The markup may come from the parent's cache, so parse it as SVG and drop anything that can run script.
 function showDiagram(svgMarkup: string): void {
+  if (DECLARATION_PATTERN.test(svgMarkup)) {
+    throw new Error("the diagram declares entities, which are not allowed");
+  }
   const svg = new DOMParser().parseFromString(svgMarkup, "image/svg+xml").documentElement;
   if (svg.localName !== "svg") {
     throw new Error("the diagram is not valid SVG");
@@ -58,7 +63,10 @@ function showDiagram(svgMarkup: string): void {
   }
   for (const element of [svg, ...svg.querySelectorAll("*")]) {
     for (const { name } of Array.from(element.attributes)) {
-      if (name.startsWith("on")) {
+      const isHandler = name.startsWith("on");
+      const isExternalLink =
+        LINK_ATTRIBUTES.has(name.toLowerCase()) && !element.getAttribute(name)?.startsWith("#");
+      if (isHandler || isExternalLink) {
         element.removeAttribute(name);
       }
     }

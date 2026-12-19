@@ -14,7 +14,16 @@ const INLINE_PATTERN = new RegExp(
 const TABLE_HEADER_AND_SEPARATOR_LINES = 2;
 const LIST_ITEM_PATTERN = /^\s*([-*+]|\d+[.)])\s+/;
 const BLOCK_START_PATTERN = /^(#{1,6}\s|`{3}|~{3}|\s*>)/;
-const HTTP_URL_PATTERN = /^https?:\/\//i;
+const HTTP_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:"]);
+
+export function httpUrl(text: string): string | undefined {
+  try {
+    const url = new URL(text);
+    return HTTP_PROTOCOLS.has(url.protocol) ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
 const QUOTE_PREFIX_PATTERN = /^\s*>\s?/;
 const MAX_QUOTE_DEPTH = 32;
 const HEADING_TAGS = ["h1", "h2", "h3", "h4"] as const;
@@ -47,6 +56,7 @@ function appendInline(text: string, parent: ParentNode): void {
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text))) {
     const [, code, strong, em, linkText = "", linkUrl] = match;
+    const safeUrl = linkUrl === undefined ? undefined : httpUrl(linkUrl);
     if (match.index > lastIndex) {
       parent.append(text.slice(lastIndex, match.index));
     }
@@ -56,9 +66,9 @@ function appendInline(text: string, parent: ParentNode): void {
       appendWrapped("strong", strong, parent);
     } else if (em !== undefined) {
       appendWrapped("em", em, parent);
-    } else if (linkUrl !== undefined && HTTP_URL_PATTERN.test(linkUrl)) {
+    } else if (safeUrl !== undefined) {
       const anchor = createElement("a", "", linkText);
-      anchor.href = linkUrl;
+      anchor.href = safeUrl;
       anchor.target = "_blank";
       anchor.rel = "noopener noreferrer";
       parent.append(anchor);

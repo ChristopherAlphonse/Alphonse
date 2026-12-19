@@ -57,7 +57,7 @@ flowchart LR
 | Version control | git worktrees, plus `gh` / `glab` for PRs and MRs                           | `src/job/repo/`                          |
 | Lint and format | `oxlint` (type-aware), `oxfmt`, `knip`, `commitlint`                        | `package.json`                           |
 | Type check      | `tsrs` (fast native checker), with `tsc` as reference                       | `package.json`                           |
-| CI              | GitHub Actions, CodeQL, Dependabot, artifact attestations                   | `.github/`                               |
+| CI              | GitHub Actions, CodeQL, Dependabot, Renovate, artifact attestations         | `.github/`                               |
 | Agent CLIs      | Claude Code, OpenCode, Kiro                                                 | `src/tick/`, `src/board/engines/`        |
 
 There are no runtime npm dependencies for the engine. All entries in `package.json` are `devDependencies`, and React exists only to build the committed dashboard bundle.

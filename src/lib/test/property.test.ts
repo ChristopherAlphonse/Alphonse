@@ -74,9 +74,7 @@ function scrambleKeys(value: unknown, random: Random): unknown {
       entries[index] = other;
       entries[target] = current;
     }
-    return Object.fromEntries(
-      entries.map(([key, item]) => [key, scrambleKeys(item, random)]),
-    );
+    return Object.fromEntries(entries.map(([key, item]) => [key, scrambleKeys(item, random)]));
   }
   return value;
 }

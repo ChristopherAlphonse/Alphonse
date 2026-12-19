@@ -16,5 +16,5 @@ Each train opens or updates a `release/*-next` PR, worked out by `scripts/ci/nex
 - `bun install --frozen-lockfile --ignore-scripts` in CI: an exact lockfile, and no package lifecycle scripts.
 - `bun audit`, an IOC scan (`scripts/ci/scan-supply-chain-iocs.ts`) and an advisory-source report (`supply-chain-watch.yml`), plus an NPMscan action (`npmscan.yml`).
 - CodeQL for `actions` and `javascript-typescript`, weekly.
-- Dependabot, weekly, for GitHub Actions and Bun (root and `vscode/`).
+- Dependabot, weekly, for GitHub Actions and Bun (root and `vscode/`). `renovate.json` configures Renovate with a three-day minimum release age, digest-pinned Actions, security updates outside the schedule and weekly lockfile maintenance.
 - `.github/SECURITY.md`: private vulnerability reporting, acknowledgement within 5 business days; only the latest release and `main` are supported.

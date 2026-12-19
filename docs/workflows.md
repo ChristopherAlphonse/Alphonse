@@ -46,6 +46,8 @@ A stage that fails `max_rounds` times (default 6) parks the job as `needs-human`
 
 **Why it is shaped this way.** Several narrow reviewers find more than one broad reviewer, but they also produce duplicates and false positives. Reconcile and verify exist to remove both before a human reads anything. The worktree is checked out detached at the reviewed commit, and any edit to tracked files parks the job (`src/job/logic/integrity.ts` `worktreeProblems`).
 
+Reviewers apply the [review standard](review-standard.md): a finding needs evidence, impact, root cause and a smallest fix, and with no concrete consequence there is no finding.
+
 **Investigate mode** (`--investigate`) is a review with no diff: a question about the project (“how good is the contrast of our themes?”) answered read-only.
 
 ## Prove (Acceptance board)

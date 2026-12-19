@@ -33,3 +33,4 @@ jobs:
         run: bash scripts/ci/stub-skills.sh
       - run: bun run check
       - run: bun run check:mutation
+      - run: bun run check:audit

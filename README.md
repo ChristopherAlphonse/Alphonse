@@ -46,10 +46,20 @@ Agents do the work. You approve the steps that matter.
 
 # Add-ons
 
-Both are optional.
+All are optional.
 
+- **Docs diagrams**: the board draws the diagrams in Docs only when it can load Mermaid, which Alphonse does not bundle. Install it once and point Alphonse at it, in the shell that starts your agent CLI. Without it, a diagram shows as plain text.
 - **VS Code extension** (`vscode/`): **Open Alphonse** (`⌘⌥A`, or `Ctrl+Alt+A` on Windows and Linux) starts your agent CLI with the Alphonse skill. See [vscode/README.md](vscode/README.md).
 - **Browser skill** (`browser/`): lets agents use your own signed-in Chrome. See [browser/README.md](browser/README.md).
+
+To turn on Docs diagrams:
+
+```bash
+mkdir -p ~/.alphonse-mermaid && cd ~/.alphonse-mermaid && bun add mermaid
+export ALPHONSE_MERMAID=~/.alphonse-mermaid/node_modules/mermaid/dist/mermaid.min.js
+```
+
+Add the `export` line to your shell profile, then restart the board.
 
 # Installation
 

@@ -16,6 +16,7 @@ Each topic has its own page. Read them in order for the full picture, or jump to
 | [The tick loop](tick-loop.md)                                 | What one tick does, how agent passes start and stop, every `bin/tick` command.          |
 | [Component deep dives](components.md)                         | Each part of the codebase: its role, key modules and design choices.                    |
 | [Data and state](data-and-state.md)                           | Every state file, who writes it, how sensitive it is, and what leaves the machine.      |
+| [Locking with flock](locking.md)                              | How Alphonse stops two processes changing the same state, and every lock file.          |
 | [Security architecture](security.md)                          | Threat model, cryptography inventory, authentication, audit integrity and known gaps.   |
 | [Decision records: pros, cons and alternatives](decisions.md) | Seventeen design decisions with evidence, pros, cons and alternatives.                  |
 | [Operations runbook](operations.md)                           | Requirements, install, daily use, commands, troubleshooting and upgrades.               |

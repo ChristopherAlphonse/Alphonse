@@ -31,7 +31,9 @@ function useActiveHeading(article: HTMLElement | null, outline: OutlineItem[]): 
 function PageList({ list, current }: { list: DocEntry[]; current: string }) {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
-  const shown = list.filter((entry) => !needle || entry.title.toLowerCase().includes(needle));
+  const shown = list.filter(
+    (entry) => !needle || entry.title.toLowerCase().includes(needle) || entry.name.includes(needle),
+  );
   return (
     <nav className="docs-nav" aria-label="Docs pages">
       <div className="docs-nav-head">Docs</div>
@@ -49,6 +51,7 @@ function PageList({ list, current }: { list: DocEntry[]; current: string }) {
             <button
               type="button"
               className={entry.name === current ? "on" : ""}
+              title={`docs/${entry.name}.md`}
               aria-current={entry.name === current ? "page" : undefined}
               onClick={() => docs.show({ doc: entry.name })}
             >

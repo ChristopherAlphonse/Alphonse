@@ -13,6 +13,7 @@ const FIRST = [
   "tick-loop",
   "components",
   "data-and-state",
+  "locking",
   "security",
   "decisions",
   "operations",

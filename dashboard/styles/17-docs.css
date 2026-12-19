@@ -90,6 +90,11 @@ body.docs-open #edtabs {
   color: var(--text);
   font: inherit;
 }
+.docs-search:focus-visible,
+.docs-nav button:focus-visible,
+.docs-toc button:focus-visible {
+  outline-offset: -2px;
+}
 .docs-nav ul,
 .docs-toc ul {
   list-style: none;

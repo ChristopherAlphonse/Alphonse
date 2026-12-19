@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.45.0
+
+- feat(markdown): implement httpUrl function to validate and canonicalize HTTP/HTTPS links test(markdown): add tests for httpUrl function to ensure correct behavior fix(mermaid-frame): enhance security by disallowing certain SVG attributes and declarations
+
 ## 1.44.0
 
 - docs: technical handoff guide, readable in a new board Docs page (#177)

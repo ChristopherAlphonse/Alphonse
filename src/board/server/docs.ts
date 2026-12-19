@@ -20,13 +20,6 @@ function rank(name: string): number {
   return index === -1 ? FIRST.length : index;
 }
 
-/**
- * Lists the markdown pages in the skill's `docs/` folder for the board's Docs view.
- *
- * Only files whose name is lowercase letters, digits and dashes are listed, so the
- * list doubles as the allowlist {@link readDoc} serves from. The handoff guide comes
- * first; the rest follow by title.
- */
 export function listDocs(root = SKILL_DIR): DocEntry[] {
   const dir = docsDir(root);
   if (!existsSync(dir)) {
@@ -46,7 +39,6 @@ export function listDocs(root = SKILL_DIR): DocEntry[] {
     );
 }
 
-/** Reads one page that {@link listDocs} lists, or returns null for any other name. */
 export function readDoc(name: string, root = SKILL_DIR): Doc | null {
   const entry = listDocs(root).find((doc) => doc.name === name);
   if (!entry) {

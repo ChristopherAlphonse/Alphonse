@@ -12,9 +12,7 @@ const HOST = { host: `127.0.0.1:${PORT}` };
 const TRUSTED = { ...HOST, cookie: `${cookieName(PORT)}=${SESSION}`, "x-alphonse": "1" };
 const call = handler({
   port: PORT,
-  shutdown: () => {
-    /* never stopped here */
-  },
+  shutdown: () => null,
   stale: () => false,
   startBoard: () => Promise.resolve(null),
 });

@@ -12,7 +12,6 @@ export type Route = {
 
 const FILTERS: readonly Filter[] = ["all", "needs", "done"];
 const DOCS_SEGMENT = "docs";
-/** The page `#/docs` opens when the address names none. */
 export const DOCS_HOME = "technical-handoff";
 const PATH_AND_SEARCH = 2;
 

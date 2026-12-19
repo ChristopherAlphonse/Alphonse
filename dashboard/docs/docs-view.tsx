@@ -94,7 +94,6 @@ function Outline({
   );
 }
 
-/** The board's Docs view: page list, the rendered page, and its outline. */
 export function DocsView() {
   const { open, doc, section } = useDocs();
   const { list, load } = useDocsData(open, doc);

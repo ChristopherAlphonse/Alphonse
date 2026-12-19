@@ -1,15 +1,8 @@
 const MARKDOWN_EXT = ".md";
 const SECTION_MARK = "#";
 
-/** A place in the docs: a page name and, optionally, a heading's slug on it. */
 export type DocTarget = { doc: string; section: string };
 
-/**
- * Turns a heading into the anchor slug GitHub gives it, so links written for GitHub
- * (`#7-security-architecture`) land on the same heading in the board.
- *
- * @example slugify("8. Decision records: pros, cons") === "8-decision-records-pros-cons"
- */
 export function slugify(heading: string): string {
   return heading
     .trim()
@@ -18,7 +11,6 @@ export function slugify(heading: string): string {
     .replace(/\s/g, "-");
 }
 
-/** Slugs for a page's headings in order, suffixing repeats `-1`, `-2` as GitHub does. */
 export function uniqueSlugs(headings: readonly string[]): string[] {
   const seen = new Map<string, number>();
   return headings.map((heading) => {
@@ -29,13 +21,6 @@ export function uniqueSlugs(headings: readonly string[]): string[] {
   });
 }
 
-/**
- * Resolves a relative markdown link from one docs page to a place in the docs.
- *
- * Handles `#section`, `page.md`, `page.md#section` and `./` or `../docs/` prefixes.
- * Returns null for a link that names no listed page (such as `../SKILL.md`), so the
- * caller leaves it inert rather than navigating somewhere the board does not serve.
- */
 export function resolveDocLink(
   href: string,
   current: string,

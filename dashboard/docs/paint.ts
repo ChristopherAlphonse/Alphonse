@@ -3,7 +3,6 @@ import { renderMarkdown } from "@/lib/markdown.ts";
 import { enhanceMermaid } from "@/mermaid.ts";
 import { resolveDocLink, uniqueSlugs } from "@/docs/links.ts";
 
-/** One entry of the "On this page" outline. */
 export type OutlineItem = { id: string; text: string; level: number };
 
 const HEADINGS = "h1, h2, h3, h4";
@@ -34,11 +33,6 @@ function linkReferences(article: HTMLElement, doc: string, known: readonly strin
   }
 }
 
-/**
- * Renders a docs page into the article element: GitHub-style heading anchors, links
- * between pages turned into board routes, and Mermaid diagrams drawn where available.
- * Returns the h2 and h3 headings for the outline.
- */
 export function paintDoc(
   article: HTMLElement,
   text: string,

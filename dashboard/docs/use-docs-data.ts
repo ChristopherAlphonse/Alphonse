@@ -8,11 +8,9 @@ export type PageLoad = { page: DocPage | null; failed: boolean };
 const isEntry = (value: unknown): value is DocEntry =>
   isRecord(value) && typeof value["name"] === "string" && typeof value["title"] === "string";
 
-/** Keeps only well-formed `{name, title}` rows from `/api/docs`. */
 export const parseDocList = (value: unknown): DocEntry[] =>
   Array.isArray(value) ? value.filter(isEntry) : [];
 
-/** Reads `/api/doc`'s answer, or null when it is not a page. */
 export function parseDocPage(value: unknown): DocPage | null {
   if (!isRecord(value)) {
     return null;
@@ -31,7 +29,6 @@ async function fetchJson(path: string): Promise<unknown> {
   }
 }
 
-/** Loads the page list once the view opens, and the named page whenever it changes. */
 export function useDocsData(open: boolean, doc: string): { list: DocEntry[]; load: PageLoad } {
   const [list, setList] = useState<DocEntry[]>([]);
   const [load, setLoad] = useState<PageLoad>({ page: null, failed: false });

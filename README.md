@@ -20,6 +20,10 @@
 
 Agents do the work. You approve the steps that matter.
 
+<p align="center">
+  <img src="docs/images/board.png" alt="The Alphonse board: a feature pipeline from Shape to Ready, with the boards sidebar open" width="900">
+</p>
+
 # Before you start
 
 - Bun 1.4.5 or later.

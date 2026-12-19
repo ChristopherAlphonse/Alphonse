@@ -42,7 +42,7 @@ The baseline shell rules (deny, ask, allow) live in `policy/`, one file per harn
 
 - A guard hook runs before every tool call and blocks what the policy forbids, even where the harness's own permission modes would let it through: force pushes, hook bypasses, writes to protected paths, reaching into another job's worktree or pulling in its branch (`bin/guard-lib/peers.ts`), and others. All three harnesses run the same guard files.
 - Each stage agent loses the tools its stage does not need: subagents, web fetch and web search.
-- Each stage names a model tier (`large`, `mid`, `small`) that maps to that harness's models. Claude Code uses opus, sonnet and haiku.
+- Each stage names a model tier (`large`, `mid`, `small`) that maps to that harness's models. Claude Code uses opus, sonnet and haiku. See [Models and effort](models.md).
 - The Claude Code settings file is merged, not replaced: your own rules, hooks and keys stay, and the original is kept as `settings.local.json.alphonse-backup`. It is not committed.
 
 ## Kiro memory

@@ -96,8 +96,6 @@ test("every link between the shipped docs pages points at a page and heading tha
   const dir = join(import.meta.dir, "..", "..", "docs");
   const pages = readdirSync(dir)
     .filter((file) => file.endsWith(".md"))
-    // claude-hooks.md copies the upstream hooks reference, whose anchors name sections the copy leaves out.
-    .filter((file) => file !== "claude-hooks.md")
     .map((file) => ({
       name: file.slice(0, -".md".length),
       text: readFileSync(join(dir, file), "utf8"),

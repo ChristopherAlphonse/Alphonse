@@ -19,7 +19,11 @@ ln -s ~/.alphonse "$dest/alphonse"
 ln -s ~/.alphonse/browser "$dest/browser"
 ```
 
-In each project, add `.planning/` and `.worktrees/` to `.gitignore`.
+In each project, keep Alphonse’s state out of git:
+
+```bash
+printf '.planning/\n.worktrees/\n' >> .gitignore
+```
 
 ## First run and daily use
 
@@ -31,19 +35,22 @@ In each project, add `.planning/` and `.worktrees/` to `.gitignore`.
 
 ## Commands you will need
 
-| Task                                    | Command                                                     |
-| --------------------------------------- | ----------------------------------------------------------- |
-| Show what setup would write             | `bin/tick print`                                            |
-| Check installed policy against expected | `bin/tick check`                                            |
-| Diagnose a harness                      | `bin/tick doctor [claude\|opencode\|kiro]`                  |
-| One pass instead of a loop              | `bin/tick <harness>`                                        |
-| List runnable work                      | `bin/job queue`                                             |
-| See agent processes                     | `bin/job procs`                                             |
-| See repeated harness failures           | `bin/job repeats`                                           |
-| Retry a failed Open PR                  | `bin/job openpr <id>`                                       |
-| Clean up worktrees and stale agents     | `bin/job cleanup`                                           |
-| Stop the board                          | `bin/alphonse-stop` (the exact command is printed at start) |
-| Stage timings                           | board chat: `times`                                         |
+Run these from your project folder. They call Alphonse at the path from [Install](#install), and act on the project you run them in.
+
+```bash
+~/.alphonse/bin/tick print              # show what setup would write
+~/.alphonse/bin/tick check              # check installed policy against what's expected
+~/.alphonse/bin/tick doctor claude      # diagnose a harness: claude, opencode or kiro
+~/.alphonse/bin/tick claude             # run one pass instead of the loop
+~/.alphonse/bin/job queue               # list runnable work
+~/.alphonse/bin/job procs               # see agent processes
+~/.alphonse/bin/job repeats             # see repeated harness failures
+~/.alphonse/bin/job openpr <id>         # retry a failed Open PR
+~/.alphonse/bin/job cleanup             # clean up worktrees and stale agents
+~/.alphonse/bin/alphonse-stop           # stop the board (the exact command is printed at start)
+```
+
+For stage timings, type `times` in the board chat.
 
 ## Troubleshooting
 

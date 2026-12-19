@@ -238,6 +238,25 @@ body.docs-open #edtabs {
   overflow-x: auto;
   line-height: 1.5;
 }
+.docs-code {
+  position: relative;
+}
+.docs-copy {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  padding: 2px var(--s2);
+  border: 1px solid var(--hair-2);
+  border-radius: var(--r-ctl);
+  background: var(--raise);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--t2);
+  cursor: pointer;
+}
+.docs-copy:hover {
+  color: var(--text);
+}
 .docs-article pre code {
   padding: 0;
   background: none;

@@ -20,12 +20,27 @@ When a page needs you, such as a sign‑in, a two‑factor prompt or a payment, 
 
 ## Set up the extension
 
-You load the extension and pair it once per Chrome profile.
+You load the extension and pair it once per Chrome profile. Run these from the Alphonse folder.
 
-1. Run `bun browser/scripts/browse.ts launch`. If the extension is missing, this opens `chrome://extensions` and copies the extension folder path.
-2. Turn on **Developer mode**, click **Load unpacked** and paste the path.
-3. Run `bun browser/scripts/browse.ts pair`. It prints a code.
-4. Right‑click the extension icon, choose **Options**, enter the code and click **Connect**.
+First, start the bridge. If the extension is missing, this opens `chrome://extensions` and copies the extension folder path.
+
+```bash
+bun browser/scripts/browse.ts launch
+```
+
+In Chrome, turn on **Developer mode**, click **Load unpacked** and paste the path. Then pair the extension with this computer:
+
+```bash
+bun browser/scripts/browse.ts pair
+```
+
+It prints a code that works once, for 10 minutes. Right‑click the extension icon, choose **Options**, enter the code and click **Connect**.
+
+To unpair later:
+
+```bash
+bun browser/scripts/browse.ts pair --revoke
+```
 
 ## Use it
 

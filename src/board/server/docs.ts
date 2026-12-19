@@ -28,6 +28,7 @@ const FIRST = [
   "operations",
   "quality",
   "supply-chain",
+  "dependencies",
   "releases",
   "risks",
   "glossary",

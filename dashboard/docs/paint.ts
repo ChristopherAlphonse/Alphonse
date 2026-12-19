@@ -1,3 +1,4 @@
+import { createElement } from "@/lib/dom.ts";
 import { formatRoute } from "@/lib/route-format.ts";
 import { renderMarkdown } from "@/lib/markdown.ts";
 import { enhanceMermaid } from "@/mermaid.ts";
@@ -33,6 +34,31 @@ function linkReferences(article: HTMLElement, doc: string, known: readonly strin
   }
 }
 
+const COPIED_LABEL_MS = 1500;
+
+async function copyCode(button: HTMLButtonElement, code: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(code);
+    button.textContent = "Copied";
+    setTimeout(() => (button.textContent = "Copy"), COPIED_LABEL_MS);
+  } catch {
+    button.textContent = "Copy failed";
+  }
+}
+
+function addCopyButtons(article: HTMLElement): void {
+  for (const pre of article.querySelectorAll<HTMLPreElement>("pre:not(.mermaid)")) {
+    const code = pre.textContent;
+    const button = createElement("button", "docs-copy", "Copy");
+    button.type = "button";
+    button.setAttribute("aria-label", "Copy code");
+    button.addEventListener("click", () => void copyCode(button, code));
+    const frame = createElement("div", "docs-code");
+    pre.replaceWith(frame);
+    frame.append(button, pre);
+  }
+}
+
 export function paintDoc(
   article: HTMLElement,
   text: string,
@@ -40,6 +66,7 @@ export function paintDoc(
   known: readonly string[],
 ): OutlineItem[] {
   article.replaceChildren(renderMarkdown(text));
+  addCopyButtons(article);
   const outline = linkHeadings(article);
   linkReferences(article, doc, known);
   void enhanceMermaid(article);

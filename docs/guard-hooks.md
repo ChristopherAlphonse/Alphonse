@@ -39,7 +39,7 @@ Checked against `bin/tick` and `bin/guard` on this branch, with Claude Code 2.1.
 2. **The guard lets calls through when it can't run.** The hook doesn't set `onFailure`. If `bun` isn't on PATH, or the hook times out, the call goes ahead. Add `"onFailure": "block"`, which 2.1.317 supports. Switching to exec form (`"command": "python", "args": [guard, rules]`) would also remove the shell quoting.
 3. **Stage agents on Claude Code have no write scope.** Kiro stage agents get a guard rules file per write area. Claude stage agents share the orchestrator's guard. The event carries `agent_type`, so the guard could choose the write area from the `alphonse-<stage>` name. Subagent frontmatter hooks aren't an option here, because they don't run under `-p` in a folder nobody trusted interactively.
 4. **Commands injected by skills skip the guard.** `PreSkillShellCommand` closes this, but it needs 2.1.332. Older versions show an "Unknown hook event" warning dialog in every interactive session, so add it only once the minimum version is 2.1.332. No skill in this repo injects commands today, but stage agents load skills from other repos.
-5. **The `SessionStart` hook uses bash syntax** (`ALPHONSE_ROOT=... bun ... > /dev/null`). Without Git Bash it runs in PowerShell and fails. The failure doesn't block anything, so the policy just isn't refreshed.
+5. **The `SessionStart` hook uses bash syntax** (`ALPHONSE_ROOT=... bun ... > /dev/null`). Without Git Bash it runs in PowerShell and fails. The failure doesn't block anything, so the policy isn't refreshed.
 
 ## Kiro facts the guard depends on
 

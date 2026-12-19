@@ -2,7 +2,7 @@
 
 This page records the 17 design decisions that shape Alphonse. Each record states the decision, the code that shows it, what it buys, what it costs, the alternatives, and when to revisit it. Where a reason comes from reading the code rather than from the author, the record says so.
 
-## Bun instead of Node.js
+## Bun is the runtime
 
 Bun is the only supported runtime and package manager. `package.json` requires `bun >= 1.4.5`, and `AGENTS.md` says “Bun is mandatory”.
 
@@ -17,8 +17,8 @@ Bun is the only supported runtime and package manager. `package.json` requires `
 
 #### Pros
 
-- Nothing to install. Alphonse is installed as an agent skill by symlink, not as a package, so you `git clone` and run it with no `node_modules`, transpile or build step.
-- One tool replaces five. Bun is the runtime, package manager, test runner, bundler, SQLite driver and FFI layer. On Node you’d add `tsx`, `better-sqlite3` (a native addon that has to compile), a test framework and a bundler.
+- You install Alphonse with `git clone` and a symlink, because it ships as an agent skill. There is no `node_modules`, transpile or build step.
+- Bun is the runtime, package manager, test runner, bundler, SQLite driver and FFI layer. On Node you’d add `tsx`, `better-sqlite3` (a native addon that has to compile), a test framework and a bundler.
 - Fast start‑up. The guard starts before every tool call of every agent, thousands of times per job, so start‑up time adds up. Bun starts TypeScript faster than Node with a TypeScript loader. This is likely the main reason for the choice, inferred from the guard’s hot path.
 - Fewer third‑party packages to audit and pin.
 
@@ -37,7 +37,7 @@ Bun is the only supported runtime and package manager. `package.json` requires `
 
 **Revisit when** the engine must run on native Windows, or a buyer’s platform policy forbids Bun.
 
-## TypeScript with a native-speed toolchain (`tsrs`, `oxlint`, `oxfmt`)
+## TypeScript checked by `tsrs`, `oxlint` and `oxfmt`
 
 The code is strict TypeScript 7. `tsrs` type‑checks it, with `tsc` kept as a reference, type‑aware `oxlint` lints it, and `oxfmt` formats it.
 
@@ -55,7 +55,7 @@ The code is strict TypeScript 7. `tsrs` type‑checks it, with `tsc` kept as a r
 
 **Revisit when** a release candidate regression blocks CI. `bun run typecheck:reference` runs `tsc` as the fallback and is already wired up.
 
-## Local-first, loopback-only, with no server component
+## Everything runs on your machine
 
 Everything runs on your machine. The board listens on `127.0.0.1` only, and there is no hosted service, account or telemetry.
 
@@ -75,7 +75,7 @@ Everything runs on your machine. The board listens on `127.0.0.1` only, and ther
 
 **Revisit when** the product moves to team or enterprise tiers. The audit log is JSON lines and job files are JSON, so shipping them to a central store is a contained change.
 
-## Files plus an append-only log as the source of truth; SQLite only for sessions
+## Job state lives in files and an append-only log
 
 Each job’s state lives in its own `job.json`, next to one shared JSON‑lines `audit.log`. SQLite holds only the board‑session index.
 
@@ -95,7 +95,7 @@ Each job’s state lives in its own `job.json`, next to one shared JSON‑lines 
 
 **Alternatives:** SQLite for everything, which loses direct reading by agents and the replay model, or a dedicated event store.
 
-## Platform cryptography instead of custom algorithms or third-party crypto libraries
+## Cryptography comes from the platform
 
 Alphonse uses only `node:crypto`, as Bun provides it, and WebCrypto. There are no crypto packages and no hand‑written primitives.
 
@@ -108,15 +108,15 @@ Alphonse uses only `node:crypto`, as Bun provides it, and WebCrypto. There are n
 
 #### Cons
 
-- Limited to what WebCrypto offers: no Argon2 or scrypt, and no X25519 in every browser, so pairing uses P‑256 instead of Curve25519.
+- Limited to what WebCrypto offers: no Argon2 or scrypt, and no X25519 in every browser, so pairing uses P‑256.
 
 **Alternatives:** libsodium or TweetNaCl, which add a dependency and a WebAssembly or JavaScript crypto surface. Hand‑rolled code was rejected outright.
 
-## SHA-256 for secrets, not Argon2id, bcrypt or scrypt
+## Secrets are hashed with SHA-256
 
-The board’s chat and human keys are stored as plain SHA‑256 digests and compared in constant time. That’s the right call because these secrets aren’t passwords.
+The board stores its chat and human keys as plain SHA‑256 digests and compares them in constant time. These keys are random values, so a fast hash is enough.
 
-Argon2id, bcrypt and scrypt are password hashes. They are slow and memory‑hard on purpose, so a stolen hash of a short, human‑chosen password can’t be cracked cheaply. Alphonse’s secrets are 256‑bit random values from the operating system’s CSPRNG. Nobody can brute‑force 2^256 values at any hash speed, so a slow hash would add only latency, on a path that runs on every chat command.
+Argon2id, bcrypt and scrypt are password hashes. They are slow and memory‑hard so that a stolen hash of a short, human‑chosen password can’t be cracked cheaply. Alphonse’s secrets are 256‑bit random values from the operating system’s CSPRNG. Nobody can brute‑force 2^256 values at any hash speed, so a slow hash would add only latency, on a path that runs on every chat command.
 
 | Property             | SHA-256 (used)                         | Argon2id                                            |
 | -------------------- | -------------------------------------- | --------------------------------------------------- |
@@ -127,15 +127,15 @@ Argon2id, bcrypt and scrypt are password hashes. They are slow and memory‑hard
 
 **Switch to Argon2id if** Alphonse ever adds user passwords or human‑chosen PINs, for example local accounts on a hosted team board. Use `Bun.password.hash`, which defaults to Argon2id, with tuned memory and time costs.
 
-The pairing code is the one low‑entropy secret today, at 60 bits. It is never stored as a hash: it’s used once as an HKDF salt, expires after 10 minutes and allows 5 failures. Those limits, not a slow hash, are what stop guessing.
+The pairing code is the one low‑entropy secret today, at 60 bits. It is never stored as a hash: it’s used once as an HKDF salt, expires after 10 minutes and allows 5 failures. Those three limits bound guessing.
 
-## ECDH + HKDF + HMAC pairing for the browser, not a static shared token
+## The browser pairs with a one-time code
 
 The extension and the bridge pair once with an ECDH key exchange that you confirm with a code. That derives a long‑term key, and from then on each side proves itself on every connection with an HMAC over fresh nonces.
 
 #### Pros
 
-- The long‑term key never crosses the wire, not even during pairing. Only public keys and HMAC proofs do.
+- Only public keys and HMAC proofs cross the wire, during pairing and after it. The long‑term key stays on each side.
 - An attacker in the middle without the code derives a different key and fails the proof.
 - Both sides authenticate on every connection, so a rogue local process can’t pose as the bridge, and a rogue extension can’t use it.
 - Revoking access means deleting one file with `browse unpair`.
@@ -144,16 +144,16 @@ The extension and the bridge pair once with an ECDH key exchange that you confir
 
 - More moving parts than a pasted token.
 - You pair again for each Chrome profile.
-- P‑256 rather than X25519, a WebCrypto limit.
+- WebCrypto limits the curve to P‑256.
 
 #### Alternatives
 
 - A static token pasted into the extension. It’s simpler, but the token would sit in extension storage and travel on every connection.
 - Chrome Native Messaging. It needs a host manifest installed in the operating system, and the extension deliberately requests no native‑messaging permission.
 
-## One git worktree per job
+## Each job gets its own git worktree
 
-Each job works in `.worktrees/<id>` on its own `feature/<TICKET>` branch. Reviews use a detached head instead.
+Each job works in `.worktrees/<id>` on its own `feature/<TICKET>` branch. Review jobs use a detached head.
 
 #### Pros
 
@@ -171,9 +171,9 @@ Each job works in `.worktrees/<id>` on its own `feature/<TICKET>` branch. Review
 
 - Branches in the main checkout, which is unsafe while you work there.
 - Full clones, which are slower and heavier.
-- Containers, which isolate better but take far more setup. See [no sandbox for the project’s checks](#no-sandbox-for-the-projects-checks).
+- Containers, which isolate better but take far more setup. See [Project checks run without a sandbox](#project-checks-run-without-a-sandbox).
 
-## Tamper evidence through a log replay and seal, not cryptographic signing
+## Tampering is detected by replaying the audit log
 
 Alphonse detects forged state by replaying the audit log and sealing the log file’s inode and size. It doesn’t sign entries.
 
@@ -190,18 +190,18 @@ Alphonse detects forged state by replaying the audit log and sealing the log fil
 #### Alternatives
 
 - Signing with a key in the operating system keychain behind a user‑presence prompt. It’s strong, but adds friction to every human click.
-- Writing the audit log to a remote append‑only store, which needs a server. See [local-first, loopback-only, with no server component](#local-first-loopback-only-with-no-server-component).
+- Writing the audit log to a remote append‑only store, which needs a server. See [Everything runs on your machine](#everything-runs-on-your-machine).
 
 **Revisit when** the threat model must cover hostile local code, or compliance requires non‑repudiation.
 
-## A guard that fails closed with deny > ask > allow, on top of each harness’s own permissions
+## One guard checks every tool call
 
 One guard checks every tool call in all three agent CLIs, even though each CLI has its own permission system.
 
 #### Pros
 
 - The CLIs’ permission modes differ, change between versions, and include “trust everything” modes that users switch on. The guard behaves the same everywhere.
-- It fails closed, so a command it can’t parse is blocked, not allowed.
+- It fails closed: when it can’t parse a command, it blocks it.
 
 #### Cons
 
@@ -212,9 +212,9 @@ One guard checks every tool call in all three agent CLIs, even though each CLI h
 #### Alternatives
 
 - Relying on each CLI’s own permissions, which behave inconsistently.
-- Operating system sandboxing such as seccomp, App Control or containers. It’s stronger, but platform‑specific. See [no sandbox for the project’s checks](#no-sandbox-for-the-projects-checks).
+- Operating system sandboxing such as seccomp, App Control or containers. It’s stronger, but platform‑specific. See [Project checks run without a sandbox](#project-checks-run-without-a-sandbox).
 
-## Supporting three agent CLIs through one code path
+## Three agent CLIs share one code path
 
 Every change to how Alphonse drives agents covers Claude Code, OpenCode and Kiro together. `AGENTS.md` makes this a rule: “Support every CLI”.
 
@@ -230,7 +230,7 @@ Every change to how Alphonse drives agents covers Claude Code, OpenCode and Kiro
 
 **Alternatives:** one first‑class CLI, with community adapters for the others.
 
-## No sandbox for the project’s checks
+## Project checks run without a sandbox
 
 The gate runs the project’s `checks` directly on your machine with `/bin/sh -c`.
 
@@ -247,7 +247,7 @@ The gate runs the project’s `checks` directly on your machine with `/bin/sh -c
 
 **Revisit first** among the hardening items in [Risk register and due diligence findings](risks.md), for any organization that reviews outside contributions.
 
-## Committed dashboard bundle
+## The dashboard bundle is committed
 
 The built dashboard in `dashboard/dist/` is committed and stamped with a hash of its source. CI fails if the bundle is out of date.
 
@@ -261,7 +261,7 @@ The built dashboard in `dashboard/dist/` is committed and stamped with a hash of
 - Generated files cause merge conflicts. Rebuilding resolves them.
 - Diffs are larger. `.gitattributes` marks the bundle as generated.
 
-## Small models by default, a large model only for the spec
+## Small models do most stages
 
 Every stage except `spec` uses the `small` model tier, which is `haiku` on Claude Code. The optional `architecture-review` stage uses `mid`.
 
@@ -278,7 +278,7 @@ Every stage except `spec` uses the `small` model tier, which is `haiku` on Claud
 
 **Revisit** per project by editing the stage files in `nodes/`. Separately, the VS Code launcher starts the orchestrator on a large model (`claude-opus-5.5`, high effort), because orchestration benefits from stronger reasoning.
 
-## Prompt layout for caching
+## Prompts put shared text first
 
 Every part of the prompt that doesn’t depend on the job comes first, and the job’s own details come last.
 
@@ -291,7 +291,7 @@ Every part of the prompt that doesn’t depend on the job comes first, and the j
 
 - Prompts can’t be reorganized freely.
 
-## Drive the user’s real Chrome, not a headless browser
+## Agents drive your own Chrome
 
 The browser skill controls your own signed‑in Chrome through an extension and the DevTools protocol. It can only touch tabs in one tab group.
 
@@ -308,7 +308,7 @@ The browser skill controls your own signed‑in Chrome through an extension and 
 
 **Alternatives:** Playwright or Puppeteer with a separate profile. That’s safer by default, but it can’t use your sessions without copying credentials.
 
-## Release automation through Conventional Commits and release PRs
+## Releases come from PR titles and release PRs
 
 The squash‑merged PR title decides the version bump. A bot opens a release PR, and when a human merges it, CI tags and publishes. The root archive gets a provenance attestation, and the VS Code extension publishes through OIDC Trusted Publishing.
 

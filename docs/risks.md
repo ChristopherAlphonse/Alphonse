@@ -23,8 +23,8 @@ Severity reflects impact on an acquirer or an enterprise deployment. Each item n
 ## Strengths an evaluator should weigh
 
 - A written assurance case with a threat model, CWE mapping and named mitigations, backed by tests.
-- Human-only actions enforced by process structure, not by a secret an agent could read.
+- Only the board process can approve, commit or unblock, so no secret exists for an agent to steal.
 - Test-oracle protection (T10): an unusual and valuable control for agent-written code.
-- Strict CI hygiene (SHA-pinned actions, no persisted credentials, provenance, OIDC publishing, a lifecycle-script-free install) enforced by a validator, not by convention.
+- Strict CI hygiene (SHA-pinned actions, no persisted credentials, provenance, OIDC publishing, a lifecycle-script-free install) checked by a validator in CI.
 - No runtime dependencies and no custom cryptography.
 - Consistent behaviour across three agent CLIs.

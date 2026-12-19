@@ -58,4 +58,4 @@ Each lock guards one resource, and the code picks blocking or non‑blocking by 
 
 ## When a lock blocks you
 
-A held lock is expected behavior, not a fault. Find the holder with `bin/job procs`, then wait for it or stop it. Deleting a `.lock` file doesn’t release the lock: the holder keeps its lock on the old file, and the next process locks a new file, so two processes end up running at once.
+A held lock means another process is working. Find the holder with `bin/job procs`, then wait for it or stop it. Deleting a `.lock` file doesn’t release the lock: the holder keeps its lock on the old file, and the next process locks a new file, so two processes end up running at once.

@@ -53,7 +53,7 @@ Alphonse implements **no cryptographic algorithm of its own**. Every primitive c
 - `POST` additionally needs a valid cookie **and** `x-alphonse: 1`. A cross-site form cannot set a custom header, which defeats CSRF.
 - Request bodies are capped at 64 KiB.
 
-**Human-only actions.** Authorization is structural, not credential-based. `isHuman()` is a process-local flag that only the board’s `POST` handler sets, inside `asHuman()`. The CLI process that an agent runs can never be the board process, so `humanOnly()` refuses approve, commit and unblock from any agent. The audit log then records `actor: human` only for those calls, and `integrityProblems` rejects an approval or commit in `job.json` that has no matching human audit line.
+**Human-only actions.** Which process makes a call decides whether it counts as human; no password or token is involved. `isHuman()` is a process-local flag that only the board’s `POST` handler sets, inside `asHuman()`. The CLI process that an agent runs can never be the board process, so `humanOnly()` refuses approve, commit and unblock from any agent. The audit log then records `actor: human` only for those calls, and `integrityProblems` rejects an approval or commit in `job.json` that has no matching human audit line.
 
 **Board chat.** The chat’s agent gets `ALPHONSE_CHAT_KEY` in its environment, and `fromChatBar()` accepts chat-only commands (such as `edit`) only when that key hashes to `chat.sha256`. Stage agents never receive the key.
 
@@ -66,7 +66,7 @@ Alphonse implements **no cryptographic algorithm of its own**. Every primitive c
 - **Cross-check.** `auditedState` replays the log for a job (create, advance, unblock, human approve, human commit, restore) and compares the result with `job.json` on every `advance`, `gate` and `commit`, and in each `queue` pass. Any mismatch parks the job as `needs-human`, with the reason in its note.
 - **Write protection.** The guard blocks harness edit tools and shell redirects that target `job.json`, `audit.log`, `audit.seal`, `config.json` and `standing.md`.
 
-**Limit, stated plainly.** The seal detects replacement and truncation, not an in-place rewrite that keeps the inode and does not shrink the file, and not a forged line appended by a process that bypasses the guard (for example, inside a permitted script). The log is not a hash chain. A hash chain would not stop an attacker who can also rewrite the chain, because the attacker runs as the same user and the key would have to live on the same machine. See [Tamper evidence through a log replay and seal, not cryptographic signing](decisions.md#tamper-evidence-through-a-log-replay-and-seal-not-cryptographic-signing) and [risk R6](risks.md).
+**Limit.** The seal detects replacement and truncation, not an in-place rewrite that keeps the inode and does not shrink the file, and not a forged line appended by a process that bypasses the guard (for example, inside a permitted script). The log is not a hash chain. A hash chain would not stop an attacker who can also rewrite the chain, because the attacker runs as the same user and the key would have to live on the same machine. See [Tampering is detected by replaying the audit log](decisions.md#tampering-is-detected-by-replaying-the-audit-log) and [risk R6](risks.md).
 
 ## Command and file policy
 
@@ -87,7 +87,7 @@ Alphonse implements **no cryptographic algorithm of its own**. Every primitive c
 
 | Gap                                                       | Effect                                                                                                                        | Status                                                                           |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| No sandbox for `checks` or reviewed code                  | Running checks on an untrusted branch runs that code as the user (CWE-829).                                                   | By design; documented. The user owns `checks` and chooses what to review.        |
+| No sandbox for `checks` or reviewed code                  | Running checks on an untrusted branch runs that code as the user (CWE-829).                                                   | Accepted and documented. The user owns `checks` and chooses what to review.      |
 | PowerShell is not matched by the guard                    | On Windows, an interactive orchestrator in auto or bypass mode could run PowerShell unchecked. Headless passes still deny it. | Open. Stage agents cannot call PowerShell.                                       |
 | Hook `onFailure` is not set                               | If the guard times out, Claude Code lets the call through. (A missing `bun` is already handled with exit 2.)                  | Open; the fix is a single setting.                                               |
 | No per-stage write scope on Claude Code                   | Claude stage agents share the orchestrator’s write rules; Kiro stages are scoped.                                             | Open; `agent_type` in the hook event makes it possible.                          |

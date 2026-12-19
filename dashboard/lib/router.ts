@@ -1,5 +1,6 @@
 import { formatRoute, isNewPlace, parseRoute, type Route } from "@/lib/route-format.ts";
 import { isOpen, onPopoverChange, popovers } from "@/lib/popovers.ts";
+import { docs, docsState, onDocsChange } from "@/docs/store.ts";
 import { renderAll } from "@/render/canvas.ts";
 import { openFileEditor } from "@/render/file.ts";
 import { focusEditor } from "@/render/nav.ts";
@@ -16,6 +17,8 @@ function currentRoute(): Route {
     file: editor?.fileName ?? "",
     filter: boardView?.filter ?? "all",
     sessions: isOpen("runs"),
+    doc: docsState().open ? docsState().doc : "",
+    section: docsState().open ? docsState().section : "",
   };
 }
 
@@ -35,7 +38,25 @@ function record(): void {
   }
 }
 
+function applyDocs(route: Route): void {
+  applying = true;
+  try {
+    if (route.doc) {
+      docs.show({ doc: route.doc, section: route.section });
+    } else {
+      docs.close();
+    }
+  } finally {
+    applying = false;
+  }
+}
+
 async function apply(route: Route): Promise<void> {
+  applyDocs(route);
+  if (route.doc) {
+    record();
+    return;
+  }
   const boardView = state.viewsByBoardId.get(route.board);
   if (!boardView) {
     record();
@@ -71,6 +92,7 @@ export async function installRouting(): Promise<void> {
   window.addEventListener("popstate", () => void apply(parseRoute(location.hash)));
   onStateChange(record);
   onPopoverChange(record);
+  onDocsChange(record);
   if (location.hash) {
     await apply(parseRoute(location.hash));
   } else {

@@ -29,13 +29,17 @@ Each stage agent gets its compact skill text from `skills/` straight in its prom
 
 ## Further reading
 
-| You want                            | Read                                   |
-| ----------------------------------- | -------------------------------------- |
-| The orchestrator's contract         | [SKILL.md](../SKILL.md)                |
-| The rules each stage agent follows  | [nodes/rules.md](../nodes/rules.md)    |
-| The safety claim and its evidence   | [Assurance case](../ASSURANCE_CASE.md) |
-| What the board chat assistant knows | [board-agent.md](../board-agent.md)    |
-| The browser skill's internals       | [Browser internals](browser.md)        |
-| How releases and versions work      | [Releases](releases.md)                |
+| You want                            | Read                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------- |
+| Every board control and shortcut    | [Using the board](board-ui.md)                                                        |
+| How the board chat works            | [Alphonse Bot](bot.md)                                                                |
+| Commands and settings               | [Command reference](cli-reference.md), [Configuration reference](config-reference.md) |
+| The orchestrator's contract         | [SKILL.md](../SKILL.md)                                                               |
+| The rules each stage agent follows  | [nodes/rules.md](../nodes/rules.md)                                                   |
+| The safety claim and its evidence   | [Assurance case](../ASSURANCE_CASE.md)                                                |
+| What the board chat assistant knows | [board-agent.md](../board-agent.md)                                                   |
+| The browser skill's internals       | [Browser internals](browser.md)                                                       |
+| How releases and versions work      | [Releases](releases.md)                                                               |
+| Technical guide                     | [Alphonse technical guide](technical-handoff.md)                                      |
 
 The ship stage only writes `pr-body.md`. The board's Open PR/MR button then pushes the job branch and opens or updates the PR/MR from it (see `docs/dashboard.md`).

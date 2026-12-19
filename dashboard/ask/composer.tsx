@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { requestAnswer } from "@/ask/transport.ts";
+import { useDocs } from "@/docs/store.ts";
 
 function fitHeight(field: HTMLTextAreaElement): void {
   field.style.height = "auto";
@@ -10,6 +11,7 @@ export function useComposer() {
   const [text, setText] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const { open: readingDocs } = useDocs();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -30,7 +32,11 @@ export function useComposer() {
       id="ask-input"
       rows={1}
       aria-label="Ask the agent anything"
-      placeholder="Tell Alphonse Bot what to change on the board"
+      placeholder={
+        readingDocs
+          ? "Ask Alphonse Bot about this page"
+          : "Tell Alphonse Bot what to change on the board"
+      }
       spellCheck={false}
       autoComplete="off"
       autoCorrect="off"

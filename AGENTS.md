@@ -52,6 +52,10 @@ Think before changing anything. Understand the system before touching it. Fix th
 
 - **Make ownership explicit.** End every reply with either `done` or `waiting on you for X`. Never leave the user guessing who is responsible for the next step.
 
+## Review standard
+
+Every review, whether by a reviewer node or by you on your own diff, follows `skills/review-blind-spots/SKILL.md` (Review standard). A finding states evidence, impact, root cause and the smallest fix. No concrete engineering consequence means no finding, and one root cause is one finding. Order by consequence: data loss and security before everything else. Before reporting a task done, review your own diff against it and fix what you find.
+
 ## Code quality
 
 ### Comments

@@ -48,14 +48,16 @@ function waitForExit(child: ReturnType<typeof spawn>, pid: number): Promise<numb
   });
 }
 
-async function runChild(
-  label: RunLabel,
-  args: string[],
-  stdin: string | null,
-  env: Env,
-  run: string,
-  block: string,
-): Promise<Done> {
+interface ChildSpec {
+  label: RunLabel;
+  args: string[];
+  stdin: string | null;
+  env: Env;
+  run: string;
+  block: string;
+}
+
+async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Promise<Done> {
   const engine = label.harness;
   const [exe = "", ...rest] = args;
   const child = spawn(exe, rest, {
@@ -129,7 +131,7 @@ export async function runAgent(
     } catch (error) {
       throw error instanceof LockBusy ? new Busy() : error;
     }
-    return await runChild(label, args, stdin, env, run, block);
+    return await runChild({ label, args, stdin, env, run, block });
   } finally {
     closeSync(slot);
   }

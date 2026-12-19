@@ -14,6 +14,8 @@ Rules:
 - Install nothing without asking. Skip style and framework preferences. Fix nothing: each gap gets one sentence describing the test that would close it.
 - Tag each finding `[ASSUMPTION]`, `VERIFIED (read)` or `VERIFIED (ran)` (quote command and output). Drop what you cannot support.
 
+A gap is a finding only when you can name the wrong behavior that would ship unnoticed. Missing tests for critical behavior, weak regression pinning and nondeterministic tests count; coverage numbers and test style do not. One root cause is one finding.
+
 Check in order, noting a skipped check and why:
 
 1. **Regression:** does anything that worked before depend on a changed line without a pinning test? Does a bug-fix test fail on the old code?

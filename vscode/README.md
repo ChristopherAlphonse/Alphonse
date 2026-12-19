@@ -24,3 +24,8 @@ Claude Code and Kiro start with `--model claude-opus-5.5 --effort high`. The fla
 | Setting         | Default                          | Description                                                   |
 | --------------- | -------------------------------- | ------------------------------------------------------------- |
 | `alphonse.clis` | `["claude", "opencode", "kiro"]` | CLIs in order of preference. The first one found is launched. |
+
+## Stop and remove
+
+- **Stop a session:** close the terminal tab that runs the agent CLI. The launcher keeps no process of its own.
+- **Uninstall:** remove **Alphonse** in your editor's Extensions view. This removes the extension and its `alphonse.clis` setting. It does not touch your agent CLI, the Alphonse checkout or the Alphonse skill links; remove those with the checklist in the board's **Docs**, under Operations runbook.

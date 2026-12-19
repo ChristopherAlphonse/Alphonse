@@ -41,7 +41,7 @@ const boardAgentGuide = (): string => {
   }
 };
 
-export function askSystem(jid: string, board = "build", act = false): string {
+export function askSystem(jid: string, board = "build", act = false, doc = ""): string {
   const me = realpathSync(join(SKILL_DIR, "bin", "job"));
   const review = board === "review";
   const rules = standingRules();
@@ -49,6 +49,9 @@ export function askSystem(jid: string, board = "build", act = false): string {
     // eslint-disable-next-line prefer-template -- one piece per line keeps the prompt readable
     `You are the alphonse ${review ? "review " : ""}board's assistant, working in ${ROOT}. Job state is under .planning/alphonse/jobs/. ` +
     `The user is looking at ${review ? "review" : "job"} ${jid || "(none)"}. ` +
+    (doc
+      ? `The user has the board's Docs page open on ${join(SKILL_DIR, "docs", `${doc}.md`)}. A question about it, or about "this page", is about that file: read it first, answer from it, name the section, and say plainly when it does not cover the question. `
+      : "") +
     (review
       ? "This is a read-only review: never edit, create, or delete code, and never post anywhere. "
       : "") +

@@ -14,11 +14,11 @@ const SCRIPTS_DIR = resolve(import.meta.dir ?? join(process.cwd(), "scripts"));
 const ROUTE = join(SCRIPTS_DIR, "route.ts");
 const SKILLS_DIR = join(process.env["HOME"] ?? "~", ".kiro", "skills");
 
-async function main(): Promise<void> {
+async function main() {
   let prompt = "";
   try {
     const raw = await Bun.stdin.text();
-    if (raw.trim()) prompt = (JSON.parse(raw) as { prompt?: string })?.prompt ?? "";
+    if (raw.trim()) prompt = JSON.parse(raw)?.prompt ?? "";
     prompt ||= process.env["USER_PROMPT"] ?? ""; // Kiro IDE command-action form
   } catch (e) {
     process.stderr.write(`route-hook: skipped routing: ${e}\n`);

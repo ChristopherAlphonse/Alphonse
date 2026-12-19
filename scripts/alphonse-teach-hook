@@ -29,7 +29,7 @@ These rules change only how you narrate. Task scope, correctness, verification, 
 const prompt = await (async () => {
   const raw = await Bun.stdin.text().catch(() => "");
   try {
-    return (JSON.parse(raw) as { prompt?: string })?.prompt ?? "";
+    return JSON.parse(raw)?.prompt ?? "";
   } catch {
     return process.env["USER_PROMPT"] ?? "";
   }

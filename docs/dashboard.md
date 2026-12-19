@@ -70,12 +70,13 @@ The view is a native React view, not a docs framework such as Fumadocs: the boar
 
 ## Build
 
-`scripts/build-dashboard.ts` bundles with `Bun.build`, minified, into `dashboard/dist/`:
+`scripts/build-dashboard.ts` bundles with `Bun.build`, minified, into `dashboard/dist/`, and copies the pinned Mermaid library next to the bundles:
 
-| Entry              | Output                  | Format                                   |
-| ------------------ | ----------------------- | ---------------------------------------- |
-| `app.ts`           | `dist/app.js`           | ES module, loaded by `index.html`        |
-| `mermaid-frame.ts` | `dist/mermaid-frame.js` | Classic script, loaded by `mermaid.html` |
+| Entry              | Output                  | Format                                        |
+| ------------------ | ----------------------- | --------------------------------------------- |
+| `app.ts`           | `dist/app.js`           | ES module, loaded by `index.html`             |
+| `mermaid-frame.ts` | `dist/mermaid-frame.js` | Classic script, loaded by `mermaid.html`      |
+| `mermaid` package  | `dist/mermaid.js`       | Copy of `mermaid.min.js`, loaded by the frame |
 
 The bundles are committed because an installed Alphonse has no `node_modules`: users clone the repository and run it, and React exists only in a checkout that ran `bun install`. Each bundle's first line carries `source-hash:`, a SHA-256 of the dashboard sources, `dashboard/tsconfig.json` and the bundled React versions (`src/board/server/dashboard-hash.ts`). The release version in `package.json` is not part of it, so a release bump does not make the bundle stale.
 
@@ -84,7 +85,7 @@ The bundles are committed because an installed Alphonse has no `node_modules`: u
 | `bun run dashboard:build` | Builds and replaces `dist/`. A failed build keeps the last good `dist/`.                         |
 | `bun run dashboard:check` | Part of `bun run check`. Fails on a bundling error, or when a bundle's hash is not the sources'. |
 
-The board server rebuilds when the page is served and on each jobs poll, whenever the bundle hash does not match the sources (`src/board/server/dashboard.ts`). It only rebuilds where `node_modules/react` exists, so an installed skill always serves the committed bundles. The server serves only those two bundles; CSS is served straight from `dashboard/styles/`.
+The board server rebuilds when the page is served and on each jobs poll, whenever the bundle hash does not match the sources (`src/board/server/dashboard.ts`). It only rebuilds where `node_modules/react` exists, so an installed skill always serves the committed bundles. The server serves the two bundles to the page and `mermaid.js` only to the diagram frame; CSS is served straight from `dashboard/styles/`. `bun run dashboard:check` also fails when `dist/mermaid.js` differs from the installed `mermaid` package, so the committed copy cannot drift from the pinned version.
 
 `.gitattributes` marks `dist/` as generated, so diffs and GitHub reviews skip it. When two branches both change the bundle, resolve the conflict by running `bun run dashboard:build` and committing the result.
 

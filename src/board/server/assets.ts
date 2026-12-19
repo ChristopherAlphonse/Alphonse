@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { HTTP } from "../../lib/errors.ts";
 import { DASH_DIR, DIST_DIR } from "./dashboard.ts";
+import { MERMAID_BUNDLE } from "./dashboard-hash.ts";
 import { forbidden, HTML, JS, notFound, send } from "./http.ts";
 import type { Access } from "./security.ts";
 import { own } from "./util.ts";
@@ -20,19 +21,27 @@ const FRAME_FILES: Record<string, { dir: string; type: string }> = {
   "mermaid-frame.js": { dir: DIST_DIR, type: JS },
 };
 
-export function mermaidLibrary(): string | null {
-  const mermaidPath = process.env["ALPHONSE_MERMAID"] ?? "";
-  if (!mermaidPath) {
-    return null;
-  }
+function usableLibrary(rawPath: string): string | null {
   try {
-    const full = resolve(mermaidPath.replace(/^~(?=$|\/)/, process.env["HOME"] ?? "~"));
+    const full = resolve(rawPath.replace(/^~(?=$|\/)/, process.env["HOME"] ?? "~"));
     const info = statSync(full);
     const isUsableLibrary = full.endsWith(".js") && info.isFile() && info.size <= MAX_LIBRARY_BYTES;
     return isUsableLibrary ? full : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Path of the Mermaid script the diagram frame loads, or `null` when none is usable.
+ *
+ * A usable `ALPHONSE_MERMAID` file wins, so a user can run their own build. Otherwise
+ * the copy bundled in `dashboard/dist/` is used, so diagrams draw with no setup.
+ */
+export function mermaidLibrary(): string | null {
+  const overridePath = process.env["ALPHONSE_MERMAID"] ?? "";
+  const override = overridePath ? usableLibrary(overridePath) : null;
+  return override ?? usableLibrary(join(DIST_DIR, MERMAID_BUNDLE));
 }
 
 export function serveStatic(name: string, access: Access): Response {

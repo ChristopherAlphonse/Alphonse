@@ -1,6 +1,6 @@
 # Dependencies
 
-Alphonse has no runtime npm dependencies. The code that runs on your machine imports only Bun and Node.js built‑ins, plus React, which is bundled into the dashboard at build time. Every other package is a development tool that never ships. This page lists what ships, what the tools are, what Alphonse builds itself instead of installing, and what that choice costs.
+Alphonse has no runtime npm dependencies. The code that runs on your machine imports only Bun and Node.js built‑ins, plus React, which is bundled into the dashboard at build time, and Mermaid, which the build copies into it. Every other package is a development tool that never ships. This page lists what ships, what the tools are, what Alphonse builds itself instead of installing, and what that choice costs.
 
 ## Why so few
 
@@ -10,13 +10,14 @@ Every package you install is code that runs with your permissions, and a comprom
 
 Shipped code uses three sources, and none of them is installed at runtime.
 
-| Source            | What Alphonse uses                                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bun built‑ins     | `bun:sqlite`, `bun:ffi`, `Bun.serve`, `Bun.build`, `Bun.CryptoHasher`, `Bun.CookieMap`, `Bun.Glob`, `Bun.which`, `Bun.spawnSync`, `bun test`               |
-| Node.js built‑ins | `node:fs`, `node:path`, `node:os`, `node:crypto`, `node:child_process`, `node:url`, `node:net`                                                             |
-| Bundled at build  | `react`, `react-dom` and its one dependency `scheduler`, compiled into `dashboard/dist/app.js`. The bundle is committed, so an install never fetches them. |
+| Source            | What Alphonse uses                                                                                                                                                      |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bun built‑ins     | `bun:sqlite`, `bun:ffi`, `Bun.serve`, `Bun.build`, `Bun.CryptoHasher`, `Bun.CookieMap`, `Bun.Glob`, `Bun.which`, `Bun.spawnSync`, `bun test`                            |
+| Node.js built‑ins | `node:fs`, `node:path`, `node:os`, `node:crypto`, `node:child_process`, `node:url`, `node:net`                                                                          |
+| Bundled at build  | `react`, `react-dom` and its one dependency `scheduler`, compiled into `dashboard/dist/app.js`. The bundle is committed, so an install never fetches them.              |
+| Copied at build   | `mermaid`, copied unchanged into `dashboard/dist/mermaid.js` and loaded only inside the sandboxed diagram frame. The file is committed, so an install never fetches it. |
 
-Mermaid diagrams are optional. The board loads Mermaid only from a file you point `ALPHONSE_MERMAID` at, and Alphonse doesn’t bundle or download it (`src/board/server/assets.ts`). The browser extension and the VS Code extension are plain JavaScript with no dependencies.
+Mermaid draws the diagrams in Docs and in the editor preview. It is a pinned development dependency that the build copies into `dashboard/dist/mermaid.js`, so diagrams need no setup and an install never downloads it. Set `ALPHONSE_MERMAID` to a script of your own to use that build instead (`src/board/server/assets.ts`). The browser extension and the VS Code extension are plain JavaScript with no dependencies.
 
 ## Development tools
 
@@ -30,10 +31,11 @@ These packages are `devDependencies`. They run when you build, lint or test Alph
 | `knip`                                                          | Finds unused files, exports and dependencies                        |
 | `@commitlint/cli`, `@commitlint/config-conventional`            | Checks commit messages against Conventional Commits                 |
 | `react`, `react-dom`                                            | Compiled into the dashboard bundle                                  |
+| `mermaid`                                                       | Copied into the dashboard's committed files to draw diagrams        |
 | `@types/bun`, `@types/node`, `@types/react`, `@types/react-dom` | Type definitions only, no code                                      |
 | `@vscode/vsce` (in `vscode/`)                                   | Packages and publishes the VS Code extension                        |
 
-Counting what they pull in, the root `bun.lock` lists 218 packages. 103 of those are builds for one specific platform, such as the `oxlint` binary for Linux on ARM, and an install fetches only the one for your machine, so about 120 land in `node_modules`. `vscode/bun.lock` lists 135 packages for `vsce`. `@vscode/vsce-sign` is the only package allowed to run an install script (`trustedDependencies`), and CI installs with `--ignore-scripts` anyway.
+Counting what they pull in, the root `bun.lock` lists 256 packages. 103 of those are builds for one specific platform, such as the `oxlint` binary for Linux on ARM, and an install fetches only the one for your machine, so about 150 land in `node_modules`. `vscode/bun.lock` lists 135 packages for `vsce`. `@vscode/vsce-sign` is the only package allowed to run an install script (`trustedDependencies`), and CI installs with `--ignore-scripts` anyway.
 
 ## Built in-house instead of a package
 

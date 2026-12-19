@@ -24,6 +24,16 @@ Agents do the work. You approve the steps that matter.
   <img src="docs/images/board.png" alt="The Alphonse board: a feature pipeline from Shape to Ready, with the boards sidebar open" width="900">
 </p>
 
+<p align="center">
+  <img src="docs/images/docs-chat.png" alt="The Docs page open on a guide, with a question typed into the Alphonse Bot chat box" width="900">
+</p>
+<p align="center"><sub>Read the docs inside the board and ask Alphonse Bot about the page you have open.</sub></p>
+
+<p align="center">
+  <img src="docs/images/sessions-audit-log.png" alt="The Sessions drawer showing the audit log of who moved what" width="900">
+</p>
+<p align="center"><sub>The Sessions drawer keeps the audit log of every move.</sub></p>
+
 # Before you start
 
 - Bun 1.4.5 or later.

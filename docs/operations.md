@@ -62,7 +62,7 @@ Opt out of the shell changes with `"shell_alias": false` in `config.json` or `AL
 | `.worktrees/<job>/`                                            | One git worktree per build or review job.                                                                                                    |
 | `.claude/settings.local.json` and other generated Claude files | Policy, guard and status hooks, stage agents; the original settings are backed up once as `.claude/settings.local.json.alphonse-backup`.     |
 | `opencode.jsonc` and `.opencode/`                              | Generated OpenCode policy, guard files and plugin.                                                                                           |
-| `.kiro/agents/`, `.kiro/hooks/`, `.kiro/settings/cli.json`     | Generated Kiro agents, guard hooks and compaction setting.                                                                                   |
+| `.kiro/agents/`, `.kiro/hooks/`                                | Generated Kiro agents and guard hooks. A Kiro pass also writes `.kiro/settings/cli.json` while auto-compact is on.                           |
 | `.git/info/exclude`                                            | Lines for every generated file, `.planning/` and `.worktrees/`.                                                                              |
 
 Every generated file, its source and how to restore or remove it are listed in [Configuration reference](config-reference.md#policy-files).
@@ -139,7 +139,7 @@ There is no uninstall script. To remove Alphonse completely:
 4. Remove the stop alias: `rm -f ~/.local/bin/alphonse-stop`. Remove the line ending in `# added by alphonse tick setup` from `~/.zshenv` if it is there.
 5. Remove browser state: `rm -rf ~/.cache/browse` (or `$BROWSE_STATE`). Remove the Chrome extension from `chrome://extensions` and the VS Code extension from your editor if you installed them.
 6. If you set `kiro_memory`, reset Kiro's memory mode: `kiro-cli settings memory.mode disabled`.
-7. In each project, remove the files Alphonse generated: `.claude/settings.local.json` (restore it from `.alphonse-backup` first if you want your original settings), `.claude/hooks/alphonse-*`, `.claude/hooks/guard-lib`, `.claude/agents/alphonse-*`; `opencode.jsonc`, `.opencode/guard`, `.opencode/plugins/alphonse-guard.js`; `.kiro/agents/alphonse*`, `.kiro/hooks/alphonse-*`, `.kiro/hooks/guard-lib`. Remove the lines Alphonse added to `.git/info/exclude`.
+7. In each project, remove the files Alphonse generated: `.claude/settings.local.json` (restore it from `.alphonse-backup` first if you want your original settings), `.claude/hooks/alphonse-*`, `.claude/hooks/guard-lib`, `.claude/agents/alphonse-*`; `opencode.jsonc`, `.opencode/guard`, `.opencode/plugins/alphonse-guard.js`; `.kiro/agents/alphonse*`, `.kiro/hooks/alphonse-*`, `.kiro/hooks/guard-lib`, `.kiro/settings/cli.json`. Remove the lines Alphonse added to `.git/info/exclude`.
 8. Remove project state: `.planning/`, `.planning/alphonse-board/` and `.worktrees/`. Run `git worktree prune` and delete any `feature/<id>` branches you do not want.
 9. Check `git status` and `git worktree list`.
 

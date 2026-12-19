@@ -127,7 +127,7 @@ Data written locally: `.planning/alphonse-board/chat.jsonl`, `.planning/alphonse
 | `chat failed: timed out after 300s`                                                      | The agent ran past 300 seconds.                                              | Ask a smaller question or check the CLI.                 |
 | `chat failed: …`                                                                         | The CLI exited with an error. The message is the tail of its error output.   | Read the run transcript under **Sessions**.              |
 | `no board '<name>'`                                                                      | The request named a board the server does not know.                          | Reload the board.                                        |
-| `Claude returned nothing`                                                                | The CLI produced no result event.                                            | Check the CLI login and run log.                         |
+| `claude returned nothing`                                                                | The CLI produced no result event.                                            | Check the CLI login and run log.                         |
 
 ## Storage and clearing
 

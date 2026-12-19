@@ -176,15 +176,15 @@ The chat bar has no Act-mode switch: every board chat message runs in Act mode. 
 
 ## Keyboard shortcuts
 
-| Key                | Where               | Action                                                                                                  |
-| ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| Enter              | Chat or comment box | Send the message in the chat bar or the comment box (`Shift+Enter` adds a new line in the chat box).    |
-| Cmd/Ctrl+Enter     | Comment box         | Send the comment to the agent.                                                                          |
-| Cmd/Ctrl+S         | Editor              | Save the file.                                                                                          |
-| Esc                | Anywhere            | Close the open menu or popover; in the chat sheet close the sheet; in the editor close the comment box. |
-| Left / Right arrow | Filter tabs         | Move to the adjacent filter tab that has jobs.                                                          |
-| Enter / Space      | File tab            | Focus the tab's editor.                                                                                 |
-| Middle-click       | File tab            | Close the tab.                                                                                          |
+| Key                | Where       | Action                                                                                                  |
+| ------------------ | ----------- | ------------------------------------------------------------------------------------------------------- |
+| Enter              | Chat box    | Send the message in the chat bar (`Shift+Enter` adds a new line).                                       |
+| Cmd/Ctrl+Enter     | Comment box | Send the comment to the agent.                                                                          |
+| Cmd/Ctrl+S         | Editor      | Save the file.                                                                                          |
+| Esc                | Anywhere    | Close the open menu or popover; in the chat sheet close the sheet; in the editor close the comment box. |
+| Left / Right arrow | Filter tabs | Move to the adjacent filter tab that has jobs.                                                          |
+| Enter / Space      | File tab    | Focus the tab's editor.                                                                                 |
+| Middle-click       | File tab    | Close the tab.                                                                                          |
 
 There are no other keyboard shortcuts.
 

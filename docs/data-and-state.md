@@ -40,13 +40,15 @@ All Alphonse project state lives inside your project, mainly in `.planning/`, wi
 | ------------------------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `.claude/settings.local.json` and other `.claude/` generated files | `tick install claude`   | Merged Claude policy, guard hook, status hook, stage agents. Original saved once as `.claude/settings.local.json.alphonse-backup`. |
 | `opencode.jsonc`, `.opencode/`                                     | `tick install opencode` | OpenCode policy, guard files and plugin                                                                                            |
-| `.kiro/agents/`, `.kiro/hooks/`, `.kiro/settings/cli.json`         | `tick install kiro`     | Kiro agents, guard hooks and compaction threshold                                                                                  |
+| `.kiro/agents/`, `.kiro/hooks/`                                    | `tick install kiro`     | Kiro agents and guard hooks                                                                                                        |
 | `.git/info/exclude`                                                | `tick install`          | Ignore entries for generated files, `.planning/` and `.worktrees/`                                                                 |
 | `~/.local/bin/alphonse-stop`                                       | `tick alias`            | Symlink to the stop command                                                                                                        |
 | `~/.zshenv`                                                        | `tick alias`, zsh only  | One PATH line ending in `# added by alphonse tick setup`                                                                           |
 | `~/.cache/browse/` (`BROWSE_STATE`)                                | Browser bridge          | `bridge.token`, `browser.key` (pairing key), `bridge.pid`, mode `0600`                                                             |
 | `~/.claude/projects/…`                                             | Claude Code             | Claude transcripts; Alphonse reads them for subagent steps in Sessions                                                             |
 | Chrome profile storage                                             | Extension               | Agent rules and the last 200 activity lines (never typed text)                                                                     |
+
+`.kiro/settings/cli.json` is written by each Kiro pass while auto-compact is on, not by `tick install`.
 
 The exact generated file list is in [Configuration reference](config-reference.md#policy-files).
 

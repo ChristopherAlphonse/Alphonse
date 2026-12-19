@@ -6,9 +6,9 @@ Alphonse runs its agents through one of three harnesses. The project's `harness`
 | ---------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `claude`   | `claude -p <prompt>`                                            | `.claude/settings.local.json` (merged; original kept as `.alphonse-backup`), `.claude/hooks/alphonse-guard.ts` and `.json`, `alphonse-status.ts`, `alphonse-managed.json`, `guard-lib/*.ts`, `.claude/agents/alphonse-<stage>.md` per stage and `alphonse-explore.md` |
 | `opencode` | `opencode run <prompt>`                                         | `opencode.jsonc`, `.opencode/guard/alphonse-guard.ts` and `.json`, `.opencode/guard/guard-lib/*.ts`, `.opencode/plugins/alphonse-guard.js`                                                                                                                            |
-| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `alphonse-<stage>.json` per stage and `alphonse-explore.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, `.kiro/hooks/guard-lib/*.ts`, `.kiro/settings/cli.json`                                                                    |
+| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `alphonse-<stage>.json` per stage and `alphonse-explore.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, `.kiro/hooks/guard-lib/*.ts`                                                                                               |
 
-The source of each generated file, the merge and backup rules, and the restore steps are in [Configuration reference](config-reference.md#policy-files).
+The source of each generated file, the merge and backup rules, and the restore steps are in [Configuration reference](config-reference.md#policy-files). `.kiro/settings/cli.json` is not written by install: each Kiro pass writes it while auto-compact is on.
 
 ## Auto-compact
 

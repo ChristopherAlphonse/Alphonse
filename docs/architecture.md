@@ -39,7 +39,7 @@ flowchart LR
 
 ## How a stage pass works
 
-1. `tick loop` checks that the harness policy is installed and current (`policyGaps`, then `cmdInstall`), takes the loop lock, and polls every few seconds.
+1. `tick loop` checks that the harness policy is installed and current (`policyGaps`, then `cmdInstall`), takes the loop lock, and ticks every 15 seconds by default. [The tick loop](tick-loop.md) describes each tick in full.
 2. `job queue` lists runnable jobs. Any job whose state disagrees with the audit log is parked first (`enforce`).
 3. For each runnable stage, `tick` builds a prompt. The shared prefix comes first (run rules, `nodes/rules.md`, the stage hint, the stage’s `on_demand` rules, the standing rules), then `For this job:` with the job’s own lessons, notes and stack. The order lets the provider’s prompt cache reuse the prefix (`src/tick/run/prompt.ts`, tested in `src/tick/test/run.test.ts`).
 4. `runAgent` spawns the CLI detached in its own process group, with its stdout going straight to `.planning/alphonse/runs/<start>-<pid>.jsonl`, so the agent keeps logging even if `tick` dies (`src/tick/run/agent.ts`).

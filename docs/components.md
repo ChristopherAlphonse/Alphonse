@@ -35,7 +35,7 @@ This page describes each part of the codebase in turn: what it is responsible fo
 
 ## Tick loop (`bin/tick`, `src/tick/`)
 
-**Role.** Installs the per-harness policy, then drives stages unattended.
+**Role.** Installs the per-harness policy, then drives stages unattended. [The tick loop](tick-loop.md) covers each tick, the CLI probe, timeouts and every command in detail.
 
 - `tick setup|install|check|print|doctor`: writes the harness files ([Harness adapters and policy](#harness-adapters-and-policy-srctick-policy)). Files it writes carry a stamp (`alphonse-gen v1 sha256:<digest>`, `src/tick/files/stamp.ts`). A file of the same name that Alphonse did not write is backed up as `<file>.alphonse-backup` before it is replaced. Generated files are added to `.git/info/exclude` so `git status` stays clean.
 - `tick loop <harness>`: the unattended driver ([How a stage pass works](architecture.md#how-a-stage-pass-works)). It refuses a harness that differs from `config.json` and never reads `PATH` to choose one.
@@ -58,11 +58,11 @@ This page describes each part of the codebase in turn: what it is responsible fo
 
 One policy per harness, in that harness’s own format: `policy/claude.json`, `policy/opencode.policy.jsonc` and `policy/kiro.json`. The Claude policy has 27 deny, 60 ask and 260 allow rules.
 
-| Harness  | Pass command                                                    | Files `tick setup` writes                                                                                            |
-| -------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| claude   | `claude -p <prompt> --output-format stream-json --verbose`      | `.claude/settings.local.json` (merged, with a backup), guard hook, status hook, `.claude/agents/alphonse-<stage>.md` |
-| opencode | `opencode run --format json <prompt>`                           | `opencode.jsonc`, guard files, `.opencode/plugins/alphonse-guard.js`                                                 |
-| kiro     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/*.json` with inline hooks and per-stage write scopes, guard files                                      |
+| Harness  | Pass command                                                                                       | Files `tick setup` writes                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| claude   | `claude -p <prompt> --output-format stream-json --verbose`                                         | `.claude/settings.local.json` (merged, with a backup), guard hook, status hook, `.claude/agents/alphonse-<stage>.md` |
+| opencode | `opencode run --format json <prompt>`                                                              | `opencode.jsonc`, guard files, `.opencode/plugins/alphonse-guard.js`                                                 |
+| kiro     | `kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse <prompt>` | `.kiro/agents/*.json` with inline hooks and per-stage write scopes, guard files                                      |
 
 **Per-stage restrictions** (`src/tick/files/agents.ts`):
 

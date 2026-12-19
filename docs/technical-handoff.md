@@ -13,6 +13,7 @@ Each topic has its own page. Read them in order for the full picture, or jump to
 | [The problem Alphonse solves](problem.md)                     | The five failure modes of AI coding agents and what Alphonse does about each.           |
 | [Workflows and why each exists](workflows.md)                 | The Build, Code review and Prove boards, stage by stage, and what stays with the human. |
 | [System architecture](architecture.md)                        | Component map, runtime processes, one stage pass step by step, and the stack.           |
+| [The tick loop](tick-loop.md)                                 | What one tick does, how agent passes start and stop, every `bin/tick` command.          |
 | [Component deep dives](components.md)                         | Each part of the codebase: its role, key modules and design choices.                    |
 | [Data and state](data-and-state.md)                           | Every state file, who writes it, how sensitive it is, and what leaves the machine.      |
 | [Security architecture](security.md)                          | Threat model, cryptography inventory, authentication, audit integrity and known gaps.   |

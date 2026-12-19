@@ -39,14 +39,14 @@ Each tick runs these steps in order (`src/tick/run/drive.ts` `driveRows`).
 
 `job queue` gives each job exactly one action, checked in this order (`src/job/commands/queue.ts`).
 
-| Action   | When                                                         | What the tick does                                  |
-| -------- | ------------------------------------------------------------ | --------------------------------------------------- |
-| `openpr` | You clicked **Open PR/MR** and the board couldn't finish it. | Skips it. Your orchestrator session handles it.     |
-| `post`   | You clicked **Post comments**.                               | Skips it. Your orchestrator session posts once.     |
-| `done`   | The job is `ready` or `rejected`.                            | Nothing.                                            |
-| `hold`   | The job waits on you: spec approval, commit or unblock.      | Nothing until you act on the board.                 |
-| `run`    | The job can move, and fewer than `concurrency` jobs run.     | Runs its stage or its gate.                         |
-| `wait`   | The job could move, but `concurrency` jobs already run.      | Nothing this tick.                                  |
+| Action   | When                                                         | What the tick does                              |
+| -------- | ------------------------------------------------------------ | ----------------------------------------------- |
+| `openpr` | You clicked **Open PR/MR** and the board couldn't finish it. | Skips it. Your orchestrator session handles it. |
+| `post`   | You clicked **Post comments**.                               | Skips it. Your orchestrator session posts once. |
+| `done`   | The job is `ready` or `rejected`.                            | Nothing.                                        |
+| `hold`   | The job waits on you: spec approval, commit or unblock.      | Nothing until you act on the board.             |
+| `run`    | The job can move, and fewer than `concurrency` jobs run.     | Runs its stage or its gate.                     |
+| `wait`   | The job could move, but `concurrency` jobs already run.      | Nothing this tick.                              |
 
 `concurrency` in `config.json` (default 3) caps how many jobs count as running. Agent passes still run one at a time per project, so `concurrency` limits how many jobs are in flight, not how many agents run at once.
 
@@ -66,11 +66,11 @@ Each stage pass starts the harness CLI once, with a prompt built for that job an
 
 Each harness runs with its own non-interactive flags (`src/tick/run/argv.ts`).
 
-| Harness    | Command                                                                                                     |
-| ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `claude`   | `claude -p --output-format stream-json --verbose <prompt>`                                                  |
-| `opencode` | `opencode run --format json <prompt>`                                                                       |
-| `kiro`     | `kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse <prompt>`          |
+| Harness    | Command                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| `claude`   | `claude -p --output-format stream-json --verbose <prompt>`                                         |
+| `opencode` | `opencode run --format json <prompt>`                                                              |
+| `kiro`     | `kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse <prompt>` |
 
 Kiro needs `--trust-tools=read_file` because, since `kiro-cli` 3.12.1, a non-interactive run refuses reads outside the workspace, and the skills live in `~/.kiro`.
 
@@ -88,29 +88,29 @@ Agent CLIs change their permission rules between versions, and a rule change can
 
 The probe runs the CLI's `--version`. If that version matches the one recorded in `.planning/alphonse/probe.json`, the probe passes at once. Otherwise it runs one small agent pass that reads the `description:` line of the installed `SKILL.md` and writes it to a scratch file.
 
-| Result                                     | What the loop does                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| The file holds the right line              | Records the version in `probe.json` and carries on.                                   |
-| The CLI exited with an error before writing | Stops: “exited with code N before the permission check finished”.                    |
-| No file was written                        | Stops: stages can't write files. Fix `src/tick/core/policy.ts`, then `tick install`. |
-| The file holds the wrong text              | Stops: stages can't read skills. Fix `src/tick/files/policy-files.ts`, then `tick install`. |
+| Result                                      | What the loop does                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| The file holds the right line               | Records the version in `probe.json` and carries on.                                         |
+| The CLI exited with an error before writing | Stops: “exited with code N before the permission check finished”.                           |
+| No file was written                         | Stops: stages can't write files. Fix `src/tick/core/policy.ts`, then `tick install`.        |
+| The file holds the wrong text               | Stops: stages can't read skills. Fix `src/tick/files/policy-files.ts`, then `tick install`. |
 
 ## How the loop protects itself
 
 The loop runs unattended for hours, so it guards against the failures that would otherwise waste agent time.
 
-| Risk                                        | Protection                                                                                     |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Two loops driving the same project          | `tick-loop.lock`, taken without waiting. The second loop exits.                                |
-| Two agents editing the project at once      | `run/agent.lock`, shared with the board chat.                                                  |
-| A loop left running after you close the CLI | The owner watcher stops the loop 5 seconds after every owner session has ended.                |
-| An agent that never finishes                | `pass_timeout`, then the whole process group is stopped.                                       |
-| An agent orphaned by a crashed loop         | `run/<pid>.json` lets `job cleanup` find and stop its group.                                   |
-| Ticks that spin without progress            | The stall check stops starting agents after 2 ticks from the same unchanged job state.         |
-| A CLI update that breaks permissions        | The probe stops the loop with the file to fix.                                                 |
-| A signed-out CLI                            | `auth-<harness>.block` stops further passes until you sign in and delete it.                   |
-| Out-of-date policy files                    | The loop reinstalls them before its first tick.                                                |
-| Edited job state                            | `job queue` parks any job whose `job.json` disagrees with the audit log.                       |
+| Risk                                        | Protection                                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Two loops driving the same project          | `tick-loop.lock`, taken without waiting. The second loop exits.                        |
+| Two agents editing the project at once      | `run/agent.lock`, shared with the board chat.                                          |
+| A loop left running after you close the CLI | The owner watcher stops the loop 5 seconds after every owner session has ended.        |
+| An agent that never finishes                | `pass_timeout`, then the whole process group is stopped.                               |
+| An agent orphaned by a crashed loop         | `run/<pid>.json` lets `job cleanup` find and stop its group.                           |
+| Ticks that spin without progress            | The stall check stops starting agents after 2 ticks from the same unchanged job state. |
+| A CLI update that breaks permissions        | The probe stops the loop with the file to fix.                                         |
+| A signed-out CLI                            | `auth-<harness>.block` stops further passes until you sign in and delete it.           |
+| Out-of-date policy files                    | The loop reinstalls them before its first tick.                                        |
+| Edited job state                            | `job queue` parks any job whose `job.json` disagrees with the audit log.               |
 
 The board chat writes `auth-<harness>.block` when the CLI's output shows a refused login. The tick loop honours the file but doesn't create it, so a signed-out CLI during a stage pass shows up as a failed pass instead.
 
@@ -118,19 +118,19 @@ The board chat writes `auth-<harness>.block` when the CLI's output shows a refus
 
 `bin/tick` drives policy setup and stage passes. Every command exits with code 2 when it refuses, with the reason after `refused:` (`bin/tick.ts`).
 
-| Command                                | What it does                                                                                                     |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `tick loop [harness] [seconds] [--once]` | Starts the loop. `seconds` sets the tick interval (default 15). `--once` runs one tick, then exits.             |
-| `tick <harness>`                       | Runs one tick in the foreground without the loop slot or the owner watcher. Ctrl+C exits with the interrupted code. |
-| `tick <harness> --dry-run`             | Prints the command a stage pass would run, without running it.                                                   |
-| `tick stop`                            | Stops the running loop. It checks the PID's start time and command first, so it never stops an unrelated process. |
-| `tick setup [harness]`                 | First-time setup, described in [Setup and policy commands](#setup-and-policy-commands).                          |
-| `tick install [harness]`               | Writes every generated policy file that differs.                                                                 |
-| `tick check [harness]`                 | Fails if the installed policy misses a rule or a skill is missing.                                               |
-| `tick print [harness]`                 | Prints every file `install` would write, with its path.                                                          |
-| `tick doctor [harness]`                | Checks the CLI and the policy, then prints a fix for each failure.                                               |
-| `tick alias`                           | Links `alphonse-stop` into `~/.local/bin` and adds that folder to `PATH` in `~/.zshenv`.                         |
-| `tick list`                            | Prints the built-in list of blocked commands.                                                                    |
+| Command                                  | What it does                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `tick loop [harness] [seconds] [--once]` | Starts the loop. `seconds` sets the tick interval (default 15). `--once` runs one tick, then exits.                 |
+| `tick <harness>`                         | Runs one tick in the foreground without the loop slot or the owner watcher. Ctrl+C exits with the interrupted code. |
+| `tick <harness> --dry-run`               | Prints the command a stage pass would run, without running it.                                                      |
+| `tick stop`                              | Stops the running loop. It checks the PID's start time and command first, so it never stops an unrelated process.   |
+| `tick setup [harness]`                   | First-time setup, described in [Setup and policy commands](#setup-and-policy-commands).                             |
+| `tick install [harness]`                 | Writes every generated policy file that differs.                                                                    |
+| `tick check [harness]`                   | Fails if the installed policy misses a rule or a skill is missing.                                                  |
+| `tick print [harness]`                   | Prints every file `install` would write, with its path.                                                             |
+| `tick doctor [harness]`                  | Checks the CLI and the policy, then prints a fix for each failure.                                                  |
+| `tick alias`                             | Links `alphonse-stop` into `~/.local/bin` and adds that folder to `PATH` in `~/.zshenv`.                            |
+| `tick list`                              | Prints the built-in list of blocked commands.                                                                       |
 
 `harness` is optional wherever it appears. When you give it, it must match `config.json`.
 
@@ -147,28 +147,28 @@ The board chat writes `auth-<harness>.block` when the CLI's output shows a refus
 
 `tick doctor` reports `ok` or `FAIL` for each check below, and exits with an error if any check fails (`src/tick/install/doctor.ts`).
 
-| Check              | Harness | Passes when                                                     |
-| ------------------ | ------- | --------------------------------------------------------------- |
-| CLI on `PATH`      | all     | The CLI is installed. The detail shows its version.             |
-| Policy files       | all     | Every generated file matches `tick print`.                      |
-| `kiro --v3` flag   | kiro    | `kiro-cli chat --help` still offers `--v3`.                     |
-| Kiro login         | kiro    | `kiro-cli whoami` succeeds.                                     |
-| Kiro memory        | kiro    | `memory.mode` matches `kiro_memory` in `config.json` (default `disabled`). |
+| Check            | Harness | Passes when                                                                |
+| ---------------- | ------- | -------------------------------------------------------------------------- |
+| CLI on `PATH`    | all     | The CLI is installed. The detail shows its version.                        |
+| Policy files     | all     | Every generated file matches `tick print`.                                 |
+| `kiro --v3` flag | kiro    | `kiro-cli chat --help` still offers `--v3`.                                |
+| Kiro login       | kiro    | `kiro-cli whoami` succeeds.                                                |
+| Kiro memory      | kiro    | `memory.mode` matches `kiro_memory` in `config.json` (default `disabled`). |
 
 ## Settings that change the loop
 
 All of these live in `.planning/alphonse/config.json`.
 
-| Setting         | Default        | Effect on the loop                                                          |
-| --------------- | -------------- | --------------------------------------------------------------------------- |
-| `harness`       | set by setup   | The only CLI the loop runs.                                                 |
-| `concurrency`   | 3              | How many jobs `job queue` marks `run` at once.                              |
-| `pass_timeout`  | 7,200 seconds  | How long one agent pass may run. Must be a positive whole number.           |
-| `max_rounds`    | 6              | How many failed rounds park a job as `needs-human`.                         |
-| `compact_at`    | 50%            | Context use that triggers compaction, passed to Claude Code and Kiro.       |
-| `stage_command` | none           | A custom command for every stage pass, with `{prompt}` replaced.            |
-| `kiro_memory`   | `disabled`     | The Kiro memory mode that `tick install` applies and `tick doctor` checks.  |
-| `shell_alias`   | `true`         | `false` stops `tick alias` from editing `~/.zshenv`.                        |
+| Setting         | Default       | Effect on the loop                                                         |
+| --------------- | ------------- | -------------------------------------------------------------------------- |
+| `harness`       | set by setup  | The only CLI the loop runs.                                                |
+| `concurrency`   | 3             | How many jobs `job queue` marks `run` at once.                             |
+| `pass_timeout`  | 7,200 seconds | How long one agent pass may run. Must be a positive whole number.          |
+| `max_rounds`    | 6             | How many failed rounds park a job as `needs-human`.                        |
+| `compact_at`    | 50%           | Context use that triggers compaction, passed to Claude Code and Kiro.      |
+| `stage_command` | none          | A custom command for every stage pass, with `{prompt}` replaced.           |
+| `kiro_memory`   | `disabled`    | The Kiro memory mode that `tick install` applies and `tick doctor` checks. |
+| `shell_alias`   | `true`        | `false` stops `tick alias` from editing `~/.zshenv`.                       |
 
 ## Files the loop reads and writes
 
@@ -187,14 +187,14 @@ All of these live in `.planning/alphonse/config.json`.
 
 ## Troubleshooting the loop
 
-| Symptom                                               | Cause                                                      | Fix                                                                              |
-| ----------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| A job sits in a stage and never moves                 | No loop is running for this project                        | Start the loop. A second start exits on its own, so starting it is always safe.  |
-| `another tick loop is already running`                | A loop holds `tick-loop.lock`                              | Expected. Find it with `bin/job procs`, or stop it with `bin/tick stop`.         |
-| `stalled: … made no progress in 2 passes`             | Two ticks changed nothing                                  | Open the board and read the job's note and the last pass's run.                  |
-| `held (…)` in the loop log                            | The agent finished, but its evidence didn't allow a move   | Read the reason. The next tick runs the stage again.                             |
-| `<harness> refused its login earlier`                 | The CLI is signed out                                      | Sign in, then delete `.planning/alphonse/run/auth-<harness>.block`.              |
-| `a stage agent could not write a file`                | The CLI's permission rules changed                         | Update the rules in `src/tick/core/policy.ts`, run `tick install`, restart.      |
-| `config.json says harness 'x', not 'y'`               | You named a different harness on the command line          | Drop the argument, or change `harness` in `config.json`.                         |
-| `alert: unmanaged agent process(es)`                  | An agent CLI is running that Alphonse didn't start         | Check it with `bin/job procs`. Stop it with `bin/job stop-proc <pid>` if needed. |
-| A pass ended with exit 124                            | It hit `pass_timeout`                                      | Split the work, or raise `pass_timeout` in `config.json`.                        |
+| Symptom                                   | Cause                                                    | Fix                                                                              |
+| ----------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| A job sits in a stage and never moves     | No loop is running for this project                      | Start the loop. A second start exits on its own, so starting it is always safe.  |
+| `another tick loop is already running`    | A loop holds `tick-loop.lock`                            | Expected. Find it with `bin/job procs`, or stop it with `bin/tick stop`.         |
+| `stalled: … made no progress in 2 passes` | Two ticks changed nothing                                | Open the board and read the job's note and the last pass's run.                  |
+| `held (…)` in the loop log                | The agent finished, but its evidence didn't allow a move | Read the reason. The next tick runs the stage again.                             |
+| `<harness> refused its login earlier`     | The CLI is signed out                                    | Sign in, then delete `.planning/alphonse/run/auth-<harness>.block`.              |
+| `a stage agent could not write a file`    | The CLI's permission rules changed                       | Update the rules in `src/tick/core/policy.ts`, run `tick install`, restart.      |
+| `config.json says harness 'x', not 'y'`   | You named a different harness on the command line        | Drop the argument, or change `harness` in `config.json`.                         |
+| `alert: unmanaged agent process(es)`      | An agent CLI is running that Alphonse didn't start       | Check it with `bin/job procs`. Stop it with `bin/job stop-proc <pid>` if needed. |
+| A pass ended with exit 124                | It hit `pass_timeout`                                    | Split the work, or raise `pass_timeout` in `config.json`.                        |

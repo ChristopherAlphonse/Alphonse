@@ -10,6 +10,7 @@ const FIRST = [
   "problem",
   "workflows",
   "architecture",
+  "tick-loop",
   "components",
   "data-and-state",
   "security",

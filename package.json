@@ -10,6 +10,7 @@
     "lint:js": "oxlint",
     "test": "bun test src bin browser vscode dashboard",
     "test:ts": "bun test src bin browser vscode dashboard",
+    "check:mutation": "bun scripts/ci/mutation.ts",
     "verify": "bun run check",
     "typecheck": "bun run typecheck:tsrs:fast",
     "lint:types": "oxlint bin src dashboard browser --type-aware --type-check",

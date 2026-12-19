@@ -32,3 +32,4 @@ jobs:
       - name: Stub the sibling skills the tests look up
         run: bash scripts/ci/stub-skills.sh
       - run: bun run check
+      - run: bun run check:mutation

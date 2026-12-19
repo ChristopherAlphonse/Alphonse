@@ -23,7 +23,7 @@ Every claim names the file that backs it, and anything inferred from the code is
 
 **Add-ons.**
 
-- **Browser skill** (`browser/`): lets agents drive tabs in the user’s own signed-in Chrome, through a paired extension with mutual authentication and user-controlled restrictions.
-- **VS Code extension** (`vscode/`): a one-keystroke launcher that opens the user’s agent CLI in an editor tab with the Alphonse skill loaded.
+- **[Browser skill](browser-skill.md)** (`browser/`): lets agents drive tabs in the user’s own signed-in Chrome, through a paired extension with mutual authentication and user-controlled restrictions.
+- **[VS Code extension](vscode-extension.md)** (`vscode/`): a one-keystroke launcher that opens the user’s agent CLI in an editor tab with the Alphonse skill loaded.
 
 **Key risks** (detail in [the risk register](risks.md)): there is no sandbox for the project’s own check commands (a documented design limit); the core engine is POSIX-only (it uses `flock` through libc), so native Windows is unsupported outside the browser tool; CI runs only when a PR is labelled; there is one maintainer and one code owner; and the guard has documented gaps around PowerShell and hook failure modes.

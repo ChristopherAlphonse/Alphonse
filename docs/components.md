@@ -92,41 +92,11 @@ Each stage is a JSON node with `id`, `workflow`, `skill`, `model`, `writes`, a o
 
 ## Browser skill (`browser/`)
 
-**Problem it solves.** Agents often need a real browser: to check a deployed page, read a dashboard behind single sign-on, or test a local app. Headless browsers have no access to the user’s signed-in sessions, and handing an agent a full browser profile is dangerous.
-
-**Design.** `agent → browse.ts (CLI) → bridge on 127.0.0.1:9223 → Chrome extension → tabs in the blue "Agent" group`. The agent sees only tabs the user puts in that group, and clicking the extension icon grants or takes back access. When a page needs the human (sign-in, 2FA, payment), the agent hands the tab over. A card and a WAIT badge persist across reloads and redirects until the user is done.
-
-**Security model** (`docs/browser-security.md`, tested by `browser/scripts/test/security.test.ts` and `attack.e2e.test.ts`):
-
-- The extension has no content scripts, no `externally_connectable`, no web-accessible resources and no `runtime.onMessage` listener, so web pages cannot talk to it.
-- Its CSP is `script-src 'self'; object-src 'self'`. It has no `scripting` permission and no `eval`, `Function`, string timers or WebAssembly.
-- The bridge accepts the extension WebSocket only from the fixed extension origin, refuses any request carrying a browser `Origin`, requires a bearer token (a random UUID in a `0600` file) for CLI calls, accepts only known ops with typed fields, and refuses to run elevated (root, or a Windows High or System integrity token).
-- The extension and bridge pair once with a short code, then prove a shared key to each other on every connection ([Cryptography inventory](security.md#cryptography-inventory)).
-- User rules in the options page (allow and block lists, HTTPS only, block code-execution sites, block downloads, guard page scripts, block uploads and others) can be locked by Chrome enterprise policy (`managed_schema.json`). The bridge protocol has no settings operation, so **an agent can never relax its own rules**.
-- The activity log keeps the last 200 commands, naming elements by label and never recording typed text.
+Lets agents use tabs in your own signed‑in Chrome through a paired extension and a local bridge, limited to one tab group and to the rules you set. [Browser skill](browser-skill.md) covers why it exists, how it works, setup and its security controls.
 
 ## VS Code extension (`vscode/`)
 
-**What problem it solves.** Starting Alphonse means opening a terminal in the right folder, starting the right CLI with the right model, and typing the skill prompt. That friction is small but repeated many times a day, and it is where people pick the wrong model or the wrong folder. The extension reduces it to one keystroke.
-
-**What it does** (`vscode/extension.js`, 75 lines):
-
-1. Registers **Open Alphonse** (`⌘⌥A` on macOS, `Ctrl+Alt+A` on Windows and Linux, a command palette entry and an editor title button).
-2. Finds the first CLI that is installed, in the order set by `alphonse.clis` (default `claude`, `opencode`, `kiro`). It searches `PATH` plus common install folders (`~/.local/bin`, `~/.opencode/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`), because VS Code launched from a dock often has a shorter `PATH` than a shell.
-3. Opens a terminal **in an editor tab** (not the bottom panel), in the first workspace folder, and sends `"Use the alphonse skill"` to the CLI.
-4. Starts Claude Code and Kiro with `--model claude-opus-5.5 --effort high`, for that session only (nothing is written to CLI settings). OpenCode is left on its own defaults, because it needs a `provider/model` id and has no effort flag.
-
-**Why it is built this way.**
-
-| Decision                                                     | Why                                                                                                                                         | Trade-off                                                             |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| The extension only launches the CLI                          | The value is in the CLI, the skill and the board. Re-implementing chat in VS Code would duplicate the board and tie Alphonse to one editor. | No inline diff review in the editor; the board is the review surface. |
-| Plain JavaScript, no build step, no runtime dependencies     | Smallest possible attack and maintenance surface for a Marketplace package.                                                                 | No TypeScript type checking inside the extension itself.              |
-| Terminal in an editor tab                                    | Agent sessions are long and wide; the bottom panel is too small.                                                                            | Opinionated layout.                                                   |
-| Model and effort are pinned on the command line              | It avoids changing the user’s global CLI configuration.                                                                                     | The model is hard-coded; changing it needs an extension release.      |
-| Published through Trusted Publishing (`vsce publish --oidc`) | No long-lived Marketplace token stored in GitHub secrets.                                                                                   | Depends on the Marketplace’s OIDC support.                            |
-
-Publisher `christopheralphonse`, package `alphonse-launcher`, needs VS Code `^1.80.0`, released separately through `.github/workflows/vscode-publish.yml`.
+A launcher that opens your agent CLI in an editor tab with the Alphonse skill loaded, in one keystroke. [VS Code extension](vscode-extension.md) covers what it does, its settings and why it’s built this way.
 
 ## Supporting scripts (`scripts/`)
 

@@ -18,8 +18,8 @@ const PATH_PARTS_MAX = 3;
 const PATH_SEGMENT_MIN = 1;
 const PATH_SEGMENT_MAX = 8;
 const ALPHABET = ["a", "Z", "0", " ", '"', "\\", "\n", "\t", "\u0001", "é", "😀"];
-const PATH_START = [..."abcdefghijklmnopqrstuvwxyz"];
-const PATH_REST = [..."abcdefghijklmnopqrstuvwxyz0123456789._-"];
+const PATH_START = "abcdefghijklmnopqrstuvwxyz".split("");
+const PATH_REST = "abcdefghijklmnopqrstuvwxyz0123456789._-".split("");
 
 function randomString(random: Random, maxLength: number): string {
   const length = integer(random, 0, maxLength);

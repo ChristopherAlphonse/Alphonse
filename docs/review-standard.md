@@ -36,6 +36,12 @@ Each finding carries four parts:
 
 If you can't show a concrete engineering consequence, write no finding. One root cause is one finding, so a single defect never becomes several comments.
 
+## SOLID and module size
+
+The architecture role reports a SOLID violation only with the change it makes dangerous: more than one reason to change (single responsibility), new behaviour that needs edits to existing branching (open/closed), a subtype that breaks its contract (Liskov), callers forced to depend on methods they never use (interface segregation), or business logic bound to a concrete client or process call (dependency inversion).
+
+Size is enforced by the linter, not by reviewers. `max-lines` (650 non-blank, non-comment lines, tests exempt) and `max-params` (5) are errors in `.oxlintrc.json`, so `bun run check` and CI fail on a new oversized file or long parameter list. `browser/extension/background.js` has its own 700-line baseline override until it is split.
+
 ## How findings are ranked
 
 Findings are ordered by consequence: data loss and security first, then correctness, concurrency and reliability, then architecture, performance and testing. A minor maintainability concern never competes with a data-loss defect.

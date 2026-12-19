@@ -38,7 +38,7 @@ export function integer(random: Random, min: number, max: number): number {
 }
 
 /** Returns one item chosen uniformly from a non-empty list. */
-export function pick<T>(random: Random, items: readonly T[]): T {
+export function pick<Item>(random: Random, items: readonly Item[]): Item {
   if (items.length === 0) {
     throw new Error("cannot pick from an empty list");
   }
@@ -52,7 +52,8 @@ export function pick<T>(random: Random, items: readonly T[]): T {
 function inspectValue(value: unknown): string {
   let text: string;
   try {
-    text = JSON.stringify(value) ?? String(value);
+    const json: unknown = JSON.stringify(value);
+    text = typeof json === "string" ? json : String(value);
   } catch {
     text = String(value);
   }
@@ -63,10 +64,10 @@ function inspectValue(value: unknown): string {
  * Runs a generated-input property check with a fixed seed, throwing with the seed and counterexample
  * when the check fails so the failure can be replayed exactly.
  */
-export function forAll<T>(
+export function forAll<Value>(
   name: string,
-  generate: (random: Random) => T,
-  check: (value: T) => void,
+  generate: (random: Random) => Value,
+  check: (value: Value) => void,
   options: PropertyOptions = {},
 ): void {
   const cases = options.cases ?? DEFAULT_CASES;

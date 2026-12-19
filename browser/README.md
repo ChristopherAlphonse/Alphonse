@@ -55,6 +55,10 @@ While an agent works, the page shows a cursor on the element it is about to use,
 
 When a page needs you, such as a sign-in, a 2FA prompt or a payment, the agent hands the tab to you. A card in the corner and a WAIT badge on the extension icon stay until you are done, even when the page reloads or redirects. After a sign-in the agent carries on by itself; otherwise click the extension icon. A click in the first seconds after it carries on is ignored, so it never takes the tab away from the agent by mistake.
 
+Ask the agent **what changed on this page** while reviewing a UI change: it outlines each changed element, points an arrow at it with a short note such as "button is now blue and bigger", and lists the changes in a corner panel. Click a line in the panel to scroll to that element; close the panel to remove the marks.
+
+Ask the agent to **show you how to do something** on a page: it dims the page around the control to use, explains the step in a card, and moves on when you click that control or Next. The walkthrough carries on across page loads. Press Escape or close the card to stop.
+
 ```sh
 bun browser/scripts/browse.ts open https://example.com   # prints a tab id
 bun browser/scripts/browse.ts snapshot <tab>

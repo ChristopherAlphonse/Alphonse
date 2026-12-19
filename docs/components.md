@@ -68,7 +68,7 @@ One policy per harness, in that harness’s own format: `policy/claude.json`, `p
 
 - Stage agents lose subagents, web fetch and web search. OpenCode drops `task`, `webfetch`, `websearch` and `codesearch`, and Kiro stages lose `subagent`. Only the orchestrator spawns agents.
 - Each node names a model tier, mapped per harness. On Claude Code: `large → opus`, `mid → sonnet`, `small → haiku`. See [Models and effort](models.md).
-- Kiro stages get a write scope from the node’s `writes` field: `planning`, `code` (worktrees and the job folder) or `notes` (the job folder only). Claude stages do not yet have per-stage scopes (see [Risk register and due diligence findings](risks.md)).
+- Kiro stages get a write scope from the node’s `writes` field: `planning`, `code` (worktrees and the job folder) or `notes` (the job folder only). Claude stages do not yet have per-stage scopes (see [Known risks](risks.md)).
 - A read-only **explore** agent (Read, Grep, Glob) answers wide searches so stage agents keep a small context.
 
 ## Guard (`bin/guard.ts`, `bin/guard-lib/`)

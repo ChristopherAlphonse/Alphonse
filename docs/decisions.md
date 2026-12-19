@@ -35,7 +35,7 @@ Bun is the only supported runtime and package manager. `package.json` requires `
 - Node 22 or later with `--experimental-strip-types`. That removes the compile step but still needs third‑party SQLite, FFI, test and bundler packages.
 - Deno. It offers the same all‑in‑one benefits plus a permission sandbox, but its ecosystem is smaller, and the agent CLIs’ plugin ecosystems lean on Node and Bun.
 
-**Revisit when** the engine must run on native Windows, or a buyer’s platform policy forbids Bun.
+**Revisit when** the engine must run on native Windows, or your organization’s platform policy forbids Bun.
 
 ## TypeScript checked by `tsrs`, `oxlint` and `oxfmt`
 
@@ -245,7 +245,7 @@ The gate runs the project’s `checks` directly on your machine with `/bin/sh -c
 
 **Alternatives:** running checks in a container (Docker or Podman) or a microVM. `bun run ci:local` already shows the Docker pattern for this repo.
 
-**Revisit first** among the hardening items in [Risk register and due diligence findings](risks.md), for any organization that reviews outside contributions.
+**Revisit first** among the hardening items in [Known risks](risks.md), for any organization that reviews outside contributions.
 
 ## The dashboard bundle is committed
 

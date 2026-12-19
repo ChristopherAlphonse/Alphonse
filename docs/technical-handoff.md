@@ -1,26 +1,25 @@
-# Alphonse: technical doc and due diligence
+# Alphonse technical guide
 
-Alphonse is a local software factory for AI coding agents: it splits work into fixed stages, runs each stage with a fresh agent, and moves a job forward only on evidence, while you keep the decisions that matter. This guide explains what Alphonse is, how it’s built and secured, why each major decision was made, how to run it, and the risks a buyer or reviewer should weigh. Start with the executive summary below, then open the page for the topic you need.
+Alphonse runs AI coding agents through fixed stages and moves a job forward only when a file or a command’s output shows the stage is done. You keep the decisions that matter. This guide covers what Alphonse does, how it’s built and secured, why it’s built that way, how to run it, and its known risks. Start with the overview below, then pick a page from the sidebar.
 
-Every claim names the file that backs it. Where a statement is an inference rather than something the code or history proves, it says so. Snapshot: version `1.43.1` of the root package, `0.3.0` of the VS Code extension and `1.31.0` of the browser extension, December 2026.
-                                                 |
+Every claim names the file that backs it, and anything inferred from the code is marked as inferred. The guide describes version `1.43.1` of the root package, `0.3.0` of the VS Code extension and `1.31.0` of the browser extension, December 2026.
 
-## Executive summary
+## Alphonse at a glance
 
-**What it is.** Alphonse is a local “software factory” for AI coding agents. A developer asks for a feature, a code review or an acceptance check, and Alphonse breaks the work into fixed stages (shape, spec, build, gate, review, polish, ship). It runs each stage with a fresh agent in an isolated git worktree and moves the job forward only when a file or a command’s output proves the stage is done. A local web board shows every job, and the human makes the decisions that matter: approving the spec, committing, unblocking, posting review comments and merging.
+**What it does.** A developer asks for a feature, a code review or an acceptance check, and Alphonse breaks the work into fixed stages (shape, spec, build, gate, review, polish, ship). It runs each stage with a fresh agent in an isolated git worktree and moves the job forward only when a file or a command’s output proves the stage is done. A local web board shows every job, and the human makes the decisions that matter: approving the spec, committing, unblocking, posting review comments and merging.
 
 **Who it is for.** Teams and individual engineers who already use an agent CLI (Claude Code, OpenCode or Kiro) and want the agent’s output to arrive as reviewed, tested, committed branches with PR/MR bodies.
 
-**What makes it different.**
+**How it keeps agents honest.**
 
-- **Evidence over assertion.** An agent saying “done” changes nothing. A stage advances only on a status line in its own file, a passing gate command, or a human click (`src/job/logic/justify*.ts`, `src/job/commands/gate.ts`).
+- **Stages advance on evidence.** An agent saying “done” changes nothing. A stage advances only on a status line in its own file, a passing gate command, or a human click (`src/job/logic/justify*.ts`, `src/job/commands/gate.ts`).
 - **The human keeps the irreversible decisions.** Spec approval, local commit and unblock can only come from the board’s own process. The CLI refuses them (`src/job/state.ts` `isHuman`, `src/job/commands/shared.ts` `humanOnly`).
-- **Tamper-evident state.** Every state change is appended to an audit log. Job state is rebuilt from that log and compared on every move, and a mismatch parks the job (`src/job/logic/integrity.ts`, `src/job/logic/enforce.ts`).
+- **Every state change is logged.** Every state change is appended to an audit log. Job state is rebuilt from that log and compared on every move, and a mismatch parks the job (`src/job/logic/integrity.ts`, `src/job/logic/enforce.ts`).
 - **Agents cannot weaken the tests that judge them.** The gate fails a job that deletes, edits or skips an existing test unless the human-approved spec names that path (`src/job/logic/oracle.ts`).
 - **One engine, three agent CLIs.** The same policy, guard and stage rules drive Claude Code, OpenCode and Kiro (`src/tick/`, `policy/`).
-- **Local-first.** No server, account, telemetry or cloud component of its own. Everything runs on the developer’s machine, and the board listens only on `127.0.0.1`.
+- **Everything runs locally.** No server, account, telemetry or cloud component of its own. Everything runs on the developer’s machine, and the board listens only on `127.0.0.1`.
 
-**Shape of the codebase.** About 24,000 lines of TypeScript and JavaScript in production code and 12,700 lines of tests (958 tests in 120 files), all run with Bun. MIT licence, a single maintainer, 28 releases recorded in `CHANGELOG.md` (1.26.1 to 1.43.1).
+**Shape of the codebase.** About 24,000 lines of TypeScript and JavaScript in production code and 12,700 lines of tests (958 tests in 127 files), all run with Bun. MIT licence, a single maintainer, 28 releases recorded in `CHANGELOG.md` (1.26.1 to 1.43.1).
 
 **Add-ons.**
 

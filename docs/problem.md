@@ -16,7 +16,7 @@ AI coding agents are fast and capable, but out of the box they have five failure
 
 ## Why trust is the bottleneck
 
-Agents already write production code. The bottleneck has moved from writing code to trusting it: reviewing it, knowing it was tested, and knowing the agent did not take a shortcut. Alphonse’s thesis, stated in `README.md`, is **”Agents do the work. You approve the steps that matter.”** It turns agent output into the same artifacts a strong engineering team produces: a spec, a passing gate, reviewed code, a PR body and an audit trail.
+Agents already write production code. The bottleneck has moved from writing code to trusting it: reviewing it, knowing it was tested, and knowing the agent did not take a shortcut. `README.md` sums up Alphonse as **”Agents do the work. You approve the steps that matter.”** It turns agent output into the same artifacts a strong engineering team produces: a spec, a passing gate, reviewed code, a PR body and an audit trail.
 
 ## Who benefits
 

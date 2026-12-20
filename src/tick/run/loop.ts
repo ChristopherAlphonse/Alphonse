@@ -2,7 +2,7 @@ import { mkdirSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { exitWhenOrphaned, registerOwner } from "../../job/owners.ts";
 import { procStart, terminate } from "../../lib/compat.ts";
-import { pyDumps } from "../../lib/json.ts";
+import { formatJson } from "../../lib/json.ts";
 import { LockBusy, flock } from "../../lib/lock.ts";
 import { type Harness, ROOT, die } from "../core/env.ts";
 import { policyGaps } from "../core/gaps.ts";
@@ -47,7 +47,7 @@ function claimLoopSlot(): void {
   }
   writeFileSync(
     join(state, "tick-loop.pid"),
-    pyDumps({ pid: process.pid, start: procStart(process.pid) }),
+    formatJson({ pid: process.pid, start: procStart(process.pid) }),
   );
 }
 

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { NODES, STAGE_RULES, loadCatalog, pipelineBytes } from "../../job/pipeline/pipeline.ts";
-import { pyDumps } from "../../lib/json.ts";
+import { formatJson } from "../../lib/json.ts";
 import { ROOT } from "../core/env.ts";
 import { pipelineStages, skillText } from "./stages.ts";
 
@@ -15,7 +15,7 @@ export function stamp(): string {
         .map(({ skill }) => skillText(skill))
         .join("\0"),
     ),
-    Buffer.from(pyDumps([NODES, loadCatalog(), STAGE_RULES], { sortKeys: true })),
+    Buffer.from(formatJson([NODES, loadCatalog(), STAGE_RULES], { sortKeys: true })),
   ]);
   const digest = createHash("sha256")
     .update(Buffer.concat([Buffer.from(`${GEN_VERSION}\0`), data]))

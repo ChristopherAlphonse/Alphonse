@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { Refused } from "../../lib/errors.ts";
-import { pyDumps, writePrivate } from "../../lib/json.ts";
+import { formatJson, writePrivate } from "../../lib/json.ts";
 import { type Obj, parseObj } from "../../lib/value.ts";
 import { cmdPipeline, proposalSummary } from "../../job/pipeline/commands.ts";
 import { ROOT, asHuman } from "../../job/state.ts";
@@ -17,7 +17,7 @@ const logLines = (): string[] => readFileSync(CHAT_LOG, "utf8").split("\n").filt
 export function chatAppend(entry: Obj): void {
   try {
     mkdirSync(BOARD_STATE, { recursive: true });
-    appendFileSync(CHAT_LOG, `${pyDumps(entry)}\n`, { mode: PRIVATE_MODE });
+    appendFileSync(CHAT_LOG, `${formatJson(entry)}\n`, { mode: PRIVATE_MODE });
     if (statSync(CHAT_LOG).size > CHAT_MAX_BYTES) {
       writePrivate(CHAT_LOG, `${logLines().slice(-CHAT_SHOWN).join("\n")}\n`);
     }

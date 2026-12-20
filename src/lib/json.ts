@@ -129,7 +129,20 @@ function isPlainObject(value: object): boolean {
   return proto === Object.prototype || proto === null;
 }
 
-export function pyDumps(
+/**
+ * Serialises a JSON value in the one format every Alphonse state file, log line and HTTP
+ * body uses. Unlike `JSON.stringify`, compact output separates with `", "` and `": "`,
+ * every character outside printable ASCII is written as `\uXXXX`, and `sortKeys` orders
+ * keys by UTF-8 bytes, so equal values always produce equal text (callers compare and
+ * hash that text). Changing the format rewrites every existing file on its next save.
+ *
+ * @throws {RangeError} for `NaN`, `Infinity`, or nesting deeper than 256 (including cycles).
+ * @throws {TypeError} for `undefined`, functions, symbols, bigints and class instances,
+ *   which `JSON.stringify` would drop or flatten silently.
+ * @example
+ * formatJson({ b: 1, a: "é" }, { sortKeys: true }); // '{"a": "\\u00e9", "b": 1}'
+ */
+export function formatJson(
   value: unknown,
   opts: { indent?: number; sortKeys?: boolean } = {},
 ): string {

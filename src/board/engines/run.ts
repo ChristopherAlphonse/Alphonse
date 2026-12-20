@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { killGroup, procStart } from "../../lib/compat.ts";
-import { pyDumps } from "../../lib/json.ts";
+import { formatJson } from "../../lib/json.ts";
 import { LockBusy, flock } from "../../lib/lock.ts";
 import { closeRun, openRun, type RunLabel } from "../../job/runs.ts";
 import { ROOT, STATE, audit, now } from "../../job/state.ts";
@@ -71,7 +71,7 @@ async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Pro
   const runPath = openRun(label, pid);
   writeFileSync(
     rec,
-    pyDumps({
+    formatJson({
       tick: process.pid,
       tick_start: procStart(process.pid),
       pgid: pid,

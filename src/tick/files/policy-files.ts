@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { EXIT } from "../../lib/errors.ts";
-import { JSON_INDENT, pyDumps } from "../../lib/json.ts";
+import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Json, obj, shquote, uniq } from "../../lib/value.ts";
 import {
   BIN,
@@ -26,7 +26,7 @@ const KIRO_DESCRIPTION =
 const KIRO_PROMPT =
   "Use the alphonse skill. Run one pass and stop. Plain git commit and push are allowed; never force-push, merge, or create a PR or MR.";
 
-const json = (value: Json): string => `${pyDumps(value, { indent: JSON_INDENT })}\n`;
+const json = (value: Json): string => `${formatJson(value, { indent: JSON_INDENT })}\n`;
 const commandHook = (command: string) => ({ type: "command", command });
 
 function claudeHooks(guardHooks: Json | null): Json {

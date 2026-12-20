@@ -3,7 +3,7 @@ import { closeRun, openRun, runFinalText, type RunLabel } from "../../job/runs.t
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
 import { killGroup, procStart, spawnDetached } from "../../lib/compat.ts";
-import { pyDumps, readJson } from "../../lib/json.ts";
+import { formatJson, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
@@ -122,7 +122,7 @@ export async function runAgent(
     // `job cleanup` reads this to stop an agent group whose tick died. Removed on any exit from this pass.
     writeFileSync(
       rec,
-      pyDumps({
+      formatJson({
         tick: process.pid,
         tick_start: procStart(process.pid),
         pgid: pid,

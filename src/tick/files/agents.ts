@@ -1,4 +1,4 @@
-import { JSON_INDENT, pyDumps } from "../../lib/json.ts";
+import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Json, type Obj } from "../../lib/value.ts";
 import { type Harness, SKILL } from "../core/env.ts";
 import { NO_WRITE, WRITE_AREAS, kiroPermissions, opencodeRules } from "../core/policy.ts";
@@ -71,7 +71,7 @@ function kiroStageFiles(): Files {
       },
       permissions: kiroPermissions(WRITE_AREAS[area] ?? null),
     };
-    files[`.kiro/agents/${SKILL}-${sid}.json`] = `${pyDumps(agent, { indent: JSON_INDENT })}\n`;
+    files[`.kiro/agents/${SKILL}-${sid}.json`] = `${formatJson(agent, { indent: JSON_INDENT })}\n`;
   }
   const explore: Json = {
     name: EXPLORE_AGENT,
@@ -90,7 +90,7 @@ function kiroStageFiles(): Files {
     },
     permissions: { rules: [{ capability: "fs_read", effect: "allow" }] },
   };
-  files[`.kiro/agents/${EXPLORE_AGENT}.json`] = `${pyDumps(explore, { indent: JSON_INDENT })}\n`;
+  files[`.kiro/agents/${EXPLORE_AGENT}.json`] = `${formatJson(explore, { indent: JSON_INDENT })}\n`;
   return files;
 }
 

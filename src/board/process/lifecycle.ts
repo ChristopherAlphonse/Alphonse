@@ -13,7 +13,7 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import { ProcessGone, alive, commandOf, killGroup, pidAlive, terminate } from "../../lib/compat.ts";
 import { EXIT, Refused } from "../../lib/errors.ts";
-import { pyDumps, writePrivate } from "../../lib/json.ts";
+import { formatJson, writePrivate } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { exitWhenOrphaned } from "../../job/owners.ts";
 import { startSession } from "../../job/sessions.ts";
@@ -140,7 +140,7 @@ async function startBoard(): Promise<BoardStart | null> {
     port: Number(match.groups?.["port"]),
     url: match.groups?.["url"] ?? "",
   };
-  writePrivate(join(state, WATCH_FILE), pyDumps({ ...started, fingerprint: fingerprint() }));
+  writePrivate(join(state, WATCH_FILE), formatJson({ ...started, fingerprint: fingerprint() }));
   return started;
 }
 

@@ -11,7 +11,7 @@ import {
   writeSync,
 } from "node:fs";
 import { join } from "node:path";
-import { pyDumps } from "./json.ts";
+import { formatJson } from "./json.ts";
 import { isObj } from "./value.ts";
 
 const AUDIT_LOG_MODE = 0o644;
@@ -30,7 +30,7 @@ export function auditLine(
   detail: string,
   ts = now(),
 ): string {
-  return `${pyDumps({ ts, actor, action, job, detail })}\n`;
+  return `${formatJson({ ts, actor, action, job, detail })}\n`;
 }
 
 type Seal = { dev: number; ino: number; bytes: number; reported: boolean };

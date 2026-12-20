@@ -1,5 +1,5 @@
 import { EXIT } from "../../lib/errors.ts";
-import { pyDumps } from "../../lib/json.ts";
+import { formatJson } from "../../lib/json.ts";
 import { type Harness } from "../core/env.ts";
 import { assertPolicyReady } from "../install/policy.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
@@ -9,7 +9,7 @@ import { Interrupted } from "./timing.ts";
 export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
   assertPolicyReady(harness);
   if (dry) {
-    process.stdout.write(`${pyDumps(stageArgv(customStageCommand(), harness, "<brief>"))}\n`);
+    process.stdout.write(`${formatJson(stageArgv(customStageCommand(), harness, "<brief>"))}\n`);
     return;
   }
   const ctl = new AbortController();

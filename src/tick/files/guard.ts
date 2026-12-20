@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT } from "../../lib/errors.ts";
-import { JSON_INDENT, pyDumps } from "../../lib/json.ts";
+import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Json, type Obj, obj, shquote } from "../../lib/value.ts";
 import { BIN, type Harness, JOB, ROOT, SKILL, TICK } from "../core/env.ts";
 import { NO_WRITE, shellPolicy } from "../core/policy.ts";
@@ -15,7 +15,7 @@ export const GUARD_DIR: Record<Harness, string> = {
 };
 
 export function guardRules(harness: Harness, writeOnly: string[] | null): string {
-  return `${pyDumps({ ...shellPolicy(harness), no_write: NO_WRITE, write_only: writeOnly ?? [] }, { indent: JSON_INDENT })}\n`;
+  return `${formatJson({ ...shellPolicy(harness), no_write: NO_WRITE, write_only: writeOnly ?? [] }, { indent: JSON_INDENT })}\n`;
 }
 
 export function guardCommand(harness: Harness, rulesRel: string): string {
@@ -43,9 +43,9 @@ const GUARD_WIRING: Record<
   ],
   opencode: (_command, base, files) => {
     const plugin = opencodePlugin(
-      pyDumps(join(ROOT, `${base}.ts`)),
-      pyDumps(join(ROOT, `${base}.json`)),
-      pyDumps(JOB),
+      formatJson(join(ROOT, `${base}.ts`)),
+      formatJson(join(ROOT, `${base}.json`)),
+      formatJson(JOB),
     );
     return [{ ...files, [`.opencode/plugins/${SKILL}-guard.js`]: plugin }, null];
   },

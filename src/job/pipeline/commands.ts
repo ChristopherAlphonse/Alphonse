@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { need } from "../../lib/errors.ts";
-import { JSON_INDENT, pyDumps } from "../../lib/json.ts";
+import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Obj, arr, isObj, same, txt } from "../../lib/value.ts";
 import { locked } from "../../lib/lock.ts";
 import { workflowOf } from "../logic/workflow.ts";
@@ -32,7 +32,7 @@ const WFS = Object.keys(BASE_ORDER);
 const order = (state: State, wf: string): string[] => arr(state.order[wf]).map(String);
 
 const copyState = (snapshot: State): State => structuredClone(snapshot);
-const stateKey = (snapshot: State): string => pyDumps(snapshot, { sortKeys: true });
+const stateKey = (snapshot: State): string => formatJson(snapshot, { sortKeys: true });
 
 function writePrivateText(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -279,7 +279,7 @@ function propose(op: string, args: string[]): void {
   need(!errs.length, errs.join("; "));
   writePrivateText(
     PROPOSAL_FILE,
-    `${pyDumps({ base, state: next }, { indent: JSON_INDENT, sortKeys: true })}\n`,
+    `${formatJson({ base, state: next }, { indent: JSON_INDENT, sortKeys: true })}\n`,
   );
   audit("pipeline-propose", "", args.join(" ").slice(0, AUDIT_DETAIL_CHARS));
   console.log(orderText(next));
@@ -327,7 +327,7 @@ function apply(): void {
   );
   writePrivateText(
     pipelineFile(ROOT),
-    `${pyDumps(pending, { indent: JSON_INDENT, sortKeys: true })}\n`,
+    `${formatJson(pending, { indent: JSON_INDENT, sortKeys: true })}\n`,
   );
   rmSync(PROPOSAL_FILE, { force: true });
   audit("pipeline-apply", "", stageOps(nowState, pending).join("; ").slice(0, AUDIT_APPLY_CHARS));

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { pyDumps, readJson } from "../../lib/json.ts";
+import { formatJson, readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
 import { type Harness, SKILLS_HOME, die } from "../core/env.ts";
 import { runAgent } from "./agent.ts";
@@ -57,6 +57,6 @@ export async function probeCli(harness: Harness, signal?: AbortSignal): Promise<
       `${version}: a stage agent could not read ${source}, so stages cannot use their skills. Its permission rules changed: fix them in src/tick/files/policy-files.ts, run \`tick install\`, then start the loop again.`,
     );
   }
-  writeFileSync(record, pyDumps({ ...seen, [harness]: version }));
+  writeFileSync(record, formatJson({ ...seen, [harness]: version }));
   log(harness, `probe ok: ${version}`);
 }

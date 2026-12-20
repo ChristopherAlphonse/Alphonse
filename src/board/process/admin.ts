@@ -11,7 +11,7 @@ import type { BoardStart } from "./lifecycle.ts";
 import { join } from "node:path";
 import { allJobs, audit, now, ROOT, SKILL_DIR, STATE } from "../../job/state.ts";
 import { EXIT } from "../../lib/errors.ts";
-import { pyDumps } from "../../lib/json.ts";
+import { formatJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { type Obj, arr, obj, parseObj, strs, txt } from "../../lib/value.ts";
 
@@ -148,7 +148,7 @@ export async function runSync(
       version: await skillVersion(),
     };
     mkdirSync(STATE, { recursive: true });
-    appendFileSync(join(STATE, SYNC_LOG), `${pyDumps(entry)}\n`);
+    appendFileSync(join(STATE, SYNC_LOG), `${formatJson(entry)}\n`);
     audit("sync", "", `${ok ? "ok" : "failed"} exit ${code} at ${txt(entry["version"])}`);
     if (ok && boardStale()) {
       const boardState = join(ROOT, ".planning", "alphonse-board");
@@ -347,7 +347,7 @@ export async function removeWorktree(path: string): Promise<Obj> {
   }
   Object.assign(entry, { ts: now(), path, branch: row ? row["branch"] : null });
   mkdirSync(STATE, { recursive: true });
-  appendFileSync(join(STATE, WORKTREE_LOG), `${pyDumps(entry)}\n`);
+  appendFileSync(join(STATE, WORKTREE_LOG), `${formatJson(entry)}\n`);
   audit("worktree-remove", "", `${entry["ok"] ? "ok" : "refused"}: ${path}`);
   worktreeCache = null;
   return entry;

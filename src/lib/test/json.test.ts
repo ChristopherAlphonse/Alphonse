@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pyDumps, readJson, readJsonc, stripJsonc, writePrivate } from ".././json.ts";
+import { formatJson, readJson, readJsonc, stripJsonc, writePrivate } from ".././json.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "json-test-"));
 
@@ -52,13 +52,13 @@ const sample = {
   nested: { b: 2, a: { z: [1, 2] } },
 };
 
-test("pyDumps matches Python json.dumps, compact", () => {
-  expect(pyDumps(sample)).toBe(
+test("formatJson compact output spaces its separators and escapes non-ASCII", () => {
+  expect(formatJson(sample)).toBe(
     '{"ts": "2026-12-05T10:00:00Z", "detail": "\\u00e9\\"\\\\\\n\\t\\u0001 \\ud83d\\ude00 ok", "list": [1, [], {}, "a", null, true], "nested": {"b": 2, "a": {"z": [1, 2]}}}',
   );
 });
 
-test("pyDumps matches Python json.dumps with indent and sort_keys", () => {
+test("formatJson with indent and sortKeys writes one sorted entry per line", () => {
   const expected = `{
   "detail": "\\u00e9\\"\\\\\\n\\t\\u0001 \\ud83d\\ude00 ok",
   "list": [
@@ -80,11 +80,11 @@ test("pyDumps matches Python json.dumps with indent and sort_keys", () => {
   },
   "ts": "2026-12-05T10:00:00Z"
 }`;
-  expect(pyDumps(sample, { indent: 2, sortKeys: true })).toBe(expected);
+  expect(formatJson(sample, { indent: 2, sortKeys: true })).toBe(expected);
 });
 
-test("pyDumps refuses a value JSON cannot hold", () => {
-  expect(() => pyDumps({ f: () => 1 })).toThrow(TypeError);
+test("formatJson refuses a value JSON cannot hold", () => {
+  expect(() => formatJson({ f: () => 1 })).toThrow(TypeError);
 });
 
 test("writePrivate writes mode 600, replaces atomically and leaves no temp file", () => {
@@ -96,21 +96,21 @@ test("writePrivate writes mode 600, replaces atomically and leaves no temp file"
   expect(readdirSync(join(dir, "sub"))).toEqual(["state.json"]);
 });
 
-test("pyDumps escapes DEL and sorts keys by code point, like Python", () => {
-  expect(pyDumps("a\x7fb")).toBe('"a\\u007fb"');
-  expect(pyDumps({ "😀": 2, b: 1, "￿": 3 }, { sortKeys: true })).toBe(
+test("formatJson escapes DEL and sorts keys by code point", () => {
+  expect(formatJson("a\x7fb")).toBe('"a\\u007fb"');
+  expect(formatJson({ "😀": 2, b: 1, "￿": 3 }, { sortKeys: true })).toBe(
     '{"b": 1, "\\uffff": 3, "\\ud83d\\ude00": 2}',
   );
 });
 
-test("pyDumps refuses what Python or JSON would write differently", () => {
-  expect(() => pyDumps(Number.NaN)).toThrow(RangeError);
-  expect(() => pyDumps({ n: Infinity })).toThrow(RangeError);
-  expect(() => pyDumps({ u: undefined })).toThrow(TypeError);
-  expect(() => pyDumps(new Date(0))).toThrow(TypeError);
+test("formatJson refuses what JSON.stringify would drop or rewrite silently", () => {
+  expect(() => formatJson(Number.NaN)).toThrow(RangeError);
+  expect(() => formatJson({ n: Infinity })).toThrow(RangeError);
+  expect(() => formatJson({ u: undefined })).toThrow(TypeError);
+  expect(() => formatJson(new Date(0))).toThrow(TypeError);
   const loop: Record<string, unknown> = {};
   loop["self"] = loop;
-  expect(() => pyDumps(loop)).toThrow(RangeError);
+  expect(() => formatJson(loop)).toThrow(RangeError);
 });
 
 test("writePrivate leaves no temp file when the rename fails", () => {

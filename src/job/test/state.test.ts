@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { detectStack, pathMatches, stackMap, suffix } from ".././state.ts";
 
-test("pathMatches follows Python fnmatch, where * crosses slashes", () => {
+test("pathMatches lets * cross slashes", () => {
   expect(pathMatches("src/a/b.test.ts", ["**/*.test.*"])).toBe(true);
   expect(pathMatches("tests/x.py", ["tests/**"])).toBe(true);
   expect(pathMatches("README.md", ["**/*.test.*", "tests/**"])).toBe(false);

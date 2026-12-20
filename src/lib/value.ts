@@ -1,4 +1,4 @@
-import { pyDumps } from "./json.ts";
+import { formatJson } from "./json.ts";
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Obj = { [key: string]: Json };
@@ -20,7 +20,7 @@ export const same = (left: unknown, right: unknown): boolean => {
   const isEitherMissing = left === undefined || right === undefined;
   return isEitherMissing
     ? left === right
-    : pyDumps(left, { sortKeys: true }) === pyDumps(right, { sortKeys: true });
+    : formatJson(left, { sortKeys: true }) === formatJson(right, { sortKeys: true });
 };
 
 export const uniq = <Item>(items: Item[]): Item[] => [...new Set(items)];

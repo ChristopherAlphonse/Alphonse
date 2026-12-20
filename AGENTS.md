@@ -81,7 +81,11 @@ Name a compound condition when a clear name exists. Do not write `if (!branch ||
 
 ### Magic numbers
 
-Every numeric literal in code gets a named constant, including argument positions, array indexes, slice offsets, `-1` from `indexOf`, and length checks (`args[2]` becomes `args[ARG_AFTER_TARGET]`). The lint rule ignores 0, 1, -1 and 2, but that is not permission to leave them bare. Exceptions: `let i = 0` loop initialisers, and a lookup table inside an `oxlint-disable no-magic-numbers` block where the table names the numbers.
+Every numeric literal in code gets a named constant, including argument positions, array indexes, slice offsets, `-1` from `indexOf`, and length checks (`args[2]` becomes `args[ARG_AFTER_TARGET]`). `no-magic-numbers` fails the lint for anything but 0, 1 and -1, and those still get a name when they carry meaning. Exceptions: `let i = 0` loop initialisers, and a lookup table inside an `oxlint-disable no-magic-numbers` block where the table names the numbers.
+
+### Magic booleans
+
+Never pass a bare `true` or `false` as an argument: `flock(fd, path, true)` says nothing at the call site. Name the mode instead, with a string union (`flock(fd, path, "fail-if-busy")`), an options object (`favicon(board, { dot: true })`), two functions (`readJson` and `readJsonc`), or, for an API we do not own, a named constant (`server.stop(CLOSE_ACTIVE_CONNECTIONS)`). A function that takes a flag only to stay quiet is doing two jobs: split the work from the printing. `alphonse/no-boolean-argument` (`scripts/lint/alphonse-plugin.ts`) fails the lint on a bare boolean argument.
 
 ### TypeScript iteration
 

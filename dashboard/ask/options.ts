@@ -75,7 +75,13 @@ export function keptModel(model: string, models: readonly string[]): string {
   return models.includes(model) ? model : "";
 }
 
-export function compactText(autoCompact: boolean, compactAt: number) {
+export function compactText({
+  autoCompact,
+  compactAt,
+}: {
+  autoCompact: boolean;
+  compactAt: number;
+}) {
   return {
     label: autoCompact ? `Auto-compact on, ${compactAt}%` : "Auto-compact off",
     title: autoCompact

@@ -1,4 +1,6 @@
 #!/usr/bin/env bun
+import { JSON_INDENT } from "../../src/lib/json.ts";
+
 export const SOURCES = [
   { id: "bun-audit", purpose: "dependency advisories" },
   { id: "github-advisories", purpose: "published vulnerability advisories" },
@@ -17,7 +19,7 @@ export function buildReport({ refresh = false, now = new Date().toISOString() } 
 function main(): void {
   const report = buildReport({ refresh: process.argv.includes("--refresh") });
   if (process.argv.includes("--json")) {
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(report, null, JSON_INDENT)}\n`);
   } else {
     process.stdout.write(`${report.sources.length} advisory sources configured\n`);
   }

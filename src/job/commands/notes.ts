@@ -55,7 +55,7 @@ export function cmdNote(jid: string, text: string): void {
 export function cmdBrief(jid: string, stage: string, text: string): void {
   serialized(() => {
     const job = loadJob(jid);
-    need(stage in transitions(job), `no stage ${pyRepr(stage)}`);
+    need(stage in transitions(job), `no stage ${quoteLiteral(stage)}`);
     const briefs = (job.briefs ??= {});
     const brief = text.trim().slice(0, BRIEF_CHARS);
     if (brief) {
@@ -68,7 +68,16 @@ export function cmdBrief(jid: string, stage: string, text: string): void {
   });
 }
 
-export function pyRepr(text: string): string {
+/**
+ * Quotes text for an error or audit message so stray whitespace and control characters
+ * stay visible. Uses single quotes, or double quotes when the text holds only single
+ * quotes; escapes backslashes, `\n`, `\r`, `\t`, and other control characters as `\xNN`.
+ * Non-ASCII text is kept as it is.
+ *
+ * @example
+ * quoteLiteral("it's"); // `"it's"`
+ */
+export function quoteLiteral(text: string): string {
   const quote = text.includes("'") && !text.includes('"') ? '"' : "'";
   let out = "";
   for (const ch of text) {
@@ -108,7 +117,7 @@ export function cmdEdit(jid: string, name: string, oldText: string, newText: str
     const path = resolve(dir, name);
     need(
       path.startsWith(`${dir}/`) && path.endsWith(".md") && existsSync(path),
-      `no job file ${pyRepr(name)}`,
+      `no job file ${quoteLiteral(name)}`,
     );
     const text = readFileSync(path, "utf8");
     const count = text.split(oldText).length - 1;
@@ -124,7 +133,7 @@ export function cmdEdit(jid: string, name: string, oldText: string, newText: str
     audit(
       "edit",
       jid,
-      `${name}: ${pyRepr(oldText.slice(0, EDIT_AUDIT_CHARS))} -> ${pyRepr(newText.slice(0, EDIT_AUDIT_CHARS))}`,
+      `${name}: ${quoteLiteral(oldText.slice(0, EDIT_AUDIT_CHARS))} -> ${quoteLiteral(newText.slice(0, EDIT_AUDIT_CHARS))}`,
     );
     if (name === SPEC_FILE && job.approvals.spec) {
       job.approvals.spec_sha = fileSha(path);

@@ -14,7 +14,7 @@ description: Drive the user's own signed-in Chrome from the shell, so Claude Cod
 | opencode  | `bun ~/.config/opencode/skills/browser/scripts/browse.ts` |
 | repo root | `bun browser/scripts/browse.ts`                           |
 
-It drives the user's own Chrome, never another one: CLI, then a local bridge (starts itself), then the extension, then a granted tab.
+It drives the user's own Chrome, never another one: CLI, then a local bridge (starts itself; `browse stop` ends it), then the extension, then a granted tab.
 
 ## Setup (once, by the user)
 

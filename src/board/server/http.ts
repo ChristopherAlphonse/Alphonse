@@ -1,5 +1,5 @@
 import { HTTP } from "../../lib/errors.ts";
-import { pyDumps } from "../../lib/json.ts";
+import { formatJson } from "../../lib/json.ts";
 import type { Obj } from "../../lib/value.ts";
 
 export const HTML = "text/html; charset=utf-8";
@@ -33,7 +33,7 @@ export function send(
 }
 
 export const jsonRes = (code: number, body: Obj | string, extra: Headers = {}): Response =>
-  send(code, typeof body === "string" ? body : pyDumps(body), JSON_TYPE, extra);
+  send(code, typeof body === "string" ? body : formatJson(body), JSON_TYPE, extra);
 
 export const forbidden = (): Response => jsonRes(HTTP.forbidden, EMPTY);
 export const notFound = (): Response => jsonRes(HTTP.notFound, EMPTY);

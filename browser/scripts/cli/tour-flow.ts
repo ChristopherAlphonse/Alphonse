@@ -1,5 +1,5 @@
 import { arg, intArg } from "./args.ts";
-import { bridgeCall, evaluate } from "../client/client.ts";
+import { bridgeCall, evaluate, ExtensionRefusal } from "../client/client.ts";
 import {
   BASELINE_DIR,
   HANDOFF_OUTAGE_MAX_MS,
@@ -147,8 +147,8 @@ export async function followTour(tab: string, tour: Tour, seconds: number): Prom
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       failingSince ??= Date.now();
-      const isGivingUp =
-        message.startsWith("blocked:") || Date.now() - failingSince > HANDOFF_OUTAGE_MAX_MS;
+      const isBlocked = error instanceof ExtensionRefusal && error.kind === "blocked";
+      const isGivingUp = isBlocked || Date.now() - failingSince > HANDOFF_OUTAGE_MAX_MS;
       if (isGivingUp) {
         throw new Error(
           `the walkthrough stopped following the page at step ${last.step + STEP_NUMBER_OFFSET} of ${total}: ${message}`,

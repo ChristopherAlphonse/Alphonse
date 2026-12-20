@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { killGroup, procStart } from "../../lib/compat.ts";
-import { pyDumps } from "../../lib/json.ts";
+import { formatJson } from "../../lib/json.ts";
 import { LockBusy, flock } from "../../lib/lock.ts";
 import { closeRun, openRun, type RunLabel } from "../../job/runs.ts";
 import { ROOT, STATE, audit, now } from "../../job/state.ts";
@@ -31,7 +31,7 @@ function waitForExit(child: ReturnType<typeof spawn>, pid: number): Promise<numb
   return new Promise<number>((resolve, reject) => {
     const timer = setTimeout(() => {
       try {
-        killGroup(pid, true);
+        killGroup(pid, "SIGKILL");
       } catch (killError) {
         console.log("engines: cannot kill agent group", killError);
       }
@@ -71,7 +71,7 @@ async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Pro
   const runPath = openRun(label, pid);
   writeFileSync(
     rec,
-    pyDumps({
+    formatJson({
       tick: process.pid,
       tick_start: procStart(process.pid),
       pgid: pid,
@@ -127,7 +127,7 @@ export async function runAgent(
   const slot = openSync(lockPath, "w");
   try {
     try {
-      flock(slot, lockPath, true);
+      flock(slot, lockPath, "fail-if-busy");
     } catch (error) {
       throw error instanceof LockBusy ? new Busy() : error;
     }

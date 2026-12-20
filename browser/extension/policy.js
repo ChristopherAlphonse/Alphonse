@@ -224,7 +224,7 @@ export function checkTarget(url, settings) {
   checkSite(url, settings);
 }
 
-export const popupAllowed = (settings, openerGranted) =>
+export const popupAllowed = (settings, { openerGranted }) =>
   openerGranted && !settings.paused && !settings.blockPopups && !settings.blockNewTabs;
 
 const UPLOAD_OPTIONS = new Set(["objectId", "files"]);

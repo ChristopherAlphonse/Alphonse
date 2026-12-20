@@ -1,22 +1,22 @@
 import { expect, test } from "bun:test";
-import { editAllowed, pyRepr } from "../notes.ts";
+import { editAllowed, quoteLiteral } from "../notes.ts";
 
-test("pyRepr quotes like Python repr: single quotes unless the text holds only single quotes", () => {
-  expect(pyRepr("abc")).toBe("'abc'");
-  expect(pyRepr("it's")).toBe(`"it's"`);
-  expect(pyRepr(`both ' and "`)).toBe(`'both \\' and "'`);
-  expect(pyRepr(`say "hi"`)).toBe(`'say "hi"'`);
+test("quoteLiteral uses single quotes unless the text holds only single quotes", () => {
+  expect(quoteLiteral("abc")).toBe("'abc'");
+  expect(quoteLiteral("it's")).toBe(`"it's"`);
+  expect(quoteLiteral(`both ' and "`)).toBe(`'both \\' and "'`);
+  expect(quoteLiteral(`say "hi"`)).toBe(`'say "hi"'`);
 });
 
-test("pyRepr escapes backslashes, newlines, tabs and control characters", () => {
-  expect(pyRepr("a\\b")).toBe("'a\\\\b'");
-  expect(pyRepr("a\nb\r\tc")).toBe("'a\\nb\\r\\tc'");
-  expect(pyRepr("\u0001\u007f")).toBe("'\\x01\\x7f'");
+test("quoteLiteral escapes backslashes, newlines, tabs and control characters", () => {
+  expect(quoteLiteral("a\\b")).toBe("'a\\\\b'");
+  expect(quoteLiteral("a\nb\r\tc")).toBe("'a\\nb\\r\\tc'");
+  expect(quoteLiteral("\u0001\u007f")).toBe("'\\x01\\x7f'");
 });
 
-test("pyRepr keeps non-ASCII text as it is", () => {
-  expect(pyRepr("café ✓")).toBe("'café ✓'");
-  expect(pyRepr("")).toBe("''");
+test("quoteLiteral keeps non-ASCII text as it is", () => {
+  expect(quoteLiteral("café ✓")).toBe("'café ✓'");
+  expect(quoteLiteral("")).toBe("''");
 });
 
 test("an edit may change prose around a STATUS line but not the line itself", () => {

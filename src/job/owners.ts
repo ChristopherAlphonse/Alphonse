@@ -2,7 +2,7 @@ import { closeSync, mkdirSync, openSync, renameSync, writeFileSync } from "node:
 import { basename, join } from "node:path";
 import { alive, procStart } from "../lib/compat.ts";
 import { flock } from "../lib/lock.ts";
-import { pyDumps, readJson } from "../lib/json.ts";
+import { formatJson, readJson } from "../lib/json.ts";
 import { audit } from "../lib/time.ts";
 import { arr, isObj } from "../lib/value.ts";
 
@@ -93,7 +93,7 @@ export function registerOwner(root: string): void {
       owner,
     ];
     const tmp = join(dir, "owners.tmp");
-    writeFileSync(tmp, pyDumps(owners));
+    writeFileSync(tmp, formatJson(owners));
     renameSync(tmp, join(dir, "owners.json"));
   } finally {
     closeSync(fd);

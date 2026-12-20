@@ -8,7 +8,7 @@ test("now is UTC to the second", () => {
   expect(now()).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 });
 
-test("an audit line has the Python key order and separators", () => {
+test("an audit line keeps its fixed key order and spaced separators", () => {
   expect(auditLine("agent", "advance", "j1", "spec", "2026-12-05T10:00:00Z")).toBe(
     '{"ts": "2026-12-05T10:00:00Z", "actor": "agent", "action": "advance", "job": "j1", "detail": "spec"}\n',
   );

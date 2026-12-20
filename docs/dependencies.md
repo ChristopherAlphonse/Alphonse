@@ -46,9 +46,9 @@ Where the need was narrow, Alphonse has a small module of its own. Each row name
 | Render the Docs page and chat Markdown | `marked`, `markdown-it`        | `dashboard/lib/markdown.ts`                                     | 239   |
 | Dashboard routing                      | `react-router`                 | `dashboard/lib/router.ts`                                       | 101   |
 | Cross‑process file locks               | `proper-lockfile`              | `src/lib/lock.ts`, calling libc `flock` through `bun:ffi`       | 61    |
-| JSON byte‑compatible with Python       | none                           | `src/lib/json.ts` (`pyDumps`)                                   | 170   |
+| Stable, ASCII‑only JSON output         | none                           | `src/lib/json.ts` (`formatJson`)                                | 170   |
 | Parse shell commands for the guard     | `shell-quote`                  | `bin/guard-lib/shell.ts`                                        | 122   |
-| Glob matching for guard rules          | `minimatch`, `picomatch`       | `bin/guard-lib/glob.ts`, plus `fnmatch` in `src/job/state.ts`   | 58    |
+| Glob matching for guard rules          | `minimatch`, `picomatch`       | `bin/guard-lib/glob.ts`, `matchesGlob` in `src/job/state.ts`    | 58    |
 | Browser tool arguments                 | `commander`, `yargs`           | `browser/scripts/cli/args.ts`                                   | 40    |
 | Process tables and killing a tree      | `ps-tree`, `tree-kill`         | `src/lib/compat.ts`                                             | 141   |
 | Git operations                         | `simple-git`, `isomorphic-git` | `src/lib/git.ts`, which runs the `git` command you already have | 49    |

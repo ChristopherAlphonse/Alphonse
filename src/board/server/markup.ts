@@ -13,7 +13,8 @@ const GLYPH: Record<string, [string, string]> = {
 };
 const BADGE = '<circle cx="19" cy="5" r="4" fill="#f0c36b" stroke="#161616" stroke-width="1.2"/>';
 
-export function favicon(board: string, dot: boolean): string {
+/** The board's tab icon; `dot` adds the badge that says a job is waiting on the user. */
+export function favicon(board: string, { dot = false }: { dot?: boolean } = {}): string {
   const [color, glyph] = own(GLYPH, board) ?? GLYPH["alphonse"] ?? ["", ""];
   const stroke = `fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#161616"/><g ${stroke}>${glyph}</g>${dot ? BADGE : ""}</svg>`;

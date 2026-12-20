@@ -232,11 +232,7 @@ export async function openPr(jid: string, run: Run = realRun): Promise<Opened> {
   const dir = jobdir(jid);
   const bodyFile = join(dir, "pr-body.md");
   need(existsSync(bodyFile), "pr-body.md missing");
-  const content = prContent(readFileSync(bodyFile, "utf8"));
-  if (typeof content === "string") {
-    die(content);
-  }
-  const { title, body } = content;
+  const { title, body } = prContent(readFileSync(bodyFile, "utf8"));
   const branch = job.branch;
   need(branch, "the job has no branch");
   const repo = repoOf(job);

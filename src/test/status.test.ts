@@ -29,7 +29,7 @@ test("the claude status line reads the last request's size from the transcript t
   );
 });
 
-test("summary matches the Python status line", () => {
+test("summary lists two active jobs, then counts the rest", () => {
   const jobs = [
     { id: "a", stage: "build", round: 2, progress: [3, 7] },
     { id: "b", stage: "review", round: 1, progress: [0, 0] },

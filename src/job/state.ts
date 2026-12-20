@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { die, need } from "../lib/errors.ts";
-import { pyDumps } from "../lib/json.ts";
+import { JSON_INDENT, formatJson } from "../lib/json.ts";
 import { type Config, loadConfig } from "../lib/config.ts";
 import { audit as writeAudit, now } from "../lib/time.ts";
 import { type Obj, isObj, obj } from "../lib/value.ts";
@@ -176,7 +176,7 @@ export function saveJob(job: Job): void {
     dir,
     `.${process.pid}.${Math.random().toString(RADIX_36).slice(RANDOM_FRACTION_PREFIX.length)}.tmp`,
   );
-  writeFileSync(tmp, pyDumps(job, { indent: 2 }));
+  writeFileSync(tmp, formatJson(job, { indent: JSON_INDENT }));
   renameSync(tmp, join(dir, "job.json"));
 }
 
@@ -261,8 +261,8 @@ export function addLesson(jid: string, title: string, items: string[]): void {
   appendFileSync(lessonsPath, `${head}\n## ${title}\n\n${body}\n`);
 }
 
-/** Python fnmatch.fnmatchcase: `*` crosses slashes. */
-function fnmatch(name: string, pat: string): boolean {
+/** Case-sensitive glob where `*` and `?` also match `/`, and `[!...]` negates a class. */
+function matchesGlob(name: string, pat: string): boolean {
   let re = "";
   for (let index = 0; index < pat.length; index++) {
     const char = pat[index] ?? "";
@@ -306,8 +306,8 @@ export function pathMatches(file: string, pats: string[]): boolean {
     .map((pattern) => pattern.toLowerCase())
     .some(
       (pattern) =>
-        fnmatch(lowerFile, pattern) ||
-        fnmatch(
+        matchesGlob(lowerFile, pattern) ||
+        matchesGlob(
           lowerFile,
           pattern.startsWith(GLOB_PREFIX) ? pattern.slice(GLOB_PREFIX.length) : pattern,
         ),

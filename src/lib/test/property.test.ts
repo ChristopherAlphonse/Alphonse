@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { pathMatches } from "../../job/state.ts";
-import { pyDumps, stripJsonc } from "../json.ts";
+import { formatJson, stripJsonc } from "../json.ts";
 import { forAll, integer, pick, type Random, randomOf } from "./property.ts";
 
 const CASES = 150;
@@ -109,29 +109,29 @@ test("forAll is deterministic and reports the seed and failing value", () => {
   ).toThrow("always fails: seed 7, case 0: hit 3; value 3");
 });
 
-test("pyDumps round-trips arbitrary JSON values in compact and pretty forms", () => {
+test("formatJson round-trips arbitrary JSON values in compact and pretty forms", () => {
   forAll(
-    "pyDumps round-trip",
+    "formatJson round-trip",
     (random) => jsonValue(random),
     (value) => {
-      expect(JSON.parse(pyDumps(value))).toEqual(value);
-      expect(JSON.parse(pyDumps(value, { indent: 2, sortKeys: true }))).toEqual(value);
+      expect(JSON.parse(formatJson(value))).toEqual(value);
+      expect(JSON.parse(formatJson(value, { indent: 2, sortKeys: true }))).toEqual(value);
     },
     { cases: CASES, seed: SEED },
   );
 });
 
-test("pyDumps with sortKeys ignores object key insertion order", () => {
+test("formatJson with sortKeys ignores object key insertion order", () => {
   forAll(
-    "pyDumps sorted keys",
+    "formatJson sorted keys",
     (random) => {
       const value = jsonValue(random);
       return { value, scrambled: scrambleKeys(value, random) };
     },
     ({ value, scrambled }) => {
-      expect(pyDumps(value, { sortKeys: true })).toBe(pyDumps(scrambled, { sortKeys: true }));
-      expect(pyDumps(value, { indent: 2, sortKeys: true })).toBe(
-        pyDumps(scrambled, { indent: 2, sortKeys: true }),
+      expect(formatJson(value, { sortKeys: true })).toBe(formatJson(scrambled, { sortKeys: true }));
+      expect(formatJson(value, { indent: 2, sortKeys: true })).toBe(
+        formatJson(scrambled, { indent: 2, sortKeys: true }),
       );
     },
     { cases: CASES, seed: SEED + 1 },

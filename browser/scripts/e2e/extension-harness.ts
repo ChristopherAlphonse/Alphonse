@@ -55,6 +55,8 @@ const GROUP_ID = 1;
 const keep = () => null;
 const listeners = new Map<string, Listener[]>();
 const POPUP_TAB = 6;
+const MAIN_WINDOW = 1;
+const POPUP_WINDOW = 2;
 const ISOLATED_CONTEXT_ID = 77;
 const NO_GROUP = -1;
 const DEBUGGER_ANSWERS: Record<string, unknown> = {
@@ -76,12 +78,22 @@ const ANSWERS: Record<string, (...args: unknown[]) => unknown> = {
   "tabGroups.query": () => [],
   "tabs.get": (tabId) => {
     if (tabId === POPUP_TAB) {
-      return { id: POPUP_TAB, groupId: NO_GROUP, windowId: 2, url: "https://example.com/popup" };
+      return {
+        id: POPUP_TAB,
+        groupId: NO_GROUP,
+        windowId: POPUP_WINDOW,
+        url: "https://example.com/popup",
+      };
     }
     if (tabId !== GRANTED_TAB) {
       throw new Error(`No tab with id: ${String(tabId)}`);
     }
-    return { id: GRANTED_TAB, groupId: GROUP_ID, windowId: 1, url: "https://example.com/" };
+    return {
+      id: GRANTED_TAB,
+      groupId: GROUP_ID,
+      windowId: MAIN_WINDOW,
+      url: "https://example.com/",
+    };
   },
   "debugger.sendCommand": (_target, method) => DEBUGGER_ANSWERS[String(method)] ?? {},
   "tabGroups.get": () => ({ id: GROUP_ID, title: "Agent" }),

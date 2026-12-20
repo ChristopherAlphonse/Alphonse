@@ -14,7 +14,9 @@ interface Bounds {
   bottom: number;
 }
 
-const half = (length: number): number => length / 2;
+const HALF = 0.5;
+
+const half = (length: number): number => length * HALF;
 const midpoint = (from: number, to: number): number => half(from + to);
 
 function pointAt(points: readonly Point[], index: number): Point {

@@ -4,7 +4,7 @@ const CARD_ID = "__browse_handoff";
 const BLUE = "#1a73e8";
 const Z_INDEX_MAX = 2_147_483_647;
 
-export function handoffCardScript(agent, message, continuesByItself) {
+export function handoffCardScript(agent, message, { continuesByItself = false } = {}) {
   const footer = continuesByItself
     ? `${agent} carries on by itself when you are done. If it does not, click the Alphonse bridge icon in the toolbar.`
     : "When you are done, click the Alphonse bridge icon in the toolbar.";

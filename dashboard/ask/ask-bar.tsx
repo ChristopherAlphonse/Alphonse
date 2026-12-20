@@ -87,7 +87,7 @@ function useCompactButton(
   compactAt: number,
 ): void {
   useEffect(() => {
-    const { label, title } = compactText(autoCompact, compactAt);
+    const { label, title } = compactText({ autoCompact, compactAt });
     button.textContent = label;
     button.title = title;
     button.setAttribute("aria-checked", String(autoCompact));

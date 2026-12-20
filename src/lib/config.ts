@@ -58,8 +58,11 @@ function readConfigFile(path: string): Record<string, unknown> {
   return raw;
 }
 
-const isStrings = (value: unknown, nonEmpty = false): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === "string" && (!nonEmpty || item));
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const isPatternList = (value: unknown): value is string[] =>
+  isStrings(value) && value.every((pattern) => pattern !== "");
 
 export function loadConfig(stateDir: string): Config {
   const cfg: Record<string, unknown> & Config = {
@@ -73,8 +76,8 @@ export function loadConfig(stateDir: string): Config {
     ...PROTECTED_FLOOR,
     ...extra.filter((path) => !PROTECTED_FLOOR.includes(path)),
   ];
-  need(isStrings(cfg.test_paths, true), "test_paths must be a list of path patterns");
-  need(isStrings(cfg.source_paths, true), "source_paths must be a list of path patterns");
+  need(isPatternList(cfg.test_paths), "test_paths must be a list of path patterns");
+  need(isPatternList(cfg.source_paths), "source_paths must be a list of path patterns");
   return cfg;
 }
 

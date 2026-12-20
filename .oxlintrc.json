@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "promise"],
+  "jsPlugins": ["./scripts/lint/alphonse-plugin.ts"],
   "categories": { "correctness": "error", "suspicious": "warn" },
   "ignorePatterns": ["dashboard/dist/**", "node_modules/**", ".codegraph/**"],
   "rules": {
@@ -77,7 +78,8 @@
     "unicorn/prefer-array-flat-map": "error",
     "typescript/prefer-for-of": "error",
     "array-callback-return": "error",
-    "no-magic-numbers": ["warn", { "ignore": [0, 1, -1, 2], "detectObjects": true }],
+    "no-magic-numbers": ["error", { "ignore": [0, 1, -1], "detectObjects": true }],
+    "alphonse/no-boolean-argument": "error",
     "id-length": ["warn", { "min": 2, "exceptions": ["_"] }],
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",

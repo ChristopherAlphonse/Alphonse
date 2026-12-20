@@ -3,7 +3,7 @@ import { shquote } from "../../lib/value.ts";
 import { stageFiles } from ".././files/agents.ts";
 import { BLOCKED } from "../core/policy.ts";
 
-test("shquote matches Python shlex.quote", () => {
+test("shquote leaves shell-safe text bare and single-quotes the rest", () => {
   expect(shquote("")).toBe("''");
   expect(shquote("/a/b-c.d")).toBe("/a/b-c.d");
   expect(shquote("it's here")).toBe(`'it'"'"'s here'`);

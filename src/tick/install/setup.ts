@@ -12,7 +12,7 @@ import {
 import { dirname, join } from "node:path";
 import { findOwner } from "../../job/owners.ts";
 import { SKILLS_DIR, missingSkills, pipelineSkills } from "../../job/pipeline/pipeline.ts";
-import { pyDumps } from "../../lib/json.ts";
+import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Obj } from "../../lib/value.ts";
 import { BIN, CONFIG, HARNESSES, ROOT, die, isHarness } from "../core/env.ts";
 import { detectChecks } from "./detect-checks.ts";
@@ -53,8 +53,8 @@ function writeConfig(given?: string): void {
     cfg["checks"] = checks;
   }
   mkdirSync(dirname(CONFIG), { recursive: true });
-  writeFileSync(CONFIG, `${pyDumps(cfg, { indent: 2 })}\n`);
-  out(`wrote config.json: ${pyDumps(cfg)}`);
+  writeFileSync(CONFIG, `${formatJson(cfg, { indent: JSON_INDENT })}\n`);
+  out(`wrote config.json: ${formatJson(cfg)}`);
 }
 
 export function cmdSetup(given?: string): void {

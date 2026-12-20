@@ -12,7 +12,7 @@ import {
 
 const needs = { action: "a", fileSummary: "f", why: "w", todo: "t" };
 
-function job(id: string, stage: string, waiting = false): Job {
+function job(id: string, stage: string, { waiting = false } = {}): Job {
   const fields = {
     id,
     title: id,
@@ -80,7 +80,7 @@ test("isFinished is true only for ready and rejected", () => {
 });
 
 test("isVisible applies the board filter", () => {
-  const waiting = job("w", "build", true);
+  const waiting = job("w", "build", { waiting: true });
   const done = job("d", "ready");
   const running = job("r", "build");
   expect([waiting, done, running].map((item) => isVisible(view([], "needs"), item))).toEqual([
@@ -102,7 +102,10 @@ test("isVisible applies the board filter", () => {
 
 test("needsHumanCount counts jobs that carry a needs record", () => {
   expect(needsHumanCount(view([]))).toBe(0);
-  expect(needsHumanCount(view([job("a", "x", true), job("b", "x"), job("c", "x", true)]))).toBe(2);
+  const waiting = { waiting: true };
+  expect(
+    needsHumanCount(view([job("a", "x", waiting), job("b", "x"), job("c", "x", waiting)])),
+  ).toBe(2);
 });
 
 test("currentView throws when no board is active or the id is unknown", () => {

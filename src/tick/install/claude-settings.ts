@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { pyDumps, readJson } from "../../lib/json.ts";
+import { JSON_INDENT, formatJson, readJson } from "../../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, same, strs, uniq } from "../../lib/value.ts";
 import { CLAUDE_SETTINGS, ROOT, SETUP_HOOK_MARK, SKILL, die } from "../core/env.ts";
 import { out, readText } from "./fs-util.ts";
@@ -22,7 +22,7 @@ const isAlphonseCommand = (text: Json | undefined): boolean =>
 const hookIsOurs = (hook: Json): boolean =>
   arr(obj(hook)["hooks"]).some((entry) => isAlphonseCommand(obj(entry)["command"]));
 
-const json = (value: Json): string => `${pyDumps(value, { indent: 2 })}\n`;
+const json = (value: Json): string => `${formatJson(value, { indent: JSON_INDENT })}\n`;
 const readObj = (path: string): Obj => (existsSync(path) ? obj(readJson(path)) : {});
 
 function mergePermissions(existing: Obj, ours: Obj, managed: Obj): [Obj, Obj] {

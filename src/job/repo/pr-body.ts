@@ -1,3 +1,4 @@
+import { need } from "../../lib/errors.ts";
 import { titleIn } from "./commit-prep.ts";
 
 export type PrContent = { title: string; body: string };
@@ -21,12 +22,14 @@ function headingOf(line: string): Heading | null {
   return { level: BOLD_LEVEL, text: (groups["boldText"] ?? "").trim() };
 }
 
-/** Title line to the end of the Tests section, without STATUS lines and Review notes. Returns the refusal reason as a string. */
-export function prContent(text: string): PrContent | string {
+/**
+ * Title line to the end of the Tests section, without STATUS lines and Review notes.
+ *
+ * @throws Refused when the body has no `Title:` line or no Tests section.
+ */
+export function prContent(text: string): PrContent {
   const title = titleIn(text);
-  if (!title) {
-    return "pr-body.md needs a `Title: type(scope): subject` line";
-  }
+  need(title, "pr-body.md needs a `Title: type(scope): subject` line");
   const lines = text.split("\n").filter((line) => !STATUS_LINE.test(line));
   const titleAt = lines.findIndex((line) => titleIn(line) !== "");
   const kept: string[] = [];
@@ -51,8 +54,6 @@ export function prContent(text: string): PrContent | string {
       kept.push(line);
     }
   }
-  if (testsLevel === null) {
-    return "pr-body.md needs a Tests or How to Test section";
-  }
+  need(testsLevel !== null, "pr-body.md needs a Tests or How to Test section");
   return { title, body: kept.join("\n").trim() };
 }

@@ -17,17 +17,17 @@ test("runs the function, returns its value, and creates the state folder", () =>
 });
 
 test("is re-entrant in one process", () => {
-  expect(locked(state, () => locked(state, () => "inner", true))).toBe("inner");
+  expect(locked(state, () => locked(state, () => "inner", "fail-if-busy"))).toBe("inner");
 });
 
-test("a second process holds it: nonblock throws LockBusy, then it frees on release", async () => {
+test("a second process holds it: fail-if-busy throws LockBusy, then it frees on release", async () => {
   const p = holder();
   const reader = p.stdout.getReader();
   expect(new TextDecoder().decode((await reader.read()).value)).toContain("held");
-  expect(() => locked(state, () => 1, true)).toThrow(LockBusy);
+  expect(() => locked(state, () => 1, "fail-if-busy")).toThrow(LockBusy);
   await p.stdin.end();
   await p.exited;
-  expect(locked(state, () => "free", true)).toBe("free");
+  expect(locked(state, () => "free", "fail-if-busy")).toBe("free");
 });
 
 test("a killed holder frees the lock", async () => {
@@ -35,7 +35,7 @@ test("a killed holder frees the lock", async () => {
   await p.stdout.getReader().read();
   p.kill("SIGKILL");
   await p.exited;
-  expect(locked(state, () => "free", true)).toBe("free");
+  expect(locked(state, () => "free", "fail-if-busy")).toBe("free");
 });
 
 test("the lock is released when the function throws", () => {
@@ -44,5 +44,5 @@ test("the lock is released when the function throws", () => {
       throw new Error("boom");
     }),
   ).toThrow("boom");
-  expect(locked(state, () => "free", true)).toBe("free");
+  expect(locked(state, () => "free", "fail-if-busy")).toBe("free");
 });

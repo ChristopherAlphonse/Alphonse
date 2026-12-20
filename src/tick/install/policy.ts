@@ -107,7 +107,12 @@ export function cmdPrint(harness: Harness): void {
   }
 }
 
-export function cmdCheck(harness: Harness, quiet = false): void {
+/**
+ * Confirms the harness policy covers every rule and every pipeline skill is installed.
+ *
+ * @throws Refused naming the gaps or the missing skills.
+ */
+export function assertPolicyReady(harness: Harness): void {
   const gaps = policyGaps(harness);
   if (gaps.length) {
     die(
@@ -120,7 +125,9 @@ export function cmdCheck(harness: Harness, quiet = false): void {
       `skills not found in ${SKILLS_DIR}: ${missing.join(", ")}. Restore them from the alphonse repo.`,
     );
   }
-  if (!quiet) {
-    out(`${harness}: policy ok`);
-  }
+}
+
+export function cmdCheck(harness: Harness): void {
+  assertPolicyReady(harness);
+  out(`${harness}: policy ok`);
 }

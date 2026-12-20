@@ -3,6 +3,7 @@ import { USAGE } from "./cli/args.ts";
 import { commands } from "./cli/commands.ts";
 import { ensureBridge } from "./client/startup.ts";
 
+const RUNS_WITHOUT_BRIDGE = new Set(["bridge", "stop"]);
 const EXIT_USAGE = 2;
 const EXIT_FAILURE = 1;
 const FIRST_USER_ARG = 2;
@@ -14,7 +15,7 @@ if (!command) {
   process.exit(EXIT_USAGE);
 }
 try {
-  if (name !== "bridge") {
+  if (!RUNS_WITHOUT_BRIDGE.has(name)) {
     await ensureBridge();
   }
   const output = await command(args);

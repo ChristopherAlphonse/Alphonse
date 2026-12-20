@@ -11,7 +11,6 @@ test("the handoff card shows any message as text, passes the script guard and tr
   const script: string = handoffCardScript(
     "Kiro",
     'Log in "here" </div><img src=x onerror=alert(1)>',
-    false,
   );
   expect(script).not.toContain("innerHTML");
   expect(script).not.toContain("</div><img");
@@ -23,12 +22,14 @@ test("the handoff card shows any message as text, passes the script guard and tr
 });
 
 test("the card says the agent carries on by itself only when the handoff watches the page", () => {
-  expect(handoffCardScript("Kiro", "Log in", true)).toContain("Kiro carries on by itself");
-  expect(handoffCardScript("Kiro", "Log in", false)).not.toContain("carries on by itself");
+  expect(handoffCardScript("Kiro", "Log in", { continuesByItself: true })).toContain(
+    "Kiro carries on by itself",
+  );
+  expect(handoffCardScript("Kiro", "Log in")).not.toContain("carries on by itself");
 });
 
 test("the card draws once per page, waits for the document, and stays out of frames", () => {
-  const script: string = handoffCardScript("Kiro", "Log in", true);
+  const script: string = handoffCardScript("Kiro", "Log in", { continuesByItself: true });
   expect(script).toContain("window.top !== window");
   expect(script).toContain("DOMContentLoaded");
   expect(script).toContain('attachShadow({ mode: "closed" })');

@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { pyDumps } from "../../lib/json.ts";
+import { EXIT } from "../../lib/errors.ts";
+import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Json, type Obj, obj, shquote } from "../../lib/value.ts";
 import { BIN, type Harness, JOB, ROOT, SKILL, TICK } from "../core/env.ts";
 import { NO_WRITE, shellPolicy } from "../core/policy.ts";
@@ -14,14 +15,14 @@ export const GUARD_DIR: Record<Harness, string> = {
 };
 
 export function guardRules(harness: Harness, writeOnly: string[] | null): string {
-  return `${pyDumps({ ...shellPolicy(harness), no_write: NO_WRITE, write_only: writeOnly ?? [] }, { indent: 2 })}\n`;
+  return `${formatJson({ ...shellPolicy(harness), no_write: NO_WRITE, write_only: writeOnly ?? [] }, { indent: JSON_INDENT })}\n`;
 }
 
 export function guardCommand(harness: Harness, rulesRel: string): string {
   const ts = shquote(join(ROOT, `${GUARD_DIR[harness]}/${SKILL}-guard.ts`));
-  // A hook that cannot start exits 1, which Claude Code reads as "allowed". Every failure here must exit 2.
-  const missing = `echo "${SKILL} guard: bun is not on PATH, blocking this call" >&2; exit 2`;
-  return `command -v bun >/dev/null 2>&1 || { ${missing}; }; bun ${ts} ${shquote(join(ROOT, rulesRel))} || exit 2`;
+  // A hook that cannot start exits 1, which Claude Code reads as "allowed". Every failure here must exit EXIT.blocked.
+  const missing = `echo "${SKILL} guard: bun is not on PATH, blocking this call" >&2; exit ${EXIT.blocked}`;
+  return `command -v bun >/dev/null 2>&1 || { ${missing}; }; bun ${ts} ${shquote(join(ROOT, rulesRel))} || exit ${EXIT.blocked}`;
 }
 
 const GUARD_WIRING: Record<
@@ -42,9 +43,9 @@ const GUARD_WIRING: Record<
   ],
   opencode: (_command, base, files) => {
     const plugin = opencodePlugin(
-      pyDumps(join(ROOT, `${base}.ts`)),
-      pyDumps(join(ROOT, `${base}.json`)),
-      pyDumps(JOB),
+      formatJson(join(ROOT, `${base}.ts`)),
+      formatJson(join(ROOT, `${base}.json`)),
+      formatJson(JOB),
     );
     return [{ ...files, [`.opencode/plugins/${SKILL}-guard.js`]: plugin }, null];
   },

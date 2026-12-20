@@ -153,13 +153,16 @@ export function cmdStopProc(pid: string): void {
 }
 
 function killGroupHard(pgid: number): void {
-  for (const hard of [false, true]) {
+  for (const [sig, settle] of [
+    ["SIGTERM", STOP_SETTLE_MS],
+    ["SIGKILL", 0],
+  ] as const) {
     try {
-      killGroup(pgid, hard);
+      killGroup(pgid, sig);
     } catch {
       return; // gone, or macOS answering EPERM for a group that is only a zombie now
     }
-    Bun.sleepSync(hard ? 0 : STOP_SETTLE_MS);
+    Bun.sleepSync(settle);
   }
 }
 

@@ -25,7 +25,7 @@ const USAGE =
 
 const POLICY_COMMANDS: Record<string, (harness: Harness) => void> = {
   install: cmdInstall,
-  check: (harness) => cmdCheck(harness),
+  check: cmdCheck,
   print: cmdPrint,
   doctor: (harness) => cmdDoctor(harness),
 };

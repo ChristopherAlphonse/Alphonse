@@ -120,7 +120,7 @@ function file({ board, query }: BoardGet): Response {
 const BOARD_GET: Record<string, (req: BoardGet) => Response> = { stages, jobs, file };
 
 function serveFavicon(board: string, dot: boolean, access: Access): Response {
-  return access.hostOk ? send(HTTP.ok, favicon(board, dot), "image/svg+xml") : forbidden();
+  return access.hostOk ? send(HTTP.ok, favicon(board, { dot }), "image/svg+xml") : forbidden();
 }
 
 export function handleGet(ctx: Ctx, url: URL, access: Access): Reply {

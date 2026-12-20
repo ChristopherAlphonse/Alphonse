@@ -84,14 +84,15 @@ describe("a response's or frame's own site", () => {
 describe("popups", () => {
   test("need popups and new tabs both allowed, an agent-held opener and no pause", () => {
     const allowed = open({ blockPopups: false, blockNewTabs: false });
-    expect(popupAllowed(allowed, true)).toBe(true);
-    expect(popupAllowed(allowed, false)).toBe(false);
-    expect(popupAllowed(open({ blockPopups: false, blockNewTabs: true }), true)).toBe(false);
-    expect(popupAllowed(open({ blockPopups: true, blockNewTabs: false }), true)).toBe(false);
+    const granted = { openerGranted: true };
+    expect(popupAllowed(allowed, granted)).toBe(true);
+    expect(popupAllowed(allowed, { openerGranted: false })).toBe(false);
+    expect(popupAllowed(open({ blockPopups: false, blockNewTabs: true }), granted)).toBe(false);
+    expect(popupAllowed(open({ blockPopups: true, blockNewTabs: false }), granted)).toBe(false);
     expect(
-      popupAllowed(open({ blockPopups: false, blockNewTabs: false, paused: true }), true),
+      popupAllowed(open({ blockPopups: false, blockNewTabs: false, paused: true }), granted),
     ).toBe(false);
-    expect(popupAllowed(resolveSettings(), true)).toBe(false);
+    expect(popupAllowed(resolveSettings(), granted)).toBe(false);
   });
   test("grants are remembered per tab, forgotten on close, and survive junk storage", () => {
     let grants = grantPopup(undefined, 6, 5);

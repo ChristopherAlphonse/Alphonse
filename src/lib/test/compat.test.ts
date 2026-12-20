@@ -55,7 +55,7 @@ test("a detached child leads its own group and killGroup stops it and its childr
   for (const p of members) {
     expect(pidAlive(p)).toBe(false);
   }
-  expect(() => killGroup(pid, true)).toThrow(ProcessGone);
+  expect(() => killGroup(pid, "SIGKILL")).toThrow(ProcessGone);
 });
 
 const ZOMBIE_SETTLE_MS = 300;
@@ -69,7 +69,7 @@ test("a zombie, exited but not yet reaped by its parent, counts as gone", async 
   expect(pidAlive(parentPid)).toBe(true);
   expect(pidAlive(zombie)).toBe(false);
   expect(alive(zombie, procStart(zombie))).toBe(false);
-  killGroup(parentPid, true);
+  killGroup(parentPid, "SIGKILL");
 });
 
 test("terminate stops one process and throws ProcessGone once it is gone", async () => {

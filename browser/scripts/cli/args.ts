@@ -7,6 +7,7 @@ import {
 
 export const USAGE = `usage: browse.ts <command>
   launch                     start the bridge and report whether the extension in your real Chrome is connected
+  stop                       stop the bridge; the next command starts it again
   pair [--revoke]            print a one-time code to enter in the extension's options, and wait until it pairs
   rules                      print the rules the extension is enforcing now
   tabs | open URL | goto TAB URL | close TAB

@@ -31,7 +31,6 @@ Bun is the only supported runtime and package manager. `package.json` requires `
 
 #### Alternatives
 
-- Python. The code suggests the engine started in Python. `pyDumps` reproduces Python’s `json.dumps` byte for byte, `fnmatch` reproduces `fnmatch.fnmatchcase`, and `src/lib/compat.ts` mentions a “TypeScript port”. The likely story is a port to TypeScript on Bun that kept state files byte‑compatible. The shallow git history doesn’t confirm it.
 - Node 22 or later with `--experimental-strip-types`. That removes the compile step but still needs third‑party SQLite, FFI, test and bundler packages.
 - Deno. It offers the same all‑in‑one benefits plus a permission sandbox, but its ecosystem is smaller, and the agent CLIs’ plugin ecosystems lean on Node and Bun.
 

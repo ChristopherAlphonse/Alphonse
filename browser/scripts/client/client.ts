@@ -13,6 +13,52 @@ const OLD_EXTENSION = /^refused: (unknown op|\w+ does not take)/;
 const RELOAD_EXTENSION =
   "The extension is older than this CLI: reload it on chrome://extensions, then run the command again";
 
+/**
+ * The extension turned a command down: `blocked` by one of the user's rules, or `refused` as
+ * malformed or unknown to it. Expected while the user limits access, so callers neither log it as
+ * a fault nor announce it on the page. The message is the extension's own, prefix included.
+ */
+export class ExtensionRefusal extends Error {
+  readonly kind: "blocked" | "refused";
+
+  constructor(message: string, kind: "blocked" | "refused") {
+    super(message);
+    this.name = "ExtensionRefusal";
+    this.kind = kind;
+  }
+}
+
+/** A page script found no element for its selector or `@N` ref. */
+export class TargetMissing extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TargetMissing";
+  }
+}
+
+function refusalKind(error: string): ExtensionRefusal["kind"] | undefined {
+  if (error.startsWith("blocked:")) {
+    return "blocked";
+  }
+  if (error.startsWith("refused:")) {
+    return "refused";
+  }
+  return undefined;
+}
+
+/**
+ * Turns the error text the bridge relays into the error to throw: an {@link ExtensionRefusal} for
+ * the extension's `blocked:` and `refused:` answers, else a plain Error. An extension older than
+ * this CLI gets a reload hint added.
+ */
+export function bridgeFailure(error: string): Error {
+  const message = OLD_EXTENSION.test(error) ? `${error}. ${RELOAD_EXTENSION}` : error;
+  const kind = refusalKind(error);
+  return kind ? new ExtensionRefusal(message, kind) : new Error(message);
+}
+
+const MISSING_TARGET = /^(?:\w*Error: )?no match for /;
+
 let cachedToken: string | undefined;
 const token = () => (cachedToken ??= readFileSync(TOKEN_FILE, "utf8"));
 export const forgetToken = () => {
@@ -32,7 +78,7 @@ export async function bridgeCall<Result = unknown>(request: object): Promise<Res
   const body = record(await response.json());
   const error = field(body, "error");
   if (typeof error === "string") {
-    throw new Error(OLD_EXTENSION.test(error) ? `${error}. ${RELOAD_EXTENSION}` : error);
+    throw bridgeFailure(error);
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the bridge is our own process, and each caller names the shape it expects
   return field(body, "result") as Result;
@@ -54,7 +100,8 @@ export const cdp = <Result>(tab: string, method: string, params: object = {}) =>
 export function valueOf(outcome: EvalOutcome): unknown {
   const failure = outcome.exceptionDetails;
   if (failure) {
-    throw new Error(failure.exception?.description ?? failure.text ?? "page script failed");
+    const message = failure.exception?.description ?? failure.text ?? "page script failed";
+    throw MISSING_TARGET.test(message) ? new TargetMissing(message) : new Error(message);
   }
   return outcome.result.value;
 }

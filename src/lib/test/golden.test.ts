@@ -26,6 +26,6 @@ test("expectGolden fails when the fixture is missing", () => {
 
 test("expectGolden writes only when an update is requested", () => {
   const path = join(dir, "updated.golden.txt");
-  expectGolden(path, "fresh\r\n", true);
+  expectGolden(path, "fresh\r\n", { update: true });
   expect(readFileSync(path, "utf8")).toBe("fresh\n");
 });

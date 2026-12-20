@@ -6,6 +6,39 @@ The wire contract between the CLI, the bridge and the extension is in [Browser b
 agent → browse.ts (CLI) → bridge (127.0.0.1:9223) → extension → a tab in the "Agent" group
 ```
 
+## How the browser is controlled
+
+The extension uses Chrome's own `chrome.debugger` extension API, which speaks the Chrome DevTools Protocol (CDP) to a tab. It requests the `debugger` permission in `browser/extension/manifest.json`. No browser-automation library is involved: not Playwright, not Puppeteer, and no browser is launched. The extension attaches to tabs in your already-running Chrome, so the agent uses your signed-in sessions. [Agents drive your own Chrome](decisions.md#agents-drive-your-own-chrome) explains why.
+
+| Step    | Call                                                                                                          | Where in `background.js`    |
+| ------- | ------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Attach  | `chrome.debugger.attach({ tabId }, "1.3")`, then `<domain>.enable` for `Runtime`, `Network`, `Log` and `Page` | `attach`                    |
+| Command | `chrome.debugger.sendCommand({ tabId }, method, params)`                                                      | the `cdp` op, after `guard` |
+| Events  | `chrome.debugger.onEvent`, slimmed and sent to the bridge                                                     | `FORWARD`                   |
+| Detach  | `chrome.debugger.onDetach` forgets the tab                                                                    | listener under `attach`     |
+
+Only a tab in the "Agent" group is attached. `attach` tolerates an "already attached" error from Chrome and carries on.
+
+### What an agent can send
+
+The `cdp` op does not pass arbitrary CDP. `guard` in `browser/extension/policy.js` refuses any method not in `ALLOWED_METHODS`:
+
+| Method                               | Used for                                              |
+| ------------------------------------ | ----------------------------------------------------- |
+| `Page.navigate`                      | navigating                                            |
+| `Page.captureScreenshot`             | screenshots                                           |
+| `Page.handleJavaScriptDialog`        | answering page dialogs                                |
+| `Runtime.evaluate`                   | reading and acting on the page                        |
+| `Input.dispatchMouseEvent`           | mouse input                                           |
+| `Input.dispatchKeyEvent`             | key input                                             |
+| `Input.insertText`                   | inserting text                                        |
+| `Emulation.setDeviceMetricsOverride` | viewport size                                         |
+| `DOM.setFileInputFiles`              | uploads, limited to the folders you list in the rules |
+
+`Runtime.evaluate` accepts only `expression`, `awaitPromise`, `returnByValue` and `silent`, may not target another frame, and passes the script guard unless you turn it off. Cookies, storage, downloads, response bodies and everything else in CDP are unreachable through `cdp`.
+
+The extension sends a few other CDP methods itself, which an agent cannot ask for directly: `DOM.getDocument` and `DOM.querySelector` (handoff conditions and selector checks), `Page.getFrameTree` and `Page.createIsolatedWorld` (`frames`, `frameEval`), `Network.getResponseBody` (`body`), and `Page.addScriptToEvaluateOnNewDocument` (the handoff card). Each runs behind its own rule and site check.
+
 ## Layout
 
 | Path                                    | Role                                                      |

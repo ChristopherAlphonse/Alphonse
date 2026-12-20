@@ -1,6 +1,6 @@
 # Browser bridge protocol
 
-The bridge is a local relay between the `browse.ts` CLI and the Chrome extension. This page is the wire contract: the transports, the handshake, every op with its fields, and how errors and events travel. [Browser internals](browser.md) covers the file layout; [Browser security](browser-security.md) covers why the rules exist.
+The bridge is a local relay between the `browse.ts` CLI and the Chrome extension. This page is the wire contract: the transports, the handshake, every op with its fields, and how errors and events travel. [Browser internals](browser.md) covers the file layout and [how the browser is controlled](browser.md#how-the-browser-is-controlled); [Browser security](browser-security.md) covers why the rules exist.
 
 ```
 browse.ts ──HTTP POST (bearer token)──▶ bridge ──WebSocket /ext──▶ extension ──▶ chrome.debugger

@@ -41,9 +41,9 @@ Alphonse writes no MCP configuration for this. The trusted tool names use the `@
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Claude   | `--strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Claude's docs say the flag skips MCP servers from places such as `.mcp.json`, `~/.claude.json` or a plugin and loads only those passed with `--mcp-config` ([CLI reference](https://code.claude.com/docs/en/cli-reference)) | `src/board/engines/claude.ts`; asserted in `src/board/engines/test/drivers.test.ts` |
 | Kiro     | `--trust-tools=execute_bash,fs_read`. Kiro's docs say the flag pre-approves the listed tools and that interactive V3 ignores it ([CLI reference](https://kiro.dev/docs/reference/cli-commands/)). The driver does not pass `--no-interactive`                                       | `src/board/engines/kiro.ts`                                                         |
-| OpenCode | Nothing. The driver passes `run --auto` and no MCP option                                                                                                                                                                                                                           | `src/board/engines/opencode.ts`                                                     |
+| OpenCode | Nothing. The driver passes `run --auto` and no MCP option. OpenCode's docs say configured MCP servers connect automatically unless marked `disabled` ([MCP servers](https://opencode.ai/docs/mcp-servers/))                                                                         | `src/board/engines/opencode.ts`                                                     |
 
-OpenCode is the gap: nothing in the driver or its tests limits MCP there. What OpenCode itself does with MCP servers and `--auto` is not documented here yet.
+OpenCode is the gap: nothing in the driver or its tests limits MCP there. OpenCode's [CLI page](https://opencode.ai/docs/cli/) does not document the `--auto` flag the driver passes, so what it does is not established here.
 
 ## Guard behaviour
 

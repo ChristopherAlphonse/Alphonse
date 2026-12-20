@@ -9,7 +9,7 @@ import { Interrupted } from "./timing.ts";
 export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
   assertPolicyReady(harness);
   if (dry) {
-    process.stdout.write(`${formatJson(stageArgv(customStageCommand(), harness, "<brief>"))}\n`);
+    process.stdout.write(`${formatJson(stageArgv(customStageCommand(), "<brief>"))}\n`);
     return;
   }
   const ctl = new AbortController();

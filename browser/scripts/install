@@ -1,12 +1,11 @@
 #!/bin/sh
 src="$(cd "$(dirname "$0")/.." && pwd)"
-for dir in "$HOME/.claude/skills" "$HOME/.kiro/skills" "$HOME/.config/opencode/skills"; do
-  [ -d "$dir" ] || continue
-  [ "$(readlink "$dir/browser" 2>/dev/null)" = "$src" ] && continue
-  grep -qx 'name: browser' "$dir/browser/SKILL.md" 2>/dev/null && continue
-  if [ -e "$dir/browser" ] || [ -L "$dir/browser" ]; then
-    echo "browser install: $dir/browser exists and is not this skill, left alone" >&2
-    continue
-  fi
-  ln -s "$src" "$dir/browser"
-done
+dir="$HOME/.kiro/skills"
+[ -d "$dir" ] || exit 0
+[ "$(readlink "$dir/browser" 2>/dev/null)" = "$src" ] && exit 0
+grep -qx 'name: browser' "$dir/browser/SKILL.md" 2>/dev/null && exit 0
+if [ -e "$dir/browser" ] || [ -L "$dir/browser" ]; then
+  echo "browser install: $dir/browser exists and is not this skill, left alone" >&2
+  exit 0
+fi
+ln -s "$src" "$dir/browser"

@@ -1,21 +1,9 @@
-import {
-  closeSync,
-  existsSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  readSync,
-  realpathSync,
-  statSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const TERMINAL = new Set(["ready", "rejected"]); // mirrors bin/job
 const HUMAN = new Set(["needs-human"]);
 const SHOWN = 2;
-const PERCENT = 100;
-const DEFAULT_WINDOW_TOKENS = 200_000;
-const DEFAULT_COMPACT_PERCENT = 50;
 const FIRST_USER_ARG = 2;
 const NOT_FOUND = -1;
 const NEXT_ARG = 1;
@@ -100,89 +88,19 @@ export function summary(jobs: Job[]): string {
   return `alphonse: ${parts.length ? parts.join(" | ") : "idle"}`;
 }
 
-type Start = { folder: string; transcript: string };
-
-async function startFolder(argv: string[]): Promise<Start> {
+function startFolder(argv: string[]): string {
   const at = argv.indexOf("--root");
   if (at !== NOT_FOUND) {
-    return { folder: resolve(argv[at + NEXT_ARG] ?? ""), transcript: "" };
+    return resolve(argv[at + NEXT_ARG] ?? "");
   }
-  if (argv.includes("--claude")) {
-    const data: { workspace?: { current_dir?: string }; cwd?: string; transcript_path?: string } =
-      JSON.parse((await Bun.stdin.text()) || "{}");
-    const where = data.workspace?.current_dir || data.cwd;
-    if (where) {
-      return { folder: resolve(where), transcript: data.transcript_path ?? "" };
-    }
-  }
-  return { folder: resolve(process.env["ALPHONSE_ROOT"] || process.cwd()), transcript: "" };
+  return resolve(process.env["ALPHONSE_ROOT"] || process.cwd());
 }
 
-const TAIL = 262_144;
-const USAGE_KEYS = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"];
-
-function contextTokens(transcript: string): number | null {
+function main(argv: string[]): void {
   try {
-    const size = statSync(transcript).size;
-    const len = Math.min(size, TAIL);
-    const buf = Buffer.alloc(len);
-    const fd = openSync(transcript, "r");
-    try {
-      readSync(fd, buf, 0, len, size - len);
-    } finally {
-      closeSync(fd);
-    }
-    for (const line of buf.toString().split("\n").reverse()) {
-      try {
-        const usage: unknown = JSON.parse(line)?.message?.usage;
-        if (typeof usage === "object" && usage !== null) {
-          const tokensFor = (key: string): number => {
-            const value: unknown = Reflect.get(usage, key);
-            return typeof value === "number" ? value : 0;
-          };
-          return USAGE_KEYS.reduce((sum, key) => sum + tokensFor(key), 0);
-        }
-      } catch {
-        continue; // a half line at the cut, or a line with no usage
-      }
-    }
-  } catch (err) {
-    console.error("status: cannot read transcript usage", err);
-  }
-  return null;
-}
-
-export function gauge(
-  tokens: number,
-  config: { compact_window?: unknown; compact_at?: unknown },
-): string {
-  const pick = (value: unknown, fallback: number): number =>
-    typeof value === "number" && value > 0 ? value : fallback;
-  const pct = Math.round((tokens * PERCENT) / pick(config.compact_window, DEFAULT_WINDOW_TOKENS));
-  return pct >= pick(config.compact_at, DEFAULT_COMPACT_PERCENT)
-    ? `ctx ${pct}% - /clear to restart; open jobs reload from the handoff`
-    : `ctx ${pct}%`;
-}
-
-function readConfig(root: string): { compact_window?: unknown; compact_at?: unknown } {
-  try {
-    const config: unknown = JSON.parse(
-      readFileSync(join(root, ".planning", "alphonse", "config.json"), "utf8"),
-    );
-    return typeof config === "object" && config !== null ? config : {};
-  } catch {
-    return {};
-  }
-}
-
-async function main(argv: string[]): Promise<void> {
-  try {
-    const start = await startFolder(argv);
-    const root = findRoot(realpathSync(start.folder));
+    const root = findRoot(realpathSync(startFolder(argv)));
     if (root) {
-      const used = start.transcript ? contextTokens(start.transcript) : null;
-      const line = summary(readJobs(root));
-      console.log(used === null ? line : `${line} | ${gauge(used, readConfig(root))}`);
+      console.log(summary(readJobs(root)));
     }
   } catch {
     // a status line must never print a traceback
@@ -190,5 +108,5 @@ async function main(argv: string[]): Promise<void> {
 }
 
 if (import.meta.main) {
-  await main(process.argv.slice(FIRST_USER_ARG));
+  main(process.argv.slice(FIRST_USER_ARG));
 }

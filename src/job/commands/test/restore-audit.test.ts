@@ -135,12 +135,10 @@ test("restore refuses a finished job", () => {
   refusal("ra-6", "ra-6 is finished");
 });
 
-test("the refusal is identical under every harness, and no harness can write the seal", () => {
-  const outcomes = ["claude", "opencode", "kiro"].map((harness) => {
-    const r = job(root, ["restore-audit", "ra-3"], { ALPHONSE_HARNESS: harness });
-    return [r.code, r.err.trim()];
-  });
-  expect(new Set(outcomes.map((o) => JSON.stringify(o))).size).toBe(1);
+test("an agent under the kiro harness is refused restore-audit, and no harness can write the seal", () => {
+  const r = job(root, ["restore-audit", "ra-3"], { ALPHONSE_HARNESS: "kiro" });
+  expect(r.code).not.toBe(0);
+  expect(r.err).toContain("restore-audit is a human action");
   expect(NO_WRITE).toContain("**/.planning/**/audit.seal");
 });
 

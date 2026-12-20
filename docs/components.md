@@ -21,7 +21,7 @@ This page describes each part of the codebase in turn: what it is responsible fo
 | `repo/repo.ts`                           | Worktrees, the tree fingerprint, protected-path hits.                                                            |
 | `repo/open-pr.ts`                        | Push the branch (never forced) and open or update a PR/MR with `gh` or `glab`.                                   |
 | `pipeline/`                              | Per-project stage order, custom stages, propose and apply.                                                       |
-| `runs.ts`, `sessions.ts`                 | Normalize the three CLIs’ event streams; SQLite session index.                                                   |
+| `runs.ts`, `sessions.ts`                 | Normalize Kiro’s event stream; SQLite session index.                                                             |
 
 **Atomicity and concurrency.** `saveJob` writes a temp file and renames it, so a crash never leaves half a `job.json`. Commands that change state run under an exclusive `flock` on `.planning/alphonse/job.lock`, called through `bun:ffi` into libc (`src/lib/lock.ts`). The lock is re-entrant within one process, so nested calls do not deadlock.
 
@@ -35,12 +35,12 @@ This page describes each part of the codebase in turn: what it is responsible fo
 
 ## Tick loop (`bin/tick`, `src/tick/`)
 
-**Role.** Installs the per-harness policy, then drives stages unattended. [The tick loop](tick-loop.md) covers each tick, the CLI probe, timeouts and every command in detail.
+**Role.** Installs the Kiro policy, then drives stages unattended. [The tick loop](tick-loop.md) covers each tick, the CLI probe, timeouts and every command in detail.
 
-- `tick setup|install|check|print|doctor`: writes the harness files ([Harness adapters and policy](#harness-adapters-and-policy-srctick-policy)). Files it writes carry a stamp (`alphonse-gen v1 sha256:<digest>`, `src/tick/files/stamp.ts`). A file of the same name that Alphonse did not write is backed up as `<file>.alphonse-backup` before it is replaced. Generated files are added to `.git/info/exclude` so `git status` stays clean.
-- `tick loop <harness>`: the unattended driver ([How a stage pass works](architecture.md#how-a-stage-pass-works)). It refuses a harness that differs from `config.json` and never reads `PATH` to choose one.
-- **Compaction** (`src/tick/run/compaction.ts`): `compact_at` (default 50%) reaches Claude Code through `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` and Kiro through `.kiro/settings/cli.json`. OpenCode is not applied, because its setting takes tokens, not a percentage.
-- **Login guard**: if a harness refused its login, an `auth-<harness>.block` file stops further passes until the user signs in.
+- `tick setup|install|check|print|doctor`: writes the Kiro files ([Harness adapters and policy](#harness-adapters-and-policy-srctick-policy)). Files it writes carry a stamp (`alphonse-gen v1 sha256:<digest>`, `src/tick/files/stamp.ts`). A file of the same name that Alphonse did not write is backed up as `<file>.alphonse-backup` before it is replaced. Generated files are added to `.git/info/exclude` so `git status` stays clean.
+- `tick loop kiro`: the unattended driver ([How a stage pass works](architecture.md#how-a-stage-pass-works)). It refuses a harness that differs from `config.json`.
+- **Compaction** (`src/tick/run/compaction.ts`): `compact_at` (default 50%) reaches Kiro through `.kiro/settings/cli.json`.
+- **Login guard**: if Kiro refused its login, an `auth-kiro.block` file stops further passes until the user signs in.
 
 ## Board server and dashboard (`src/board/`, `dashboard/`)
 
@@ -52,28 +52,26 @@ This page describes each part of the codebase in turn: what it is responsible fo
 
 **Dashboard.** React 19 views for the board canvas, side panel, chat, file editor, a Docs page that renders `docs/` (including this guide) with Alphonse Bot answering questions about the open page, and the Sessions, Worktrees and Sync popovers. The file editor is an uncontrolled textarea, so polling never moves the caret. Live reload works by polling every 2 seconds and comparing the bundle’s `source-hash` stamp. Bun’s own hot reload (HMR) isn’t used, because its routes bypass the board’s host and session checks (`docs/dashboard.md`).
 
-**Agent engines** (`src/board/engines/`): drivers for the three CLIs, used by the chat (`ask.ts`), comment posting (`post.ts`) and PR opening (`open-pr.ts`). Comment posting runs Kiro with a narrow tool allowlist (`execute_bash`, `fs_read`, and three GitLab MCP tools), and its prompt forbids approving, merging, pushing or editing.
+**Agent engines** (`src/board/engines/`): the Kiro driver, used by the chat (`ask.ts`), comment posting (`post.ts`) and PR opening (`open-pr.ts`). Comment posting runs Kiro with a narrow tool allowlist (`execute_bash`, `fs_read`, and three GitLab MCP tools), and its prompt forbids approving, merging, pushing or editing.
 
 ## Harness adapters and policy (`src/tick/`, `policy/`)
 
-One policy per harness, in that harness’s own format: `policy/claude.json`, `policy/opencode.policy.jsonc` and `policy/kiro.json`. The Claude policy has 27 deny, 60 ask and 260 allow rules.
+The policy is `policy/kiro.json`, in Kiro’s own format, with 27 deny, 53 ask and 257 allow rules.
 
-| Harness  | Pass command                                                                                       | Files `tick setup` writes                                                                                            |
-| -------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| claude   | `claude -p <prompt> --output-format stream-json --verbose`                                         | `.claude/settings.local.json` (merged, with a backup), guard hook, status hook, `.claude/agents/alphonse-<stage>.md` |
-| opencode | `opencode run --format json <prompt>`                                                              | `opencode.jsonc`, guard files, `.opencode/plugins/alphonse-guard.js`                                                 |
-| kiro     | `kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse <prompt>` | `.kiro/agents/*.json` with inline hooks and per-stage write scopes, guard files                                      |
+| Pass command                                                                                       | Files `tick setup` writes                                                       |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse <prompt>` | `.kiro/agents/*.json` with inline hooks and per-stage write scopes, guard files |
 
 **Per-stage restrictions** (`src/tick/files/agents.ts`):
 
-- Stage agents lose subagents, web fetch and web search. OpenCode drops `task`, `webfetch`, `websearch` and `codesearch`, and Kiro stages lose `subagent`. Only the orchestrator spawns agents.
-- Each node names a model tier, mapped per harness. On Claude Code: `large → opus`, `mid → sonnet`, `small → haiku`. See [Models and effort](models.md).
-- Kiro stages get a write scope from the node’s `writes` field: `planning`, `code` (worktrees and the job folder) or `notes` (the job folder only). Claude stages do not yet have per-stage scopes (see [Known risks](risks.md)).
+- Stage agents lose subagents, web fetch and web search: Kiro stages lose `subagent`. Only the orchestrator spawns agents.
+- Each node names a model tier, mapped to a Kiro model. See [Models and effort](models.md).
+- Kiro stages get a write scope from the node’s `writes` field: `planning`, `code` (worktrees and the job folder) or `notes` (the job folder only).
 - A read-only **explore** agent (Read, Grep, Glob) answers wide searches so stage agents keep a small context.
 
 ## Guard (`bin/guard.ts`, `bin/guard-lib/`)
 
-A Bun script run as a `PreToolUse` hook (Claude Code, Kiro) or through a plugin (OpenCode) before each tool call. It exits 2 to block, with the reason on stderr.
+A Bun script run as a Kiro `preToolUse` hook before each tool call. It exits 2 to block, with the reason on stderr.
 
 **For shell tools** (`checkShell`):
 
@@ -82,9 +80,9 @@ A Bun script run as a `PreToolUse` hook (Claude Code, Kiro) or through a plugin 
 3. For each segment it tracks `cd`, then reads push arguments itself (`checkPush`: force, `+ref`, `:ref`, `--delete`, `--mirror`), checks access to other jobs’ worktrees and branches (`checkPeers`), checks hook-bypass flags (`checkFlags`), and finally requires an **allow** match.
 4. Resolves each redirect target. A target containing `$` is blocked, and every other target is checked against the write rules.
 
-**For write tools** (`checkWrites`): every path, including those inside OpenCode patch text, is resolved through its real path and checked against `no_write`: harness configs, `.git/`, and Alphonse’s `job.json`, `audit.log`, `audit.seal`, `config.json` and `standing.md`. When the stage has a write scope, the path must also fall inside it (`write_only`).
+**For write tools** (`checkWrites`): every path is resolved through its real path and checked against `no_write`: `.kiro/`, `.git/`, and Alphonse’s `job.json`, `audit.log`, `audit.seal`, `config.json` and `standing.md`. When the stage has a write scope, the path must also fall inside it (`write_only`).
 
-**Fail closed.** Any exception becomes a block (“the guard could not read this call”). The hook command itself exits 2 if `bun` is missing, because Claude Code treats a hook that cannot start (exit 1) as “allowed” (`src/tick/files/guard.ts`).
+**Fail closed.** Any exception becomes a block (“the guard could not read this call”). The hook command itself exits 2 if `bun` is missing, because Kiro lets the call through on any exit code other than 2 (`src/tick/files/guard.ts`).
 
 ## Stage definitions (`nodes/`, `skills/`)
 
@@ -104,7 +102,6 @@ A launcher that opens your agent CLI in an editor tab with the Alphonse skill lo
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `route.ts`, `route-hook`, `route-rules.json`                           | A prompt hook that suggests stack-specific skills from the changed files. It never blocks a prompt.                                                                |
 | `alphonse-teach-hook`                                                  | A `UserPromptSubmit` hook that adds narration instructions when Alphonse is mentioned.                                                                             |
-| `statusline`                                                           | Claude Code status line: model, folder, branch, context, usage, last skill.                                                                                        |
 | `autocommit`, `autocommit.ps1`                                         | An optional foreground auto-commit loop for personal use; it stops itself after 30 minutes.                                                                        |
 | `check-private-names`, `check-private-history`, `check-commit-message` | Privacy guards run from `.githooks/` ([Privacy and leak prevention for the repository itself](security.md#privacy-and-leak-prevention-for-the-repository-itself)). |
 | `ci/*`                                                                 | Version calculation, changelog, IOC scan, advisory sources, workflow-hardening validator.                                                                          |

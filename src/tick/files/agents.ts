@@ -1,7 +1,7 @@
 import { JSON_INDENT, formatJson } from "../../lib/json.ts";
-import { type Json, type Obj } from "../../lib/value.ts";
-import { type Harness, SKILL } from "../core/env.ts";
-import { NO_WRITE, WRITE_AREAS, kiroPermissions, opencodeRules } from "../core/policy.ts";
+import { type Json } from "../../lib/value.ts";
+import { SKILL } from "../core/env.ts";
+import { WRITE_AREAS, kiroPermissions } from "../core/policy.ts";
 import { GUARD_DIR, guardCommand, guardRules } from "./guard.ts";
 import { type Files, withNotices } from "./shared.ts";
 import { stamp } from "./stamp.ts";
@@ -9,18 +9,6 @@ import { EXPLORE_AGENT, areaOf, pickModel, pipelineStages, stagePrompt } from ".
 
 export const KIRO_TOOLS = ["read", "write", "shell", "grep", "glob", "subagent"];
 const STAGE_TOOLS = KIRO_TOOLS.filter((tool) => tool !== "subagent"); // only the orchestrator spawns agents
-const CLAUDE_TOOLS = [
-  "Bash",
-  "Read",
-  "Write",
-  "Edit",
-  "Glob",
-  "Grep",
-  "NotebookEdit",
-  "TodoWrite",
-  "Skill",
-];
-const OPENCODE_DROPPED = ["task", "webfetch", "websearch", "codesearch"];
 const EXPLORE_AREA = "notes";
 const EXPLORE_TIER = "small";
 const EXPLORE_DESCRIPTION =
@@ -31,14 +19,7 @@ const EXPLORE_PROMPT = [
   "Never paste whole files or long listings: the agent that asked keeps only your answer, so every line you return costs its context.",
   "If the files do not settle the question, say what you searched and what is still unknown.",
 ].join(" ");
-const CLAUDE_EXPLORE_TOOLS = ["Read", "Grep", "Glob"];
 const KIRO_EXPLORE_TOOLS = ["read", "grep", "glob"];
-const OPENCODE_EXPLORE_DROPPED = [...OPENCODE_DROPPED, "bash", "edit", "write", "patch"];
-const CLAUDE_TIER: Record<string, string> = {
-  large: "opus",
-  mid: "sonnet",
-  small: "haiku",
-};
 const KIRO_TIER: Record<string, string> = {
   large: "claude-opus-5.5",
   mid: "claude-sonnet-5.5",
@@ -48,7 +29,7 @@ const KIRO_TIER: Record<string, string> = {
 function kiroStageFiles(): Files {
   const files: Files = {};
   for (const [area, globs] of Object.entries(WRITE_AREAS)) {
-    files[`${GUARD_DIR.kiro}/${SKILL}-guard-${area}.json`] = guardRules("kiro", globs);
+    files[`${GUARD_DIR}/${SKILL}-guard-${area}.json`] = guardRules(globs);
   }
   const mark = stamp();
   for (const stage of pipelineStages()) {
@@ -65,7 +46,7 @@ function kiroStageFiles(): Files {
         preToolUse: [
           {
             matcher: "*",
-            command: guardCommand("kiro", `${GUARD_DIR.kiro}/${SKILL}-guard-${area}.json`),
+            command: guardCommand(`${GUARD_DIR}/${SKILL}-guard-${area}.json`),
           },
         ],
       },
@@ -84,7 +65,7 @@ function kiroStageFiles(): Files {
       preToolUse: [
         {
           matcher: "*",
-          command: guardCommand("kiro", `${GUARD_DIR.kiro}/${SKILL}-guard-${EXPLORE_AREA}.json`),
+          command: guardCommand(`${GUARD_DIR}/${SKILL}-guard-${EXPLORE_AREA}.json`),
         },
       ],
     },
@@ -94,73 +75,8 @@ function kiroStageFiles(): Files {
   return files;
 }
 
-function claudeStageFiles(): Files {
-  const mark = stamp();
-  const files: Files = {};
-  for (const stage of pipelineStages()) {
-    const { sid } = stage;
-    const model = pickModel(CLAUDE_TIER, sid);
-    const head = [
-      `name: ${SKILL}-${sid}`,
-      `description: Alphonse ${sid} stage agent. ${mark}`,
-      `tools: ${CLAUDE_TOOLS.join(", ")}`,
-      ...(model ? [`model: ${model}`] : []), // no model the CLI has: it runs its own default
-    ];
-    files[`.claude/agents/${SKILL}-${sid}.md`] =
-      `---\n${head.join("\n")}\n---\n\n${stagePrompt(stage, areaOf(sid))}\n`;
-  }
-  const explore = [
-    `name: ${EXPLORE_AGENT}`,
-    `description: ${EXPLORE_DESCRIPTION} ${mark}`,
-    `tools: ${CLAUDE_EXPLORE_TOOLS.join(", ")}`,
-    `model: ${CLAUDE_TIER[EXPLORE_TIER] ?? ""}`,
-  ];
-  files[`.claude/agents/${EXPLORE_AGENT}.md`] =
-    `---\n${explore.join("\n")}\n---\n\n${EXPLORE_PROMPT}\n`;
-  return files;
-}
-
-export function opencodeStageAgents(): Obj {
-  const mark = stamp();
-  const shell: Obj = {};
-  for (const rule of opencodeRules()) {
-    if (rule.action === "shell") {
-      shell[rule.resource] = rule.effect;
-    }
-  }
-  const agents: Obj = {};
-  for (const stage of pipelineStages()) {
-    const { sid } = stage;
-    const area = areaOf(sid);
-    const edit: Obj = { "*": "deny" };
-    for (const glob of WRITE_AREAS[area] ?? []) {
-      edit[glob] = "allow";
-    }
-    for (const glob of NO_WRITE) {
-      edit[glob] = "deny";
-    }
-    agents[`${SKILL}-${sid}`] = {
-      description: `Alphonse ${sid} stage agent. ${mark}`,
-      mode: "subagent",
-      prompt: stagePrompt(stage, area),
-      tools: Object.fromEntries(OPENCODE_DROPPED.map((tool) => [tool, false])),
-      permission: { edit, bash: shell },
-    };
-  }
-  agents[EXPLORE_AGENT] = {
-    description: `${EXPLORE_DESCRIPTION} ${mark}`,
-    mode: "subagent",
-    prompt: EXPLORE_PROMPT,
-    tools: Object.fromEntries(OPENCODE_EXPLORE_DROPPED.map((tool) => [tool, false])),
-    permission: { edit: { "*": "deny" }, bash: { "*": "deny" } },
-  };
-  return agents;
-}
-
-const STAGE_FILES: Record<Harness, () => Files> = {
-  kiro: kiroStageFiles,
-  claude: claudeStageFiles,
-  opencode: () => ({}),
-};
-
-export const stageFiles = (harness: Harness): Files => withNotices(STAGE_FILES[harness]());
+/**
+ * Builds the Kiro stage agents: one `.kiro/agents/alphonse-<stage>.json` per pipeline stage, the
+ * read-only explore agent, and a `.kiro/hooks/alphonse-guard-<area>.json` rules file per write area.
+ */
+export const stageFiles = (): Files => withNotices(kiroStageFiles());

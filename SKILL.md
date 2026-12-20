@@ -13,7 +13,7 @@ When the user asks for Alphonse, run `JOB board` before any other tool call. It 
 
 - Put the returned `http://127.0.0.1:PORT/?c=CODE` link on the first line of your reply, with the exact `stop it:` command it printed. Never invent one.
 - If it says `board replaced`, say the old link no longer works.
-- If harness detection fails, run `TICK setup claude`, `opencode` or `kiro`. Invalid settings JSON is the only setup refusal: report it.
+- If harness detection fails, run `TICK setup kiro`. Invalid settings JSON is the only setup refusal: report it.
 
 ## Start the work
 
@@ -33,10 +33,10 @@ Pass the user's notes on with `JOB brief <id> <stage> <text>`.
 Hand the stages to the loop (start it every time, in the target project root), then stop:
 
 ```bash
-nohup TICK loop <harness> > .planning/alphonse/loop.log 2>&1 &
+nohup TICK loop kiro > .planning/alphonse/loop.log 2>&1 &
 ```
 
-Naming Alphonse authorizes the loop: start it, never ask. The loop takes a per-project lock, so a second start in the same project exits on its own; a loop running in another project does not count. Only if the user has said "no loop" this session, run one pass instead with `TICK <harness>`. Never spawn a stage agent from this session yourself: each pass starts a fresh CLI process, so it sees stage agents that setup installed after this session began.
+Naming Alphonse authorizes the loop: start it, never ask. The loop takes a per-project lock, so a second start in the same project exits on its own; a loop running in another project does not count. Only if the user has said "no loop" this session, run one pass instead with `TICK kiro`. Never spawn a stage agent from this session yourself: each pass starts a fresh CLI process, so it sees stage agents that setup installed after this session began.
 
 ## Repeated failures
 

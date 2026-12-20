@@ -2,7 +2,7 @@
 
 Alphonse has three workflows, each shown as a board: Build takes an idea to a committed branch, Code review turns a diff into verified findings, and Prove runs finished work for real. This page lists each workflow’s stages, why each stage exists, the board chat, and the decisions that only a human can make.
 
-A user opens a project in an agent CLI and types `/alphonse <request>` (Claude Code, Kiro) or `@alphonse <request>` (OpenCode). The first call sets the project up and returns a board link. There are three workflows, each a board.
+A user opens a project in Kiro and types `/alphonse <request>`. The first call sets the project up and returns a board link. There are three workflows, each a board.
 
 ## Build (Feature board)
 

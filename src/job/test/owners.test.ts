@@ -7,7 +7,7 @@ import { exeName, exitWhenOrphaned, registerOwner } from ".././owners.ts";
 const POLL_SECONDS = "0.02";
 const GRACE_SECONDS = "0.05";
 const SETTLE_MS = 300;
-const DEAD_OWNER = { pid: 999_999, start: "Thu Dec 17 02:13:26 2026", harness: "claude" };
+const DEAD_OWNER = { pid: 999_999, start: "Thu Dec 17 02:13:26 2026" };
 
 const ENV_KEYS = ["ALPHONSE_OWNER_POLL", "ALPHONSE_OWNER_GRACE", "ALPHONSE_OWNER_PID"];
 const savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
@@ -45,7 +45,7 @@ async function exitsWithin(ms: number): Promise<boolean> {
 }
 
 test("exeName strips folders, quotes and .exe", () => {
-  expect(exeName("/usr/local/bin/claude --flag")).toBe("claude");
+  expect(exeName("/usr/local/bin/kiro-cli --flag")).toBe("kiro-cli");
   expect(exeName('"C:\\Program Files\\kiro.exe" chat')).toBe("kiro");
   expect(exeName("")).toBe("");
 });

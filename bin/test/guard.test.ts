@@ -24,11 +24,11 @@ const run = (event: unknown, cwd = dir) =>
     cwd,
     stdin: new TextEncoder().encode(JSON.stringify(event)),
   });
-const bash = (command: string, tool = "Bash") =>
+const bash = (command: string, tool = "execute_bash") =>
   run({ tool_name: tool, tool_input: { command }, cwd: dir });
 
 test("every shell tool name is checked, and a block says why on stderr", () => {
-  for (const tool of ["Bash", "bash", "execute_bash", "shell"]) {
+  for (const tool of ["shell", "execute_bash", "execute_cmd", "execute_pwsh"]) {
     expect(bash("ls", tool).exitCode).toBe(0);
     const blocked = bash("whoami", tool);
     expect(blocked.exitCode).toBe(2);
@@ -37,25 +37,8 @@ test("every shell tool name is checked, and a block says why on stderr", () => {
 });
 
 test("every write tool name is checked against no_write", () => {
-  const tools = [
-    "fs_write",
-    "fs_append",
-    "str_replace",
-    "delete_file",
-    "Write",
-    "Edit",
-    "MultiEdit",
-    "NotebookEdit",
-    "write",
-    "edit",
-    "multiedit",
-  ];
-  for (const tool of tools) {
-    const input = (path: string) => ({
-      tool_name: tool,
-      tool_input: { path, file_path: path },
-      cwd: dir,
-    });
+  for (const tool of ["write", "fs_write", "fsWrite", "fs_append", "str_replace", "delete_file"]) {
+    const input = (path: string) => ({ tool_name: tool, tool_input: { path }, cwd: dir });
     expect(run(input(join(dir, ".env"))).exitCode).toBe(2);
     expect(run(input(join(dir, "ok.txt"))).exitCode).toBe(0);
   }
@@ -116,21 +99,23 @@ test("a relative redirect is resolved against the event cwd", () => {
 });
 
 test("the event cwd is optional and may be null", () => {
-  expect(run({ tool_name: "Bash", tool_input: { command: "ls" } }).exitCode).toBe(0);
-  expect(run({ tool_name: "Bash", tool_input: { command: "ls" }, cwd: null }).exitCode).toBe(0);
+  expect(run({ tool_name: "execute_bash", tool_input: { command: "ls" } }).exitCode).toBe(0);
+  expect(
+    run({ tool_name: "execute_bash", tool_input: { command: "ls" }, cwd: null }).exitCode,
+  ).toBe(0);
 });
 
 test("an event that is not an object, or whose input is not an object, fails closed", () => {
-  for (const event of [[], "x", 5, null, { tool_name: "Bash", tool_input: "ls" }]) {
+  for (const event of [[], "x", 5, null, { tool_name: "execute_bash", tool_input: "ls" }]) {
     expect(run(event).exitCode).toBe(2);
   }
   expect(run({ tool_name: 5, tool_input: {} }).exitCode).toBe(2);
 });
 
 test("a tool that is neither shell nor write passes with any input", () => {
-  expect(run({ tool_name: "Read", tool_input: { path: "/etc/passwd" }, cwd: dir }).exitCode).toBe(
-    0,
-  );
+  expect(
+    run({ tool_name: "fs_read", tool_input: { path: "/etc/passwd" }, cwd: dir }).exitCode,
+  ).toBe(0);
 });
 
 test("cd into a worktree before a commit checks the worktree's branch", () => {
@@ -154,7 +139,7 @@ test("cd into a worktree before a commit checks the worktree's branch", () => {
     Bun.spawnSync(["bun", guard, rulesFile.replace("rules", "git-rules")], {
       cwd: root,
       stdin: new TextEncoder().encode(
-        JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: root }),
+        JSON.stringify({ tool_name: "execute_bash", tool_input: { command }, cwd: root }),
       ),
     });
   expect(check("cd wt && git commit -m x").exitCode).toBe(0);
@@ -179,7 +164,7 @@ test("git rm deletes named files only", () => {
     Bun.spawnSync(["bun", guard, rmRules], {
       cwd: dir,
       stdin: new TextEncoder().encode(
-        JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: dir }),
+        JSON.stringify({ tool_name: "execute_bash", tool_input: { command }, cwd: dir }),
       ),
     }).exitCode;
   expect(check("git rm src/A.cs")).toBe(0);

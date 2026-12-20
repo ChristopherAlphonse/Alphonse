@@ -24,9 +24,7 @@ export const EFFORTS: MenuOption[] = [
   { value: "max", label: "Max" },
 ];
 const ACT_DEFAULTS: Record<string, Record<MenuName, string>> = {
-  claude: { model: "haiku", effort: "low" },
   kiro: { model: "claude-haiku-5.5", effort: "low" },
-  opencode: { model: "big pickle", effort: "low" },
 };
 
 export function bubble(kind: Bubble, text: string, author = ""): ChatBubble {
@@ -86,7 +84,7 @@ export function compactText({
     label: autoCompact ? `Auto-compact on, ${compactAt}%` : "Auto-compact off",
     title: autoCompact
       ? `On for the whole board: the ask bar and every stage run compact past ${compactAt}% of the context window.`
-      : "Off: Alphonse sets no compaction. Each CLI keeps its own defaults.",
+      : "Off: Alphonse sets no compaction. Kiro keeps its own defaults.",
   };
 }
 

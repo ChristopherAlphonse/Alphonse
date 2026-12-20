@@ -4,11 +4,11 @@ Alphonse does not ship an MCP server, and it does not act as an MCP client. It c
 
 ## Where MCP is used
 
-| Place                                                          | CLI       | MCP                                                                                                                                     |
-| -------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Post comments (`src/board/engines/post.ts`, `postByAgent`)     | Kiro      | **On.** Three GitLab tools are trusted: `@gitlab/get_merge_request`, `@gitlab/list_merge_requests`, `@gitlab/save_merge_request_review` |
-| Board chat, PR opening (`kiro.ts`, `claude.ts`, `opencode.ts`) | all three | Chat on Kiro trusts only `execute_bash,fs_read`; Claude runs with an empty MCP config; OpenCode passes no MCP option                    |
-| Stage agents (`src/tick/files/agents.ts`)                      | all three | None granted: the generated tool lists hold read, write, shell, grep, glob and (orchestrator only) subagent                             |
+| Place                                                      | MCP                                                                                                                                     |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Post comments (`src/board/engines/post.ts`, `postByAgent`) | **On.** Three GitLab tools are trusted: `@gitlab/get_merge_request`, `@gitlab/list_merge_requests`, `@gitlab/save_merge_request_review` |
+| Board chat, PR opening (`kiro.ts`)                         | Chat trusts only `execute_bash,fs_read`                                                                                                 |
+| Stage agents (`src/tick/files/agents.ts`)                  | None granted: the generated tool lists hold read, write, shell, grep, glob and (orchestrator only) subagent                             |
 
 ### Post comments
 
@@ -33,17 +33,10 @@ Alphonse writes no MCP configuration for this. The trusted tool names use the `@
 ### Limits
 
 - **GitLab only.** There is no GitHub equivalent. GitHub reviews fall back to a session posting by hand ([risks.md](risks.md), R11).
-- **Kiro only.** Claude and OpenCode never post comments. The project rule to support every CLI covers how Alphonse drives an agent, so this one-CLI path is an exception. Closing it means a Claude and an OpenCode equivalent, or a comparison table of what each CLI can do.
 
 ## Where MCP is turned off
 
-| CLI      | How                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Source                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Claude   | `--strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Claude's docs say the flag skips MCP servers from places such as `.mcp.json`, `~/.claude.json` or a plugin and loads only those passed with `--mcp-config` ([CLI reference](https://code.claude.com/docs/en/cli-reference))                                                                                                                                                                          | `src/board/engines/claude.ts`; asserted in `src/board/engines/test/drivers.test.ts` |
-| Kiro     | `--no-interactive --trust-tools=execute_bash,fs_read`. Kiro's docs say `--trust-tools` applies to non-interactive V3 runs and that interactive V3 ignores it ([CLI reference](https://kiro.dev/docs/reference/cli-commands/), [Headless mode](https://kiro.dev/docs/cli/headless/)). `--no-interactive` is passed so the list is enforced. The chat did not pass it before, and the docs do not say `--output-format stream-json` alone makes the flag apply | `src/board/engines/kiro.ts`                                                         |
-| OpenCode | Nothing. The driver passes `run --auto` and no MCP option. OpenCode's docs say configured MCP servers connect automatically unless marked `disabled` ([MCP servers](https://opencode.ai/docs/mcp-servers/))                                                                                                                                                                                                                                                  | `src/board/engines/opencode.ts`                                                     |
-
-OpenCode is the gap: nothing in the driver or its tests limits MCP there. OpenCode's [CLI page](https://opencode.ai/docs/cli/) does not document the `--auto` flag the driver passes, so what it does is not established here.
+The board chat runs Kiro with `--no-interactive --trust-tools=execute_bash,fs_read` (`src/board/engines/kiro.ts`). Kiro's docs say `--trust-tools` applies to non-interactive V3 runs and that interactive V3 ignores it ([CLI reference](https://kiro.dev/docs/reference/cli-commands/), [Headless mode](https://kiro.dev/docs/cli/headless/)). `--no-interactive` is passed so the list is enforced. The chat did not pass it before, and the docs do not say `--output-format stream-json` alone makes the flag apply.
 
 ## Guard behaviour
 
@@ -51,6 +44,6 @@ The stage-agent guard (`bin/guard`) checks shell and write tools only. On Kiro, 
 
 ## Related
 
-- [Bot](bot.md) lists the Claude MCP flag in its enforcement table.
+- [Bot](bot.md) describes what the chat's tool list enforces.
 - [Components](components.md) describes the engines.
 - [Browser bridge protocol](browser-protocol.md) is Alphonse's own, non-MCP local API.

@@ -62,7 +62,6 @@ function view(
     openId,
     zoomOverride: null,
     payloadSignature: "",
-    session: "",
     builtInStages: [],
     proposal: null,
   };

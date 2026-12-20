@@ -15,7 +15,7 @@ test("the blocked list starts with the git write verbs and ends with the shells"
 });
 
 test("kiro stage agents use claude-haiku-4.5 for the small tier (claude-haiku-5.5 gave InvalidModelError)", () => {
-  const models = Object.values(stageFiles("kiro")).flatMap((text) => {
+  const models = Object.values(stageFiles()).flatMap((text) => {
     try {
       return [JSON.parse(text).model];
     } catch {

@@ -1,18 +1,11 @@
 ---
 name: browser
-description: Drive the user's own signed-in Chrome from the shell, so Claude Code, Kiro and OpenCode share one browser tool. Open pages, read, click, type, screenshot.
+description: Drive the user's own signed-in Chrome from the shell, as Kiro's browser tool. Open pages, read, click, type, screenshot.
 ---
 
 # Browser
 
-`browse` is `bun <skill folder>/scripts/browse.ts`. Use the row for your CLI, or the repo row inside this repo:
-
-| CLI       | Command                                                   |
-| --------- | --------------------------------------------------------- |
-| claude    | `bun ~/.claude/skills/browser/scripts/browse.ts`          |
-| kiro      | `bun ~/.kiro/skills/browser/scripts/browse.ts`            |
-| opencode  | `bun ~/.config/opencode/skills/browser/scripts/browse.ts` |
-| repo root | `bun browser/scripts/browse.ts`                           |
+`browse` is `bun ~/.kiro/skills/browser/scripts/browse.ts`, or `bun browser/scripts/browse.ts` inside this repo.
 
 It drives the user's own Chrome, never another one: CLI, then a local bridge (starts itself; `browse stop` ends it), then the extension, then a granted tab.
 
@@ -20,7 +13,7 @@ It drives the user's own Chrome, never another one: CLI, then a local bridge (st
 
 `browse launch` opens the extensions page in Chrome and copies the folder path. Turn on Developer mode, Load unpacked, paste it. Reload the extension after its code changes.
 
-Then pair once: `browse pair` prints a one-time code (10 minutes). Right-click the extension's icon, Options, enter the code, Connect. The extension and the bridge then trust only each other: a program that takes the bridge's port, or another extension, cannot drive the browser. `browse pair --revoke` unpairs. If `launch` says no browser is paired, give the user these steps. Skill links for each agent come from `browser/scripts/install`, which the root `scripts/link-agents` runs.
+Then pair once: `browse pair` prints a one-time code (10 minutes). Right-click the extension's icon, Options, enter the code, Connect. The extension and the bridge then trust only each other: a program that takes the bridge's port, or another extension, cannot drive the browser. `browse pair --revoke` unpairs. If `launch` says no browser is paired, give the user these steps. Skill links come from `browser/scripts/install`, which the root `scripts/link-agents` runs.
 
 If `browse launch` says the extension is not connected, give the user these steps. Do not use another browser.
 
@@ -36,13 +29,7 @@ If `browse launch` says the extension is not connected, give the user these step
 - `tabs` lists granted tabs. `close TAB` closes one.
 - **Upload.** `upload TAB SEL|@N FILE...` puts local files into a file input, e.g. a picture into a Confluence page. It is refused until the user turns off Block file uploads and lists the file's folder under upload folders; `browse rules` shows both. Find the input first (`eval TAB 'document.querySelectorAll("input[type=file]").length'`; many editors only add it after you open their "insert file" dialog), then upload. It sets the input's files and fires its change event; the page does the rest. Never copy a file into an upload folder to get around the rule: ask the user.
 - **Hand off.** `handoff TAB "what to do" [--login | --until-gone SEL] [--until-url TEXT]` gives the tab to the user with a card and a WAIT badge, both kept through page loads and redirects, and waits. It prints `continued` once they click the extension icon, or by itself when the page shows they are done: `--login` waits for the password field to show and then go, `--until-gone SEL` does the same for any element, `--until-url TEXT` waits for the address to contain TEXT. Use `--login` for every sign-in. While it waits, every other command on that tab is refused, and the wait itself costs no tokens.
-- **Long waits.** `handoff` waits 9 minutes (`--timeout S`). If that runs out, or your shell stops the command, the tab stays with the user: run `handoff-wait TAB` to keep waiting. Never take the tab back while the user may be typing a password.
-
-  | CLI         | Running `handoff`                                                                                 |
-  | ----------- | ------------------------------------------------------------------------------------------------- |
-  | Claude Code | Give the Bash call `timeout: 600000`; its default stops a command after 2 minutes.                |
-  | Kiro        | Run it as is. Kiro documents no shell time limit, and it has let a handoff run the full wait.     |
-  | OpenCode    | Run it as is. If its shell stops the command first, `handoff-wait TAB` picks up the same handoff. |
+- **Long waits.** `handoff` waits 9 minutes (`--timeout S`). If that runs out, or your shell stops the command, the tab stays with the user: run `handoff-wait TAB` to keep waiting. Never take the tab back while the user may be typing a password. Run `handoff` as is: Kiro documents no shell time limit, and it has let a handoff run the full wait.
 
 - **Fewer calls, fewer tokens.** Every command is one round trip for you. Chain steps with `do TAB STEP -- STEP ...`, for example `do 12 fill @1 ada@example.com -- click @5 --snap`: it stops at the first failing step and reports which. Add `--snap` to `goto`, `click`, `type`, `fill`, `key`, `scroll` or `upload` to get the page title, URL and fresh `@N` refs in the same call. Prefer `snapshot`, `find` and `text` to `shot`: text is cheaper and exact.
 - **Bot checks.** After `open` and `goto`, a line on stderr starting `warning:` names a captcha, a bot check or a block page. A check that clears by itself is waited out first.
@@ -53,13 +40,7 @@ If `browse launch` says the extension is not connected, give the user these step
 - **Find what changed.** `baseline TAB [NAME]` records the visible page: each control, text, image and styled box, with its size and computed style, never what is typed in a field. Later, on the changed page, `changes TAB [NAME]` lists what was added, removed or changed (text, colors, fonts, borders, padding, size) and marks it on the page; `--no-mark` only lists it. The name defaults to `before`, and baselines live in `BROWSE_STATE`. Elements that only moved are left out, and so is a parent that only grew because of a change inside it.
 - **"What changed on this page?"** For a pull request: open the page as it was (the deployed site, or the app run from the base branch), `baseline TAB`, then load the pull request's version in the same tab size (its preview, or the app after switching branch) and run `changes TAB`. Read the pull request's diff as well, then redraw with `mark` in plain words where the computed list is not obvious, such as `mark TAB @4 "Save is now the primary blue button, and bigger"`. Without a before page, read the diff, find each touched element with `find`, and `mark` it.
 - **Walk the user through a task.** `tour TAB [--title T] TARGET NOTE [TARGET NOTE ...]` dims the page around each step's target, pulses a ring on it, and shows a card with the step's NOTE, "Step 2 of 4", Back, Next and close. Clicking the target or Next moves on; Escape or close ends it. Find the steps first (`snapshot`, `find`, or by doing the task yourself on a copy of the page), then write one short, imperative NOTE per step. Use `text:WORDS` or a CSS selector for steps on pages not loaded yet, since `@N` refs do not survive a page load. A step whose target is not on the page yet waits for it; `-` shows a card without a target.
-- **Tours wait for the user.** `tour` returns when they finish (`finished: ...`), close it (`closed: ... at step K of N`) or after 9 minutes (`--timeout S`). It keeps the tour through page loads, moving to the next step when the click on the target loaded the page. If it runs out, the tour stays on the page but no longer follows page loads: run the same `tour` with `--start K` to keep following it. `tour-end TAB` removes it.
-
-  | CLI         | Running `tour`                                                                       |
-  | ----------- | ------------------------------------------------------------------------------------ |
-  | Claude Code | Give the Bash call `timeout: 600000`; its default stops a command after 2 minutes.   |
-  | Kiro        | Run it as is. Kiro documents no shell time limit.                                    |
-  | OpenCode    | Run it as is. If its shell stops the command first, rerun the tour with `--start K`. |
+- **Tours wait for the user.** `tour` returns when they finish (`finished: ...`), close it (`closed: ... at step K of N`) or after 9 minutes (`--timeout S`). It keeps the tour through page loads, moving to the next step when the click on the target loaded the page. If it runs out, the tour stays on the page but no longer follows page loads: run the same `tour` with `--start K` to keep following it. `tour-end TAB` removes it. Run `tour` as is: Kiro documents no shell time limit.
 
 While a command runs, the page shows a glow, a pill naming the agent, a cursor on the target with a label naming it (`Clicking button "Save"`), and a ring around the exact element. `BROWSE_AGENT` overrides the name.
 

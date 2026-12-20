@@ -20,7 +20,7 @@ All Alphonse project state lives inside your project, mainly in `.planning/`, wi
 | `.planning/alphonse/job.lock`, `owners.lock`, `tick-loop.lock` | Lock files              | Engine, loop          | State lock, owners lock, one loop per project                                                                                           |
 | `.planning/alphonse/tick-loop.pid`                             | JSON                    | Loop                  | The loop's PID and start time, read by `tick stop`                                                                                      |
 | `.planning/alphonse/owners.json`                               | JSON                    | Board, loop           | Agent session processes that own the loop and board                                                                                     |
-| `.planning/alphonse/probe.json`                                | JSON                    | Loop                  | Last CLI version per harness that passed the probe                                                                                      |
+| `.planning/alphonse/probe.json`                                | JSON                    | Loop                  | Last Kiro version that passed the probe                                                                                                 |
 | `.planning/alphonse/pipeline.json`                             | JSON                    | Board (apply)         | Per-project stage order and custom stages                                                                                               |
 | `.planning/alphonse/pipeline-proposal.json`                    | JSON, mode `0600`       | Engine, board chat    | Pending pipeline change with its base state                                                                                             |
 | `.planning/alphonse/standing.md`                               | Markdown list           | Board chat            | Standing rules added to every prompt                                                                                                    |
@@ -36,17 +36,14 @@ All Alphonse project state lives inside your project, mainly in `.planning/`, wi
 
 ## Home folder and harness files
 
-| Path                                                               | Written by              | Contents                                                                                                                           |
-| ------------------------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `.claude/settings.local.json` and other `.claude/` generated files | `tick install claude`   | Merged Claude policy, guard hook, status hook, stage agents. Original saved once as `.claude/settings.local.json.alphonse-backup`. |
-| `opencode.jsonc`, `.opencode/`                                     | `tick install opencode` | OpenCode policy, guard files and plugin                                                                                            |
-| `.kiro/agents/`, `.kiro/hooks/`                                    | `tick install kiro`     | Kiro agents and guard hooks                                                                                                        |
-| `.git/info/exclude`                                                | `tick install`          | Ignore entries for generated files, `.planning/` and `.worktrees/`                                                                 |
-| `~/.local/bin/alphonse-stop`                                       | `tick alias`            | Symlink to the stop command                                                                                                        |
-| `~/.zshenv`                                                        | `tick alias`, zsh only  | One PATH line ending in `# added by alphonse tick setup`                                                                           |
-| `~/.cache/browse/` (`BROWSE_STATE`)                                | Browser bridge          | `bridge.token`, `browser.key` (pairing key), `bridge.pid`, mode `0600`                                                             |
-| `~/.claude/projects/…`                                             | Claude Code             | Claude transcripts; Alphonse reads them for subagent steps in Sessions                                                             |
-| Chrome profile storage                                             | Extension               | Agent rules and the last 200 activity lines (never typed text)                                                                     |
+| Path                                | Written by             | Contents                                                               |
+| ----------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
+| `.kiro/agents/`, `.kiro/hooks/`     | `tick install kiro`    | Kiro agents and guard hooks                                            |
+| `.git/info/exclude`                 | `tick install`         | Ignore entries for generated files, `.planning/` and `.worktrees/`     |
+| `~/.local/bin/alphonse-stop`        | `tick alias`           | Symlink to the stop command                                            |
+| `~/.zshenv`                         | `tick alias`, zsh only | One PATH line ending in `# added by alphonse tick setup`               |
+| `~/.cache/browse/` (`BROWSE_STATE`) | Browser bridge         | `bridge.token`, `browser.key` (pairing key), `bridge.pid`, mode `0600` |
+| Chrome profile storage              | Extension              | Agent rules and the last 200 activity lines (never typed text)         |
 
 `.kiro/settings/cli.json` is written by each Kiro pass while auto-compact is on, not by `tick install`.
 

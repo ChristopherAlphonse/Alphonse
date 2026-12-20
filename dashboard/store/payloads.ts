@@ -353,19 +353,15 @@ export function parseFeatureFlags(value: unknown): { mermaid: boolean } {
 
 export function parseAskResponse(value: unknown): {
   answer?: string | undefined;
-  session?: string | undefined;
   error?: string | undefined;
   actUntil?: string | undefined;
-  model?: string | undefined;
   contextPct?: number | undefined;
 } {
   const raw = expectRecord(value, "ask response");
   return {
     contextPct: typeof raw["context_pct"] === "number" ? raw["context_pct"] : undefined,
-    model: optionalString(raw["model"], "ask response.model"),
     actUntil: optionalString(raw["act_until"], "ask response.act_until"),
     answer: optionalString(raw["answer"], "ask response.answer"),
-    session: optionalString(raw["session"], "ask response.session"),
     error: optionalString(raw["error"], "ask response.error"),
   };
 }

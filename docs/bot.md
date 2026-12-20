@@ -1,6 +1,6 @@
 # Alphonse Bot
 
-Alphonse Bot is the chat bar on the board. You type a message; the board runs one of your installed agent CLIs (Claude Code, OpenCode or Kiro) with the bot's instructions and shows the reply. This page explains the full path of one message, what the bot can and cannot change, the model and effort settings, the limits, and what leaves your machine.
+Alphonse Bot is the chat bar on the board. You type a message; the board runs Kiro (`kiro-cli`) with the bot's instructions and shows the reply. This page explains the full path of one message, what the bot can and cannot change, the model and effort settings, the limits, and what leaves your machine.
 
 ## What it is
 
@@ -17,7 +17,7 @@ It answers questions about the board and makes a small set of changes through `b
 | 3. Server          | `src/board/server/routes-post.ts` → `src/board/engines/ask.ts` | The server checks the board, engine, model name and effort, finds the CLI on `PATH`, and starts it with `act: true`.                                                                                                                                              |
 | 4. Prompt          | `src/job/commands/board.ts` `askSystem()`                      | Builds the system prompt: the project path, the open job, the Docs page if any, the allowed `bin/job` commands, your standing rules, review-board restrictions, the Act block, and the full text of `board-agent.md`.                                             |
 | 5. Run             | `src/board/engines/run.ts` → driver                            | Spawns the CLI in the project folder with `ALPHONSE_ROOT` and `ALPHONSE_CHAT_KEY` in the environment. One agent runs at a time per project. The 300-second limit then kills the process group. Output is logged to `.planning/alphonse/runs/<start>-<pid>.jsonl`. |
-| 6. Parsing         | `claude.ts`, `opencode.ts`, `kiro.ts`                          | Reads the reply, session id and token counts from the CLI output.                                                                                                                                                                                                 |
+| 6. Parsing         | `kiro.ts`                                                      | Reads the reply and session id from the CLI output.                                                                                                                                                                                                               |
 | 7. After the reply | `ask.ts`, `chat.ts`, `routes-post.ts`                          | Counts context tokens, maybe compacts the chat, applies any pipeline proposal the bot made, appends the turn to `.planning/alphonse-board/chat.jsonl`, and returns the answer.                                                                                    |
 | 8. Display         | `dashboard/ask/transport.ts`                                   | Shows the answer (Markdown for the bot), updates the context indicator, and refreshes the board. On page load, the last 200 turns come from `/api/chat`.                                                                                                          |
 
@@ -47,36 +47,30 @@ When invoked from the command line, `job act on` writes `.planning/alphonse/act-
 
 ## What it can and cannot change
 
-| Area                                                                                                        | Can the bot change it?                                                                                               | How it is enforced                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Job Markdown files (`spec.md`, `pr-body.md`, `comments.md`, …)                                              | Yes, with `job edit`, exact text only. Guarded `STATUS:`-style lines cannot change. Every edit is audited as `edit`. | `bin/job` refuses guarded lines and non-chat callers.                                                                                              |
-| Stage notes and job activity notes                                                                          | Yes.                                                                                                                 | `bin/job brief`, `bin/job note`.                                                                                                                   |
-| Standing rules                                                                                              | Yes, from chat.                                                                                                      | `bin/job standing` checks the chat key.                                                                                                            |
-| Pipeline                                                                                                    | Yes: propose, and the board applies on reply in Act mode.                                                            | `bin/job pipeline`; apply runs inside the board process.                                                                                           |
-| New jobs                                                                                                    | Yes, in Act mode.                                                                                                    | `bin/job create`; ids must be unused.                                                                                                              |
-| `job.json`, `audit.log`, `audit.seal`, `config.json`, `standing.md`                                         | No.                                                                                                                  | Guard write rules block them; `lib/job` has no command to edit them.                                                                               |
-| Approve spec, Commit locally, Unblock, Restore audit history, Review this branch, Post comments, Open PR/MR | No.                                                                                                                  | These are human-only board actions (`humanOnly()`). The bot can only tell you which button to click.                                               |
-| Code in the worktree                                                                                        | No.                                                                                                                  | Review board: prompt forbids it. Build board: the bot is told not to edit code, but only Claude Code restricts its tools to that rule (see below). |
-| Merging a PR or MR                                                                                          | Never.                                                                                                               | No code path merges or approves.                                                                                                                   |
+| Area                                                                                                        | Can the bot change it?                                                                                               | How it is enforced                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Job Markdown files (`spec.md`, `pr-body.md`, `comments.md`, …)                                              | Yes, with `job edit`, exact text only. Guarded `STATUS:`-style lines cannot change. Every edit is audited as `edit`. | `bin/job` refuses guarded lines and non-chat callers.                                                                                 |
+| Stage notes and job activity notes                                                                          | Yes.                                                                                                                 | `bin/job brief`, `bin/job note`.                                                                                                      |
+| Standing rules                                                                                              | Yes, from chat.                                                                                                      | `bin/job standing` checks the chat key.                                                                                               |
+| Pipeline                                                                                                    | Yes: propose, and the board applies on reply in Act mode.                                                            | `bin/job pipeline`; apply runs inside the board process.                                                                              |
+| New jobs                                                                                                    | Yes, in Act mode.                                                                                                    | `bin/job create`; ids must be unused.                                                                                                 |
+| `job.json`, `audit.log`, `audit.seal`, `config.json`, `standing.md`                                         | No.                                                                                                                  | Guard write rules block them; `lib/job` has no command to edit them.                                                                  |
+| Approve spec, Commit locally, Unblock, Restore audit history, Review this branch, Post comments, Open PR/MR | No.                                                                                                                  | These are human-only board actions (`humanOnly()`). The bot can only tell you which button to click.                                  |
+| Code in the worktree                                                                                        | No.                                                                                                                  | Review board: prompt forbids it. Build board: the bot is told not to edit code; nothing restricts its tools to that rule (see below). |
+| Merging a PR or MR                                                                                          | Never.                                                                                                               | No code path merges or approves.                                                                                                      |
 
-### Enforcement differs by agent CLI
+### Enforcement
 
-| Engine      | What tools it gets                                                                                                                                                                       | What enforces the boundary                                                                               |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Claude Code | `Read`, `Grep`, `Glob`, and `Bash` limited by `--allowedTools` to the listed `job` subcommands plus `git add`/`commit`/`push` on build boards. Empty MCP config (`--strict-mcp-config`). | **Enforced by CLI flags and `bin/job` checks.**                                                          |
-| Kiro        | `--trust-tools=execute_bash,fs_read` — full shell, no command allow-list.                                                                                                                | **Prompt, plus `bin/job` checks.** A shell command outside the prompt is not blocked by the chat driver. |
-| OpenCode    | `run --auto` with the user's own tools, auto-approved.                                                                                                                                   | **Prompt, plus `bin/job` checks.**                                                                       |
-
-This is documented in `src/board/engines/types.ts`. On Kiro and OpenCode, your standing rules and `board-agent.md` are the only restriction on what shell commands the bot chooses to run.
+Kiro gets `--trust-tools=execute_bash,fs_read`: a full shell with no command allow-list. The boundary is the prompt plus the `bin/job` checks; a shell command outside the prompt is not blocked by the chat driver. This is documented in `src/board/engines/types.ts`. Your standing rules and `board-agent.md` are the only restriction on what shell commands the bot chooses to run.
 
 ## Model and effort
 
-The board chat uses the engine picker, the model menu and the effort menu in the ask bar. Full details for all three CLIs are in [Models and effort](models.md#board-chat).
+The board chat uses the engine picker, the model menu and the effort menu in the ask bar. Full details are in [Models and effort](models.md#board-chat).
 
 - **Engines:** only engines listed in `engines` in `config.json` are allowed. With no `engines` key, only the configured `harness` is allowed. The CLI must also be on `PATH`.
-- **Model list:** Claude Code shows a fixed list; Kiro's list comes from `kiro-cli chat --list-models` (cached until the board restarts); OpenCode hides the model menu.
+- **Model list:** read from `kiro-cli chat --list-models` (cached until the board restarts).
 - **Effort:** `low`, `medium`, `high`, `xhigh`, `max`; any other value is dropped.
-- **Defaults:** with no pick, the server uses the cheapest setting for Claude (`haiku`, `low`) and Kiro (`claude-haiku-5.5`, `low`). OpenCode receives no model or effort flag, so its own configured default applies. The UI shows `Default (big pickle)` and `Default (low)` for OpenCode as placeholders; those values are not sent.
+- **Defaults:** with no pick, the server uses the cheapest setting: `claude-haiku-5.5` at `low`.
 
 ## Limits
 
@@ -96,7 +90,7 @@ The board chat uses the engine picker, the model menu and the effort menu in the
 
 When the estimated context for the chat session reaches the limit, the board:
 
-1. runs one summary turn on the cheapest setting of the same engine (Claude `haiku`/`low`, Kiro `claude-haiku-5.5`/`low`; no flags for OpenCode) with the instruction “Do not run any tools”;
+1. runs one summary turn on the cheapest setting (`claude-haiku-5.5`/`low`) with the instruction “Do not run any tools”;
 2. starts a fresh session;
 3. adds the summary to the system prompt under `Summary of the earlier chat:`;
 4. prefixes the reply with “Compacted the earlier chat to keep it fast. A summary of it carried over.”.
@@ -105,9 +99,9 @@ The summary turn is not written to `chat.jsonl`. Turning **Auto-compact** off in
 
 ## What leaves your machine
 
-Alphonse has no telemetry and the board makes no outbound request. The bot itself does not connect to a provider. The agent CLI it starts does:
+Alphonse has no telemetry and the board makes no outbound request. The bot itself does not connect to a provider. The Kiro process it starts does:
 
-- Your question, the system prompt, `board-agent.md`, your standing rules, the open job context, the Docs page path when Docs is open, and the conversation history (through the CLI session) go to that CLI's model provider. The absolute project path is in the prompt.
+- Your question, the system prompt, `board-agent.md`, your standing rules, the open job context, the Docs page path when Docs is open, and the conversation history (through the CLI session) go to Kiro's model provider. The absolute project path is in the prompt.
 - The bot can read files with its tools; anything it reads may be sent to the provider in the same turn.
 - On build boards, the prompt allows plain `git push`, which sends the branch to your remote.
 - The bot can create a job whose later stages call the provider as usual.
@@ -119,7 +113,7 @@ Data written locally: `.planning/alphonse-board/chat.jsonl`, `.planning/alphonse
 | Message                                                                                  | Cause                                                                        | Fix                                                      |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------- |
 | `offline`                                                                                | The board did not answer the request.                                        | Check the board window and the terminal that started it. |
-| `<engine> was not found on PATH`                                                         | The selected CLI is not installed in the board's environment.                | Install it or pick another engine.                       |
+| `kiro-cli was not found on PATH`                                                         | Kiro is not installed in the board's environment.                            | Install Kiro.                                            |
 | `<engine> is not enabled. Add it to engines in .planning/alphonse/config.json.`          | The engine is not in `engines`.                                              | Add it to `engines` and restart the board.               |
 | `another agent is running for this project (one at a time). Try again when it finishes.` | A stage pass or another chat holds `agent.lock`.                             | Wait for it to finish.                                   |
 | `<engine> needs you to sign in again. … Sign in yourself, then run: rm <path>`           | The CLI reported a login failure; the board wrote `run/auth-<engine>.block`. | Sign in, then delete the file.                           |
@@ -127,11 +121,10 @@ Data written locally: `.planning/alphonse-board/chat.jsonl`, `.planning/alphonse
 | `chat failed: timed out after 300s`                                                      | The agent ran past 300 seconds.                                              | Ask a smaller question or check the CLI.                 |
 | `chat failed: …`                                                                         | The CLI exited with an error. The message is the tail of its error output.   | Read the run transcript under **Sessions**.              |
 | `no board '<name>'`                                                                      | The request named a board the server does not know.                          | Reload the board.                                        |
-| `claude returned nothing`                                                                | The CLI produced no result event.                                            | Check the CLI login and run log.                         |
 
 ## Storage and clearing
 
-The chat history lives in `.planning/alphonse-board/chat.jsonl`. There is no clear-chat button in the board. To start a fresh conversation, switch the engine, or close and restart the board (sessions reset on board restart). To erase saved history, stop the board and delete `chat.jsonl`; the next board start recreates it. **Sessions → Delete N earlier** removes earlier session run logs, not the chat log.
+The chat history lives in `.planning/alphonse-board/chat.jsonl`. There is no clear-chat button in the board. To start a fresh conversation, close and restart the board (sessions reset on board restart). To erase saved history, stop the board and delete `chat.jsonl`; the next board start recreates it. **Sessions → Delete N earlier** removes earlier session run logs, not the chat log.
 
 ## Related pages
 

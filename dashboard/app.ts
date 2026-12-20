@@ -99,7 +99,6 @@ async function start(): Promise<void> {
         filter: "all",
         zoomOverride: null,
         payloadSignature: "",
-        session: "",
         builtInStages: definition.stages,
         proposal: null,
       });

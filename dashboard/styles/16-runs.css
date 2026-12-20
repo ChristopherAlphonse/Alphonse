@@ -66,8 +66,7 @@
   font-weight: 600;
 }
 .ss-back,
-.ss-clear,
-.ss-link {
+.ss-clear {
   border: 0;
   background: transparent;
   color: var(--text-2);
@@ -102,8 +101,7 @@
   color: var(--bad);
   font-size: 12px;
 }
-.ss-clear:hover:not(:disabled),
-.ss-link:hover {
+.ss-clear:hover:not(:disabled) {
   text-decoration: underline;
 }
 .ss-clear:disabled {
@@ -216,11 +214,6 @@
   font-size: 12px;
   font-weight: 400;
 }
-.ss-link {
-  padding: 0;
-  color: var(--acc);
-  font-size: 12px;
-}
 .ss-feed {
   flex: 1;
   min-height: 0;
@@ -243,12 +236,6 @@
   margin: 8px 0;
   padding: 4px 0;
   border-top: 1px dashed rgba(var(--ink), 0.2);
-  color: var(--text-3);
-  font-size: 12px;
-}
-.ss-agent {
-  display: block;
-  margin-bottom: 4px;
   color: var(--text-3);
   font-size: 12px;
 }
@@ -293,10 +280,6 @@
   color: var(--text-3);
   font-family: var(--mono);
   font-size: 12px;
-}
-.ss-call .ss-agent {
-  display: inline;
-  margin: 0;
 }
 .ss-call.failed .ss-tool,
 .ss-call.failed .ss-call-text {

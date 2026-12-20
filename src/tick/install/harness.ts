@@ -15,8 +15,5 @@ export function harnessFor(given?: string): Harness {
   if (!isHarness(chosen)) {
     die(`harness in config.json is '${txt(chosen)}', expected one of ${HARNESSES.join(", ")}`);
   }
-  if (given !== undefined && given !== chosen) {
-    die(`config.json says harness '${txt(chosen)}', not '${given}'`);
-  }
   return chosen;
 }

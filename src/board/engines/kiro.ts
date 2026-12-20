@@ -2,11 +2,12 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isObj, obj, txt } from "../../lib/value.ts";
 import { STATE } from "../../job/state.ts";
-import { MAX_QUESTION_CHARS, tail, type Done, type Driver, type Parsed } from "./types.ts";
+import { MAX_QUESTION_CHARS, tail, type Done, type Parsed, type Turn } from "./types.ts";
 
 const sessionFile = (): string => join(STATE, "kiro-session");
 
-function loadSession(): string {
+/** The kiro session the chat last ended in, or "" when the last turn failed or none ran yet. */
+export function storedSession(): string {
   try {
     return readFileSync(sessionFile(), "utf8").trim();
   } catch {
@@ -47,7 +48,11 @@ function finishedRun(stdout: string): Finished | null {
   return null;
 }
 
-function parse(done: Done, state: { session: string; seed: string }): Parsed {
+/**
+ * Reads the last `runFinished` event of a kiro stream-json run. A finished run's session is
+ * stored for the next turn; a failed run that had a conversation forgets the stored one.
+ */
+export function parseKiro(done: Done, state: { session: string; seed: string }): Parsed {
   const { session, answer, error } = finishedRun(done.out) ?? {
     session: "",
     answer: "",
@@ -67,23 +72,17 @@ function parse(done: Done, state: { session: string; seed: string }): Parsed {
   return { answer: answer.trim(), counted: answer, session };
 }
 
-export const kiro: Driver = {
-  args: ({ exe, system, question, session, model, effort }) => [
-    [
-      exe,
-      "chat",
-      "--v3",
-      "--no-interactive",
-      "--output-format",
-      "stream-json",
-      "--trust-tools=execute_bash,fs_read",
-      ...(session ? ["--resume-id", session] : []),
-      ...(model ? ["--model", model] : []),
-      ...(effort ? ["--effort", effort] : []),
-      `${system}\n\nUser: ${question.slice(0, MAX_QUESTION_CHARS)}`,
-    ],
-    null,
-  ],
-  parse,
-  storedSession: loadSession,
-};
+/** Argument list for `kiro-cli chat`: system and question go in one prompt argument, never on stdin. */
+export const kiroArgs = ({ exe, system, question, session, model, effort }: Turn): string[] => [
+  exe,
+  "chat",
+  "--v3",
+  "--no-interactive",
+  "--output-format",
+  "stream-json",
+  "--trust-tools=execute_bash,fs_read",
+  ...(session ? ["--resume-id", session] : []),
+  ...(model ? ["--model", model] : []),
+  ...(effort ? ["--effort", effort] : []),
+  `${system}\n\nUser: ${question.slice(0, MAX_QUESTION_CHARS)}`,
+];

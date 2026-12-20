@@ -9,39 +9,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { formatJson, readJson, readJsonc, stripJsonc, writePrivate } from ".././json.ts";
+import { formatJson, readJson, writePrivate } from ".././json.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "json-test-"));
 
-test("stripJsonc drops whole-line comments only", () => {
-  expect(stripJsonc('// head\n{"a": 1,\n  // mid\n"b": 2}')).toEqual({ a: 1, b: 2 });
-  expect(() => stripJsonc('{"a": 1} // trailing')).toThrow();
-});
-
-test("stripJsonc allows trailing commas outside strings, as the formatter writes them", () => {
-  expect(stripJsonc('{"a": [1, 2,],\n  "b": {"c": ",}",\n  },\n}')).toEqual({
-    a: [1, 2],
-    b: { c: ",}" },
-  });
-  expect(stripJsonc('{"q": "say \\",]\\" twice",}')).toEqual({ q: 'say ",]" twice' });
-  expect(() => stripJsonc("[1,,]")).toThrow();
-});
-
-test("the shipped opencode policy parses", () => {
-  const text = readFileSync(
-    join(import.meta.dir, "..", "..", "..", "policy", "opencode.policy.jsonc"),
-    "utf8",
-  );
-  expect(Object.keys(Object(stripJsonc(text)))).toContain("permission");
-});
-
-test("readJson and readJsonc return {} for a missing or broken file; only readJsonc takes comments", () => {
+test("readJson returns {} for a missing or broken file, or one with comments", () => {
   expect(readJson(join(dir, "none.json"))).toEqual({});
   writeFileSync(join(dir, "bad.json"), "{nope");
   expect(readJson(join(dir, "bad.json"))).toEqual({});
   writeFileSync(join(dir, "c.jsonc"), '// c\n{"a": 1}');
-  expect(readJsonc(join(dir, "c.jsonc"))).toEqual({ a: 1 });
-  expect(readJsonc(join(dir, "bad.json"))).toEqual({});
   expect(readJson(join(dir, "c.jsonc"))).toEqual({});
 });
 

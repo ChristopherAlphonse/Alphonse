@@ -129,16 +129,16 @@ While Docs is open, messages in the chat bar go to Alphonse Bot with the open pa
 
 ## Sessions drawer
 
-| Control                                        | What it does                                                                                                                                               |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **← Board**, Esc or click outside              | Closes the drawer.                                                                                                                                         |
-| **Show runs for**                              | Filters runs and the audit log by job.                                                                                                                     |
-| Run count and tokens                           | Number of runs and the token total for the filtered set.                                                                                                   |
-| **Delete N earlier**                           | Deletes the run log files of every earlier board session. One click, no confirmation, no backup.                                                           |
-| Stages / Workers / Chat / Tick log / Audit log | The run list for this session, the subagents of a run, chat turns, the last 400 lines of `loop.log`, and the last 300 `audit.log` lines.                   |
-| Run header and **All agents**                  | Shows the harness, model, state, token counts (in, cache write, cache read, cache hit %, out) and compaction count. **All agents** clears a worker filter. |
-| Transcript rows                                | Text, tool calls (expand for input and output), results, errors and compaction rows.                                                                       |
-| Live updates                                   | The drawer refreshes every 3 s while open and every 15 s while closed. It reads local files only.                                                          |
+| Control                              | What it does                                                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| **← Board**, Esc or click outside    | Closes the drawer.                                                                                               |
+| **Show runs for**                    | Filters runs and the audit log by job.                                                                           |
+| Run count                            | Number of runs in the filtered set.                                                                              |
+| **Delete N earlier**                 | Deletes the run log files of every earlier board session. One click, no confirmation, no backup.                 |
+| Stages / Chat / Tick log / Audit log | The run list for this session, chat turns, the last 400 lines of `loop.log`, and the last 300 `audit.log` lines. |
+| Run header                           | Shows the harness, state and compaction count.                                                                   |
+| Transcript rows                      | Text, tool calls (expand for input and output), results, errors and compaction rows.                             |
+| Live updates                         | The drawer refreshes every 3 s while open and every 15 s while closed. It reads local files only.                |
 
 ## Worktrees popover
 
@@ -163,9 +163,9 @@ The header line says “Read-only.” for the report, but the **Remove** button 
 | Control                       | What it does                                                                                                                                                                            |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Question box                  | Type a message. The placeholder is “Tell Alphonse Bot what to change on the board”, or “Ask Alphonse Bot about this page” while Docs is open. Enter sends; Shift+Enter adds a new line. |
-| **Send** (arrow)              | Sends the message to the selected agent CLI and shows the answer. See [Alphonse Bot](bot.md) for the full path.                                                                         |
-| Engine picker                 | Choose Claude, OpenCode or Kiro from the enabled engines. Switching clears the chat session for every board.                                                                            |
-| Model menu                    | Choose the model for the selected CLI, or **Default**. Hidden for OpenCode.                                                                                                             |
+| **Send** (arrow)              | Sends the message to Kiro and shows the answer. See [Alphonse Bot](bot.md) for the full path.                                                                                           |
+| Engine picker                 | Shows the enabled engine, Kiro. Switching clears the chat session for every board.                                                                                                      |
+| Model menu                    | Choose the Kiro model, or **Default**.                                                                                                                                                  |
 | Effort menu                   | Choose Low, Medium, High, Extra high, Max, or **Default**.                                                                                                                              |
 | Context indicator (`N% full`) | Shows how full this chat's context is, from the server estimate.                                                                                                                        |
 | **Log**                       | Shows or hides the chat log sheet.                                                                                                                                                      |

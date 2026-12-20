@@ -11,20 +11,14 @@ import { checkPeers } from "./guard-lib/peers.ts";
 import { isRecord, parseRules, type Rules } from "./guard-lib/rules.ts";
 import { splitCommands, words } from "./guard-lib/shell.ts";
 
-const SHELL_TOOLS = new Set(["execute_bash", "Bash", "bash", "shell"]);
+const SHELL_TOOLS = new Set(["shell", "execute_bash", "execute_cmd", "execute_pwsh"]);
 const WRITE_TOOLS = new Set([
+  "write",
   "fs_write",
+  "fsWrite",
   "fs_append",
   "str_replace",
   "delete_file",
-  "Write",
-  "Edit",
-  "MultiEdit",
-  "NotebookEdit",
-  "write",
-  "edit",
-  "multiedit",
-  "patch",
 ]);
 const FD_DUP = /\d*>&\d+-?/g; // `2>&1` is not a second command
 const UNCHECKED_REDIRECT_TARGETS = ["/dev/null", "&1", "&2"];

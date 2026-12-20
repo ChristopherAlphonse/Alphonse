@@ -7,7 +7,7 @@ Alphonse runs entirely on your machine as a few cooperating processes: the job e
 ```mermaid
 flowchart LR
   subgraph User machine
-    U[Developer] -->|/alphonse request| CLI[Agent CLI<br/>Claude Code / OpenCode / Kiro]
+    U[Developer] -->|/alphonse request| CLI[Agent CLI<br/>Kiro]
     U -->|browser, loopback| BOARD[Board server<br/>Bun.serve 127.0.0.1:8766-8776]
     VS[VS Code extension] -->|opens terminal + CLI| CLI
     CLI -->|bin/job create, brief| JOB[Job engine<br/>bin/job]
@@ -58,6 +58,6 @@ flowchart LR
 | Lint and format | `oxlint` (type-aware), `oxfmt`, `knip`, `commitlint`                        | `package.json`                           |
 | Type check      | `tsrs` (fast native checker), with `tsc` as reference                       | `package.json`                           |
 | CI              | GitHub Actions, CodeQL, Dependabot, Renovate, artifact attestations         | `.github/`                               |
-| Agent CLIs      | Claude Code, OpenCode, Kiro                                                 | `src/tick/`, `src/board/engines/`        |
+| Agent CLI       | Kiro (`kiro-cli`)                                                           | `src/tick/`, `src/board/engines/`        |
 
 There are no runtime npm dependencies for the engine. All entries in `package.json` are `devDependencies`, and React exists only to build the committed dashboard bundle.

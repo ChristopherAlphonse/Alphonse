@@ -53,7 +53,7 @@ function claimLoopSlot(): void {
 
 export async function cmdLoop(harness: Harness, seconds: number, once: boolean): Promise<void> {
   if (policyGaps(harness).length) {
-    cmdInstall(harness);
+    cmdInstall();
   }
   assertPolicyReady(harness);
   claimLoopSlot();

@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 import { keptModel, type ChatBubble, type MenuName } from "@/ask/options.ts";
-import { state } from "@/store/state.ts";
 
 export interface AskState {
   engines: string[];
@@ -68,12 +67,8 @@ export const ask = {
       model: keptModel(current.model, modelsByEngine[engine] ?? []),
     });
   },
-  pickEngine: (engine: string): void => {
-    for (const boardView of state.viewsByBoardId.values()) {
-      boardView.session = "";
-    }
-    update({ engine, model: keptModel(current.model, modelsFor(engine)) });
-  },
+  pickEngine: (engine: string): void =>
+    update({ engine, model: keptModel(current.model, modelsFor(engine)) }),
   toggleMenu: (menu: MenuName) => update({ openMenu: current.openMenu === menu ? null : menu }),
   hasOpenMenu: (): boolean => current.openMenu !== null,
   closeMenus: () => update({ openMenu: null }),

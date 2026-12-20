@@ -2,13 +2,13 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gauge, summary } from "../status.ts";
+import { summary } from "../status.ts";
 
 const status = join(import.meta.dir, "..", "status.ts");
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "bin-status-")));
 afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
 
-function project(name: string, jobs: Record<string, string>, config?: object) {
+function project(name: string, jobs: Record<string, string>) {
   const root = join(sandbox, name);
   const state = join(root, ".planning", "alphonse");
   mkdirSync(join(state, "jobs"), { recursive: true });
@@ -16,15 +16,11 @@ function project(name: string, jobs: Record<string, string>, config?: object) {
     mkdirSync(join(state, "jobs", id));
     writeFileSync(join(state, "jobs", id, "job.json"), text);
   }
-  if (config) {
-    writeFileSync(join(state, "config.json"), JSON.stringify(config));
-  }
   return root;
 }
 
-const cli = (args: string[], stdin = "", env: Record<string, string> = {}) => {
+const cli = (args: string[], env: Record<string, string> = {}) => {
   const result = Bun.spawnSync(["bun", status, ...args], {
-    stdin: new TextEncoder().encode(stdin),
     env: { ...process.env, ALPHONSE_ROOT: "", ...env },
   });
   return { code: result.exitCode, out: result.stdout.toString().trim() };
@@ -51,19 +47,6 @@ test("summary: needs-human and ready jobs are counted, not listed", () => {
 
 test("summary: only rejected jobs read as idle", () => {
   expect(summary([{ id: "a", stage: "rejected" }])).toBe("alphonse: idle");
-});
-
-test("gauge: rounds to a whole percent and ignores a non-positive or non-number setting", () => {
-  expect(gauge(1_000, {})).toBe("ctx 1%");
-  expect(gauge(100_000, { compact_window: 0, compact_at: -1 })).toBe(
-    "ctx 50% - /clear to restart; open jobs reload from the handoff",
-  );
-  expect(gauge(100_000, { compact_window: "big" })).toContain("ctx 50%");
-});
-
-test("gauge: the nudge starts at the rounded percent equal to compact_at", () => {
-  expect(gauge(99_000, { compact_at: 50 })).toContain("ctx 50% - /clear");
-  expect(gauge(98_000, { compact_at: 50 })).toBe("ctx 49%");
 });
 
 test("--root prints the job summary, reading jobs in folder order", () => {
@@ -107,48 +90,5 @@ test("a missing --root folder prints nothing and exits 0", () => {
 
 test("ALPHONSE_ROOT is the start folder when no flag is given", () => {
   const root = project("env", { a: JSON.stringify({ id: "e", stage: "ready" }) });
-  expect(cli([], "", { ALPHONSE_ROOT: root }).out).toBe("alphonse: 1 ready");
-});
-
-test("--claude reads the folder from workspace.current_dir before cwd", () => {
-  const root = project("claude-dir", { a: JSON.stringify({ id: "w", stage: "ready" }) });
-  const other = join(sandbox, "plain");
-  const input = JSON.stringify({ workspace: { current_dir: root }, cwd: other });
-  expect(cli(["--claude"], input).out).toBe("alphonse: 1 ready");
-});
-
-test("--claude with empty stdin falls back to ALPHONSE_ROOT", () => {
-  const root = project("claude-env", { a: JSON.stringify({ id: "f", stage: "ready" }) });
-  expect(cli(["--claude"], "", { ALPHONSE_ROOT: root }).out).toBe("alphonse: 1 ready");
-});
-
-test("--claude with unreadable stdin prints nothing and exits 0", () => {
-  expect(cli(["--claude"], "not json")).toEqual({ code: 0, out: "" });
-});
-
-test("--claude adds the context gauge, using the project's config.json", () => {
-  const root = project("gauge", {}, { compact_window: 100_000, compact_at: 90 });
-  const transcript = join(root, "t.jsonl");
-  const line = (usage: object) => JSON.stringify({ message: { usage } });
-  writeFileSync(
-    transcript,
-    `${line({ input_tokens: 1 })}\n${line({ input_tokens: 10_000, cache_creation_input_tokens: 20_000 })}\n`,
-  );
-  const input = JSON.stringify({ cwd: root, transcript_path: transcript });
-  expect(cli(["--claude"], input).out).toBe("alphonse: idle | ctx 30%");
-});
-
-test("a transcript that cannot be read leaves the job line alone", () => {
-  const root = project("no-transcript", {});
-  const input = JSON.stringify({ cwd: root, transcript_path: join(root, "missing.jsonl") });
-  expect(cli(["--claude"], input).out).toBe("alphonse: idle");
-});
-
-test("a broken config.json falls back to the default window", () => {
-  const root = project("bad-config", {});
-  writeFileSync(join(root, ".planning", "alphonse", "config.json"), "{nope");
-  const transcript = join(root, "t.jsonl");
-  writeFileSync(transcript, JSON.stringify({ message: { usage: { input_tokens: 40_000 } } }));
-  const input = JSON.stringify({ cwd: root, transcript_path: transcript });
-  expect(cli(["--claude"], input).out).toBe("alphonse: idle | ctx 20%");
+  expect(cli([], { ALPHONSE_ROOT: root }).out).toBe("alphonse: 1 ready");
 });

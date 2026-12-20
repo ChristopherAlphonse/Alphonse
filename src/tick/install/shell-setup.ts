@@ -71,32 +71,30 @@ export function cmdLinkSkills(): void {
   const home = homeDir();
   const root = resolve(BIN, "..");
   const links = { alphonse: root, browser: join(root, "browser") };
-  for (const dir of Object.values(SKILLS_HOME)) {
-    const base = join(home, dir);
-    if (!existsSync(base)) {
-      continue;
-    }
-    for (const [name, target] of Object.entries(links)) {
-      const link = join(base, name);
-      const present = lstatSync(link, { throwIfNoEntry: false });
-      if (present) {
-        const current = realpathOfExistingPrefix(link);
-        if (current === realpathOfExistingPrefix(target)) {
-          continue;
-        }
-        const copy = name === "alphonse" ? current : dirname(current);
-        const isMovableLink = present.isSymbolicLink() && isAlphonseCopy(copy);
-        if (!isMovableLink) {
-          out(`skills: ${link} is not this skill's, left alone.`);
-          continue;
-        }
-        unlinkSync(link);
-        symlinkSync(target, link);
-        out(`skills: moved ${link} from ${current} to ${target}`);
+  const base = join(home, SKILLS_HOME);
+  if (!existsSync(base)) {
+    return;
+  }
+  for (const [name, target] of Object.entries(links)) {
+    const link = join(base, name);
+    const present = lstatSync(link, { throwIfNoEntry: false });
+    if (present) {
+      const current = realpathOfExistingPrefix(link);
+      if (current === realpathOfExistingPrefix(target)) {
         continue;
       }
+      const copy = name === "alphonse" ? current : dirname(current);
+      const isMovableLink = present.isSymbolicLink() && isAlphonseCopy(copy);
+      if (!isMovableLink) {
+        out(`skills: ${link} is not this skill's, left alone.`);
+        continue;
+      }
+      unlinkSync(link);
       symlinkSync(target, link);
-      out(`skills: linked ${link}`);
+      out(`skills: moved ${link} from ${current} to ${target}`);
+      continue;
     }
+    symlinkSync(target, link);
+    out(`skills: linked ${link}`);
   }
 }

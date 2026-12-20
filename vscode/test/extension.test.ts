@@ -5,7 +5,6 @@ type Handler = () => void;
 const noop = (): undefined => undefined;
 const VIEW_COLUMN_ACTIVE = -1;
 const state = {
-  clis: undefined as unknown,
   handler: undefined as Handler | undefined,
   sent: [] as string[],
   terminals: [] as { name: string; location?: unknown }[],
@@ -29,9 +28,6 @@ mock.module("vscode", () => ({
   },
   workspace: {
     workspaceFolders: [{ uri: "file:///repo" }],
-    getConfiguration: () => ({
-      get: (_key: string, fallback: unknown) => state.clis ?? fallback,
-    }),
   },
 }));
 
@@ -42,9 +38,7 @@ const present = (...bins: string[]) =>
     }
   }) as typeof fs.accessSync);
 
-const CLAUDE_LINE = 'claude --model claude-opus-5.5 --effort high "Use the alphonse skill"';
 const KIRO_LINE = 'kiro-cli chat --model claude-opus-5.5 --effort high "Use the alphonse skill"';
-const OPENCODE_LINE = 'opencode --prompt "Use the alphonse skill"';
 
 const run = () => state.handler?.();
 
@@ -54,7 +48,6 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
-  state.clis = undefined;
   state.sent = [];
   state.terminals = [];
   state.errors = [];
@@ -65,14 +58,7 @@ test("the extension registers the alphonse.open command", () => {
   expect(state.handler).toBeFunction();
 });
 
-test("launches the first configured CLI that is installed", () => {
-  present("claude", "kiro-cli");
-  run();
-  expect(state.terminals).toEqual([expect.objectContaining({ name: "Alphonse (claude)" })]);
-  expect(state.sent).toEqual([CLAUDE_LINE]);
-});
-
-test("skips a CLI that is not installed and takes the next one", () => {
+test("launches kiro-cli in the active editor column with the pinned model and effort", () => {
   present("kiro-cli");
   run();
   const [terminal] = state.terminals;
@@ -81,49 +67,12 @@ test("skips a CLI that is not installed and takes the next one", () => {
   expect(state.sent).toEqual([KIRO_LINE]);
 });
 
-test("Claude and Kiro carry the same model and effort flags", () => {
-  const flags = (line: string | undefined) => /--model \S+ --effort \S+/.exec(line ?? "")?.[0];
-  present("claude", "kiro-cli");
-  state.clis = ["claude"];
-  run();
-  state.clis = ["kiro"];
-  run();
-  const [claudeLine, kiroLine] = state.sent;
-  expect(flags(claudeLine)).toBe("--model claude-opus-5.5 --effort high");
-  expect(flags(kiroLine)).toBe(flags(claudeLine));
-});
-
-test("OpenCode is not pinned to a model or effort", () => {
-  present("opencode");
-  state.clis = ["opencode"];
-  run();
-  expect(state.sent).toEqual([OPENCODE_LINE]);
-});
-
-test("the configured order wins over the default order", () => {
-  present("claude", "opencode");
-  state.clis = ["opencode", "claude"];
-  run();
-  expect(state.sent).toEqual([OPENCODE_LINE]);
-});
-
-test("shows an error and opens no terminal when nothing is installed", () => {
+test("shows an error and opens no terminal when kiro-cli is not installed", () => {
   present();
   run();
   expect(state.terminals).toEqual([]);
-  expect(state.errors).toEqual(["Alphonse: none of claude, opencode, kiro found on this machine."]);
-});
-
-test("ignores unknown CLI names and a setting that is not a list", () => {
-  present("claude");
-  state.clis = ["vim", "claude"];
-  run();
-  expect(state.sent).toEqual([CLAUDE_LINE]);
-
-  state.sent = [];
-  state.clis = "claude";
-  run();
-  expect(state.sent).toEqual([CLAUDE_LINE]);
+  expect(state.sent).toEqual([]);
+  expect(state.errors).toEqual(["Alphonse: kiro-cli not found on this machine."]);
 });
 
 test("an unexpected filesystem error is not swallowed", () => {

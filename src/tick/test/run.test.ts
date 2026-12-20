@@ -3,26 +3,13 @@ import { stageArgv } from ".././run/argv.ts";
 import { stageRules } from "../../job/pipeline/pipeline.ts";
 import { stagePrompt } from ".././run/prompt.ts";
 
-test("the built-in harness command gets the brief as its last argument", () => {
-  expect(stageArgv(undefined, "claude", "brief")).toEqual([
-    "claude",
-    "-p",
-    "--output-format",
-    "stream-json",
-    "--verbose",
-    "brief",
-  ]);
-  expect(stageArgv(undefined, "opencode", "brief")).toEqual([
-    "opencode",
-    "run",
-    "--format",
-    "json",
-    "brief",
-  ]);
+test("the built-in kiro command gets the brief as its last argument", () => {
+  expect(stageArgv(undefined, "brief").at(-1)).toBe("brief");
+  expect(stageArgv(undefined, "brief")[0]).toBe("kiro-cli");
 });
 
 test("stage_command runs any CLI, with {prompt} replaced by the brief", () => {
-  expect(stageArgv(["mycli", "--in", "{prompt}", "--json"], "claude", "x y")).toEqual([
+  expect(stageArgv(["mycli", "--in", "{prompt}", "--json"], "x y")).toEqual([
     "mycli",
     "--in",
     "x y",
@@ -30,10 +17,10 @@ test("stage_command runs any CLI, with {prompt} replaced by the brief", () => {
   ]);
 });
 
-test("a malformed stage_command falls back to the harness command", () => {
-  expect(stageArgv([], "kiro", "b")[0]).toBe("kiro-cli");
-  expect(stageArgv(["ok", 3], "kiro", "b")[0]).toBe("kiro-cli");
-  expect(stageArgv("claude -p", "claude", "b")[0]).toBe("claude");
+test("a malformed stage_command falls back to the kiro command", () => {
+  expect(stageArgv([], "b")[0]).toBe("kiro-cli");
+  expect(stageArgv(["ok", 3], "b")[0]).toBe("kiro-cli");
+  expect(stageArgv("kiro-cli chat", "b")[0]).toBe("kiro-cli");
 });
 
 test("the stage brief names the job and stage and keeps the agent off the job's state", () => {

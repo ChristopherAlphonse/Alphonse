@@ -7,7 +7,7 @@ import { formatJson, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
-import { applyCompaction, passEnv } from "./compaction.ts";
+import { applyCompaction } from "./compaction.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { STATE, log } from "./state.ts";
 import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
@@ -86,15 +86,14 @@ export async function runAgent(
   label: Omit<RunLabel, "harness">,
   signal?: AbortSignal,
 ): Promise<number> {
-  const argv = stageArgv(customStageCommand(), harness, prompt);
+  const argv = stageArgv(customStageCommand(), prompt);
   const [program = "", ...programArgs] = argv;
   if (!Bun.which(program)) {
     die(`${program} is not on PATH`);
   }
   const limit = passTimeout() * MS_PER_SECOND;
   log(harness, "start");
-  const { applied, note } = applyCompaction(harness);
-  log(harness, note);
+  log(harness, applyCompaction());
   const dir = join(STATE, "run");
   mkdirSync(dir, { recursive: true });
   const rec = join(dir, `${process.pid}.json`);
@@ -113,7 +112,6 @@ export async function runAgent(
     const child = spawnDetached([program, ...programArgs], {
       cwd: ROOT,
       stdio: ["inherit", runOut, "inherit"],
-      env: passEnv(process.env, applied),
     });
     const pid = child.pid ?? die(`${program} did not start`);
     const exited = new Promise<number>((resolve) => {

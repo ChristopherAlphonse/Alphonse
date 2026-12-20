@@ -1,28 +1,26 @@
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { SKILLS_DIR, missingSkills, pipelineSkills } from "../../job/pipeline/pipeline.ts";
-import { obj } from "../../lib/value.ts";
-import { CLAUDE_SETTINGS, type Harness, ROOT, SKILL, die } from "../core/env.ts";
+import { type Harness, ROOT, SKILL, die } from "../core/env.ts";
 import { GUARD_DIR } from "../files/guard.ts";
 import { policyFiles } from "../files/policy-files.ts";
 import { type Files } from "../files/shared.ts";
 import { isStamped, stampedOrphans } from "../files/stamped.ts";
 import { policyGaps } from "../core/gaps.ts";
-import { installClaudeSettings } from "./claude-settings.ts";
 import { out, readText } from "./fs-util.ts";
 import { realProbe } from "./doctor.ts";
 import { excludeFromGit } from "./git-exclude.ts";
 import { applyKiroMemory, configuredKiroMemory } from "./kiro-memory.ts";
 
 const LEGACY_MARKS = [`the ${SKILL} policy`, '"no_write"', `project's ${SKILL} jobs`]; // text only a file we wrote holds
-const OWN_GENERATED = /^alphonse-(guard|status)/;
+const OWN_GENERATED = /^alphonse-guard/;
 
 const current = (rel: string) => readText(join(ROOT, rel));
 const hasLegacyMark = (text: string | null): boolean =>
   LEGACY_MARKS.some((marker) => (text ?? "").includes(marker));
 
 function findClashes(files: Files): string[] {
-  // An older alphonse's guard or status hook is replaced; a file of that name the alphonse never wrote is not.
+  // An older alphonse's guard is replaced; a file of that name the alphonse never wrote is not.
   const owned = new Set(
     Object.keys(files).filter(
       (rel) => OWN_GENERATED.test(basename(rel)) && hasLegacyMark(current(rel)),
@@ -46,15 +44,11 @@ function backUp(rels: string[]): void {
   }
 }
 
-function removeLegacyScripts(harness: Harness): void {
-  for (const old of [
-    join(ROOT, GUARD_DIR[harness], `${SKILL}-guard.py`),
-    join(ROOT, ".claude", "hooks", `${SKILL}-status.py`),
-  ]) {
-    if (hasLegacyMark(readText(old))) {
-      unlinkSync(old);
-      out(`removed ${relative(ROOT, old)}`);
-    }
+function removeLegacyScript(): void {
+  const old = join(ROOT, GUARD_DIR, `${SKILL}-guard.py`);
+  if (hasLegacyMark(readText(old))) {
+    unlinkSync(old);
+    out(`removed ${relative(ROOT, old)}`);
   }
 }
 
@@ -69,40 +63,30 @@ function writeChanged(files: Files): void {
   }
 }
 
-export function cmdInstall(harness: Harness): void {
-  const files = policyFiles(harness);
-  const settings = files[CLAUDE_SETTINGS];
-  delete files[CLAUDE_SETTINGS];
+export function cmdInstall(): void {
+  const files = policyFiles();
   const clashes = findClashes(files);
   backUp(clashes);
-  if (settings !== undefined) {
-    installClaudeSettings(obj(JSON.parse(settings)));
-    excludeFromGit([
-      CLAUDE_SETTINGS,
-      `${CLAUDE_SETTINGS}.alphonse-backup`,
-      `.claude/hooks/${SKILL}-managed.json`,
-    ]);
-  }
   excludeFromGit([
     ...Object.keys(files),
     ...clashes.map((rel) => `${rel}.alphonse-backup`),
     ".planning/",
     ".worktrees/",
   ]);
-  removeLegacyScripts(harness);
-  for (const rel of stampedOrphans(harness, files)) {
+  removeLegacyScript();
+  for (const rel of stampedOrphans(files)) {
     unlinkSync(join(ROOT, rel));
     out(`removed ${rel}`);
   }
   writeChanged(files);
-  const memory = harness === "kiro" ? configuredKiroMemory() : null;
+  const memory = configuredKiroMemory();
   if (memory) {
     applyKiroMemory(memory, realProbe);
   }
 }
 
-export function cmdPrint(harness: Harness): void {
-  for (const [rel, text] of Object.entries(policyFiles(harness))) {
+export function cmdPrint(): void {
+  for (const [rel, text] of Object.entries(policyFiles())) {
     process.stdout.write(`# ${rel}\n${text}`);
   }
 }

@@ -42,13 +42,11 @@ type Coverage = { command: string; min: number };
 const setChecks = (checks: string, coverage?: Coverage) =>
   writeFileSync(
     join(root, ".planning", "alphonse", "config.json"),
-    JSON.stringify({ harness: "claude", engines: ["claude", "opencode"], checks, coverage }),
+    JSON.stringify({ harness: "kiro", checks, coverage }),
   );
 type Reply = {
   answer?: string;
-  session?: string;
   error?: string;
-  model?: string;
   context_pct?: number;
 };
 const json = async (r: Response): Promise<Reply> => {
@@ -65,17 +63,17 @@ const post = (path: string, body: object) =>
     body: JSON.stringify(body),
   });
 
-const fakeClaude = (script: string) => {
-  writeFileSync(join(fakeBin, "claude"), `#!/bin/sh\n${script}\n`);
-  chmodSync(join(fakeBin, "claude"), 0o755);
+const fakeKiro = (script: string) => {
+  writeFileSync(join(fakeBin, "kiro-cli"), `#!/bin/sh\n${script}\n`);
+  chmodSync(join(fakeBin, "kiro-cli"), 0o755);
 };
+const finished = (finalText: string, sessionId: string) =>
+  JSON.stringify({ type: "runFinished", data: { status: "success", finalText, sessionId } });
 
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "alphonse-flow-"));
   fakeBin = mkdtempSync(join(tmpdir(), "alphonse-fakebin-"));
-  fakeClaude(
-    `echo '{"result":"hello from claude","session_id":"s1","modelUsage":{"claude-test-1":{}}}'`,
-  );
+  fakeKiro(`echo '${finished("hello from kiro", "s1")}'`);
   git(root, "init", "-q", "-b", "main");
   git(root, "config", "user.email", "t@e.invalid");
   git(root, "config", "user.name", "T");
@@ -234,12 +232,10 @@ test("a chat turn goes through the agent CLI and the answer is logged", async ()
     board: "build",
     id: "fl-1",
     question: "hi",
-    engine: "claude",
+    engine: "kiro",
   });
   const out = await json(res);
-  expect(out.answer).toBe("hello from claude");
-  expect(out.model).toBe("claude-test-1"); // which model answered, so the board can say what Default is
-  expect(out.session).toBe("s1");
+  expect(out.answer).toBe("hello from kiro");
   const chat = await (
     await fetch(`http://${host}/api/chat`, { headers: { cookie, "x-alphonse": "1" } })
   ).text();
@@ -247,21 +243,21 @@ test("a chat turn goes through the agent CLI and the answer is logged", async ()
 });
 
 test("a chat turn that fails to sign in blocks that engine until the user clears it", async () => {
-  fakeClaude(`echo 'Not logged in' >&2; exit 1`);
+  fakeKiro(`echo 'Not logged in' >&2; exit 1`);
   const first = await json(
-    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "claude" }),
+    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "kiro" }),
   );
   expect(first.error).toContain("Not logged in");
   const second = await json(
-    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "claude" }),
+    await post("/api/ask", { board: "build", id: "fl-1", question: "again", engine: "kiro" }),
   );
-  expect(second.error).toContain("needs you to sign in again");
-  rmSync(join(root, ".planning", "alphonse", "run", "auth-claude.block"), { force: true });
+  expect(second.error).toContain("kiro needs you to sign in again");
+  rmSync(join(root, ".planning", "alphonse", "run", "auth-kiro.block"), { force: true });
 });
 
 test("a chat turn for an unknown board or a bad model name is refused", async () => {
   const board = await json(
-    await post("/api/ask", { board: "nope", id: "", question: "x", engine: "claude" }),
+    await post("/api/ask", { board: "nope", id: "", question: "x", engine: "kiro" }),
   );
   expect(board.error).toContain("no board");
   const model = await json(
@@ -269,55 +265,60 @@ test("a chat turn for an unknown board or a bad model name is refused", async ()
       board: "build",
       id: "",
       question: "x",
-      engine: "claude",
+      engine: "kiro",
       model: "bad name;rm",
     }),
   );
   expect(model.error).toContain("bad model name");
 });
 
-test("the chat bar runs claude on haiku at low effort unless the user chose", async () => {
+test("the chat bar runs kiro on claude-haiku-5.5 at low effort unless the user chose", async () => {
   const seen = join(fakeBin, "args");
-  fakeClaude(`echo "$@" > "${seen}"\necho '{"result":"ok","session_id":"s2"}'`);
+  fakeKiro(`echo "$@" > "${seen}"\necho '${finished("ok", "s2")}'`);
   const ask = async (body: object): Promise<string> => {
-    await post("/api/ask", { board: "build", id: "", question: "x", engine: "claude", ...body });
+    await post("/api/ask", { board: "build", id: "", question: "x", engine: "kiro", ...body });
     return readFileSync(seen, "utf8");
   };
   const act = await ask({});
-  expect(act).toContain("--model haiku");
+  expect(act).toContain("--model claude-haiku-5.5");
   expect(act).toContain("--effort low");
-  const chosen = await ask({ model: "opus", effort: "high" });
-  expect(chosen).toContain("--model opus");
+  const chosen = await ask({ model: "claude-opus-5.5", effort: "high" });
+  expect(chosen).toContain("--model claude-opus-5.5");
   expect(chosen).toContain("--effort high");
-  expect(chosen).not.toContain("--model haiku");
+  expect(chosen).not.toContain("--model claude-haiku-5.5");
 });
 
 test("a chat past the compaction limit is summarised and continued in a new session; off keeps the old one", async () => {
   const seen = join(fakeBin, "calls");
+  const reply = join(fakeBin, "reply.jsonl");
+  const cfgPath = join(root, ".planning", "alphonse", "config.json");
+  const savedConfig = readFileSync(cfgPath, "utf8");
+  writeFileSync(cfgPath, JSON.stringify({ ...JSON.parse(savedConfig), compact_window: 20_000 }));
   rmSync(seen, { force: true });
-  fakeClaude(
-    `echo "CALL $@" >> "${seen}"\ncat >> "${seen}"\necho '{"result":"the summary","session_id":"s3","usage":{"input_tokens":150000}}'`,
-  );
+  rmSync(join(root, ".planning", "alphonse", "kiro-session"), { force: true });
+  writeFileSync(reply, `${finished(`the summary ${"x".repeat(40_000)}`, "s3")}\n`);
+  fakeKiro(`echo "CALL $@" >> "${seen}"\ncat "${reply}"`);
   const ask = (body: object) =>
-    post("/api/ask", { board: "build", id: "", question: "next", engine: "claude", ...body }).then(
+    post("/api/ask", { board: "build", id: "", question: "next", engine: "kiro", ...body }).then(
       json,
     );
   const first = await ask({});
-  expect(first.context_pct).toBe(75); // 150k of the default 200k window
-  const second = await ask({ session: "s3" });
+  expect(first.context_pct).toBeGreaterThanOrEqual(50);
+  const second = await ask({});
   expect(String(second.answer)).toContain("Compacted");
   const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
-  expect(calls).toHaveLength(3); // first turn, summary, the new turn
-  expect(calls[1]).toContain("--resume s3");
+  expect(calls).toHaveLength(3);
+  expect(calls[0]).not.toContain("--resume-id");
+  expect(calls[1]).toContain("--resume-id s3");
   expect(calls[1]).toContain("Summarise this conversation");
-  expect(calls[2]).not.toContain("--resume");
+  expect(calls[2]).not.toContain("--resume-id");
   expect(calls[2]).toContain("Summary of the earlier chat:\nthe summary");
-  // The saved board switch decides; a flag in the request body is ignored.
   expect((await post("/api/compact", { on: false })).status).toBe(200);
-  const off = await ask({ session: "s3", compact: true });
+  const off = await ask({ compact: true });
   expect(String(off.answer)).not.toContain("Compacted");
-  expect(readFileSync(seen, "utf8").split("CALL ").slice(1)).toHaveLength(4); // one more call, no summary
+  expect(readFileSync(seen, "utf8").split("CALL ").slice(1)).toHaveLength(4);
   expect((await post("/api/compact", { on: true })).status).toBe(200);
+  writeFileSync(cfgPath, savedConfig);
 });
 
 test("the Auto-compact switch is saved in config.json and every other key is kept", async () => {
@@ -338,24 +339,6 @@ test("the Auto-compact switch is saved in config.json and every other key is kep
   expect(readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8")).toContain(
     "auto-compact",
   );
-});
-
-test("opencode chats keep one session: the board makes the id and passes it back each turn", async () => {
-  const seen = join(fakeBin, "opencode-calls");
-  rmSync(seen, { force: true });
-  writeFileSync(join(fakeBin, "opencode"), `#!/bin/sh\necho "CALL $@" >> "${seen}"\necho "hi"\n`);
-  chmodSync(join(fakeBin, "opencode"), 0o755);
-  const ask = (body: object) =>
-    post("/api/ask", { board: "build", id: "", question: "x", engine: "opencode", ...body }).then(
-      json,
-    );
-  const first = await ask({});
-  expect(first.session).toMatch(/^alphonse-/);
-  const second = await ask({ session: first.session });
-  expect(second.session).toBe(first.session);
-  const calls = readFileSync(seen, "utf8").split("CALL ").slice(1);
-  expect(calls[0]).toContain(`--session ${first.session}`);
-  expect(calls[1]).toContain(`--session ${first.session}`);
 });
 
 test("handoff prints the open jobs and saves them for the next session", () => {
@@ -435,7 +418,7 @@ test("the Post comments click hands comments.md to a kiro run that may only use 
   );
   chmodSync(join(fakeBin, "kiro-cli"), 0o755);
   const cfg = join(root, ".planning", "alphonse", "config.json");
-  writeFileSync(cfg, JSON.stringify({ harness: "claude", engines: ["kiro"], checks: "true" }));
+  writeFileSync(cfg, JSON.stringify({ harness: "kiro", checks: "true" }));
   expect(job("create", "pc-2", "Review", "--review", "main", "feature/FL-9").code).toBe(0);
   const file = join(dir("pc-2"), "job.json");
   writeFileSync(

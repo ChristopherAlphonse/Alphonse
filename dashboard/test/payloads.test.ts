@@ -158,8 +158,8 @@ test("parseBoards and parseEngines validate their entries", () => {
   expect(parseBoards([{ id: "a", label: "A" }])).toEqual([{ id: "a", label: "A" }]);
   expect(() => parseBoards([{ id: "a" }])).toThrow("boards[0].label");
   expect(() => parseBoards("x")).toThrow("boards: expected a list");
-  expect(parseEngines({ claude: ["m1"], kiro: [] })).toEqual({ claude: ["m1"], kiro: [] });
-  expect(() => parseEngines({ claude: "m1" })).toThrow("engines.claude");
+  expect(parseEngines({ kiro: ["m1"] })).toEqual({ kiro: ["m1"] });
+  expect(() => parseEngines({ kiro: "m1" })).toThrow("engines.kiro");
 });
 
 test("parseChatTurns defaults missing text and keeps only known modes", () => {
@@ -183,13 +183,9 @@ test("parseFeatureFlags defaults mermaid to off", () => {
 });
 
 test("parseAskResponse maps wire names and ignores a non-numeric context_pct", () => {
-  expect(
-    parseAskResponse({ answer: "a", session: "s", act_until: "t", model: "m", context_pct: 40 }),
-  ).toEqual({
+  expect(parseAskResponse({ answer: "a", act_until: "t", context_pct: 40 })).toEqual({
     answer: "a",
-    session: "s",
     actUntil: "t",
-    model: "m",
     contextPct: 40,
     error: undefined,
   });

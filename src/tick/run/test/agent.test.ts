@@ -14,10 +14,9 @@ type Outcome = { code: number } | { err: string };
 
 function agent(
   config: Record<string, unknown>,
-  harness = "claude",
+  harness = "kiro",
   brief = "the brief",
   prepare?: (root: string) => void,
-  inherited: Record<string, string> = {},
 ): { root: string; outcome: Outcome } {
   const root = makeRoot();
   roots.push(root);
@@ -29,7 +28,7 @@ function agent(
      try { console.log(JSON.stringify({ code: await runAgent(${JSON.stringify(harness)}, process.env.BRIEF) })); }
      catch (error) { console.log(JSON.stringify({ err: error.message })); }
      process.exit(0); // the stop grace timer would otherwise keep the process alive for 5 more seconds`,
-    { BRIEF: brief, ...inherited },
+    { BRIEF: brief },
   );
   return { root, outcome: answer(run) };
 }
@@ -74,7 +73,7 @@ test("the brief replaces {prompt} as one argument and is never run by a shell", 
   const brief = `a $(touch pwned) "quoted" ; echo x`;
   const { root, outcome } = agent(
     { stage_command: sh('printf %s "$0" > brief.txt', "{prompt}") },
-    "claude",
+    "kiro",
     brief,
   );
   expect(outcome).toEqual({ code: 0 });
@@ -95,7 +94,7 @@ test("while the agent runs there is a record of it, and the record is gone after
     ),
   });
   const seen = JSON.parse(readFileSync(join(root, "seen.json"), "utf8"));
-  expect(seen.harness).toBe("claude");
+  expect(seen.harness).toBe("kiro");
   expect(seen.pgid).toBeGreaterThan(0);
   expect(typeof seen.tick).toBe("number");
   expect(readdirSync(join(root, ".planning", "alphonse", "run"))).toEqual(["agent.lock"]);
@@ -104,47 +103,14 @@ test("while the agent runs there is a record of it, and the record is gone after
 test("the pass is logged: start, the compaction setting, and the exit code", () => {
   const { root } = agent({ stage_command: sh("exit 4") });
   const log = auditText(root);
-  expect(log).toContain("claude: start");
-  expect(log).toContain("claude: exit 4");
+  expect(log).toContain("kiro: start");
+  expect(log).toContain("kiro: exit 4");
 });
 
-test("claude is told to compact at compact_at percent through its own environment variable", () => {
-  const { root } = agent({
-    compact_at: 70,
-    stage_command: sh('printf %s "$CLAUDE_AUTOCOMPACT_PCT_OVERRIDE" > pct.txt'),
-  });
-  expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("70");
-  expect(auditText(root)).toContain("auto-compact on: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70");
-});
-
-test("auto_compact: false sets no compaction variable", () => {
-  const { root } = agent({
-    auto_compact: false,
-    stage_command: sh('printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt'),
-  });
-  expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("unset");
+test("auto_compact: false leaves the project's cli.json alone", () => {
+  const { root } = agent({ auto_compact: false, stage_command: sh("true") });
+  expect(existsSync(join(root, ".kiro", "settings", "cli.json"))).toBe(false);
   expect(auditText(root)).toContain("auto-compact off: no compaction setting applied");
-});
-
-test("a threshold tick inherited from its own shell never reaches the pass", () => {
-  const inherited = { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "92" };
-  const read = 'printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt';
-  const off = agent(
-    { auto_compact: false, stage_command: sh(read) },
-    "claude",
-    "b",
-    undefined,
-    inherited,
-  );
-  expect(readFileSync(join(off.root, "pct.txt"), "utf8")).toBe("unset");
-  const on = agent(
-    { compact_at: 40, stage_command: sh(read) },
-    "claude",
-    "b",
-    undefined,
-    inherited,
-  );
-  expect(readFileSync(join(on.root, "pct.txt"), "utf8")).toBe("40");
 });
 
 test("kiro is told to compact at compact_at percent through the project's cli.json, keeping its other keys", () => {
@@ -159,30 +125,13 @@ test("kiro is told to compact at compact_at percent through the project's cli.js
   expect(auditText(root)).toContain("kiro: auto-compact on: compaction.autoCompactionThreshold=65");
 });
 
-test("opencode has no compaction setting to apply, and the log says so", () => {
-  const { root } = agent(
-    { stage_command: sh('printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt') },
-    "opencode",
-  );
-  expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("unset");
-  expect(auditText(root)).toContain(
-    "opencode: auto-compact on: no compaction setting known for this CLI",
-  );
-});
-
 test("a harness whose login was refused earlier is blocked until the user removes the block file", () => {
-  const { outcome } = agent({ stage_command: ["true"] }, "claude", "b", (root) => {
+  const { outcome } = agent({ stage_command: ["true"] }, "kiro", "b", (root) => {
     const dir = join(root, ".planning", "alphonse", "run");
     Bun.spawnSync(["mkdir", "-p", dir]);
-    writeFileSync(join(dir, "auth-claude.block"), "");
+    writeFileSync(join(dir, "auth-kiro.block"), "");
   });
   expect(outcome).toMatchObject({
-    err: expect.stringContaining("claude refused its login earlier"),
+    err: expect.stringContaining("kiro refused its login earlier"),
   });
-  const other = agent({ stage_command: ["true"] }, "kiro", "b", (root) => {
-    const dir = join(root, ".planning", "alphonse", "run");
-    Bun.spawnSync(["mkdir", "-p", dir]);
-    writeFileSync(join(dir, "auth-claude.block"), "");
-  });
-  expect(other.outcome).toEqual({ code: 0 });
 });

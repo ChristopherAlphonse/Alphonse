@@ -5,8 +5,7 @@ import { anyMatch, pathGlob } from "./glob.ts";
 import { checkPeerPath, realpathOfExistingPrefix } from "./peers.ts";
 import type { Args, Rules } from "./rules.ts";
 
-const PATH_KEYS = ["path", "file_path", "filePath", "notebook_path"];
-const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (?<file>.+)$/gm; // a move writes its destination too
+const PATH_KEY = "path";
 
 const asGlobPath = (path: string) => path.split(sep).join("/");
 
@@ -26,22 +25,9 @@ export function checkWrite(rules: Rules, cwd: string, raw: string) {
 }
 
 export function checkWrites(rules: Rules, cwd: string, args: Args) {
-  const paths = PATH_KEYS.map((key) => args[key]).filter(
-    (value): value is string => typeof value === "string",
-  );
-  const patch = args["patchText"];
-  if (typeof patch === "string") {
-    for (const match of patch.matchAll(PATCH_FILE)) {
-      const file = match.groups?.["file"];
-      if (file !== undefined) {
-        paths.push(file);
-      }
-    }
-  }
-  if (!paths.length) {
+  const path = args[PATH_KEY];
+  if (typeof path !== "string") {
     block("a write whose target file it cannot see");
   }
-  for (const raw of paths) {
-    checkWrite(rules, cwd, raw);
-  }
+  checkWrite(rules, cwd, path);
 }

@@ -3,9 +3,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STAGE_RULES } from "../../job/pipeline/pipeline.ts";
-import { obj, txt } from "../../lib/value.ts";
 import { BIN } from "../core/env.ts";
-import { opencodeStageAgents, stageFiles } from ".././files/agents.ts";
+import { stageFiles } from ".././files/agents.ts";
 import { guardRules } from ".././files/guard.ts";
 import { WRITE_AREAS } from "../core/policy.ts";
 import { stagePrompt } from ".././run/prompt.ts";
@@ -35,33 +34,15 @@ const MOVED: [string, string][] = [
 ];
 const SHARED = ["Tenant isolation", "not applicable: <reason>", "fabricated tenant fixtures"];
 
-const kiro = Object.fromEntries(
-  Object.entries(stageFiles("kiro"))
-    .filter(([p]) => p.startsWith(".kiro/agents/"))
+const prompts: Record<string, string> = Object.fromEntries(
+  Object.entries(stageFiles())
+    .filter(([p]) => p.startsWith(".kiro/agents/") && !p.endsWith("-explore.json"))
     .map(([p, t]) => [p.replace(/^.*alphonse-|\.json$/g, ""), String(JSON.parse(t).prompt)]),
 );
-const claude = Object.fromEntries(
-  Object.entries(stageFiles("claude")).map(([p, t]) => [p.replace(/^.*alphonse-|\.md$/g, ""), t]),
-);
-const opencode = Object.fromEntries(
-  Object.entries(opencodeStageAgents()).map(([n, a]) => [
-    n.replace(/^alphonse-/, ""),
-    txt(obj(a)["prompt"]),
-  ]),
-);
-const stagesOnly = (byName: Record<string, string>): Record<string, string> =>
-  Object.fromEntries(Object.entries(byName).filter(([name]) => name !== "explore"));
-const prompts: Record<string, Record<string, string>> = {
-  claude: stagesOnly(claude),
-  kiro: stagesOnly(kiro),
-  opencode: stagesOnly(opencode),
-};
 
-test("every CLI's stage agents and the TICK loop brief open with the shared rules", () => {
-  for (const [cli, byStage] of Object.entries(prompts)) {
-    for (const [sid, p] of Object.entries(byStage)) {
-      expect(`${cli} ${sid} ${p.includes(STAGE_RULES)}`).toBe(`${cli} ${sid} true`);
-    }
+test("every kiro stage agent and the TICK loop brief open with the shared rules", () => {
+  for (const [sid, p] of Object.entries(prompts)) {
+    expect(`${sid} ${p.includes(STAGE_RULES)}`).toBe(`${sid} true`);
   }
   const brief = stagePrompt("fx-1", "build", "x");
   for (const phrase of SHARED) {
@@ -69,30 +50,26 @@ test("every CLI's stage agents and the TICK loop brief open with the shared rule
   }
 });
 
-test("each rule moved out of SKILL.md reaches its stage on every CLI and in the TICK loop brief", () => {
+test("each rule moved out of SKILL.md reaches its kiro stage agent and the TICK loop brief", () => {
   for (const [sid, phrase] of MOVED) {
-    for (const [cli, byStage] of Object.entries(prompts)) {
-      expect(`${cli} ${sid}: ${byStage[sid]?.includes(phrase)}`).toBe(`${cli} ${sid}: true`);
-    }
+    expect(`${sid}: ${prompts[sid]?.includes(phrase)}`).toBe(`${sid}: true`);
     expect(stagePrompt("fx-1", sid, "x")).toContain(phrase);
   }
 });
 
-test("the build agent's progress command passes the guard on every CLI", () => {
-  const cmd = /`(\S+\/bin\/job) progress <id> <done> <total>`/.exec(claude["build"] ?? "")?.[1];
+test("the build agent's progress command passes the guard", () => {
+  const cmd = /`(\S+\/bin\/job) progress <id> <done> <total>`/.exec(prompts["build"] ?? "")?.[1];
   expect(cmd).toBeTruthy();
   const dir = mkdtempSync(join(tmpdir(), "stage-rules-"));
-  for (const harness of ["claude", "opencode", "kiro"] as const) {
-    const rules = join(dir, `${harness}.json`);
-    writeFileSync(rules, guardRules(harness, WRITE_AREAS["code"] ?? []));
-    const event = {
-      tool_name: "Bash",
-      tool_input: { command: `${cmd} progress fx-1 1 3` },
-      cwd: dir,
-    };
-    const run = Bun.spawnSync(["bun", join(BIN, "guard.ts"), rules], {
-      stdin: new TextEncoder().encode(JSON.stringify(event)),
-    });
-    expect(`${harness} ${run.exitCode} ${run.stderr.toString()}`).toBe(`${harness} 0 `);
-  }
+  const rules = join(dir, "kiro.json");
+  writeFileSync(rules, guardRules(WRITE_AREAS["code"] ?? []));
+  const event = {
+    tool_name: "execute_bash",
+    tool_input: { command: `${cmd} progress fx-1 1 3` },
+    cwd: dir,
+  };
+  const run = Bun.spawnSync(["bun", join(BIN, "guard.ts"), rules], {
+    stdin: new TextEncoder().encode(JSON.stringify(event)),
+  });
+  expect(`${run.exitCode} ${run.stderr.toString()}`).toBe("0 ");
 });

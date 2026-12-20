@@ -48,43 +48,24 @@ export function RunsSidebar({
   job,
   view,
   selected,
-  detail,
-  agentFilter,
   onPick,
-  onAgent,
 }: Readonly<{
   scoped: Run[];
   job: string;
   view: View;
   selected: string;
-  detail: Run | null;
-  agentFilter: string;
   onPick: (view: View, id?: string) => void;
-  onAgent: (id: string) => void;
 }>) {
   const runRow = (run: Run) => (
     <Row
       key={run.id}
-      on={view === "run" && run.id === selected && !agentFilter}
+      on={view === "run" && run.id === selected}
       state={status(run).split(" ")[0] ?? ""}
       title={runTitle(run, job)}
       aside={duration(run)}
       onClick={() => onPick("run", run.id)}
     />
   );
-  const workerRows =
-    view === "run" && detail
-      ? Object.entries(detail.agents).map(([id, agent]) => (
-          <Row
-            key={id}
-            on={agentFilter === id}
-            state={agent.status}
-            title={agent.label}
-            aside=""
-            onClick={() => onAgent(id)}
-          />
-        ))
-      : [];
   return (
     <nav className="ss-side" aria-label="Runs">
       {!scoped.length && (
@@ -94,7 +75,6 @@ export function RunsSidebar({
         label="Stages"
         rows={scoped.filter((run) => STAGE_SOURCES.has(run.source)).map(runRow)}
       />
-      <Group label="Workers" rows={workerRows} />
       <Group
         label="Chat"
         rows={scoped.filter((run) => !STAGE_SOURCES.has(run.source)).map(runRow)}

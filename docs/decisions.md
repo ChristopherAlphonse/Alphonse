@@ -195,39 +195,36 @@ Alphonse detects forged state by replaying the audit log and sealing the log fil
 
 ## One guard checks every tool call
 
-One guard checks every tool call in all three agent CLIs, even though each CLI has its own permission system.
+One guard checks every tool call Kiro makes, even though Kiro has its own permission system.
 
 #### Pros
 
-- The CLIs’ permission modes differ, change between versions, and include “trust everything” modes that users switch on. The guard behaves the same everywhere.
+- Kiro’s permission modes change between versions and include “trust everything” modes that users switch on. The guard behaves the same in every mode.
 - It fails closed: when it can’t parse a command, it blocks it.
 
 #### Cons
 
 - Matching command text can’t see inside a permitted script.
-- A strict allow list gets in the way when a project uses an unlisted tool. The fix is adding that tool to `policy/*`.
+- A strict allow list gets in the way when a project uses an unlisted tool. The fix is adding that tool to `policy/kiro.json`.
 - Every tool call pays for one Bun start‑up.
 
 #### Alternatives
 
-- Relying on each CLI’s own permissions, which behave inconsistently.
+- Relying on Kiro’s own permissions, which its trust-all modes skip.
 - Operating system sandboxing such as seccomp, App Control or containers. It’s stronger, but platform‑specific. See [Project checks run without a sandbox](#project-checks-run-without-a-sandbox).
 
-## Three agent CLIs share one code path
+## Kiro is the only agent CLI
 
-Every change to how Alphonse drives agents covers Claude Code, OpenCode and Kiro together. `AGENTS.md` makes this a rule: “Support every CLI”.
+Alphonse drives Kiro (`kiro-cli`) only. `AGENTS.md` makes this a rule: changes to how Alphonse drives an agent target Kiro. Earlier versions also drove Claude Code and OpenCode; that support has been removed.
 
 #### Pros
 
-- No lock‑in to one model vendor, so an enterprise can use whichever CLI its policy approves.
-- The same stage rules and guard apply everywhere.
+- One CLI's behavior to track, and one set of policy, guard and stage files.
 
 #### Cons
 
-- Some features drop to what all three support. OpenCode compaction, Kiro token counts and Kiro subagent ids aren’t available ([harnesses.md](harnesses.md)).
-- Three vendors’ behavior to track, and more tests.
-
-**Alternatives:** one first‑class CLI, with community adapters for the others.
+- Lock‑in to Kiro: a team whose policy does not approve Kiro cannot use Alphonse.
+- Kiro token counts and Kiro subagent ids aren’t available ([harnesses.md](harnesses.md)).
 
 ## Project checks run without a sandbox
 
@@ -262,7 +259,7 @@ The built dashboard in `dashboard/dist/` is committed and stamped with a hash of
 
 ## Small models do most stages
 
-Every stage except `spec` uses the `small` model tier, which is `haiku` on Claude Code. The optional `architecture-review` stage uses `mid`.
+Every stage except `spec` uses the `small` model tier, which is `claude-haiku-4.5` on Kiro. The optional `architecture-review` stage uses `mid`.
 
 #### Pros
 

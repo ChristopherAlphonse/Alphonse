@@ -1,6 +1,6 @@
 # Browser skill
 
-The browser skill lets agents use tabs in your own signed‑in Chrome, so they can check a deployed page, read a dashboard behind single sign‑on (SSO) or test a local app. Claude Code, OpenCode and Kiro all use the same tool. This page covers why agents need your browser, how the skill reaches it, how to set it up and use it, and what keeps it safe. The code lives in `browser/`.
+The browser skill lets agents use tabs in your own signed‑in Chrome, so they can check a deployed page, read a dashboard behind single sign‑on (SSO) or test a local app. Kiro loads it as a skill from `~/.kiro/skills/browser`. This page covers why agents need your browser, how the skill reaches it, how to set it up and use it, and what keeps it safe. The code lives in `browser/`.
 
 ## Why agents need your browser
 

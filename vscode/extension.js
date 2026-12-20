@@ -9,24 +9,11 @@ const MISSING_BINARY_CODES = new Set(["ENOENT", "EACCES", "ENOTDIR"]);
 
 const MODEL = "claude-opus-5.5";
 const EFFORT = "high";
-const modelFlags = () => `--model ${MODEL} --effort ${EFFORT}`;
+const KIRO = "kiro-cli";
 
-const CLIS = {
-  claude: { bin: "claude", line: (prompt) => `claude ${modelFlags()} ${prompt}` },
-  // why: OpenCode takes a provider/model id and has no effort flag, so it is not pinned
-  opencode: {
-    bin: "opencode",
-    line: (prompt) => `opencode --prompt ${prompt}`,
-  },
-  kiro: { bin: "kiro-cli", line: (prompt) => `kiro-cli chat ${modelFlags()} ${prompt}` },
-};
-
-const EXTRA_DIRS = [".local/bin", ".opencode/bin", ".claude/local"].map((dir) =>
-  path.join(os.homedir(), dir),
-);
 const SEARCH = [
   ...(process.env.PATH ?? "").split(path.delimiter),
-  ...EXTRA_DIRS,
+  path.join(os.homedir(), ".local", "bin"),
   "/opt/homebrew/bin",
   "/usr/local/bin",
 ];
@@ -45,30 +32,17 @@ const installed = (bin) =>
   });
 
 function open() {
-  const configured = vscode.workspace.getConfiguration("alphonse").get("clis", Object.keys(CLIS));
-  const order = Array.isArray(configured) ? configured : Object.keys(CLIS);
-  const knownConfigured = order.filter((key) => key in CLIS);
-  const isKnownAndInstalled = (key) => installed(CLIS[key].bin);
-  const name = knownConfigured.find(isKnownAndInstalled);
-  if (!name) {
-    if (knownConfigured.length === 0) {
-      vscode.window.showErrorMessage(
-        `Alphonse: no known CLIs configured. Known: ${Object.keys(CLIS).join(", ")}.`,
-      );
-      return;
-    }
-    vscode.window.showErrorMessage(
-      `Alphonse: none of ${knownConfigured.join(", ")} found on this machine.`,
-    );
+  if (!installed(KIRO)) {
+    vscode.window.showErrorMessage(`Alphonse: ${KIRO} not found on this machine.`);
     return;
   }
   const terminal = vscode.window.createTerminal({
-    name: `Alphonse (${name})`,
+    name: "Alphonse (kiro)",
     cwd: vscode.workspace.workspaceFolders?.[FIRST_WORKSPACE_FOLDER_INDEX]?.uri,
     location: { viewColumn: vscode.ViewColumn.Active },
   });
   terminal.show();
-  terminal.sendText(CLIS[name].line(JSON.stringify(PROMPT)));
+  terminal.sendText(`${KIRO} chat --model ${MODEL} --effort ${EFFORT} ${JSON.stringify(PROMPT)}`);
 }
 
 exports.activate = (ctx) =>

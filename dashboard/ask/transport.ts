@@ -26,7 +26,6 @@ export async function requestAnswer(question: string): Promise<string> {
         board: boardView.definition.id,
         id: boardView.openId ?? "",
         question,
-        session: boardView.session,
         engine,
         model,
         effort,
@@ -35,7 +34,6 @@ export async function requestAnswer(question: string): Promise<string> {
       timeoutMs: ASK_REQUEST_TIMEOUT_MS,
     });
     const reply = parseAskResponse((await response.json()) as unknown);
-    boardView.session = reply.session ?? boardView.session;
     if (reply.contextPct !== undefined) {
       ask.setContextPct(reply.contextPct);
     }

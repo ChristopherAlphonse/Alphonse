@@ -7,7 +7,7 @@ The tick loop is the unattended driver that moves jobs forward. It wakes every 1
 A tick is one round of the loop: read the queue, run what can run, advance what finished, then sleep. You start the loop once per project, and it keeps ticking until you stop it or the agent session that started it ends (`src/tick/run/loop.ts` `cmdLoop`).
 
 ```bash
-nohup bin/tick loop claude > .planning/alphonse/loop.log 2>&1 &
+nohup bin/tick loop kiro > .planning/alphonse/loop.log 2>&1 &
 ```
 
 The orchestrator agent starts this command for you when you ask for work with `/alphonse`. The loop prints one line to its log each time its status changes, prefixed with the time. The line lists each job it ran, the stage, the agent’s exit code, and the move `job advance` made, or why the job was held.
@@ -16,7 +16,7 @@ The orchestrator agent starts this command for you when you ask for work with `/
 
 The loop checks its own footing once, before it ticks.
 
-1. **Choose the harness.** The harness comes from `harness` in `.planning/alphonse/config.json`. If you name one on the command line and it differs, the loop refuses to start. It never picks a CLI by searching `PATH` (`src/tick/install/harness.ts`).
+1. **Check the harness.** The harness comes from `harness` in `.planning/alphonse/config.json`, and Kiro is the only one. If you name one on the command line and it differs, the loop refuses to start (`src/tick/install/harness.ts`).
 2. **Bring the policy up to date.** If any generated policy file is missing or differs from what `tick print` would write, the loop reinstalls it, because those files follow the skill’s code (`policyGaps`, then `cmdInstall`).
 3. **Check the policy and skills.** `cmdCheck` refuses to start if the policy still doesn’t cover every deny and ask rule, or if a skill a stage needs is missing.
 4. **Claim the loop slot.** The loop takes a non-blocking `flock` on `.planning/alphonse/tick-loop.lock` and writes its PID and start time to `tick-loop.pid`. A second loop in the same project exits with “another tick loop is already running for this project”.
@@ -62,19 +62,17 @@ Each stage pass starts the harness CLI once, with a prompt built for that job an
 6. **Wait for the agent to finish.** The pass waits for the CLI to exit, up to `pass_timeout`.
 7. **Log the result.** The exit code goes to the audit log as a `tick` line, and the agent’s final message is printed to the loop log.
 
-### Pass commands per harness
+### Pass command
 
-Each harness runs with its own non-interactive flags (`src/tick/run/argv.ts`).
+Each pass runs Kiro with its non-interactive flags (`src/tick/run/argv.ts`):
 
-| Harness    | Command                                                                                            |
-| ---------- | -------------------------------------------------------------------------------------------------- |
-| `claude`   | `claude -p --output-format stream-json --verbose <prompt>`                                         |
-| `opencode` | `opencode run --format json <prompt>`                                                              |
-| `kiro`     | `kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse <prompt>` |
+```bash
+kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse <prompt>
+```
 
 Kiro needs `--trust-tools=read_file` because, since `kiro-cli` 3.12.1, a non-interactive run refuses reads outside the workspace, and the skills live in `~/.kiro`.
 
-To run a different command, set `stage_command` in `config.json` to an array of strings. Alphonse replaces `{prompt}` in each string with the prompt. Run `bin/tick <harness> --dry-run` to print the command a pass would run, with `<brief>` in place of the prompt.
+To run a different command, set `stage_command` in `config.json` to an array of strings. Alphonse replaces `{prompt}` in each string with the prompt. Run `bin/tick kiro --dry-run` to print the command a pass would run, with `<brief>` in place of the prompt.
 
 ### Timeouts and stopping a pass
 
@@ -139,7 +137,7 @@ The board chat writes `auth-<harness>.block` when the CLI’s output shows a ref
 `bin/job board` runs `tick setup` each time it starts the board (`src/tick/install/setup.ts`).
 
 1. It sets the executable bit on any script in `bin/` that starts with `#!`, because agents may not be allowed to run `chmod`.
-2. If `config.json` doesn’t exist, it writes one. The harness comes from the argument, or from the agent CLI that started the command. It adds default `checks` for common stacks (`src/tick/install/detect-checks.ts`).
+2. If `config.json` doesn’t exist, it writes one. The harness comes from the argument and must be `kiro`; with no argument it is `kiro`. It adds default `checks` for common stacks (`src/tick/install/detect-checks.ts`).
 3. It runs `tick install`, which writes only files that differ. A file of the same name that Alphonse didn’t write is first backed up as `<file>.alphonse-backup`. Generated files, `.planning/` and `.worktrees/` are added to `.git/info/exclude`, so `git status` stays clean.
 4. It warns about any skill a stage needs that isn’t installed, links the skills, and runs `tick alias`.
 
@@ -147,13 +145,13 @@ The board chat writes `auth-<harness>.block` when the CLI’s output shows a ref
 
 `tick doctor` reports `ok` or `FAIL` for each check below, and exits with an error if any check fails (`src/tick/install/doctor.ts`).
 
-| Check            | Harness | Passes when                                                                |
-| ---------------- | ------- | -------------------------------------------------------------------------- |
-| CLI on `PATH`    | all     | The CLI is installed. The detail shows its version.                        |
-| Policy files     | all     | Every generated file matches `tick print`.                                 |
-| `kiro --v3` flag | kiro    | `kiro-cli chat --help` still offers `--v3`.                                |
-| Kiro login       | kiro    | `kiro-cli whoami` succeeds.                                                |
-| Kiro memory      | kiro    | `memory.mode` matches `kiro_memory` in `config.json` (default `disabled`). |
+| Check            | Passes when                                                                |
+| ---------------- | -------------------------------------------------------------------------- |
+| CLI on `PATH`    | `kiro-cli` is installed. The detail shows its version.                     |
+| Policy files     | Every generated file matches `tick print`.                                 |
+| `kiro --v3` flag | `kiro-cli chat --help` still offers `--v3`.                                |
+| Kiro login       | `kiro-cli whoami` succeeds.                                                |
+| Kiro memory      | `memory.mode` matches `kiro_memory` in `config.json` (default `disabled`). |
 
 ## Settings that change the loop
 
@@ -161,11 +159,11 @@ All of these live in `.planning/alphonse/config.json`.
 
 | Setting         | Default       | Effect on the loop                                                         |
 | --------------- | ------------- | -------------------------------------------------------------------------- |
-| `harness`       | set by setup  | The only CLI the loop runs.                                                |
+| `harness`       | set by setup  | The CLI the loop runs: `kiro`.                                             |
 | `concurrency`   | 3             | How many jobs `job queue` marks `run` at once.                             |
 | `pass_timeout`  | 7,200 seconds | How long one agent pass may run. Must be a positive whole number.          |
 | `max_rounds`    | 6             | How many failed rounds park a job as `needs-human`.                        |
-| `compact_at`    | 50%           | Context use that triggers compaction, passed to Claude Code and Kiro.      |
+| `compact_at`    | 50%           | Context use that triggers compaction, passed to Kiro.                      |
 | `stage_command` | none          | A custom command for every stage pass, with `{prompt}` replaced.           |
 | `kiro_memory`   | `disabled`    | The Kiro memory mode that `tick install` applies and `tick doctor` checks. |
 | `shell_alias`   | `true`        | `false` stops `tick alias` from editing `~/.zshenv`.                       |
@@ -181,7 +179,7 @@ All of these live in `.planning/alphonse/config.json`.
 | `run/<pid>.json`                 | The running pass’s process group, read by `job cleanup`.              |
 | `run/auth-<harness>.block`       | Present after a refused login. Delete it once you’ve signed in.       |
 | `runs/<start>-<pid>.jsonl`       | Each pass’s event stream. The newest 200 are kept.                    |
-| `probe.json`                     | The last CLI version per harness that passed the probe.               |
+| `probe.json`                     | The last Kiro version that passed the probe.                          |
 | `audit.log`                      | One `tick` line per pass start, compaction note, probe and exit code. |
 | `loop.log`                       | The loop’s own output, when started with `nohup` as shown above.      |
 
@@ -195,6 +193,6 @@ All of these live in `.planning/alphonse/config.json`.
 | `held (…)` in the loop log                | The agent finished, but its evidence didn’t allow a move | Read the reason. The next tick runs the stage again.                             |
 | `<harness> refused its login earlier`     | The CLI is signed out                                    | Sign in, then delete `.planning/alphonse/run/auth-<harness>.block`.              |
 | `a stage agent could not write a file`    | The CLI’s permission rules changed                       | Update the rules in `src/tick/core/policy.ts`, run `tick install`, restart.      |
-| `config.json says harness 'x', not 'y'`   | You named a different harness on the command line        | Drop the argument, or change `harness` in `config.json`.                         |
+| `config.json says harness 'x', not 'y'`   | You named a different harness on the command line        | Drop the argument, or set `harness` to `kiro` in `config.json`.                  |
 | `alert: unmanaged agent process(es)`      | An agent CLI is running that Alphonse didn’t start       | Check it with `bin/job procs`. Stop it with `bin/job stop-proc <pid>` if needed. |
 | A pass ended with exit 124                | It hit `pass_timeout`                                    | Split the work, or raise `pass_timeout` in `config.json`.                        |

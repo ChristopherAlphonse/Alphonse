@@ -68,7 +68,7 @@ test("ALPHONSE_NO_SHELL_ALIAS=1 and shell_alias: false in config.json both turn 
   expect(existsSync(join(env, ".local"))).toBe(false);
   expect(existsSync(join(env, ".zshenv"))).toBe(false);
   const cfg = newDir();
-  writeConfig(cfg, { harness: "claude", shell_alias: false });
+  writeConfig(cfg, { harness: "kiro", shell_alias: false });
   const run = inRoot(
     cfg,
     `import { cmdAlias } from ${src("tick/install/shell-setup.ts")}; cmdAlias();`,
@@ -96,37 +96,33 @@ test("a user of another shell keeps ~/.zshenv untouched", () => {
   expect(existsSync(stopLink(home))).toBe(true);
 });
 
-test("link-skills does nothing for an agent folder that does not exist", () => {
+test("link-skills does nothing when the kiro skills folder does not exist", () => {
   const home = newDir();
   const run = call("cmdLinkSkills", home);
   expect(run.code).toBe(0);
   expect(run.out).toBe("");
-  expect(existsSync(join(home, ".claude"))).toBe(false);
+  expect(existsSync(join(home, ".kiro"))).toBe(false);
 });
 
-test("link-skills links both skills into each existing folder, then stays quiet", () => {
+test("link-skills links both skills into the kiro skills folder, then stays quiet", () => {
   const home = newDir();
-  for (const dir of [".claude/skills", ".kiro/skills", ".config/opencode/skills"]) {
-    mkdirSync(join(home, dir), { recursive: true });
-  }
+  mkdirSync(join(home, ".kiro", "skills"), { recursive: true });
   const first = call("cmdLinkSkills", home);
-  expect(first.out.match(/skills: linked/g)).toHaveLength(6);
-  for (const dir of [".claude/skills", ".kiro/skills", ".config/opencode/skills"]) {
-    expect(readlinkSync(join(home, dir, "alphonse"))).toBe(join(BIN, ".."));
-  }
+  expect(first.out.match(/skills: linked/g)).toHaveLength(2);
+  expect(readlinkSync(join(home, ".kiro", "skills", "alphonse"))).toBe(join(BIN, ".."));
+  expect(readlinkSync(join(home, ".kiro", "skills", "browser"))).toBe(join(BIN, "..", "browser"));
   expect(call("cmdLinkSkills", home).out).toBe("");
 });
 
 test("link-skills keeps a real folder or a foreign link that is already there", () => {
   const home = newDir();
-  mkdirSync(join(home, ".claude", "skills", "alphonse"), { recursive: true });
-  mkdirSync(join(home, ".kiro", "skills"), { recursive: true });
+  mkdirSync(join(home, ".kiro", "skills", "alphonse"), { recursive: true });
   symlinkSync("/elsewhere", join(home, ".kiro", "skills", "browser"));
   const run = call("cmdLinkSkills", home);
   expect(run.out).toContain(
-    `${join(home, ".claude", "skills", "alphonse")} is not this skill's, left alone.`,
+    `${join(home, ".kiro", "skills", "alphonse")} is not this skill's, left alone.`,
   );
-  expect(lstatSync(join(home, ".claude", "skills", "alphonse")).isDirectory()).toBe(true);
+  expect(lstatSync(join(home, ".kiro", "skills", "alphonse")).isDirectory()).toBe(true);
   expect(readlinkSync(join(home, ".kiro", "skills", "browser"))).toBe("/elsewhere");
 });
 

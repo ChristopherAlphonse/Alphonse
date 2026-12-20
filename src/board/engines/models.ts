@@ -2,15 +2,6 @@ import { isObj, txt } from "../../lib/value.ts";
 import { installedEngines, MODEL_NAME } from "./registry.ts";
 
 const LIST_TIMEOUT = 5000;
-const CLAUDE_MODELS = [
-  "opus",
-  "sonnet",
-  "haiku",
-  "claude-fable-5-2",
-  "claude-opus-5-5",
-  "claude-sonnet-5-5",
-  "claude-haiku-5-5",
-];
 let kiroModels: string[] | null = null;
 
 function kiroModelList(): string[] {
@@ -35,10 +26,5 @@ function kiroModelList(): string[] {
   }
 }
 
-const MODEL_LISTS: Record<string, () => string[]> = {
-  claude: () => CLAUDE_MODELS,
-  kiro: kiroModelList,
-};
-
 export const modelChoices = (): Record<string, string[]> =>
-  Object.fromEntries(installedEngines().map((name) => [name, MODEL_LISTS[name]?.() ?? []]));
+  Object.fromEntries(installedEngines().map((name) => [name, kiroModelList()]));

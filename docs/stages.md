@@ -25,7 +25,7 @@ stateDiagram-v2
 
 The diagram shows the full route. A new build job starts at `spec` instead: shape and spec overlap, so the spec opens with the shape decisions and `shape` is skipped. `create --full` keeps `shape`. `create --quick` runs spec, build, gate and ship only, skipping build review and polish.
 
-Each stage agent gets its compact skill text from `skills/` straight in its prompt, so Alphonse needs no other installed skill. `bin/tick setup` merges the harness policy into `.claude/settings.local.json`.
+Each stage agent gets its compact skill text from `skills/` straight in its prompt, so Alphonse needs no other installed skill. `bin/tick setup` writes the Kiro policy into `.kiro/agents/` and `.kiro/hooks/`.
 
 ## Further reading
 

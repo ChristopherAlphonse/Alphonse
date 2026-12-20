@@ -29,8 +29,8 @@ const lines = (root: string) => readFileSync(excludeFile(root), "utf8").split("\
 
 test("each path is added to .git/info/exclude as a root-anchored pattern", () => {
   const root = newRepo();
-  exclude(root, [".claude/settings.local.json", ".planning/"]);
-  expect(lines(root)).toContain("/.claude/settings.local.json");
+  exclude(root, [".kiro/agents/alphonse.json", ".planning/"]);
+  expect(lines(root)).toContain("/.kiro/agents/alphonse.json");
   expect(lines(root)).toContain("/.planning");
 });
 
@@ -54,8 +54,8 @@ test("a project below the repo top is excluded by its path from the top", () => 
   const root = newRepo();
   const sub = join(root, "apps", "web");
   mkdirSync(sub, { recursive: true });
-  exclude(sub, [".claude/hooks/x.ts"]);
-  expect(lines(root)).toContain("/apps/web/.claude/hooks/x.ts");
+  exclude(sub, [".kiro/hooks/x.ts"]);
+  expect(lines(root)).toContain("/apps/web/.kiro/hooks/x.ts");
 });
 
 test("outside a git repo it does nothing and does not fail", () => {

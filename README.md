@@ -42,13 +42,13 @@ Agents do the work. You approve the steps that matter.
 # Before you start
 
 - Bun 1.4.5 or later.
-- One agent CLI: Claude Code (`claude`), OpenCode (`opencode`) or Kiro (`kiro-cli`).
+- Kiro (`kiro-cli`), signed in.
 
 # Add-ons
 
 Both are optional.
 
-- **VS Code extension** (`vscode/`): **Open Alphonse** (`⌘⌥A`, or `Ctrl+Alt+A` on Windows and Linux) starts your agent CLI with the Alphonse skill. See [vscode/README.md](vscode/README.md).
+- **VS Code extension** (`vscode/`): **Open Alphonse** (`⌘⌥A`, or `Ctrl+Alt+A` on Windows and Linux) starts Kiro with the Alphonse skill. See [vscode/README.md](vscode/README.md).
 - **Browser skill** (`browser/`): lets agents use your own signed-in Chrome. See [browser/README.md](browser/README.md).
 
 # Installation
@@ -56,11 +56,7 @@ Both are optional.
 ```bash
 git clone https://github.com/ChristopherAlphonse/Alphonse.git ~/.alphonse
 
-# Pick one skills folder
-# dest=~/.claude/skills          # Claude Code
-dest=~/.config/opencode/skills   # OpenCode
-# dest=~/.kiro/skills            # Kiro
-
+dest=~/.kiro/skills
 mkdir -p "$dest"
 ln -s ~/.alphonse "$dest/alphonse"
 ln -s ~/.alphonse/browser "$dest/browser"
@@ -71,13 +67,7 @@ ln -s ~/.alphonse/browser "$dest/browser"
 
 # Quick start
 
-Open your project in your agent CLI and ask for Alphonse.
-
-| CLI         | Ask                   |
-| ----------- | --------------------- |
-| Claude Code | `/alphonse <request>` |
-| Kiro        | `/alphonse <request>` |
-| OpenCode    | `@alphonse <request>` |
+Open your project in Kiro and ask for Alphonse: `/alphonse <request>`.
 
 The reply starts with a link to your board. Open the link in a browser. The first call sets the project up; there is nothing else to install.
 

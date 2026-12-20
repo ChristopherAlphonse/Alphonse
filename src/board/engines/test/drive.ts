@@ -1,15 +1,15 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { STATE } from "../../../job/state.ts";
 import { ask, type AskRequest } from "../ask.ts";
 import { compactLimits, compactSetting, setAutoCompact } from "../compact.ts";
-import { kiro } from "../kiro.ts";
+import { parseKiro, storedSession } from "../kiro.ts";
 import { enabledEngines } from "../registry.ts";
 import { AuthBlocked, Busy, runAgent } from "../run.ts";
 
 const sh = (script: string): string[] => ["sh", "-c", script];
 const run = (engine: string, script: string) =>
-  runAgent({ source: "test", harness: engine }, sh(script), null, process.env);
+  runAgent({ source: "test", harness: engine }, sh(script), process.env);
 const rejection = async (work: Promise<unknown>) => {
   try {
     await work;
@@ -22,18 +22,16 @@ const rejection = async (work: Promise<unknown>) => {
     };
   }
 };
-const reply = (result: string, session: string, tokens: number) =>
-  JSON.stringify({ result, session_id: session, usage: { input_tokens: tokens } });
-const SMALL = 100;
-const OVER_LIMIT = 600;
-const TINY = 10;
+const finished = (data: object) => JSON.stringify({ type: "runFinished", data });
+const reply = (finalText: string, sessionId: string) =>
+  finished({ status: "success", finalText, sessionId });
+const OVER_LIMIT_CHARS = 40_000;
 const BOARDS = ["build", "review"];
 const ASK_DEFAULTS: AskRequest = {
   board: "build",
   jid: "j",
   question: "q",
-  session: "",
-  engine: "claude",
+  engine: "kiro",
   model: "",
   effort: "",
   act: false,
@@ -53,45 +51,50 @@ out["configAfterOff"] = JSON.parse(readFileSync(join(STATE, "config.json"), "utf
 setAutoCompact(true);
 out["settingOn"] = compactSetting();
 
-out["runOk"] = await run("claude", "echo hi; echo oops >&2");
-out["runFail"] = await run("opencode", "echo boom >&2; exit 3");
-out["noBlockAfterPlainFailure"] = existsSync(join(STATE, "run", "auth-opencode.block"));
+const block = join(STATE, "run", "auth-kiro.block");
+out["runOk"] = await run("kiro", "echo hi; echo oops >&2");
+out["runFail"] = await run("kiro", "echo boom >&2; exit 3");
+out["noBlockAfterPlainFailure"] = existsSync(block);
 out["runAuth"] = await run("kiro", "echo 'Error: 401 unauthorized' >&2; exit 1");
-out["blockWritten"] = existsSync(join(STATE, "run", "auth-kiro.block"));
+out["blockWritten"] = existsSync(block);
 out["blocked"] = await rejection(run("kiro", "echo never"));
-out["otherEngineStillRuns"] = (await run("claude", "echo fine")).out;
-const slow = run("claude", "sleep 1");
-out["busy"] = await rejection(run("claude", "echo second"));
+rmSync(block);
+out["runsAfterUnblock"] = (await run("kiro", "echo fine")).out;
+const slow = run("kiro", "sleep 1");
+out["busy"] = await rejection(run("kiro", "echo second"));
 await slow;
 
+const configPath = join(STATE, "config.json");
+const savedConfig = readFileSync(configPath, "utf8");
+writeFileSync(configPath, JSON.stringify({ engines: [] }));
+out["notEnabled"] = await askWith({});
+writeFileSync(configPath, savedConfig);
 out["noBoard"] = await askWith({ board: "nope" });
-out["notEnabled"] = await askWith({ engine: "opencode" });
 out["badModel"] = await askWith({ model: "a b" });
-process.env["FAKE_REPLY"] = reply("hello", "s1", SMALL);
+process.env["FAKE_REPLY"] = reply("hello", "s1");
 out["first"] = await askWith({});
-process.env["FAKE_REPLY"] = reply("again", "s2", OVER_LIMIT);
-out["second"] = await askWith({ session: "s1", effort: "bogus" });
-process.env["FAKE_REPLY"] = reply("summary", "s3", TINY);
-out["compacted"] = await askWith({ session: "s2" });
+process.env["FAKE_REPLY"] = reply("x".repeat(OVER_LIMIT_CHARS), "s2");
+out["second"] = await askWith({ effort: "bogus" });
+process.env["FAKE_REPLY"] = reply("summary", "s3");
+out["compacted"] = await askWith({});
 out["act"] = await askWith({ act: true });
-out["picked"] = await askWith({ model: "opus", effort: "high", act: true });
+out["picked"] = await askWith({ model: "claude-opus-5.5", effort: "high", act: true });
 out["calls"] = calls();
 process.env["FAKE_AUTH"] = "1";
 out["authFirst"] = await askWith({});
 out["authSecond"] = await askWith({});
 
-const finished = (data: object) => JSON.stringify({ type: "runFinished", data });
 const kparse = (stdout: string, code = 0, err = "", session = "") =>
-  kiro.parse({ code, out: stdout, err }, { session, seed: "" });
+  parseKiro({ code, out: stdout, err }, { session, seed: "" });
 out["kiroOk"] = kparse(
   `noise\n${finished({ status: "success", finalText: " ok \n", sessionId: "k1" })}\n`,
 );
-out["kiroStored"] = kiro.storedSession?.();
+out["kiroStored"] = storedSession();
 out["kiroLastWins"] = kparse(
   `${finished({ status: "success", finalText: "old", sessionId: "k2" })}\n${finished({ status: "success", finalText: "new", sessionId: "k3" })}\n`,
 );
 out["kiroFailed"] = kparse(finished({ status: "error", finalText: "it broke" }), 0, "", "k3");
-out["kiroClearedAfterFail"] = kiro.storedSession?.();
+out["kiroClearedAfterFail"] = storedSession();
 out["kiroNoEvent"] = kparse("garbage", 1);
 out["kiroExitText"] = kparse("", 1, " stderr text ");
 out["kiroEmptyAnswer"] = kparse(finished({ status: "success", finalText: "" }));

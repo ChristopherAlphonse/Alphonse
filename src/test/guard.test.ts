@@ -29,9 +29,9 @@ function run(event: unknown, rulesFile = rulesPath) {
 }
 
 const bash = (command: string, rulesFile = rulesPath) =>
-  run({ tool_name: "Bash", tool_input: { command }, cwd: dir }, rulesFile).exitCode;
-const write = (path: string, tool = "Write") =>
-  run({ tool_name: tool, tool_input: { file_path: path }, cwd: dir }).exitCode;
+  run({ tool_name: "execute_bash", tool_input: { command }, cwd: dir }, rulesFile).exitCode;
+const write = (path: string, tool = "fs_write") =>
+  run({ tool_name: tool, tool_input: { path }, cwd: dir }).exitCode;
 
 test("allows a command on the allow list", () => {
   expect(bash("ls -la")).toBe(0);
@@ -118,31 +118,21 @@ test("redirects are checked as writes", () => {
 test("write tools respect no_write globs", () => {
   expect(write(join(dir, "ok.txt"))).toBe(0);
   expect(write(join(dir, ".env"))).toBe(2);
-  expect(write(join(dir, "protected", "a", "b.txt"), "Edit")).toBe(2);
+  expect(write(join(dir, "protected", "a", "b.txt"), "str_replace")).toBe(2);
 });
 
 test("a write with no visible target blocks", () => {
-  expect(run({ tool_name: "Write", tool_input: {}, cwd: dir }).exitCode).toBe(2);
-});
-
-test("OpenCode patch text is read for file names", () => {
-  const patchText = `*** Update File: ${join(dir, ".env")}\n`;
-  expect(run({ tool_name: "patch", tool_input: { patchText }, cwd: dir }).exitCode).toBe(2);
-});
-
-test("a patch that moves a file onto a protected path is blocked", () => {
-  const patchText = `*** Update File: ${join(dir, "a.txt")}\n*** Move to: ${join(dir, ".env")}\n`;
-  expect(run({ tool_name: "patch", tool_input: { patchText }, cwd: dir }).exitCode).toBe(2);
+  expect(run({ tool_name: "fs_write", tool_input: {}, cwd: dir }).exitCode).toBe(2);
 });
 
 test("write_only confines writes to its globs", () => {
   const confined = writeRules({ ...rules, write_only: [`${dir}/**`] });
   const inside = run(
-    { tool_name: "Write", tool_input: { file_path: join(dir, "a") }, cwd: dir },
+    { tool_name: "fs_write", tool_input: { path: join(dir, "a") }, cwd: dir },
     confined,
   );
   const outside = run(
-    { tool_name: "Write", tool_input: { file_path: "/etc/x" }, cwd: dir },
+    { tool_name: "fs_write", tool_input: { path: "/etc/x" }, cwd: dir },
     confined,
   );
   expect(inside.exitCode).toBe(0);
@@ -151,9 +141,11 @@ test("write_only confines writes to its globs", () => {
 
 test("fails closed on a bad event or bad rules", () => {
   expect(run("not json").exitCode).toBe(2);
-  expect(run({ tool_name: "Bash" }).exitCode).toBe(2);
-  expect(run({ tool_name: "Bash", tool_input: { command: 5 } }).exitCode).toBe(2);
-  expect(run({ tool_name: "Bash", tool_input: { command: "ls" }, cwd: 5 }).exitCode).toBe(2);
+  expect(run({ tool_name: "execute_bash" }).exitCode).toBe(2);
+  expect(run({ tool_name: "execute_bash", tool_input: { command: 5 } }).exitCode).toBe(2);
+  expect(run({ tool_name: "execute_bash", tool_input: { command: "ls" }, cwd: 5 }).exitCode).toBe(
+    2,
+  );
   expect(bash("ls", writeRules({ deny: [], ask: [], allow: ["ls*"], no_write: [] }))).toBe(2);
   expect(bash("ls", writeRules({ ...rules, deny: "rm" }))).toBe(2);
   expect(bash("ls", "/nonexistent/rules.json")).toBe(2);
@@ -161,7 +153,7 @@ test("fails closed on a bad event or bad rules", () => {
 
 test("a tool it does not know passes through", () => {
   expect(
-    run({ tool_name: "Read", tool_input: { file_path: "/etc/passwd" }, cwd: dir }).exitCode,
+    run({ tool_name: "fs_read", tool_input: { path: "/etc/passwd" }, cwd: dir }).exitCode,
   ).toBe(0);
 });
 
@@ -176,7 +168,7 @@ test("commits and pushes to main or master block, with a message that says what 
     Bun.spawnSync(["bun", guard, open], {
       cwd: repo,
       stdin: new TextEncoder().encode(
-        JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: repo }),
+        JSON.stringify({ tool_name: "execute_bash", tool_input: { command }, cwd: repo }),
       ),
     });
   const onMaster = at("git commit -m x");
@@ -214,7 +206,7 @@ test("a push or commit never reaches a branch under review unless Alphonse made 
       cwd,
       env: { ...process.env, ALPHONSE_ROOT: "" },
       stdin: new TextEncoder().encode(
-        JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd }),
+        JSON.stringify({ tool_name: "execute_bash", tool_input: { command }, cwd }),
       ),
     });
   const theirs = at("git push origin feature/theirs");

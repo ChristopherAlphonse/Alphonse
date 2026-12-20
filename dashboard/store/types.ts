@@ -118,7 +118,6 @@ export interface BoardView {
   filter: Filter;
   zoomOverride: number | null;
   payloadSignature: string;
-  session: string;
   builtInStages: Stage[];
   proposal: Proposal | null;
 }

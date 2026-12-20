@@ -6,12 +6,10 @@ import { delimiter, join } from "node:path";
 // oxlint-disable-next-line typescript/no-explicit-any -- the driver prints many differently shaped results
 type Out = Record<string, any>;
 
-// A stand-in claude: logs the flags the board passed, then prints FAKE_REPLY or fails as signed out.
-const FAKE_CLAUDE = `#!/bin/sh
-cat > /dev/null
+const FAKE_KIRO = `#!/bin/sh
 prev=""; line=""
 for a in "$@"; do
-  case "$prev" in --model|--effort|--resume) line="$line $prev=$a";; esac
+  case "$prev" in --model|--effort|--resume-id) line="$line $prev=$a";; esac
   prev="$a"
 done
 echo "$line" >> "$FAKE_LOG"
@@ -26,12 +24,12 @@ beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "board-engines-"));
   const bin = join(root, "bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "claude"), FAKE_CLAUDE);
-  chmodSync(join(bin, "claude"), 0o755);
+  writeFileSync(join(bin, "kiro-cli"), FAKE_KIRO);
+  chmodSync(join(bin, "kiro-cli"), 0o755);
   mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
   writeFileSync(
     join(root, ".planning", "alphonse", "config.json"),
-    JSON.stringify({ engines: ["kiro", "bogus", "claude"], compact_at: 50, compact_window: 1000 }),
+    JSON.stringify({ engines: ["bogus", "kiro"], compact_at: 50, compact_window: 20_000 }),
   );
   const run = Bun.spawn([process.execPath, join(import.meta.dir, "drive.ts")], {
     cwd: root,
@@ -53,21 +51,21 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-test("enabledEngines keeps known engines from config, in the registry's order", () => {
-  expect(out["enabled"]).toEqual(["claude", "kiro"]);
+test("enabledEngines keeps only known engines from config", () => {
+  expect(out["enabled"]).toEqual(["kiro"]);
 });
 
 test("compact limits cap the threshold from config and scale it by the window", () => {
-  expect(out["limits"]).toEqual({ at: 500, window: 1000 });
+  expect(out["limits"]).toEqual({ at: 10_000, window: 20_000 });
   expect(out["setting"]).toEqual({ auto_compact: true, compact_at: 50 });
 });
 
 test("setAutoCompact flips the setting and keeps the other config keys", () => {
   expect(out["settingOff"].auto_compact).toBe(false);
   expect(out["configAfterOff"]).toEqual({
-    engines: ["kiro", "bogus", "claude"],
+    engines: ["bogus", "kiro"],
     compact_at: 50,
-    compact_window: 1000,
+    compact_window: 20_000,
     auto_compact: false,
   });
   expect(out["settingOn"].auto_compact).toBe(true);
@@ -78,12 +76,12 @@ test("runAgent returns exit code, stdout and stderr", () => {
   expect(out["runFail"]).toEqual({ code: 3, out: "", err: "boom\n" });
 });
 
-test("a sign-in failure blocks that engine, and only that engine, until the block file is removed", () => {
+test("a sign-in failure blocks the engine until the block file is removed", () => {
   expect(out["runAuth"].code).toBe(1);
   expect(out["blockWritten"]).toBe(true);
   expect(out["blocked"].auth).toBe(true);
   expect(out["blocked"].message).toEndWith("auth-kiro.block");
-  expect(out["otherEngineStillRuns"]).toBe("fine\n");
+  expect(out["runsAfterUnblock"]).toBe("fine\n");
 });
 
 test("an ordinary failure does not block the engine", () => {
@@ -96,25 +94,26 @@ test("a second agent while one runs is refused as busy", () => {
 
 test("ask refuses an unknown board, a disabled engine and a bad model name", () => {
   expect(out["noBoard"]).toEqual({ error: "no board 'nope'" });
-  expect(out["notEnabled"].error).toContain("opencode is not enabled");
+  expect(out["notEnabled"].error).toContain("kiro is not enabled");
   expect(out["badModel"]).toEqual({ error: "bad model name 'a b'" });
 });
 
-test("ask returns the answer, the new session and how full the context is", () => {
-  expect(out["first"]).toEqual({ answer: "hello", session: "s1", context_pct: 10 });
-  expect(out["second"]).toEqual({ answer: "again", session: "s2", context_pct: 60 });
+test("ask returns the answer and how full the context is", () => {
+  expect(out["first"].answer).toBe("hello");
+  expect(out["first"].context_pct).toBeLessThan(50);
+  expect(out["second"].context_pct).toBeGreaterThanOrEqual(50);
 });
 
-test("ask compacts a chat past the threshold: it summarises, then restarts without --resume", () => {
+test("ask resumes the stored kiro session, and past the threshold summarises it, then restarts without --resume-id", () => {
   expect(out["compacted"].answer).toStartWith("Compacted the earlier chat");
   expect(out["compacted"].answer).toEndWith("summary");
   expect(out["calls"]).toEqual([
     "",
-    " --resume=s1",
-    " --model=haiku --effort=low --resume=s2",
+    " --resume-id=s1",
+    " --resume-id=s2 --model=claude-haiku-5.5 --effort=low",
     "",
-    " --model=haiku --effort=low",
-    " --model=opus --effort=high",
+    " --resume-id=s3 --model=claude-haiku-5.5 --effort=low",
+    " --resume-id=s3 --model=claude-opus-5.5 --effort=high",
   ]);
 });
 
@@ -124,8 +123,8 @@ test("ask ignores an effort level it does not know", () => {
 
 test("ask tells the user to sign in again, and names the file to delete", () => {
   expect(out["authFirst"].error).toBe("Not logged in");
-  expect(out["authSecond"].error).toContain("claude needs you to sign in again");
-  expect(out["authSecond"].error).toMatch(/rm .*auth-claude\.block$/);
+  expect(out["authSecond"].error).toContain("kiro needs you to sign in again");
+  expect(out["authSecond"].error).toMatch(/rm .*auth-kiro\.block$/);
 });
 
 test("kiro parse returns the finished run and remembers its session", () => {

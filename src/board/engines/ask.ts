@@ -1,10 +1,7 @@
-import { realpathSync } from "node:fs";
-import { join } from "node:path";
 import { type Obj, txt } from "../../lib/value.ts";
 import { askSystem } from "../../job/commands/board.ts";
 import { listDocs } from "../server/docs.ts";
-import { ROOT, SKILL_DIR } from "../../job/state.ts";
-import { claude } from "./claude.ts";
+import { ROOT } from "../../job/state.ts";
 import {
   compactLimits,
   compactSetting,
@@ -13,23 +10,16 @@ import {
   estimate,
   tokensOf,
 } from "./compact.ts";
-import { kiro } from "./kiro.ts";
-import { opencode } from "./opencode.ts";
+import { kiroArgs, parseKiro, storedSession } from "./kiro.ts";
 import { EFFORTS, ENGINES, MODEL_NAME, enabledEngines } from "./registry.ts";
 import { AuthBlocked, Busy, runAgent } from "./run.ts";
-import type { Driver } from "./types.ts";
 
-const CHEAPEST: Record<string, { model: string; effort: string }> = {
-  claude: { model: "haiku", effort: "low" },
-  kiro: { model: "claude-haiku-5.5", effort: "low" },
-};
+const CHEAPEST = { model: "claude-haiku-5.5", effort: "low" };
 const NO_DEFAULTS = { model: "", effort: "" };
 const SUMMARY_MAX = 6000;
 const COMPACTED = "Compacted the earlier chat to keep it fast. A summary of it carried over.";
 const SUMMARIZE =
   "Summarise this conversation so a new session can continue it: the goal, decisions made, job ids and files involved, and anything still open. Plain text, under 400 words. Do not run any tools.";
-
-const DRIVERS: Record<string, Driver> = { claude, opencode, kiro };
 
 export const chatKey = { value: "" };
 
@@ -39,7 +29,6 @@ export type AskRequest = {
   board: string;
   jid: string;
   question: string;
-  session: string;
   engine: string;
   model: string;
   effort: string;
@@ -55,14 +44,14 @@ function choose({
   effort: pickedEffort,
   act,
 }: AskRequest): Chosen | { error: string } {
-  const [firstEnabled = "claude"] = enabledEngines();
+  const [firstEnabled = "kiro"] = enabledEngines();
   const engine = picked in ENGINES ? picked : firstEnabled;
   if (!enabledEngines().includes(engine)) {
     return {
       error: `${engine} is not enabled. Add it to \`engines\` in .planning/alphonse/config.json.`,
     };
   }
-  const cheap = act ? (CHEAPEST[engine] ?? NO_DEFAULTS) : NO_DEFAULTS;
+  const cheap = act ? CHEAPEST : NO_DEFAULTS;
   const model = pickedModel || cheap.model;
   const effort = pickedEffort || cheap.effort;
   const exe = Bun.which(ENGINES[engine] ?? "");
@@ -90,15 +79,13 @@ function agentError(engine: string, error: unknown): Obj {
   return { error: `chat failed: ${error instanceof Error ? error.message : String(error)}` };
 }
 
-async function summaryOf(request: AskRequest, engine: string, session: string): Promise<string> {
-  const cheap = CHEAPEST[engine] ?? NO_DEFAULTS;
+async function summaryOf(request: AskRequest, engine: string): Promise<string> {
   const summary = await ask({
     ...request,
     question: SUMMARIZE,
-    session,
     engine,
-    model: cheap.model,
-    effort: cheap.effort,
+    model: CHEAPEST.model,
+    effort: CHEAPEST.effort,
     act: false,
     summarizing: true,
   });
@@ -116,34 +103,30 @@ export async function ask(request: AskRequest): Promise<Obj> {
     return chosen;
   }
   const { engine, exe, model, effort } = chosen;
-  const driver = DRIVERS[engine] ?? opencode;
-  let session = driver.storedSession?.() ?? request.session;
+  let session = storedSession();
   const { at, window } = compactLimits();
   const isOverCompactLimit =
     !request.summarizing &&
     session &&
     compactSetting().auto_compact &&
     (tokensOf(session) ?? 0) >= at;
-  const seed = isOverCompactLimit ? await summaryOf(request, engine, session) : "";
+  const seed = isOverCompactLimit ? await summaryOf(request, engine) : "";
   if (seed) {
     session = "";
   }
-  session ||= driver.freshSession?.() ?? "";
   const system =
     askSystem(jid, { board, act, doc }) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
-  const [args, stdin] = driver.args({
+  const args = kiroArgs({
     exe,
-    me: realpathSync(join(SKILL_DIR, "bin", "job")),
     system,
     question,
     session,
     model,
     effort: EFFORTS.includes(effort) ? effort : "",
-    review: board === "review",
   });
   let done;
   try {
-    done = await runAgent({ source: "chat", harness: engine, job: jid }, args, stdin, {
+    done = await runAgent({ source: "chat", harness: engine, job: jid }, args, {
       ...process.env,
       ALPHONSE_ROOT: ROOT,
       ALPHONSE_CHAT_KEY: chatKey.value,
@@ -151,18 +134,15 @@ export async function ask(request: AskRequest): Promise<Obj> {
   } catch (error) {
     return agentError(engine, error);
   }
-  const parsed = driver.parse(done, { session, seed });
+  const parsed = parseKiro(done, { session, seed });
   if ("error" in parsed) {
     return parsed;
   }
-  const { answer, session: sid, reported, counted = answer, model: answered } = parsed;
-  const tokens =
-    reported || (tokensOf(session) ?? estimate(system)) + estimate(question) + estimate(counted);
+  const { answer, session: sid, counted } = parsed;
+  const tokens = (tokensOf(session) ?? estimate(system)) + estimate(question) + estimate(counted);
   countTurn(session, sid, tokens);
   return {
     answer: seed ? `${COMPACTED}\n\n${answer}` : answer,
-    session: sid,
     context_pct: contextPct(tokens, window),
-    ...(answered ? { model: answered } : {}),
   };
 }

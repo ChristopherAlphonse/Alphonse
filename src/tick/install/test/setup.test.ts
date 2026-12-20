@@ -26,11 +26,7 @@ const newDir = (opts: { harness?: string; git?: boolean } = {}) => {
 
 // A home folder of its own keeps setup from touching the real ~/.zshenv, ~/.local/bin and skill links.
 const setup = (root: string, home: string, args: string[] = []) =>
-  tick(root, ["setup", ...args], {
-    HOME: home,
-    SHELL: "/bin/zsh",
-    ALPHONSE_OWNER_PID: "1", // an owner with no harness name, so nothing is guessed from the parent processes
-  });
+  tick(root, ["setup", ...args], { HOME: home, SHELL: "/bin/zsh" });
 
 const configOf = (root: string) =>
   JSON.parse(readFileSync(join(root, ".planning", "alphonse", "config.json"), "utf8"));
@@ -38,29 +34,39 @@ const configOf = (root: string) =>
 test("setup with a harness writes config.json with the detected checks, installs the policy and says so", () => {
   const root = newDir({ git: true });
   writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { test: "x", lint: "y" } }));
-  const run = setup(root, newDir(), ["claude"]);
+  const run = setup(root, newDir(), ["kiro"]);
   expect(run.code).toBe(0);
   expect(configOf(root)).toEqual({
-    harness: "claude",
+    harness: "kiro",
     checks: { test: "npm test", lint: "npm run lint" },
   });
   expect(run.out).toContain("wrote config.json:");
-  expect(run.out).toContain("setup: claude policy ok");
-  expect(existsSync(join(root, ".claude", "agents", "alphonse-build.md"))).toBe(true);
+  expect(run.out).toContain("setup: kiro policy ok");
+  expect(existsSync(join(root, ".kiro", "agents", "alphonse-build.json"))).toBe(true);
 });
 
 test("config.json has no checks key when nothing was detected", () => {
   const root = newDir({ git: true });
-  expect(setup(root, newDir(), ["opencode"]).code).toBe(0);
-  expect(configOf(root)).toEqual({ harness: "opencode" });
+  expect(setup(root, newDir(), ["kiro"]).code).toBe(0);
+  expect(configOf(root)).toEqual({ harness: "kiro" });
 });
 
-test("setup with no harness and no config cannot guess one", () => {
+test("setup with no harness and no config writes kiro, the only harness", () => {
   const root = newDir({ git: true });
   const run = setup(root, newDir());
-  expect(run.code).toBe(2);
-  expect(run.err).toContain("could not tell which harness this is");
-  expect(existsSync(join(root, ".planning", "alphonse", "config.json"))).toBe(false);
+  expect(run.code).toBe(0);
+  expect(configOf(root)).toEqual({ harness: "kiro" });
+  expect(run.out).toContain("setup: kiro policy ok");
+});
+
+test("setup with a removed harness and no config writes nothing and names the harness", () => {
+  for (const removed of ["claude", "opencode"]) {
+    const root = newDir({ git: true });
+    const run = setup(root, newDir(), [removed]);
+    expect(run.code).toBe(2);
+    expect(run.err).toContain(`unknown harness '${removed}', expected one of kiro`);
+    expect(existsSync(join(root, ".planning", "alphonse", "config.json"))).toBe(false);
+  }
 });
 
 test("setup with an existing config.json reads the harness from it and leaves the file alone", () => {
@@ -75,26 +81,25 @@ test("setup with an existing config.json reads the harness from it and leaves th
   expect(existsSync(join(root, ".kiro", "agents", "alphonse.json"))).toBe(true);
 });
 
-test("setup with a harness other than the configured one is refused", () => {
+test("setup with a config.json that names a removed harness is refused", () => {
   const root = newDir({ harness: "claude", git: true });
   const run = setup(root, newDir(), ["kiro"]);
   expect(run.code).toBe(2);
-  expect(run.err).toContain("config.json says harness 'claude', not 'kiro'");
+  expect(run.err).toContain("harness in config.json is 'claude', expected one of kiro");
 });
 
-test("setup links the alphonse and browser skills into the agent skill folders that exist", () => {
-  const root = newDir({ harness: "claude", git: true });
+test("setup links the alphonse and browser skills into the kiro skills folder when it exists", () => {
+  const root = newDir({ harness: "kiro", git: true });
   const home = newDir();
-  mkdirSync(join(home, ".claude", "skills"), { recursive: true });
+  mkdirSync(join(home, ".kiro", "skills"), { recursive: true });
   const run = setup(root, home);
-  expect(readlinkSync(join(home, ".claude", "skills", "alphonse"))).toBe(REPO);
-  expect(readlinkSync(join(home, ".claude", "skills", "browser"))).toBe(join(REPO, "browser"));
+  expect(readlinkSync(join(home, ".kiro", "skills", "alphonse"))).toBe(REPO);
+  expect(readlinkSync(join(home, ".kiro", "skills", "browser"))).toBe(join(REPO, "browser"));
   expect(run.out).toContain("skills: linked");
-  expect(existsSync(join(home, ".kiro"))).toBe(false);
 });
 
 test("setup leaves a skill link that points somewhere else, and says so", () => {
-  const root = newDir({ harness: "claude", git: true });
+  const root = newDir({ harness: "kiro", git: true });
   const home = newDir();
   mkdirSync(join(home, ".kiro", "skills"), { recursive: true });
   symlinkSync("/nowhere", join(home, ".kiro", "skills", "browser"));
@@ -105,7 +110,7 @@ test("setup leaves a skill link that points somewhere else, and says so", () => 
 });
 
 test("setup links alphonse-stop into ~/.local/bin and adds the folder to PATH in ~/.zshenv", () => {
-  const root = newDir({ harness: "claude", git: true });
+  const root = newDir({ harness: "kiro", git: true });
   const home = newDir();
   setup(root, home);
   expect(readlinkSync(join(home, ".local", "bin", "alphonse-stop"))).toBe(

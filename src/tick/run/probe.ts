@@ -8,8 +8,8 @@ import { runAgent } from "./agent.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { STATE, log } from "./state.ts";
 
-function cliVersion(harness: Harness): string {
-  const [program = ""] = stageArgv(customStageCommand(), harness, "");
+function cliVersion(): string {
+  const [program = ""] = stageArgv(customStageCommand(), "");
   if (!Bun.which(program)) {
     die(`${program} is not on PATH`);
   }
@@ -18,13 +18,13 @@ function cliVersion(harness: Harness): string {
 }
 
 export async function probeCli(harness: Harness, signal?: AbortSignal): Promise<void> {
-  const version = cliVersion(harness);
+  const version = cliVersion();
   const record = join(STATE, "probe.json");
   const seen = existsSync(record) ? obj(readJson(record)) : {};
   if (seen[harness] === version) {
     return;
   }
-  const source = join(homedir(), SKILLS_HOME[harness], "alphonse", "SKILL.md");
+  const source = join(homedir(), SKILLS_HOME, "alphonse", "SKILL.md");
   const want = existsSync(source)
     ? (readFileSync(source, "utf8")
         .split("\n")

@@ -40,7 +40,7 @@ Think before changing anything. Understand the system before touching it. Fix th
 
 - **Respect branch ownership.** Agents may create branches (`git branch`) and rebase (`git rebase`, never `-i`). Do the work in the user's own checkout so the IDE shows it: after creating a branch, `git switch` to it, and never work in a hidden `git worktree` under `/tmp`. Tell the user which branch the checkout is on. Force-push, merge, and `git checkout` remain blocked. The rules live in `policy/*` and `src/tick/core/policy.ts`. Policy changes take effect after `bun bin/tick install`.
 
-- **Support every CLI.** Every change to how Alphonse drives an agent must cover Claude, OpenCode, and Kiro together, through one shared code path or one complete comparison table. If a CLI lacks equivalent functionality, explicitly document that limitation and why. Never ship a one-CLI-only implementation.
+- **Kiro is the only harness.** Alphonse drives Kiro (`kiro-cli`) and no other agent CLI. Every change to how Alphonse drives an agent targets Kiro.
 
 - **Open a PR for every pushed branch.** Right after pushing a branch, open its PR (a draft if it is not ready). A pushed branch with no PR is lost work.
 
@@ -85,7 +85,7 @@ Every numeric literal in code gets a named constant, including argument position
 
 ### Magic booleans
 
-Never pass a bare `true` or `false` as an argument: `flock(fd, path, true)` says nothing at the call site. Name the mode instead, with a string union (`flock(fd, path, "fail-if-busy")`), an options object (`favicon(board, { dot: true })`), two functions (`readJson` and `readJsonc`), or, for an API we do not own, a named constant (`server.stop(CLOSE_ACTIVE_CONNECTIONS)`). A function that takes a flag only to stay quiet is doing two jobs: split the work from the printing. `alphonse/no-boolean-argument` (`scripts/lint/alphonse-plugin.ts`) fails the lint on a bare boolean argument.
+Never pass a bare `true` or `false` as an argument: `flock(fd, path, true)` says nothing at the call site. Name the mode instead, with a string union (`flock(fd, path, "fail-if-busy")`), an options object (`favicon(board, { dot: true })`), two functions, one per mode, or, for an API we do not own, a named constant (`server.stop(CLOSE_ACTIVE_CONNECTIONS)`). A function that takes a flag only to stay quiet is doing two jobs: split the work from the printing. `alphonse/no-boolean-argument` (`scripts/lint/alphonse-plugin.ts`) fails the lint on a bare boolean argument.
 
 ### TypeScript iteration
 

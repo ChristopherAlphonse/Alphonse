@@ -1,12 +1,11 @@
 import { status, steps, toolSummary, type Run, type Step } from "@/board/sessions-data.ts";
 import { RunsIcon } from "@/board/runs/icons.tsx";
 import { Empty, Feed, PaneFacts } from "@/board/runs/pane.tsx";
-import { tokenLine, toolMixLines } from "@/board/runs/stats.tsx";
+import { toolMixLines } from "@/board/runs/stats.tsx";
 
-function CallRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter: string }) {
+function CallRow({ step }: { step: Step }) {
   const { call, output } = step;
   const failed = output?.kind === "error";
-  const agent = call && call.agent !== "main" && !agentFilter ? run.agents[call.agent]?.label : "";
   const orphan = failed ? "error" : "output";
   return (
     <details className={failed ? "ss-call failed" : "ss-call"}>
@@ -16,7 +15,6 @@ function CallRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter
         <span className="ss-call-text">
           {call ? toolSummary(call.body) : (output?.body.split("\n")[0] ?? "")}
         </span>
-        {agent && <span className="ss-agent">{agent}</span>}
       </summary>
       {call && (
         <>
@@ -34,7 +32,7 @@ function CallRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter
   );
 }
 
-function MessageRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter: string }) {
+function MessageRow({ step }: { step: Step }) {
   const event = step.text;
   if (event?.kind === "compact") {
     return (
@@ -46,45 +44,25 @@ function MessageRow({ step, run, agentFilter }: { step: Step; run: Run; agentFil
   }
   return (
     <div className="ss-msg">
-      {event && event.agent !== "main" && !agentFilter && (
-        <span className="ss-agent">{run.agents[event.agent]?.label ?? event.agent}</span>
-      )}
       <div className="ss-msg-text">{event?.body ?? ""}</div>
     </div>
   );
 }
 
-export function RunPane({
-  run,
-  agentFilter,
-  onClearAgent,
-}: {
-  run: Run | null;
-  agentFilter: string;
-  onClearAgent: () => void;
-}) {
+export function RunPane({ run }: { run: Run | null }) {
   if (!run) {
     return <Empty text="Pick a run to see what its agent did." center />;
   }
-  const worker = agentFilter ? run.agents[agentFilter] : undefined;
-  const state = worker?.status ?? status(run);
-  const shown = steps(run.events.filter((event) => !agentFilter || event.agent === agentFilter));
+  const shown = steps(run.events);
   const facts = [
     run.harness,
-    run.model,
-    state,
-    tokenLine(worker ? worker.tokens : run.tokens),
+    status(run),
     run.compactions ? `${run.compactions} compacted` : "",
   ].filter(Boolean);
-  const mix = worker ? [] : toolMixLines(run.toolMix);
+  const mix = toolMixLines(run.toolMix);
   return (
     <>
       <PaneFacts>
-        {worker && (
-          <button type="button" className="ss-link" onClick={onClearAgent}>
-            All agents
-          </button>
-        )}
         <span>{facts.join(" · ")}</span>
         {mix.map((line) => (
           <span key={line} className="ss-mix">
@@ -94,11 +72,7 @@ export function RunPane({
       </PaneFacts>
       <Feed>
         {shown.map((step, index) =>
-          step.text ? (
-            <MessageRow key={index} step={step} run={run} agentFilter={agentFilter} />
-          ) : (
-            <CallRow key={index} step={step} run={run} agentFilter={agentFilter} />
-          ),
+          step.text ? <MessageRow key={index} step={step} /> : <CallRow key={index} step={step} />,
         )}
         {!shown.length && (
           <Empty

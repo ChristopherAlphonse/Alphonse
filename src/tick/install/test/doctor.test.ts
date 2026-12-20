@@ -52,17 +52,10 @@ test("an unset memory.mode counts as off, since Kiro defaults to off", () => {
   expect(failing(diagnose("kiro", probe(unset), []))).toEqual([]);
 });
 
-test("a missing CLI fails on PATH and skips the kiro-only checks", () => {
+test("a missing CLI fails on PATH and skips the kiro login, flag and memory checks", () => {
   const found = diagnose("kiro", probe({}, { present: false }), []);
   expect(found.map((finding) => finding.name)).toEqual(["kiro-cli on PATH", "policy files"]);
   expect(failing(found)).toEqual(["kiro-cli on PATH"]);
-});
-
-test("claude and opencode get only the shared checks", () => {
-  expect(diagnose("claude", probe({}), []).map((finding) => finding.name)).toEqual([
-    "claude on PATH",
-    "policy files",
-  ]);
 });
 
 test("a wanted read_write mode fails while memory is disabled and passes once it is read_write", () => {

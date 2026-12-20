@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Prompt hook for Claude Code and Kiro CLI (both UserPromptSubmit).
+ * Prompt hook for Kiro CLI (userPromptSubmit).
  *
  * Reads the hook JSON on stdin, runs scripts/route.ts on the prompt, prints the picks.
  * The harness adds that stdout to the conversation. No routing logic lives here.

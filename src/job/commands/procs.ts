@@ -32,7 +32,7 @@ const LAUNCHD_PID = 1;
 const HALF = 2;
 const LSOF_NAME_FIELD = "n";
 
-const AGENT_CLIS = new Set(["claude", "opencode", "opencode-pty", "kiro", "kiro-cli"]);
+const AGENT_CLIS = new Set(["kiro", "kiro-cli"]);
 const runDir = join(STATE, "run");
 const records = (suffix = ".json"): string[] =>
   existsSync(runDir)

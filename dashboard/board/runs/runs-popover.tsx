@@ -4,8 +4,6 @@ import { RunsIcon } from "@/board/runs/icons.tsx";
 import { AuditPane, TickPane } from "@/board/runs/log-panes.tsx";
 import { RunPane } from "@/board/runs/run-pane.tsx";
 import { RunsSidebar } from "@/board/runs/sidebar.tsx";
-import { tokenLine } from "@/board/runs/stats.tsx";
-import { sumTokens } from "@/board/sessions-data.ts";
 import { useEarlierSessions } from "@/board/runs/use-earlier-sessions.ts";
 import { runsInJob, useRunsData, type View } from "@/board/runs/use-runs-data.ts";
 import { popovers, showPopover, usePopover } from "@/lib/popovers.ts";
@@ -15,7 +13,6 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
   const [view, setView] = useState<View>("run");
   const [job, setJob] = useState("");
   const [selected, setSelected] = useState("");
-  const [agentFilter, setAgentFilter] = useState("");
   const { runs, detail, tickLines, audit } = useRunsData({ open, view, job, selected });
   const { earlierRuns, clearing, clear } = useEarlierSessions(open);
 
@@ -53,20 +50,15 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
     if (id && id !== current) {
       setSelected(id);
     }
-    setAgentFilter("");
   };
   const pickJob = (next: string) => {
     setJob(next);
     setSelected("");
-    setAgentFilter("");
   };
   const jobs = ["", ...new Set(runs.map((run) => run.job).filter(Boolean))];
-  const total = tokenLine(sumTokens(scoped.map((run) => run.tokens)));
 
   const panes: Record<View, () => ReactNode> = {
-    run: () => (
-      <RunPane run={detail} agentFilter={agentFilter} onClearAgent={() => setAgentFilter("")} />
-    ),
+    run: () => <RunPane run={detail} />,
     tick: () => <TickPane lines={tickLines} />,
     audit: () => <AuditPane lines={audit} job={job} />,
   };
@@ -98,9 +90,7 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
           ))}
         </select>
         <span className="ss-total">
-          {[`${scoped.length} ${scoped.length === 1 ? "run" : "runs"}`, total]
-            .filter(Boolean)
-            .join(" · ")}
+          {`${scoped.length} ${scoped.length === 1 ? "run" : "runs"}`}
         </span>
         {earlierRuns > 0 && (
           <button
@@ -113,16 +103,7 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
           </button>
         )}
       </header>
-      <RunsSidebar
-        scoped={scoped}
-        job={job}
-        view={view}
-        selected={current}
-        detail={detail}
-        agentFilter={agentFilter}
-        onPick={pick}
-        onAgent={(id) => setAgentFilter((was) => (was === id ? "" : id))}
-      />
+      <RunsSidebar scoped={scoped} job={job} view={view} selected={current} onPick={pick} />
       <section className="ss-main">{panes[view]()}</section>
     </>
   );

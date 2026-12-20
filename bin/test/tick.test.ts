@@ -43,12 +43,25 @@ test("an unknown harness is refused before anything is read or written", () => {
   }
 });
 
+test("claude and opencode are refused as unknown harnesses", () => {
+  for (const removed of ["claude", "opencode"]) {
+    for (const args of [["print", removed], ["install", removed], [removed]]) {
+      const { code, err } = run(...args);
+      expect(code).toBe(2);
+      expect(err).toContain("refused: ");
+    }
+    expect(run("print", removed).err).toContain(
+      `unknown harness '${removed}', expected one of kiro`,
+    );
+  }
+});
+
 test("loop refuses a bad seconds value or a repeated flag", () => {
   for (const args of [
     ["loop", "0"],
     ["loop", "1", "2"],
     ["loop", "--once", "--once"],
-    ["loop", "claude", "0"],
+    ["loop", "kiro", "0"],
     ["loop", "-5"],
   ]) {
     const { code, err } = run(...args);
@@ -58,7 +71,7 @@ test("loop refuses a bad seconds value or a repeated flag", () => {
 });
 
 test("a harness with an unknown flag is refused", () => {
-  const { code, err } = run("claude", "--wet-run");
+  const { code, err } = run("kiro", "--wet-run");
   expect(code).toBe(2);
   expect(err).toContain("usage: tick");
 });

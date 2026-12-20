@@ -15,11 +15,7 @@ export interface Finding {
   fix: string;
 }
 
-const PROGRAM: Record<Harness, string> = {
-  claude: "claude",
-  opencode: "opencode",
-  kiro: "kiro-cli",
-};
+const PROGRAM = "kiro-cli";
 const DEFAULT_MEMORY: KiroMemoryMode = "disabled";
 
 export const realProbe: Probe = {
@@ -37,8 +33,8 @@ export const realProbe: Probe = {
 };
 
 function kiroFindings(probe: Probe, wantedMemory: KiroMemoryMode): Finding[] {
-  const help = probe.run("kiro-cli", ["chat", "--help"]);
-  const login = probe.run("kiro-cli", ["whoami"]);
+  const help = probe.run(PROGRAM, ["chat", "--help"]);
+  const login = probe.run(PROGRAM, ["whoami"]);
   const memoryMode = currentKiroMemory(probe);
   const isMemoryRight = memoryMode === wantedMemory;
   return [
@@ -69,15 +65,14 @@ export function diagnose(
   gaps: string[],
   wantedMemory: KiroMemoryMode = DEFAULT_MEMORY,
 ): Finding[] {
-  const program = PROGRAM[harness];
-  const path = probe.which(program);
-  const version = path ? probe.run(program, ["--version"]) : null;
+  const path = probe.which(PROGRAM);
+  const version = path ? probe.run(PROGRAM, ["--version"]) : null;
   const base: Finding[] = [
     {
-      name: `${program} on PATH`,
+      name: `${PROGRAM} on PATH`,
       ok: path !== null,
       detail: version?.out || path || "not found",
-      fix: `install ${program}`,
+      fix: `install ${PROGRAM}`,
     },
     {
       name: "policy files",
@@ -88,7 +83,7 @@ export function diagnose(
       fix: `run \`tick install ${harness}\``,
     },
   ];
-  return path && harness === "kiro" ? [...base, ...kiroFindings(probe, wantedMemory)] : base;
+  return path ? [...base, ...kiroFindings(probe, wantedMemory)] : base;
 }
 
 export function cmdDoctor(harness: Harness, probe: Probe = realProbe): void {

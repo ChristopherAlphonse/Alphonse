@@ -10,11 +10,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { findOwner } from "../../job/owners.ts";
 import { SKILLS_DIR, missingSkills, pipelineSkills } from "../../job/pipeline/pipeline.ts";
 import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Obj } from "../../lib/value.ts";
-import { BIN, CONFIG, HARNESSES, ROOT, die, isHarness } from "../core/env.ts";
+import { BIN, CONFIG, HARNESSES, type Harness, ROOT, die, isHarness } from "../core/env.ts";
 import { detectChecks } from "./detect-checks.ts";
 import { out } from "./fs-util.ts";
 import { harnessFor } from "./harness.ts";
@@ -23,6 +22,7 @@ import { cmdAlias, cmdLinkSkills } from "./shell-setup.ts";
 
 const EXECUTE_BITS = 0o111;
 const SHEBANG = "#!";
+const DEFAULT_HARNESS: Harness = "kiro";
 
 /** A fresh checkout or a new script can lack the executable bit, and agents may not run chmod themselves. */
 function makeScriptsExecutable(): void {
@@ -43,9 +43,9 @@ function makeScriptsExecutable(): void {
 }
 
 function writeConfig(given?: string): void {
-  const chosen = given ?? findOwner()?.harness;
+  const chosen = given ?? DEFAULT_HARNESS;
   if (!isHarness(chosen)) {
-    die(`could not tell which harness this is. Run \`tick setup ${HARNESSES.join("|")}\`.`);
+    die(`unknown harness '${chosen}', expected one of ${HARNESSES.join(", ")}`);
   }
   const cfg: Obj = { harness: chosen };
   const checks = detectChecks();
@@ -64,7 +64,7 @@ export function cmdSetup(given?: string): void {
   }
   const harness = harnessFor(given);
   // Always install: it writes only the files that differ, so stage agents follow nodes/ and the generator.
-  cmdInstall(harness);
+  cmdInstall();
   const missing = missingSkills(pipelineSkills(ROOT));
   if (missing.length) {
     out(`warning: skills not found in ${SKILLS_DIR}: ${missing.join(", ")}`);

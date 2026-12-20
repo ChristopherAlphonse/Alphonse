@@ -17,7 +17,7 @@ beforeAll(() => {
   mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
   writeFileSync(
     join(root, ".planning", "alphonse", "config.json"),
-    JSON.stringify({ harness: "claude", concurrency: 2 }),
+    JSON.stringify({ harness: "kiro", concurrency: 2 }),
   );
   for (const id of ["q-1", "q-2", "q-3", "q-4"]) {
     expect(job(root, ["create", id, `Queue ${id}`, "--quick"]).code).toBe(0);

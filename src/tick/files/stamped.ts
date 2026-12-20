@@ -1,79 +1,32 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { type Json, isObj, obj, same } from "../../lib/value.ts";
-import { type Harness, ROOT, SKILL } from "../core/env.ts";
-import { opencodeRules } from "../core/policy.ts";
+import { obj } from "../../lib/value.ts";
+import { ROOT, SKILL } from "../core/env.ts";
 import { stageFiles } from "./agents.ts";
-import { type Files, NOTICE_LINE, read } from "./shared.ts";
+import { type Files, read } from "./shared.ts";
 import { STAMP } from "./stamp.ts";
 
-const AGENT_GLOB: Record<Harness, [string, string] | null> = {
-  kiro: [".kiro/agents", "json"],
-  claude: [".claude/agents", "md"],
-  opencode: null,
-};
-
-export const isGeneratedAgent = (name: string, agent: Json | undefined): boolean => {
-  const desc = isObj(agent) ? agent["description"] : null;
-  return name.startsWith(`${SKILL}-`) && typeof desc === "string" && STAMP.test(desc);
-};
-
-function opencodeIsOurs(src: string): boolean {
-  let cfg: Json;
-  try {
-    // only our notice line may precede the JSON: any other comment means it was edited by hand
-    cfg = JSON.parse(src.startsWith(NOTICE_LINE) ? src.slice(NOTICE_LINE.length) : src);
-  } catch {
-    return false;
-  }
-  if (!isObj(cfg) || Object.keys(cfg).some((key) => key !== "permissions" && key !== "agent")) {
-    return false;
-  }
-  if (!same(cfg["permissions"], opencodeRules())) {
-    return false;
-  }
-  const agents = cfg["agent"] ?? {};
-  return (
-    isObj(agents) && Object.entries(agents).every(([name, agent]) => isGeneratedAgent(name, agent))
-  );
-}
+const AGENT_DIR = ".kiro/agents";
+const AGENT_EXT = ".json";
 
 export function isStamped(path: string): boolean {
-  let src: string;
   try {
-    src = read(path);
-  } catch {
-    return false;
-  }
-  if (path.endsWith(".md")) {
-    const [head = ""] = src.startsWith("---\n") ? src.split("\n---\n") : [];
-    return head.split("\n").some((line) => line.startsWith("description: ") && STAMP.test(line));
-  }
-  if (path.endsWith("/opencode.jsonc")) {
-    return opencodeIsOurs(src);
-  }
-  try {
-    const desc = obj(JSON.parse(src))["description"];
+    const desc = obj(JSON.parse(read(path)))["description"];
     return typeof desc === "string" && STAMP.test(desc);
   } catch {
     return false;
   }
 }
 
-export function stampedOrphans(harness: Harness, expected?: Files): string[] {
-  const glob = AGENT_GLOB[harness];
-  if (!glob) {
-    return [];
-  }
-  const want = new Set(Object.keys(expected ?? stageFiles(harness)));
-  const [dir, ext] = glob;
-  const folder = join(ROOT, dir);
+export function stampedOrphans(expected?: Files): string[] {
+  const want = new Set(Object.keys(expected ?? stageFiles()));
+  const folder = join(ROOT, AGENT_DIR);
   const found = existsSync(folder)
     ? readdirSync(folder)
-        .filter((file) => file.startsWith(`${SKILL}-`) && file.endsWith(`.${ext}`))
+        .filter((file) => file.startsWith(`${SKILL}-`) && file.endsWith(AGENT_EXT))
         .sort()
     : [];
   return found
-    .map((file) => `${dir}/${file}`)
+    .map((file) => `${AGENT_DIR}/${file}`)
     .filter((rel) => !want.has(rel) && isStamped(join(ROOT, rel)));
 }

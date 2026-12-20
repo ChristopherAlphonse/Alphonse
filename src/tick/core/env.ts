@@ -8,15 +8,9 @@ export const BIN = join(POLICY_DIR, "bin");
 export const TICK = realpathSync(join(BIN, "tick.ts"));
 export const JOB = realpathSync(join(BIN, "job.ts"));
 export const CONFIG = join(ROOT, ".planning", SKILL, "config.json");
-export const CLAUDE_SETTINGS = ".claude/settings.local.json"; // Claude Code reads it like settings.json, and it is not committed
-export const SETUP_HOOK_MARK = `ALPHONSE_ROOT="$CLAUDE_PROJECT_DIR" bun `;
-export const HARNESSES = ["claude", "opencode", "kiro"] as const;
+export const HARNESSES = ["kiro"] as const;
 export type Harness = (typeof HARNESSES)[number];
-export const SKILLS_HOME: Record<Harness, string> = {
-  claude: ".claude/skills",
-  kiro: ".kiro/skills",
-  opencode: ".config/opencode/skills",
-};
+export const SKILLS_HOME = ".kiro/skills";
 export const isHarness = (value: unknown): value is Harness =>
   HARNESSES.some((known) => known === value);
 

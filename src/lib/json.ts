@@ -13,48 +13,14 @@ import { dirname } from "node:path";
 /** Spaces per nesting level for every JSON file Alphonse writes for people to read or diff. */
 export const JSON_INDENT = 2;
 
-const CLOSES_NEXT = /\s*[}\]]/y;
-
-function dropTrailingCommas(text: string): string {
-  let out = "";
-  let inString = false;
-  for (let index = 0; index < text.length; index++) {
-    const char = text.charAt(index);
-    if (inString) {
-      out += char;
-      if (char === "\\") {
-        out += text.charAt(++index);
-      } else if (char === '"') {
-        inString = false;
-      }
-    } else if (char === ",") {
-      CLOSES_NEXT.lastIndex = index + 1;
-      out += CLOSES_NEXT.test(text) ? "" : char;
-    } else {
-      inString = char === '"';
-      out += char;
-    }
-  }
-  return out;
-}
-
-export function stripJsonc(text: string): unknown {
-  return JSON.parse(dropTrailingCommas(text.replace(/^\s*\/\/.*$/gm, "")));
-}
-
-function readParsed(path: string, parse: (text: string) => unknown): unknown {
+/** Parses a JSON file; a missing or malformed file reads as `{}`. */
+export function readJson(path: string): unknown {
   try {
-    return parse(readFileSync(path, "utf8"));
+    return JSON.parse(readFileSync(path, "utf8"));
   } catch {
     return {};
   }
 }
-
-/** Parses a JSON file; a missing or malformed file reads as `{}`. */
-export const readJson = (path: string): unknown => readParsed(path, JSON.parse);
-
-/** Like {@link readJson}, but allows `//` line comments and trailing commas. */
-export const readJsonc = (path: string): unknown => readParsed(path, stripJsonc);
 
 const PRIVATE_FILE_MODE = 0o600;
 const RADIX_36 = 36;

@@ -13,12 +13,12 @@ const DEFAULT_GRACE_SECONDS = 5;
 const DEFAULT_POLL_SECONDS = 2;
 const INIT_PID = 1;
 
-const HARNESS_NAMES = ["claude", "opencode", "kiro"];
-export type Owner = { pid: number; start: number | string | null; harness?: string };
+const KIRO = "kiro";
+type Owner = { pid: number; start: number | string | null };
 
 const stateDir = (root: string) => join(root, ".planning", "alphonse");
 
-/** Program name of a command line: no folder, quotes or .exe, so a quoted claude.exe path reads as `claude`. */
+/** Program name of a command line: no folder, quotes or .exe, so a quoted kiro-cli.exe path reads as `kiro-cli`. */
 export function exeName(command: string): string {
   const trimmed = command.trim();
   const [first = ""] = trimmed.startsWith('"')
@@ -27,7 +27,7 @@ export function exeName(command: string): string {
   return basename(first.replaceAll("\\", "/")).replace(/\.(exe|cmd|bat)$/i, "");
 }
 
-export function findOwner(): Owner | null {
+function findOwner(): Owner | null {
   const named = process.env["ALPHONSE_OWNER_PID"] ?? "";
   if (/^\d+$/.test(named)) {
     return { pid: Number(named), start: procStart(Number(named)) };
@@ -44,9 +44,8 @@ export function findOwner(): Owner | null {
     }
     const [ppid = "", tty = "", ...rest] = row;
     const exe = exeName(rest.join(" "));
-    const harness = HARNESS_NAMES.find((name) => exe.startsWith(name));
-    if (harness) {
-      return { pid, start: procStart(pid), harness };
+    if (exe.startsWith(KIRO)) {
+      return { pid, start: procStart(pid) };
     }
     if (tty !== "??") {
       top = pid;
@@ -69,8 +68,7 @@ function readOwners(root: string): Owner[] {
     if (!validPid || !validStart) {
       continue;
     }
-    const harness = item["harness"];
-    owners.push(typeof harness === "string" ? { pid, start, harness } : { pid, start });
+    owners.push({ pid, start });
   }
   return owners;
 }

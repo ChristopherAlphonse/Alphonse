@@ -1,32 +1,13 @@
 import { expect, test } from "bun:test";
 import { NO_WRITE, WRITE_AREAS } from "../../core/policy.ts";
-import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "../agents.ts";
+import { KIRO_TOOLS, stageFiles } from "../agents.ts";
 import { STAMP } from "../stamp.ts";
 import { areaOf, pipelineStages } from "../stages.ts";
 
-type OpencodeAgent = {
-  mode: string;
-  description: string;
-  tools: Record<string, boolean>;
-  permission: { edit: Record<string, string>; bash: Record<string, string> };
-};
-const opencodeAgent = (sid: string): OpencodeAgent => {
-  const agents: Record<string, OpencodeAgent> = JSON.parse(JSON.stringify(opencodeStageAgents()));
-  const found = agents[`alphonse-${sid}`];
-  if (!found) {
-    throw new Error(`no opencode agent for ${sid}`);
-  }
-  return found;
-};
-
 const sids = pipelineStages().map((stage) => stage.sid);
 
-test("opencode keeps its stage agents inside opencode.jsonc, so it has no stage files", () => {
-  expect(stageFiles("opencode")).toEqual({});
-});
-
 test("kiro writes one agent per stage, the explore agent, and one guard rules file per write area", () => {
-  const files = stageFiles("kiro");
+  const files = stageFiles();
   for (const sid of [...sids, "explore"]) {
     expect(files[`.kiro/agents/alphonse-${sid}.json`]).toBeDefined();
   }
@@ -37,7 +18,7 @@ test("kiro writes one agent per stage, the explore agent, and one guard rules fi
 });
 
 test("each kiro guard rules file limits writes to its own area", () => {
-  const files = stageFiles("kiro");
+  const files = stageFiles();
   for (const [area, globs] of Object.entries(WRITE_AREAS)) {
     const rules = JSON.parse(files[`.kiro/hooks/alphonse-guard-${area}.json`] ?? "{}");
     expect(rules.write_only).toEqual(globs);
@@ -46,7 +27,7 @@ test("each kiro guard rules file limits writes to its own area", () => {
 });
 
 function kiroAgent(sid: string) {
-  return JSON.parse(stageFiles("kiro")[`.kiro/agents/alphonse-${sid}.json`] ?? "{}");
+  return JSON.parse(stageFiles()[`.kiro/agents/alphonse-${sid}.json`] ?? "{}");
 }
 
 test("a kiro stage agent is named, stamped, and cannot spawn sub-agents", () => {
@@ -77,89 +58,20 @@ test("a kiro stage agent's prompt is the stage prompt, on the model tier its nod
   expect(agent.resources).toEqual([]);
 });
 
-test("a claude stage agent is markdown with front matter: name, stamped description, tools, then the prompt", () => {
-  const text = stageFiles("claude")[".claude/agents/alphonse-build.md"] ?? "";
-  const [head = ""] = text.split("\n---\n");
-  const lines = head.split("\n");
-  expect(lines[0]).toBe("---");
-  expect(lines).toContain("name: alphonse-build");
-  expect(lines.some((line) => line.startsWith("description: ") && STAMP.test(line))).toBe(true);
-  expect(lines.find((line) => line.startsWith("tools: "))).toContain("Bash, Read, Write, Edit");
-  expect(text).toContain("You are the alphonse build stage agent.");
-  expect(text.endsWith("\n")).toBe(true);
+test("a stage with a narrower area gets a narrower fs_write rule", () => {
+  const writeMatch = (sid: string): string[] =>
+    kiroAgent(sid).permissions.rules.find(
+      (rule: { capability: string; effect: string }) =>
+        rule.capability === "fs_write" && rule.effect === "allow",
+    ).match;
+  expect(writeMatch("review")).not.toContain("**/.worktrees/**");
+  expect(writeMatch("build")).toContain("**/.worktrees/**");
 });
 
-test("a claude stage agent gets a model line only when its node names a model the CLI has", () => {
-  const files = stageFiles("claude");
-  const models = sids.map((sid) =>
-    (files[`.claude/agents/alphonse-${sid}.md`] ?? "")
-      .split("\n---\n")[0]
-      ?.split("\n")
-      .find((line) => line.startsWith("model: ")),
-  );
-  for (const line of models.filter(Boolean)) {
-    expect(line).toMatch(/^model: (opus|sonnet|haiku)$/);
-  }
-});
-
-test("claude writes one agent per stage plus the explore agent, and nothing else", () => {
-  const names = Object.keys(stageFiles("claude"));
-  expect(names).toHaveLength(sids.length + 1);
-  expect(names).toContain(".claude/agents/alphonse-explore.md");
-  for (const name of names) {
-    expect(name).toMatch(/^\.claude\/agents\/alphonse-[a-z-]+\.md$/);
-  }
-});
-
-test("opencode stage agents are subagents with web tools off and shell rules from the policy", () => {
-  expect(Object.keys(JSON.parse(JSON.stringify(opencodeStageAgents())))).toEqual([
-    ...sids.map((sid) => `alphonse-${sid}`),
-    "alphonse-explore",
-  ]);
-  const build = opencodeAgent("build");
-  expect(build.mode).toBe("subagent");
-  expect(build.description).toMatch(STAMP);
-  expect(build.tools).toEqual({
-    task: false,
-    webfetch: false,
-    websearch: false,
-    codesearch: false,
-  });
-  expect(build.permission.bash["git merge *"]).toBe("deny");
-});
-
-test("an opencode stage agent denies every edit except its area, and the no-write files always", () => {
-  const edit = opencodeAgent("build").permission.edit;
-  expect(edit["*"]).toBe("deny");
-  for (const glob of WRITE_AREAS["code"] ?? []) {
-    expect(edit[glob]).toBe("allow");
-  }
-  for (const glob of NO_WRITE) {
-    expect(edit[glob]).toBe("deny");
-  }
-});
-
-test("a stage with a narrower area gets a narrower edit rule", () => {
-  expect(opencodeAgent("review").permission.edit["**/.worktrees/**"]).toBeUndefined();
-  expect(opencodeAgent("build").permission.edit["**/.worktrees/**"]).toBe("allow");
-});
-
-test("the explore agent only reads, on every CLI, and runs on the small model tier", () => {
-  const claudeExplore = stageFiles("claude")[".claude/agents/alphonse-explore.md"] ?? "";
-  expect(claudeExplore).toContain("tools: Read, Grep, Glob\n");
-  expect(claudeExplore).toContain("model: haiku\n");
-  expect(claudeExplore).toMatch(STAMP);
-
+test("the explore agent only reads and runs on the small model tier", () => {
   const kiroExplore = kiroAgent("explore");
   expect(kiroExplore.tools).toEqual(["read", "grep", "glob"]);
   expect(kiroExplore.permissions.rules).toEqual([{ capability: "fs_read", effect: "allow" }]);
   expect(kiroExplore.model).toBe("claude-haiku-4.5");
   expect(kiroExplore.hooks.preToolUse[0].command).toContain("alphonse-guard-notes.json");
-
-  const opencodeExplore = opencodeAgent("explore");
-  expect(opencodeExplore.mode).toBe("subagent");
-  for (const tool of ["task", "bash", "edit", "write", "patch", "webfetch", "websearch"]) {
-    expect(opencodeExplore.tools[tool]).toBe(false);
-  }
-  expect(opencodeExplore.permission).toEqual({ edit: { "*": "deny" }, bash: { "*": "deny" } });
 });

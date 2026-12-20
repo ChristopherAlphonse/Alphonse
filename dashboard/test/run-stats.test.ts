@@ -19,9 +19,9 @@ test("a compaction is its own row and never closes an open tool call", () => {
     compactions: 1,
     toolMix: [{ Read: 1 }, {}],
     events: [
-      { agent: "main", kind: "tool", title: "Read", body: "{}", ref: "t1" },
-      { agent: "main", kind: "compact", title: "auto", body: "29141 → 3843 tokens" },
-      { agent: "main", kind: "result", title: "", body: "file text", ref: "t1" },
+      { kind: "tool", title: "Read", body: "{}", ref: "t1" },
+      { kind: "compact", title: "auto", body: "29141 → 3843 tokens" },
+      { kind: "result", title: "", body: "file text", ref: "t1" },
     ],
   });
   expect(run?.compactions).toBe(1);

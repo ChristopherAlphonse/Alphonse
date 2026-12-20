@@ -55,7 +55,7 @@ The human-only board actions are not `bin/job` commands: `approve`, `commit`, `u
 
 | Command                                  | What it does                                                                                                                                                                                 |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tick <harness>`                         | Runs one tick in the foreground (no loop slot, no owner watcher). `harness` is `claude`, `opencode` or `kiro`.                                                                               |
+| `tick <harness>`                         | Runs one tick in the foreground (no loop slot, no owner watcher). `harness` is `kiro`.                                                                                                       |
 | `tick <harness> --dry-run`               | Prints the command a stage pass would run.                                                                                                                                                   |
 | `tick loop [harness] [seconds] [--once]` | Runs the unattended loop. Default interval 15 seconds. `--once` runs one tick. The loop refuses a harness that differs from `config.json`.                                                   |
 | `tick stop`                              | Stops the running loop after checking its PID, start time and command.                                                                                                                       |
@@ -86,16 +86,13 @@ The board and loop also stop by themselves: the loop exits 5 seconds after its o
 
 ## `bin/status.ts`
 
-| Command                      | What it does                                                                                                                                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bin/status.ts [--root DIR]` | Prints a one-line summary of active jobs, for example `alphonse: feat-1 build r2 1/3                                                                                                             | 1 need you | 1 ready`. |
-| `bin/status.ts --claude`     | Reads a Claude Code hook payload from stdin, finds the project root and transcript, and adds the context gauge (`ctx 42%`, or `ctx 58% - /clear to restart; open jobs reload from the handoff`). |
-
-Claude Code uses it as its status line when `tick install claude` writes the generated `.claude/hooks/alphonse-status.ts` hook.
+| Command                      | What it does                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| `bin/status.ts [--root DIR]` | Prints a one-line summary of active jobs, for example `alphonse: feat-1 build r2 1/3 | 1 need you | 1 ready`. |
 
 ## `bin/guard.ts`
 
-`bin/guard.ts <rules.json>` is the tool-call hook. It reads the hook event from stdin and exits 2 with a reason on stderr when the call is blocked. It fails closed: any error becomes a block, and a missing `bun` blocks with exit 2. Rules come from the generated guard rule file. See [How the guard hooks into each harness](guard-hooks.md).
+`bin/guard.ts <rules.json>` is the tool-call hook. It reads the hook event from stdin and exits 2 with a reason on stderr when the call is blocked. It fails closed: any error becomes a block, and a missing `bun` blocks with exit 2. Rules come from the generated guard rule file. See [How the guard hooks into Kiro](guard-hooks.md).
 
 ## Browser CLI
 

@@ -1,12 +1,10 @@
-.claude/*
-!.claude/settings.json
+.claude/
 .codegraph/
 .planning/
 .worktrees/
 __pycache__/
 node_modules/
 .kiro/*
-.opencode/*
 *.kiro/hooks/alphonse.json
 vscode/*.vsix
 dashboard/.build-*/

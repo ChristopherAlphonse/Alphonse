@@ -1,14 +1,9 @@
 import { expect, test } from "bun:test";
 import { nameFrom } from "../client/agent.ts";
 
-test("names the nearest agent among the programs above us", () => {
-  expect(nameFrom(["zsh", "claude", "zsh"])).toBe("Claude Code");
+test("names Kiro when it is among the programs above us", () => {
   expect(nameFrom(["zsh", "kiro-cli-chat", "kiro-cli", "WezTerm"])).toBe("Kiro");
-  expect(nameFrom(["sh", "opencode", "zsh"])).toBe("OpenCode");
-});
-
-test("an agent nearer to us wins over one further up", () => {
-  expect(nameFrom(["opencode", "zsh", "claude"])).toBe("OpenCode");
+  expect(nameFrom(["sh", "zsh", "kiro-cli"])).toBe("Kiro");
 });
 
 test("no agent in the chain gives no name", () => {

@@ -8,7 +8,7 @@ Every claim names the file that backs it, and anything inferred from the code is
 
 **What it does.** A developer asks for a feature, a code review or an acceptance check, and Alphonse breaks the work into fixed stages (shape, spec, build, gate, review, polish, ship). It runs each stage with a fresh agent in an isolated git worktree and moves the job forward only when a file or a command’s output proves the stage is done. A local web board shows every job, and the human makes the decisions that matter: approving the spec, committing, unblocking, posting review comments and merging.
 
-**Who it is for.** Teams and individual engineers who already use an agent CLI (Claude Code, OpenCode or Kiro) and want the agent’s output to arrive as reviewed, tested, committed branches with PR/MR bodies.
+**Who it is for.** Teams and individual engineers who already use Kiro (`kiro-cli`) and want the agent’s output to arrive as reviewed, tested, committed branches with PR/MR bodies.
 
 **How it keeps agents honest.**
 
@@ -16,7 +16,7 @@ Every claim names the file that backs it, and anything inferred from the code is
 - **The human keeps the irreversible decisions.** Spec approval, local commit and unblock can only come from the board’s own process. The CLI refuses them (`src/job/state.ts` `isHuman`, `src/job/commands/shared.ts` `humanOnly`).
 - **Every state change is logged.** Every state change is appended to an audit log. Job state is rebuilt from that log and compared on every move, and a mismatch parks the job (`src/job/logic/integrity.ts`, `src/job/logic/enforce.ts`).
 - **Agents cannot weaken the tests that judge them.** The gate fails a job that deletes, edits or skips an existing test unless the human-approved spec names that path (`src/job/logic/oracle.ts`).
-- **One engine, three agent CLIs.** The same policy, guard and stage rules drive Claude Code, OpenCode and Kiro (`src/tick/`, `policy/`).
+- **One engine, one agent CLI.** The policy, guard and stage rules drive Kiro (`src/tick/`, `policy/kiro.json`).
 - **Everything runs locally.** No server, account, telemetry or cloud component of its own. Everything runs on the developer’s machine, and the board listens only on `127.0.0.1`.
 
 **Shape of the codebase.** About 24,000 lines of TypeScript and JavaScript in production code and 12,700 lines of tests (958 tests in 127 files), all run with Bun. MIT licence, a single maintainer, 28 releases recorded in `CHANGELOG.md` (1.26.1 to 1.43.1).

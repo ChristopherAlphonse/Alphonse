@@ -2,7 +2,7 @@
   "name": "alphonse-launcher",
   "displayName": "Alphonse",
   "version": "0.3.0",
-  "description": "Open the first installed agent CLI in a terminal with the alphonse skill.",
+  "description": "Open Kiro in a terminal with the alphonse skill.",
   "categories": [
     "AI"
   ],
@@ -49,28 +49,7 @@
         "key": "ctrl+alt+a",
         "mac": "cmd+alt+a"
       }
-    ],
-    "configuration": {
-      "title": "Alphonse",
-      "properties": {
-        "alphonse.clis": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "claude",
-              "opencode",
-              "kiro"
-            ]
-          },
-          "default": [
-            "claude",
-            "opencode",
-            "kiro"
-          ],
-          "description": "CLIs in order of preference. The first one found on this machine is launched."
-        }
-      }
-    }
+    ]
   },
   "activationEvents": [],
   "icon": "icons/128.png",

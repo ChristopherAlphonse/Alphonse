@@ -9,7 +9,7 @@ afterEach(() => {
     removeRoot(root);
   }
 });
-const project = (harness = "claude") => {
+const project = (harness = "kiro") => {
   const root = makeRoot({ harness, git: true });
   roots.push(root);
   return root;
@@ -19,33 +19,37 @@ const put = (root: string, rel: string, text: string) => {
   writeFileSync(join(root, rel), text);
 };
 const read = (root: string, rel: string) => readFileSync(join(root, rel), "utf8");
-const installed = (root: string, harness = "claude") => {
-  const run = tick(root, ["install", harness]);
+const installed = (root: string) => {
+  const run = tick(root, ["install", "kiro"]);
   expect(run.code).toBe(0);
   return run;
 };
+const BUILD_AGENT = ".kiro/agents/alphonse-build.json";
 
-test("install writes the claude settings, guard, status script and every stage agent", () => {
+test("install writes the kiro orchestrator agent, the guard and every stage agent", () => {
   const root = project();
   const run = installed(root);
   for (const rel of [
-    ".claude/settings.local.json",
-    ".claude/hooks/alphonse-guard.ts",
-    ".claude/hooks/alphonse-guard.json",
-    ".claude/hooks/alphonse-status.ts",
-    ".claude/hooks/guard-lib/rules.ts",
-    ".claude/agents/alphonse-build.md",
-    ".claude/agents/alphonse-prove.md",
+    ".kiro/agents/alphonse.json",
+    ".kiro/hooks/alphonse-guard.ts",
+    ".kiro/hooks/alphonse-guard.json",
+    ".kiro/hooks/alphonse-guard-code.json",
+    ".kiro/hooks/guard-lib/rules.ts",
+    BUILD_AGENT,
+    ".kiro/agents/alphonse-prove.json",
   ]) {
     expect(existsSync(join(root, rel)), rel).toBe(true);
   }
-  expect(run.out).toContain("installed .claude/agents/alphonse-build.md");
+  expect(JSON.parse(read(root, ".kiro/agents/alphonse.json")).name).toBe("alphonse");
+  expect(run.out).toContain(`installed ${BUILD_AGENT}`);
+  expect(existsSync(join(root, ".claude"))).toBe(false);
+  expect(existsSync(join(root, "opencode.jsonc"))).toBe(false);
 });
 
 test("install on an up-to-date project prints nothing", () => {
   const root = project();
   installed(root);
-  expect(tick(root, ["install", "claude"]).out).toBe("");
+  expect(tick(root, ["install", "kiro"]).out).toBe("");
 });
 
 test("install keeps generated files out of git through .git/info/exclude", () => {
@@ -53,9 +57,9 @@ test("install keeps generated files out of git through .git/info/exclude", () =>
   installed(root);
   const lines = read(root, ".git/info/exclude").split("\n");
   for (const line of [
-    "/.claude/settings.local.json",
-    "/.claude/agents/alphonse-build.md",
-    "/.claude/hooks/alphonse-guard.ts",
+    "/.kiro/agents/alphonse.json",
+    `/${BUILD_AGENT}`,
+    "/.kiro/hooks/alphonse-guard.ts",
     "/.planning",
     "/.worktrees",
   ]) {
@@ -66,26 +70,25 @@ test("install keeps generated files out of git through .git/info/exclude", () =>
 test("install overwrites a stale generated file without a backup", () => {
   const root = project();
   installed(root);
-  const agent = ".claude/agents/alphonse-build.md";
-  put(root, agent, `${read(root, agent)}\nhand edit\n`);
-  expect(tick(root, ["install", "claude"]).out).toContain(`installed ${agent}`);
-  expect(read(root, agent)).not.toContain("hand edit");
-  expect(existsSync(join(root, `${agent}.alphonse-backup`))).toBe(false);
+  const agent = JSON.parse(read(root, BUILD_AGENT));
+  put(root, BUILD_AGENT, JSON.stringify({ ...agent, prompt: "hand edit" }));
+  expect(tick(root, ["install", "kiro"]).out).toContain(`installed ${BUILD_AGENT}`);
+  expect(read(root, BUILD_AGENT)).not.toContain("hand edit");
+  expect(existsSync(join(root, `${BUILD_AGENT}.alphonse-backup`))).toBe(false);
 });
 
 test("a file of ours that the user wrote by hand is backed up before it is replaced", () => {
   const root = project();
-  const agent = ".claude/agents/alphonse-build.md";
-  put(root, agent, "---\ndescription: my own build agent\n---\n\nmine\n");
+  put(root, BUILD_AGENT, JSON.stringify({ description: "my own build agent" }));
   const run = installed(root);
-  expect(run.out).toContain(`backed up ${agent} as alphonse-build.md.alphonse-backup`);
-  expect(read(root, `${agent}.alphonse-backup`)).toContain("my own build agent");
-  expect(read(root, agent)).toContain("alphonse-gen v");
-  expect(read(root, ".git/info/exclude")).toContain(`/${agent}.alphonse-backup`);
+  expect(run.out).toContain(`backed up ${BUILD_AGENT} as alphonse-build.json.alphonse-backup`);
+  expect(read(root, `${BUILD_AGENT}.alphonse-backup`)).toContain("my own build agent");
+  expect(read(root, BUILD_AGENT)).toContain("alphonse-gen v");
+  expect(read(root, ".git/info/exclude")).toContain(`/${BUILD_AGENT}.alphonse-backup`);
 });
 
 test("an older alphonse's guard is replaced without a backup, a guard of the user's is backed up", () => {
-  const rel = ".claude/hooks/alphonse-guard.ts";
+  const rel = ".kiro/hooks/alphonse-guard.ts";
   const old = project();
   put(old, rel, "// the alphonse policy, old version\n");
   expect(installed(old).out).not.toContain("backed up");
@@ -96,75 +99,61 @@ test("an older alphonse's guard is replaced without a backup, a guard of the use
 });
 
 test("install removes the Python guard an older install left, and only when it is ours", () => {
-  const root = project();
-  put(root, ".claude/hooks/alphonse-guard.py", "# the alphonse policy\n");
-  put(root, ".claude/hooks/alphonse-status.py", "# written by the user\n");
-  const run = installed(root);
-  expect(run.out).toContain("removed .claude/hooks/alphonse-guard.py");
-  expect(existsSync(join(root, ".claude/hooks/alphonse-guard.py"))).toBe(false);
-  expect(existsSync(join(root, ".claude/hooks/alphonse-status.py"))).toBe(true);
+  const ours = project();
+  put(ours, ".kiro/hooks/alphonse-guard.py", "# the alphonse policy\n");
+  expect(installed(ours).out).toContain("removed .kiro/hooks/alphonse-guard.py");
+  expect(existsSync(join(ours, ".kiro/hooks/alphonse-guard.py"))).toBe(false);
+  const theirs = project();
+  put(theirs, ".kiro/hooks/alphonse-guard.py", "# written by the user\n");
+  installed(theirs);
+  expect(existsSync(join(theirs, ".kiro/hooks/alphonse-guard.py"))).toBe(true);
 });
 
 test("install removes a stamped stage agent that no stage uses, and keeps the user's own agents", () => {
   const root = project();
   installed(root);
-  const stamped = read(root, ".claude/agents/alphonse-build.md").replace(
-    "name: alphonse-build",
-    "name: alphonse-gone",
-  );
-  put(root, ".claude/agents/alphonse-gone.md", stamped);
-  put(root, ".claude/agents/alphonse-mine.md", "---\ndescription: mine\n---\n");
-  put(root, ".claude/agents/reviewer.md", "---\ndescription: reviewer\n---\n");
-  const run = tick(root, ["install", "claude"]);
-  expect(run.out).toContain("removed .claude/agents/alphonse-gone.md");
-  expect(existsSync(join(root, ".claude/agents/alphonse-gone.md"))).toBe(false);
-  expect(existsSync(join(root, ".claude/agents/alphonse-mine.md"))).toBe(true);
-  expect(existsSync(join(root, ".claude/agents/reviewer.md"))).toBe(true);
-});
-
-test("install writes the opencode and kiro files for those harnesses", () => {
-  const opencode = project("opencode");
-  installed(opencode, "opencode");
-  expect(existsSync(join(opencode, "opencode.jsonc"))).toBe(true);
-  expect(existsSync(join(opencode, ".opencode/plugins/alphonse-guard.js"))).toBe(true);
-  const kiro = project("kiro");
-  installed(kiro, "kiro");
-  expect(JSON.parse(read(kiro, ".kiro/agents/alphonse.json")).name).toBe("alphonse");
-  expect(existsSync(join(kiro, ".kiro/agents/alphonse-build.json"))).toBe(true);
-  expect(existsSync(join(kiro, ".claude"))).toBe(false);
-});
-
-test("install takes its harness from config.json and refuses a different one", () => {
-  const root = project("claude");
+  const stamped = { ...JSON.parse(read(root, BUILD_AGENT)), name: "alphonse-gone" };
+  put(root, ".kiro/agents/alphonse-gone.json", JSON.stringify(stamped));
+  put(root, ".kiro/agents/alphonse-mine.json", JSON.stringify({ description: "mine" }));
+  put(root, ".kiro/agents/reviewer.json", JSON.stringify({ description: "reviewer" }));
   const run = tick(root, ["install", "kiro"]);
-  expect(run.code).toBe(2);
-  expect(run.err).toContain("config.json says harness 'claude', not 'kiro'");
-  expect(existsSync(join(root, ".kiro"))).toBe(false);
-  expect(tick(root, ["install"]).code).toBe(0);
+  expect(run.out).toContain("removed .kiro/agents/alphonse-gone.json");
+  expect(existsSync(join(root, ".kiro/agents/alphonse-gone.json"))).toBe(false);
+  expect(existsSync(join(root, ".kiro/agents/alphonse-mine.json"))).toBe(true);
+  expect(existsSync(join(root, ".kiro/agents/reviewer.json"))).toBe(true);
+});
+
+test("install refuses a config.json that still names a removed harness", () => {
+  for (const removed of ["claude", "opencode"]) {
+    const root = project(removed);
+    const run = tick(root, ["install"]);
+    expect(run.code).toBe(2);
+    expect(run.err).toContain(`harness in config.json is '${removed}', expected one of kiro`);
+    expect(existsSync(join(root, ".kiro"))).toBe(false);
+  }
 });
 
 test("check fails before install, naming what is missing, and passes after", () => {
   const root = project();
   const before = tick(root, ["check"]);
   expect(before.code).toBe(2);
-  expect(before.err).toContain("claude policy does not cover");
-  expect(before.err).toContain("Run `tick install claude`");
+  expect(before.err).toContain("kiro policy does not cover");
+  expect(before.err).toContain("Run `tick install kiro`");
   installed(root);
   const after = tick(root, ["check"]);
   expect(after.code).toBe(0);
-  expect(after.out.trim()).toBe("claude: policy ok");
+  expect(after.out.trim()).toBe("kiro: policy ok");
 });
 
 test("check notices a generated file that was edited, and an orphaned stage agent", () => {
   const root = project();
   installed(root);
-  const agent = ".claude/agents/alphonse-build.md";
-  put(root, agent, `${read(root, agent)}edit\n`);
-  expect(tick(root, ["check"]).err).toContain(`${agent} is missing or differs`);
+  put(root, BUILD_AGENT, `${read(root, BUILD_AGENT)} `);
+  expect(tick(root, ["check"]).err).toContain(`${BUILD_AGENT} is missing or differs`);
   installed(root);
-  put(root, ".claude/agents/alphonse-gone.md", read(root, agent));
+  put(root, ".kiro/agents/alphonse-gone.json", read(root, BUILD_AGENT));
   expect(tick(root, ["check"]).err).toContain(
-    "alphonse-gone.md is a generated stage agent that no stage uses",
+    "alphonse-gone.json is a generated stage agent that no stage uses",
   );
 });
 
@@ -172,9 +161,9 @@ test("print shows every file under a `# path` header and writes nothing", () => 
   const root = project();
   const run = tick(root, ["print"]);
   expect(run.code).toBe(0);
-  expect(run.out).toContain("# .claude/settings.local.json\n{");
-  expect(run.out).toContain("# .claude/agents/alphonse-build.md\n---\n");
-  expect(existsSync(join(root, ".claude"))).toBe(false);
+  expect(run.out).toContain("# .kiro/agents/alphonse.json\n{");
+  expect(run.out).toContain(`# ${BUILD_AGENT}\n{`);
+  expect(existsSync(join(root, ".kiro"))).toBe(false);
 });
 
 test("list prints the blocked commands one per line", () => {

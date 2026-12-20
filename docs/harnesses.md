@@ -1,55 +1,34 @@
-# Harnesses
+# Harness
 
-Alphonse runs its agents through one of three harnesses. The project's `harness` in `.planning/alphonse/config.json` picks it. PATH is never read, and `tick` refuses a harness that differs from the config.
+Alphonse runs its agents through Kiro (`kiro-cli`), the only supported harness.
 
-| Harness    | Command a pass runs                                             | Policy files `tick setup` writes                                                                                                                                                                                                                                      |
-| ---------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude`   | `claude -p <prompt>`                                            | `.claude/settings.local.json` (merged; original kept as `.alphonse-backup`), `.claude/hooks/alphonse-guard.ts` and `.json`, `alphonse-status.ts`, `alphonse-managed.json`, `guard-lib/*.ts`, `.claude/agents/alphonse-<stage>.md` per stage and `alphonse-explore.md` |
-| `opencode` | `opencode run <prompt>`                                         | `opencode.jsonc`, `.opencode/guard/alphonse-guard.ts` and `.json`, `.opencode/guard/guard-lib/*.ts`, `.opencode/plugins/alphonse-guard.js`                                                                                                                            |
-| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `alphonse-<stage>.json` per stage and `alphonse-explore.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, `.kiro/hooks/guard-lib/*.ts`                                                                                               |
+| Command a pass runs                                             | Policy files `tick setup` writes                                                                                                                                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `alphonse-<stage>.json` per stage and `alphonse-explore.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, `.kiro/hooks/guard-lib/*.ts` |
 
-The source of each generated file, the merge and backup rules, and the restore steps are in [Configuration reference](config-reference.md#policy-files). `.kiro/settings/cli.json` is not written by install: each Kiro pass writes it while auto-compact is on.
+The source of each generated file and the restore steps are in [Configuration reference](config-reference.md#policy-files). `.kiro/settings/cli.json` is not written by install: each Kiro pass writes it while auto-compact is on.
 
 ## Auto-compact
 
-`compact_at` (default 50) and `auto_compact` in `.planning/alphonse/config.json` apply to every harness the same way. Each pass applies them through the harness's own setting, from the adapters in `src/tick/run/compaction.ts`. To support a new harness, add one adapter there.
-
-| Harness    | How `compact_at` reaches the CLI                                                          |
-| ---------- | ----------------------------------------------------------------------------------------- |
-| `claude`   | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the pass's environment                               |
-| `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only) |
-| `opencode` | Not applied: its `compaction` block takes tokens, not a percentage, so it keeps its own   |
+`compact_at` (default 50) and `auto_compact` in `.planning/alphonse/config.json` reach Kiro as `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only), from the adapter in `src/tick/run/compaction.ts`.
 
 ## Prompt cache
 
 A stage prompt opens with text that is the same for every job at that stage: the run rules, `nodes/rules.md`, the stage hint, the stage's `on_demand` rules and the user's standing rules. The job's own details (lessons, notes, stack, reviewers) come last, after `For this job:`, so a provider's prompt cache can reuse everything before them. `job queue` prints the two parts as separate columns. `src/tick/test/run.test.ts` fails if two jobs at one stage stop sharing that prefix.
 
-| Harness    | Cache hit rate on the board                                                         |
-| ---------- | ----------------------------------------------------------------------------------- |
-| `claude`   | Shown per run: cache reads over all input, from the run's `modelUsage` totals       |
-| `opencode` | Shown per run, from the `tokens.cache` counts of each `step_finish` event           |
-| `kiro`     | Not shown: its stream-json output reports credits, not tokens, so there is no count |
-
-## Memory
-
-| Harness    | What Alphonse does about persistent memory                                                                           |
-| ---------- | -------------------------------------------------------------------------------------------------------------------- |
-| `kiro`     | `tick doctor` reports `memory.mode`. Kiro refuses it per project, so only the user's global setting can turn it off. |
-| `claude`   | Not read or set by Alphonse. A pass relies on `CLAUDE.md`, the job files and the handoff.                            |
-| `opencode` | Not read or set by Alphonse. A pass relies on the job files and the handoff.                                         |
+The board shows no cache hit rate for Kiro: its stream-json output reports credits, not tokens, so there is no count.
 
 ## What the policy does
 
-The baseline shell rules (deny, ask, allow) live in `policy/`, one file per harness in its own format: `claude.json`, `opencode.policy.jsonc` and `kiro.json`. `tick` reads them when it installs the policy for a project.
+The baseline shell rules (deny, ask, allow) live in `policy/kiro.json`. `tick` reads them when it installs the policy for a project.
 
-- A guard hook runs before every tool call and blocks what the policy forbids, even where the harness's own permission modes would let it through: force pushes, hook bypasses, writes to protected paths, reaching into another job's worktree or pulling in its branch (`bin/guard-lib/peers.ts`), and others. All three harnesses run the same guard files.
+- A guard hook runs before every tool call and blocks what the policy forbids, even where Kiro's own permission modes would let it through: force pushes, hook bypasses, writes to protected paths, reaching into another job's worktree or pulling in its branch (`bin/guard-lib/peers.ts`), and others.
 - Each stage agent loses the tools its stage does not need: subagents, web fetch and web search.
-- Each stage names a model tier (`large`, `mid`, `small`) that maps to that harness's models. Claude Code uses opus, sonnet and haiku. See [Models and effort](models.md).
-- The Claude Code settings file is merged, not replaced: your own rules, hooks and keys stay, and the original is kept as `settings.local.json.alphonse-backup`. It is not committed.
+- Each stage names a model tier (`large`, `mid`, `small`) that maps to a Kiro model. See [Models and effort](models.md).
 
 ## Kiro memory
 
-Set `"kiro_memory": "disabled" | "read_only" | "read_write"` in `.planning/alphonse/config.json`. `tick install kiro` then runs `kiro-cli settings memory.mode <value>` and `kiro-cli settings memory.reflection false`. Kiro refuses these per project, so the write is user-level and applies to every new Kiro session on the machine. Without the key, install changes nothing and `tick doctor kiro` expects `disabled`. Reflection stays off so memory is not updated automatically after each turn. Claude Code and OpenCode have no equivalent setting.
+Set `"kiro_memory": "disabled" | "read_only" | "read_write"` in `.planning/alphonse/config.json`. `tick install kiro` then runs `kiro-cli settings memory.mode <value>` and `kiro-cli settings memory.reflection false`. Kiro refuses these per project, so the write is user-level and applies to every new Kiro session on the machine. Without the key, install changes nothing and `tick doctor kiro` expects `disabled`. Reflection stays off so memory is not updated automatically after each turn.
 
 ## Installing and checking
 
@@ -65,31 +44,26 @@ Generated files, `.planning/` and `.worktrees/` go in `.git/info/exclude`, so `g
 
 ## Doctor
 
-`bin/tick doctor [harness]` checks the CLI is on PATH, the policy files match `tick print`, and, for `kiro`, that `kiro-cli chat` still offers `--v3`, that you are signed in, and that `memory.mode` is off or unset. Each failure prints the one command that fixes it. Kiro refuses `memory.mode` and `memory.reflection` per project (`kiro-cli settings --workspace` errors), so Alphonse reports it and cannot pin it. Claude and OpenCode get the PATH and policy checks only: neither has a login or memory check that Alphonse reads.
-
-## Switching harness
-
-Change `harness` in `config.json`, then run `bin/tick setup`.
+`bin/tick doctor kiro` checks that `kiro-cli` is on PATH, that the policy files match `tick print`, that `kiro-cli chat` still offers `--v3`, that you are signed in, and that `memory.mode` is off or unset. Each failure prints the one command that fixes it. Kiro refuses `memory.mode` and `memory.reflection` per project (`kiro-cli settings --workspace` errors), so Alphonse reports it and cannot pin it.
 
 ## Agent runs
 
-Every agent Alphonse starts (stage passes, the startup probe, board chat, comment posting) writes its CLI's event stream to `.planning/alphonse/runs/<start>-<pid>.jsonl`. The first line names the source, harness, job, stage, pid and cwd, and the last line has the exit code. The newest 200 files are kept. `.planning/alphonse/alphonse.db` (SQLite, through `bun:sqlite`) records which board session each run belongs to: a fresh board start opens a new session (a restart that replaces a running board does not), and the Sessions view lists only the current session's runs and any run still going. `POST /api/sessions/clear` deletes the log files of every earlier session; `GET /api/sessions` lists the sessions with their run counts and how many earlier run logs a clear would delete; the Sessions drawer offers that clear as a button. The event stream stays in the file because a stage pass hands the CLI the file itself as its stdout, so the agent keeps writing if tick dies. After a stage pass, tick still prints the agent's final answer to stdout, so `loop.log` reads as it did before.
+Every agent Alphonse starts (stage passes, the startup probe, board chat, comment posting) writes Kiro's event stream to `.planning/alphonse/runs/<start>-<pid>.jsonl`. The first line names the source, harness, job, stage and pid, and the last line has the exit code. The newest 200 files are kept. `.planning/alphonse/alphonse.db` (SQLite, through `bun:sqlite`) records which board session each run belongs to: a fresh board start opens a new session (a restart that replaces a running board does not), and the Sessions view lists only the current session's runs and any run still going. `POST /api/sessions/clear` deletes the log files of every earlier session; `GET /api/sessions` lists the sessions with their run counts and how many earlier run logs a clear would delete; the Sessions drawer offers that clear as a button. The event stream stays in the file because a stage pass hands the CLI the file itself as its stdout, so the agent keeps writing if tick dies. After a stage pass, tick still prints the agent's final answer to stdout, so `loop.log` reads as it did before.
 
-`src/job/runs.ts` turns each CLI's events into one transcript shape: events (`text`, `tool`, `result`, `error`, each tagged with its agent) plus a worker list with each subagent's label, status (`live`, `done`, `failed`) and tokens. An unchanged run file is not parsed twice. The board's Sessions view reads it through:
+`src/job/runs.ts` turns Kiro's events into one transcript shape: events (`text`, `tool`, `result`, `error`) plus the run's status and Kiro's `credits`. An unchanged run file is not parsed twice. The board's Sessions view reads it through:
 
 | Route             | Returns                                                           |
 | ----------------- | ----------------------------------------------------------------- |
 | `/api/runs?job=`  | the newest 60 run summaries, for one job when `job` is given      |
-| `/api/run?id=`    | one run with its events and workers                               |
+| `/api/run?id=`    | one run with its events                                           |
 | `/api/tick-log`   | the last 400 lines of `loop.log`                                  |
 | `/api/audit?job=` | the last 300 `audit.log` entries, for one job when `job` is given |
 
-|                                           | Claude                                                                                                                                                                                                                                                   | OpenCode                                                                                                                                              | Kiro                                                                                                          |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Stage flags                               | `-p --output-format stream-json --verbose`                                                                                                                                                                                                               | `run --format json`                                                                                                                                   | `chat --v3 --output-format stream-json` (implies `--no-interactive`)                                          |
-| Text, tool calls, tool results            | yes                                                                                                                                                                                                                                                      | yes                                                                                                                                                   | yes (ACP `agent_message_chunk`, `tool_call`, `tool_call_update`)                                              |
-| Workers (subagents)                       | from `task_started`, with status from `task_updated` and `task_notification`. Steps the stream leaves out are read from `$CLAUDE_CONFIG_DIR` (default `~/.claude`) `/projects/<cwd, non-alphanumerics as "-">/<session>/subagents/agent-<task_id>.jsonl` | listed by the child session id in the subagent tool's metadata. Its steps are not streamed (checked on opencode 2.4.5), so the worker shows no events | not separated: kiro streams no subagent id                                                                    |
-| Tokens (in, cache read, cache write, out) | the `result` event's `modelUsage`; while running, stream usage counted once per message. Per worker from its own messages                                                                                                                                | the sum of each `step_finish`; reasoning counts as out                                                                                                | not reported: kiro streams credits and context percent only. The run summary carries the credits as `credits` |
-| Board chat                                | stream-json                                                                                                                                                                                                                                              | plain text: one text event per line                                                                                                                   | stream-json                                                                                                   |
+| What the run log holds         | Kiro                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Stage flags                    | `chat --v3 --output-format stream-json` (implies `--no-interactive`)                                          |
+| Text, tool calls, tool results | yes (ACP `agent_message_chunk`, `tool_call`, `tool_call_update`)                                              |
+| Tokens                         | not reported: kiro streams credits and context percent only. The run summary carries the credits as `credits` |
+| Board chat                     | stream-json                                                                                                   |
 
-A custom `stage_command` is recorded as plain text, one event per line. Kiro comment posting runs without `--output-format`, so it is recorded as plain text as well. A worker with no status event of its own ends as its run did.
+A custom `stage_command` is recorded as plain text, one event per line. Kiro comment posting runs without `--output-format`, so it is recorded as plain text as well.

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { pathMatches } from "../../job/state.ts";
-import { formatJson, stripJsonc } from "../json.ts";
+import { formatJson } from "../json.ts";
 import { forAll, integer, pick, type Random, randomOf } from "./property.ts";
 
 const CASES = 150;
@@ -135,17 +135,6 @@ test("formatJson with sortKeys ignores object key insertion order", () => {
       );
     },
     { cases: CASES, seed: SEED + 1 },
-  );
-});
-
-test("stripJsonc parses any JSON value after a whole-line comment", () => {
-  forAll(
-    "stripJsonc",
-    (random) => jsonValue(random),
-    (value) => {
-      expect(stripJsonc(`// generated\n${JSON.stringify(value)}\n`)).toEqual(value);
-    },
-    { cases: CASES, seed: SEED + 2 },
   );
 });
 

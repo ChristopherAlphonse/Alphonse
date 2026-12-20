@@ -51,20 +51,19 @@ function waitForExit(child: ReturnType<typeof spawn>, pid: number): Promise<numb
 interface ChildSpec {
   label: RunLabel;
   args: string[];
-  stdin: string | null;
   env: Env;
   run: string;
   block: string;
 }
 
-async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Promise<Done> {
+async function runChild({ label, args, env, run, block }: ChildSpec): Promise<Done> {
   const engine = label.harness;
   const [exe = "", ...rest] = args;
   const child = spawn(exe, rest, {
     cwd: ROOT,
     env,
     detached: true,
-    stdio: [stdin === null ? "ignore" : "pipe", "pipe", "pipe"],
+    stdio: ["ignore", "pipe", "pipe"],
   });
   const pid = child.pid ?? 0;
   const rec = join(run, `${process.pid}-${pid}.json`);
@@ -82,18 +81,11 @@ async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Pro
   try {
     let out = "";
     let err = "";
-    child.stdout?.on("data", (chunk: Buffer) => {
+    child.stdout.on("data", (chunk: Buffer) => {
       out += chunk.toString();
       appendFileSync(runPath, chunk);
     });
-    child.stderr?.on("data", (chunk: Buffer) => (err += chunk.toString()));
-    if (stdin !== null) {
-      // An agent that exits before reading its prompt closes the pipe; without a handler that EPIPE kills the board.
-      child.stdin?.on("error", (error) =>
-        console.log(`${engine} closed its stdin early: ${error.message}`),
-      );
-      child.stdin?.end(stdin);
-    }
+    child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
     const code = await waitForExit(child, pid).catch((error: unknown) => {
       closeRun(runPath, UNKNOWN_EXIT);
       throw error;
@@ -110,12 +102,7 @@ async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Pro
   }
 }
 
-export async function runAgent(
-  label: RunLabel,
-  args: string[],
-  stdin: string | null,
-  env: Env,
-): Promise<Done> {
+export async function runAgent(label: RunLabel, args: string[], env: Env): Promise<Done> {
   const engine = label.harness;
   const run = join(STATE, "run");
   mkdirSync(run, { recursive: true });
@@ -131,7 +118,7 @@ export async function runAgent(
     } catch (error) {
       throw error instanceof LockBusy ? new Busy() : error;
     }
-    return await runChild({ label, args, stdin, env, run, block });
+    return await runChild({ label, args, env, run, block });
   } finally {
     closeSync(slot);
   }

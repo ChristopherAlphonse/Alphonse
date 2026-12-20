@@ -27,7 +27,6 @@ async function postAsk({ body, jid }: PostReq): Promise<Response> {
     board: str(body, "board"),
     jid,
     question: str(body, "question"),
-    session: str(body, "session"),
     engine: str(body, "engine"),
     model: str(body, "model"),
     effort: str(body, "effort"),

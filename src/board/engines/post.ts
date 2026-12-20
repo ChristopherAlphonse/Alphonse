@@ -39,7 +39,6 @@ export async function postByAgent(jid: string): Promise<void> {
     const done = await runAgent(
       { source: "post", harness: "kiro", job: jid },
       [exe, "chat", "--v3", "--no-interactive", `--trust-tools=${POST_TOOLS}`, postPrompt(jid)],
-      null,
       { ...process.env, ALPHONSE_ROOT: ROOT },
     );
     if (existsSync(join(dir, "posted.md"))) {

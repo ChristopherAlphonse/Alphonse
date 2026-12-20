@@ -1,6 +1,6 @@
 # Browser
 
-One browser tool for Claude Code, Kiro and OpenCode. It drives your own signed-in Chrome through an extension, never a second browser or profile.
+The browser tool for Kiro. It drives your own signed-in Chrome through an extension, never a second browser or profile.
 
 ## Set up
 
@@ -72,5 +72,5 @@ Every command is in [SKILL.md](SKILL.md).
 - **Unpair:** `bun browser/scripts/browse.ts pair --revoke` deletes the shared pairing key.
 - **Remove the extension:** remove it from `chrome://extensions`. A remove also deletes its rules and activity list from that Chrome profile; the agent rules live only there.
 - **Remove local state:** `rm -rf ~/.cache/browse` (or `$BROWSE_STATE`). That folder holds the bridge token, the pairing key and the bridge PID file.
-- **Remove the skill links:** delete the `browser` symlink in your CLI's skills folder (`~/.claude/skills`, `~/.config/opencode/skills` or `~/.kiro/skills`).
+- **Remove the skill links:** delete the `browser` symlink in `~/.kiro/skills`.
 - **Env settings:** `BROWSE_STATE` changes the state folder, `BROWSE_BRIDGE_PORT` changes the bridge port (default 9223), and `BROWSE_AGENT` sets the overlay agent name.

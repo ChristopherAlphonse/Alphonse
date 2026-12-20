@@ -59,43 +59,14 @@ test("no_write wins inside write_only", () => {
   expect(write(".env", confined)).toContain(`writing ${dir}/.env`);
 });
 
-test("checkWrites reads every path key", () => {
-  for (const key of ["path", "file_path", "filePath", "notebook_path"]) {
-    expect(blockReason(() => checkWrites(rules, dir, { [key]: ".env" }))).toContain("writing");
-    expect(blockReason(() => checkWrites(rules, dir, { [key]: "ok.txt" }))).toBeNull();
-  }
-});
-
-test("checkWrites checks all paths, not only the first", () => {
-  expect(
-    blockReason(() => checkWrites(rules, dir, { path: "ok.txt", file_path: ".env" })),
-  ).toContain("writing");
+test("checkWrites checks the path of a kiro write", () => {
+  expect(blockReason(() => checkWrites(rules, dir, { path: ".env" }))).toContain("writing");
+  expect(blockReason(() => checkWrites(rules, dir, { path: "ok.txt" }))).toBeNull();
 });
 
 test("checkWrites blocks when it finds no target", () => {
   const why = "a write whose target file it cannot see";
   expect(blockReason(() => checkWrites(rules, dir, {}))).toContain(why);
   expect(blockReason(() => checkWrites(rules, dir, { path: 5 }))).toContain(why);
-  expect(blockReason(() => checkWrites(rules, dir, { patchText: "no file lines" }))).toContain(why);
-});
-
-test("checkWrites reads Add, Update, Delete and Move to lines of a patch", () => {
-  const patch = (line: string) => ({ patchText: `*** Begin Patch\n${line}\n*** End Patch` });
-  for (const line of [
-    `*** Add File: ${dir}/.env`,
-    `*** Update File: ${dir}/.env`,
-    `*** Delete File: ${dir}/.env`,
-    `*** Update File: ${dir}/a.txt\n*** Move to: ${dir}/.env`,
-  ]) {
-    expect(blockReason(() => checkWrites(rules, dir, patch(line)))).toContain("writing");
-  }
-  expect(
-    blockReason(() => checkWrites(rules, dir, patch(`*** Add File: ${dir}/ok.txt`))),
-  ).toBeNull();
-});
-
-test("a patch line that is not at the start of a line is not a file", () => {
-  expect(
-    blockReason(() => checkWrites(rules, dir, { patchText: `x *** Add File: ${dir}/.env` })),
-  ).toContain("cannot see");
+  expect(blockReason(() => checkWrites(rules, dir, { file_path: ".env" }))).toContain(why);
 });

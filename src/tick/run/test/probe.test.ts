@@ -16,14 +16,14 @@ const COPY_LINE = `src=$(printf %s "$1" | sed -n 's/^Read the file \\([^ ]*\\) .
 function probe(script: string): { root: string; outcome: { ok: true } | { err: string } } {
   const root = makeRoot();
   roots.push(root);
-  writeConfig(root, { harness: "claude", stage_command: ["sh", "-c", script, "sh", "{prompt}"] });
-  const skill = join(root, "home", ".claude", "skills", "alphonse");
+  writeConfig(root, { harness: "kiro", stage_command: ["sh", "-c", script, "sh", "{prompt}"] });
+  const skill = join(root, "home", ".kiro", "skills", "alphonse");
   mkdirSync(skill, { recursive: true });
   writeFileSync(join(skill, "SKILL.md"), `---\nname: alphonse\n${DESCRIPTION}\n---\n`);
   const run = inRoot(
     root,
     `import { probeCli } from ${src("tick/run/probe.ts")};
-     try { await probeCli("claude"); console.log(JSON.stringify({ ok: true })); }
+     try { await probeCli("kiro"); console.log(JSON.stringify({ ok: true })); }
      catch (error) { console.log(JSON.stringify({ err: error.message })); }
      process.exit(0);`,
     { HOME: join(root, "home") },
@@ -36,7 +36,7 @@ const record = (root: string) => join(root, ".planning", "alphonse", "probe.json
 test("a CLI that reads the skill and writes the file passes, and its version is recorded", () => {
   const { root, outcome } = probe(COPY_LINE);
   expect(outcome).toEqual({ ok: true });
-  expect(Object.keys(JSON.parse(readFileSync(record(root), "utf8")))).toEqual(["claude"]);
+  expect(Object.keys(JSON.parse(readFileSync(record(root), "utf8")))).toEqual(["kiro"]);
 });
 
 test("a CLI that cannot write fails loudly and records nothing", () => {

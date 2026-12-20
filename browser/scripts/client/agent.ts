@@ -1,11 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { basename } from "node:path";
 
-const AGENTS: [RegExp, string][] = [
-  [/claude/i, "Claude Code"],
-  [/kiro/i, "Kiro"],
-  [/opencode/i, "OpenCode"],
-];
+const KIRO = /kiro/i;
+const KIRO_NAME = "Kiro";
 const RUNTIMES = /^(node|bun)$/;
 const ANCESTOR_HOPS_MAX = 12;
 const NAME_LENGTH_MAX = 30;
@@ -14,16 +11,8 @@ const UNKNOWN_AGENT = "An agent";
 
 type Process = { pid: number; ppid: number; program: string };
 
-export function nameFrom(programs: string[]): string | undefined {
-  for (const program of programs) {
-    const hit = AGENTS.find(([pattern]) => pattern.test(program));
-    if (hit) {
-      const [, name] = hit;
-      return name;
-    }
-  }
-  return undefined;
-}
+export const nameFrom = (programs: string[]): string | undefined =>
+  programs.some((program) => KIRO.test(program)) ? KIRO_NAME : undefined;
 
 const clean = (name: string) =>
   name
@@ -71,9 +60,6 @@ export function agentName(): string {
   const chosen = clean(process.env["BROWSE_AGENT"] ?? "");
   if (chosen) {
     return chosen;
-  }
-  if (process.env["CLAUDECODE"]) {
-    return "Claude Code";
   }
   return nameFrom(ancestors()) ?? UNKNOWN_AGENT;
 }

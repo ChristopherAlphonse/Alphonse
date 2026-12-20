@@ -1,21 +1,15 @@
 import { config } from "../../job/state.ts";
 
-export const ENGINES: Record<string, string> = {
-  claude: "claude",
-  opencode: "opencode",
-  kiro: "kiro-cli",
-};
+export const ENGINES: Record<string, string> = { kiro: "kiro-cli" };
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 export const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/@#-]{0,99}$/;
+const FALLBACK = ["kiro"];
 
 export function enabledEngines(): string[] {
-  const cfg = config();
-  const harness = cfg["harness"];
-  const fallback = typeof harness === "string" && harness in ENGINES ? [harness] : ["claude"];
-  const allowed = cfg["engines"] ?? fallback;
+  const allowed = config()["engines"] ?? FALLBACK;
   return Array.isArray(allowed)
     ? Object.keys(ENGINES).filter((name) => allowed.includes(name))
-    : fallback;
+    : FALLBACK;
 }
 
 export const installedEngines = (): string[] =>

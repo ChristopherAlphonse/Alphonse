@@ -34,11 +34,7 @@ test("the heading after a reload shows the last question's board and first line"
   expect(questionHeading("", "orphan\nline")).toBe("orphan");
 });
 
-test("claude and kiro show their cheap act defaults; other engines show the menu name", () => {
-  expect(menuDefaults("model", "claude")).toEqual({
-    placeholder: "haiku",
-    defaultLabel: "Default (haiku)",
-  });
+test("kiro shows its cheap act defaults; an unknown engine shows the menu name", () => {
   expect(menuDefaults("model", "kiro")).toEqual({
     placeholder: "claude-haiku-5.5",
     defaultLabel: "Default (claude-haiku-5.5)",
@@ -47,12 +43,12 @@ test("claude and kiro show their cheap act defaults; other engines show the menu
     placeholder: "effort",
     defaultLabel: "Default",
   });
-  expect(menuLabel([{ value: "opus", label: "opus" }], "opus", "haiku")).toBe("opus");
-  expect(menuLabel([{ value: "opus", label: "opus" }], "", "haiku")).toBe("haiku");
+  const opus = [{ value: "claude-opus-5.5", label: "claude-opus-5.5" }];
+  expect(menuLabel(opus, "claude-opus-5.5", "claude-haiku-5.5")).toBe("claude-opus-5.5");
+  expect(menuLabel(opus, "", "claude-haiku-5.5")).toBe("claude-haiku-5.5");
 });
 
 test("effort bars count the effective effort and cap at the icon's bars", () => {
-  expect(effortBarCount("", "claude", 4)).toBe(1);
   expect(effortBarCount("", "kiro", 4)).toBe(1);
   expect(effortBarCount("", "other", 4)).toBe(0);
   expect(effortBarCount("high", "kiro", 4)).toBe(3);
@@ -60,8 +56,8 @@ test("effort bars count the effective effort and cap at the icon's bars", () => 
 });
 
 test("a picked model survives an engine change only when the engine offers it", () => {
-  expect(keptModel("opus", ["opus", "haiku"])).toBe("opus");
-  expect(keptModel("opus", ["auto"])).toBe("");
+  expect(keptModel("claude-opus-5.5", ["claude-opus-5.5", "auto"])).toBe("claude-opus-5.5");
+  expect(keptModel("claude-opus-5.5", ["auto"])).toBe("");
 });
 
 test("the compaction switch says its threshold only when on", () => {

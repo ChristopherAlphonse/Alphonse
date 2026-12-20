@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.45.2
+
+- Feat/browse stop (#188)
+- fix(board): enforce the Kiro chat trust list, with browser bridge and MCP docs (#186)
+- docs(readme): add board screenshot (#185)
+- docs: restore README to its state before the handoff guide edits (#184)
+- chore(policy): allow bun bin/board stop for Claude, Kiro and OpenCode (#183)
+
 ## 1.45.1
 
 - refactor: simplify JSON parsing in hooks for improved readability

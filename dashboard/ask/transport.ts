@@ -17,7 +17,7 @@ const ASK_REQUEST_TIMEOUT_MS = 310_000;
 export async function requestAnswer(question: string): Promise<string> {
   const boardView = currentView();
   ask.ask(questionHeading(boardView.definition.label, question));
-  ask.append([bubble("me", question)], true);
+  ask.append([bubble("me", question)]);
   const { engine, model, effort } = askState();
   try {
     const response = await request(API.ask, {
@@ -40,14 +40,13 @@ export async function requestAnswer(question: string): Promise<string> {
       ask.setContextPct(reply.contextPct);
     }
     const answerText = reply.error ?? reply.answer ?? "";
-    ask.append(
-      [bubble(reply.error ? "err" : "bot", answerText, reply.error ? "" : BOT_DISPLAY_NAME)],
-      true,
-    );
+    ask.append([
+      bubble(reply.error ? "err" : "bot", answerText, reply.error ? "" : BOT_DISPLAY_NAME),
+    ]);
     await pollBoard(boardView.definition.id);
     return answerText;
   } catch {
-    ask.append([bubble("err", OFFLINE)], true);
+    ask.append([bubble("err", OFFLINE)]);
     return OFFLINE;
   }
 }

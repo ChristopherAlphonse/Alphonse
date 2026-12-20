@@ -6,6 +6,7 @@ const KEY_BITS = 256;
 const HKDF_INFO = "alphonse-browse pairing v1";
 const HEX = 16;
 const HEX_DIGITS_PER_BYTE = 2;
+const NOT_EXTRACTABLE = false;
 const CODE_PATTERN = new RegExp(`^[${ALPHABET}]{${CODE_LENGTH}}$`);
 const HEX_256_PATTERN = /^[0-9a-f]{64}$/;
 
@@ -40,7 +41,7 @@ export const isHex256 = (value) => typeof value === "string" && HEX_256_PATTERN.
 export const newNonce = () => hex(crypto.getRandomValues(new Uint8Array(NONCE_BYTES)));
 
 export const newKeyPair = () =>
-  crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+  crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, NOT_EXTRACTABLE, ["deriveBits"]);
 
 const pointOf = (jwk) => ({ kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y }); // oxlint-disable-line id-length -- JWK names the point coordinates x and y
 
@@ -52,14 +53,16 @@ export async function sharedBits(pair, peerJwk) {
     "jwk",
     pointOf(peerJwk),
     { name: "ECDH", namedCurve: "P-256" },
-    false,
+    NOT_EXTRACTABLE,
     [],
   );
   return crypto.subtle.deriveBits({ name: "ECDH", public: peer }, pair.privateKey, KEY_BITS);
 }
 
 export async function pairKey(bits, code) {
-  const material = await crypto.subtle.importKey("raw", bits, "HKDF", false, ["deriveBits"]);
+  const material = await crypto.subtle.importKey("raw", bits, "HKDF", NOT_EXTRACTABLE, [
+    "deriveBits",
+  ]);
   return hex(
     await crypto.subtle.deriveBits(
       {
@@ -79,7 +82,7 @@ export async function proof(key, role, bridgeNonce, extensionNonce) {
     "raw",
     fromHex(key),
     { name: "HMAC", hash: "SHA-256" },
-    false,
+    NOT_EXTRACTABLE,
     ["sign"],
   );
   return hex(

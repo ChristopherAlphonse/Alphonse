@@ -26,10 +26,19 @@ function libcFlock(): FlockFn {
   return flockFn;
 }
 
-export function flock(fd: number, path: string, nonblock = false): void {
-  const rc = libcFlock()(fd, LOCK_EX | (nonblock ? LOCK_NB : 0));
+/** `wait` blocks until the lock is free; `fail-if-busy` throws {@link LockBusy} at once instead. */
+export type LockMode = "wait" | "fail-if-busy";
+
+/**
+ * Takes an exclusive `flock` on `fd`, held until the descriptor is closed.
+ *
+ * @throws LockBusy in `fail-if-busy` mode when another process holds the lock.
+ */
+export function flock(fd: number, path: string, mode: LockMode = "wait"): void {
+  const failsIfBusy = mode === "fail-if-busy";
+  const rc = libcFlock()(fd, LOCK_EX | (failsIfBusy ? LOCK_NB : 0));
   if (rc !== 0) {
-    if (nonblock) {
+    if (failsIfBusy) {
       throw new LockBusy(path);
     }
     throw new Error(`flock failed on ${path}`);
@@ -39,7 +48,11 @@ export function flock(fd: number, path: string, nonblock = false): void {
 // The state dir this process already holds the lock for, so a nested call does not deadlock.
 let heldDir: string | null = null;
 
-export function locked<Result>(stateDir: string, fn: () => Result, nonblock = false): Result {
+export function locked<Result>(
+  stateDir: string,
+  fn: () => Result,
+  mode: LockMode = "wait",
+): Result {
   if (heldDir === stateDir) {
     return fn();
   }
@@ -47,7 +60,7 @@ export function locked<Result>(stateDir: string, fn: () => Result, nonblock = fa
   const path = join(stateDir, "job.lock");
   const fd = openSync(path, "w");
   try {
-    flock(fd, path, nonblock);
+    flock(fd, path, mode);
     const previous = heldDir;
     heldDir = stateDir;
     try {

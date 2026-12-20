@@ -10,6 +10,9 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 
+/** Spaces per nesting level for every JSON file Alphonse writes for people to read or diff. */
+export const JSON_INDENT = 2;
+
 const CLOSES_NEXT = /\s*[}\]]/y;
 
 function dropTrailingCommas(text: string): string {
@@ -39,14 +42,19 @@ export function stripJsonc(text: string): unknown {
   return JSON.parse(dropTrailingCommas(text.replace(/^\s*\/\/.*$/gm, "")));
 }
 
-export function readJson(path: string, jsonc = false): unknown {
+function readParsed(path: string, parse: (text: string) => unknown): unknown {
   try {
-    const text = readFileSync(path, "utf8");
-    return jsonc ? stripJsonc(text) : JSON.parse(text);
+    return parse(readFileSync(path, "utf8"));
   } catch {
     return {};
   }
 }
+
+/** Parses a JSON file; a missing or malformed file reads as `{}`. */
+export const readJson = (path: string): unknown => readParsed(path, JSON.parse);
+
+/** Like {@link readJson}, but allows `//` line comments and trailing commas. */
+export const readJsonc = (path: string): unknown => readParsed(path, stripJsonc);
 
 const PRIVATE_FILE_MODE = 0o600;
 const RADIX_36 = 36;

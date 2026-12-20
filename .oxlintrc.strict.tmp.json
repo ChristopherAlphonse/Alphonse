@@ -1,0 +1,6 @@
+{
+  "extends": ["./.oxlintrc.json"],
+  "rules": {
+    "no-magic-numbers": ["error", { "ignore": [0, 1, -1], "detectObjects": true }]
+  }
+}

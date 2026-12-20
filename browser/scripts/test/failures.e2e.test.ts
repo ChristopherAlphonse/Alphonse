@@ -9,6 +9,7 @@ import { field, record } from "../shared/util.ts";
 const BROWSE = join(import.meta.dir, "..", "browse.ts");
 const E2E_TIMEOUT_MS = 15_000;
 const TAB = "5";
+const CLOSE_ACTIVE_CONNECTIONS = true;
 
 describe("bridgeFailure", () => {
   test("a blocked: answer is a refusal of kind blocked, message unchanged", () => {
@@ -52,7 +53,7 @@ describe("valueOf", () => {
 const servers: ReturnType<typeof Bun.serve>[] = [];
 afterEach(() => {
   for (const server of servers.splice(0)) {
-    void server.stop(true);
+    void server.stop(CLOSE_ACTIVE_CONNECTIONS);
   }
 });
 

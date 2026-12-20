@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readJson } from "../../lib/json.ts";
+import { readJson, readJsonc } from "../../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, same, strs, txt } from "../../lib/value.ts";
 import { CLAUDE_SETTINGS, type Harness, ROOT, SKILL } from "./env.ts";
 import { opencodeStageAgents, stageFiles } from "../files/agents.ts";
@@ -76,7 +76,7 @@ function opencodeGaps(pol: Rules): string[] {
   let cfg: Obj = {};
   for (const file of ["opencode.jsonc", "opencode.json"]) {
     if (fileText(file) !== null) {
-      cfg = obj(readJson(join(ROOT, file), true));
+      cfg = obj(readJsonc(join(ROOT, file)));
       break;
     }
   }

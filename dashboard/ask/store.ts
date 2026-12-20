@@ -78,11 +78,8 @@ export const ask = {
   hasOpenMenu: (): boolean => current.openMenu !== null,
   closeMenus: () => update({ openMenu: null }),
   pick: (menu: MenuName, value: string) => update({ [menu]: value, openMenu: null }),
-  append: (bubbles: ChatBubble[], reveal: boolean) =>
-    update({
-      bubbles: [...current.bubbles, ...bubbles],
-      sheetOpen: current.sheetOpen || reveal,
-    }),
+  append: (bubbles: ChatBubble[]) =>
+    update({ bubbles: [...current.bubbles, ...bubbles], sheetOpen: true }),
   ask: (question: string) => update({ question }),
   restore: (bubbles: ChatBubble[], question: string) =>
     update({ bubbles: [...bubbles, ...current.bubbles], question: current.question || question }),

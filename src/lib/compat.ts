@@ -145,10 +145,13 @@ export function terminate(pid: number): void {
   signal(pid, "SIGTERM");
 }
 
-export function killGroup(pid: number, hard = false): void {
+/** `SIGTERM` asks the group to exit; `SIGKILL` ends it without letting it clean up. */
+export type StopSignal = "SIGTERM" | "SIGKILL";
+
+export function killGroup(pid: number, sig: StopSignal = "SIGTERM"): void {
   assertPosix("killGroup");
   assertSignalablePid(pid);
-  signal(-pid, hard ? "SIGKILL" : "SIGTERM");
+  signal(-pid, sig);
 }
 
 export function spawnDetached(

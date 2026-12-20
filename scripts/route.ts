@@ -2,6 +2,7 @@
 import { spawnSync } from "child_process";
 import { existsSync, readdirSync, readFileSync } from "fs";
 import { extname, join } from "path";
+import { JSON_INDENT } from "../src/lib/json.ts";
 
 const PORCELAIN_PATH_OFFSET = 3;
 const FIRST_USER_ARG = 2;
@@ -276,7 +277,7 @@ const files = manualFiles ?? gitFiles;
 const result = route(task, files, dirty);
 
 if (jsonFlag) {
-  console.log(JSON.stringify(result, null, 2));
+  console.log(JSON.stringify(result, null, JSON_INDENT));
 } else {
   for (const entry of result) {
     process.stdout.write(`${entry.skill}\t${entry.path}\t${entry.reason}\n`);

@@ -7,7 +7,8 @@ const SIZES = [16, 32, 48, 128];
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 // oxlint-enable no-magic-numbers
 const VIEWBOX = 100;
-const CENTER = VIEWBOX / 2;
+const HALF = 0.5;
+const CENTER = VIEWBOX * HALF;
 const CURVE_SAMPLES = 160;
 const SUBSAMPLES = 4;
 const OPAQUE = 255;
@@ -95,10 +96,10 @@ const gapLine: Point[] = turns.flatMap((degrees) =>
   Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) => turn(cubic(i / CURVE_SAMPLES), degrees)),
 );
 
-const squaredDistance = (x: number, y: number, [px, py]: Point) => (x - px) ** 2 + (y - py) ** 2;
-const insideDisc = (x: number, y: number) => squaredDistance(x, y, [CENTER, CENTER]) <= radius ** 2;
+const distance = (x: number, y: number, [px, py]: Point) => Math.hypot(x - px, y - py);
+const insideDisc = (x: number, y: number) => distance(x, y, [CENTER, CENTER]) <= radius;
 const insideGap = (x: number, y: number) =>
-  gapLine.some((point) => squaredDistance(x, y, point) <= gapRadius ** 2);
+  gapLine.some((point) => distance(x, y, point) <= gapRadius);
 
 function coverage(px: number, py: number, size: number): number {
   let hits = 0;

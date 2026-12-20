@@ -1,13 +1,13 @@
 import { EXIT } from "../../lib/errors.ts";
 import { pyDumps } from "../../lib/json.ts";
 import { type Harness } from "../core/env.ts";
-import { cmdCheck } from "../install/policy.ts";
+import { assertPolicyReady } from "../install/policy.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { driveRows } from "./drive.ts";
 import { Interrupted } from "./timing.ts";
 
 export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
-  cmdCheck(harness, true);
+  assertPolicyReady(harness);
   if (dry) {
     process.stdout.write(`${pyDumps(stageArgv(customStageCommand(), harness, "<brief>"))}\n`);
     return;

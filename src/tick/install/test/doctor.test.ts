@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 import { diagnose, type Probe } from "../doctor.ts";
 
-const probe = (replies: Record<string, { code: number; out: string }>, present = true): Probe => ({
+const probe = (
+  replies: Record<string, { code: number; out: string }>,
+  { present = true } = {},
+): Probe => ({
   which: (program) => (present ? `/bin/${program}` : null),
   run: (program, args) => replies[`${program} ${args.join(" ")}`] ?? { code: 1, out: "" },
 });
@@ -50,7 +53,7 @@ test("an unset memory.mode counts as off, since Kiro defaults to off", () => {
 });
 
 test("a missing CLI fails on PATH and skips the kiro-only checks", () => {
-  const found = diagnose("kiro", probe({}, false), []);
+  const found = diagnose("kiro", probe({}, { present: false }), []);
   expect(found.map((finding) => finding.name)).toEqual(["kiro-cli on PATH", "policy files"]);
   expect(failing(found)).toEqual(["kiro-cli on PATH"]);
 });

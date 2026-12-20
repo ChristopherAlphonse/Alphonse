@@ -14,7 +14,7 @@ const normalize = (text: string): string => text.replaceAll("\r\n", "\n");
  * test run never rewrites a fixture on a mismatch, and updates through the environment are refused
  * in CI. Pass `update` programmatically in helper tests.
  */
-export function expectGolden(path: string, actual: string, update = false): void {
+export function expectGolden(path: string, actual: string, { update = false } = {}): void {
   const wanted = normalize(actual);
   const envUpdate = process.env[UPDATE_ENV] === UPDATE_ENV_VALUE;
   if (envUpdate && process.env["CI"]) {

@@ -25,6 +25,7 @@ const SQUATTER_NONCE = "5a".repeat(32);
 const DEADLINE_SLACK_MS = 1000;
 const RECONNECT_WINDOW_MS = 5000;
 const CLOSE_POLICY = 1008;
+const CLOSE_ACTIVE_CONNECTIONS = true;
 
 type Proc = ReturnType<typeof Bun.spawn>;
 const running: Proc[] = [];
@@ -37,7 +38,7 @@ afterEach(() => {
 function freePort(): number {
   const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
   const { port } = probe;
-  void probe.stop(true);
+  void probe.stop(CLOSE_ACTIVE_CONNECTIONS);
   return port ?? 0;
 }
 
@@ -115,13 +116,13 @@ function extensionClient(
   const sent: Handshake[] = [];
   let newKey: string | undefined;
   let isTrusted = false;
-  let markTrusted: (value: boolean) => void = () => null;
+  let setTrusted: (value: boolean) => void = () => null;
   const trusted = new Promise<boolean>((done) => {
-    markTrusted = done;
+    setTrusted = done;
   });
   const closed = new Promise<{ code: number; reason: string }>((done) => {
     socket.addEventListener("close", (event) => {
-      markTrusted(isTrusted);
+      setTrusted(isTrusted);
       done({ code: event.code, reason: event.reason });
     });
   });
@@ -153,7 +154,7 @@ function extensionClient(
       if (step.trusted) {
         isTrusted = true;
         newKey = step.newKey;
-        markTrusted(true);
+        setTrusted(true);
       }
     })();
   });
@@ -415,7 +416,7 @@ function squatter({ eager = false, stalls = false } = {}) {
     received,
     heldMs,
     connections: () => connections,
-    stop: () => void server.stop(true),
+    stop: () => void server.stop(CLOSE_ACTIVE_CONNECTIONS),
   };
 }
 

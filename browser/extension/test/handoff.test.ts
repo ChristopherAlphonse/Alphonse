@@ -64,17 +64,19 @@ test("only a handoff with a condition watches the page", () => {
 
 test("a login finishes once the password field has shown and then gone", () => {
   let handoffs = startHandoff({}, 7, "log in", NOW, LOGIN);
-  const step = (present?: boolean) => {
-    const seen = observePage(handoffs, 7, { url: "https://a.test/", present });
+  const step = (page: { present?: boolean } = {}) => {
+    const seen = observePage(handoffs, 7, { url: "https://a.test/", ...page });
     handoffs = seen.handoffs ?? {};
     return seen.finished;
   };
-  expect(step(false)).toBe(false);
+  const fieldGone = { present: false };
+  const fieldShown = { present: true };
+  expect(step(fieldGone)).toBe(false);
   expect(step()).toBe(false);
-  expect(step(true)).toBe(false);
+  expect(step(fieldShown)).toBe(false);
   expect(step()).toBe(false);
   expect(handoffStatus(handoffs, 7)).toBe("waiting");
-  expect(step(false)).toBe(true);
+  expect(step(fieldGone)).toBe(true);
   expect(handoffStatus(handoffs, 7)).toBe("continued");
 });
 

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { compactSetting } from "../../board/engines/compact.ts";
-import { readJson } from "../../lib/json.ts";
+import { JSON_INDENT, readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
 import { type Harness, ROOT } from "../core/env.ts";
 
@@ -26,7 +26,7 @@ function kiro(pct: number): CompactionApplied {
   mkdirSync(dirname(KIRO_SETTINGS), { recursive: true });
   writeFileSync(
     KIRO_SETTINGS,
-    `${JSON.stringify({ ...current, [KIRO_THRESHOLD_KEY]: pct }, null, 2)}\n`,
+    `${JSON.stringify({ ...current, [KIRO_THRESHOLD_KEY]: pct }, null, JSON_INDENT)}\n`,
   );
   return { env: {}, settings: [`${KIRO_THRESHOLD_KEY}=${pct}`] };
 }

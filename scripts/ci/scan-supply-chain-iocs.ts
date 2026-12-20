@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { JSON_INDENT } from "../../src/lib/json.ts";
 
 // oxlint-disable-next-line no-magic-numbers -- the definition of a mebibyte
 const BYTES_PER_MIB = 1024 * 1024;
@@ -144,7 +145,7 @@ export function scan({ root = process.cwd(), useGit = true } = {}) {
 function main(): void {
   const report = scan();
   if (process.argv.includes("--json")) {
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(report, null, JSON_INDENT)}\n`);
   } else {
     process.stdout.write(
       `${report.filesScanned} files scanned; ${report.findings.length} findings\n`,

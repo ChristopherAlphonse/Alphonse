@@ -31,7 +31,7 @@ function waitForExit(child: ReturnType<typeof spawn>, pid: number): Promise<numb
   return new Promise<number>((resolve, reject) => {
     const timer = setTimeout(() => {
       try {
-        killGroup(pid, true);
+        killGroup(pid, "SIGKILL");
       } catch (killError) {
         console.log("engines: cannot kill agent group", killError);
       }
@@ -127,7 +127,7 @@ export async function runAgent(
   const slot = openSync(lockPath, "w");
   try {
     try {
-      flock(slot, lockPath, true);
+      flock(slot, lockPath, "fail-if-busy");
     } catch (error) {
       throw error instanceof LockBusy ? new Busy() : error;
     }

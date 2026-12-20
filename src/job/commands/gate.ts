@@ -36,57 +36,65 @@ const dropFirstLine = (text: string): string => {
   return rest.length ? rest.join("\n") : text;
 };
 
-type Result = [name: string, ok: boolean, why: string, out: string];
+type Result = { name: string; ok: boolean; why: string; out: string };
+type CheckRun = { ok: boolean; out: string };
+
+const passing = (name: string, out: string): Result => ({ name, ok: true, why: "", out });
+const failing = (name: string, why: string, out: string): Result => ({ name, ok: false, why, out });
 
 function runCheck(
   cmd: string,
   cwd: string,
   env: Record<string, string | undefined>,
   limit: number,
-): [boolean, string] {
+): CheckRun {
   const result = Bun.spawnSync(["/bin/sh", "-c", cmd], {
     cwd,
     env,
     timeout: limit * MS_PER_SECOND,
   });
   if (result.exitedDueToTimeout) {
-    return [false, `timed out after ${limit}s`];
+    return { ok: false, out: `timed out after ${limit}s` };
   }
-  return [result.exitCode === EXIT.ok, result.stdout.toString() + result.stderr.toString()];
+  return {
+    ok: result.exitCode === EXIT.ok,
+    out: result.stdout.toString() + result.stderr.toString(),
+  };
 }
+
+const TESTS_TOUCHED = "tests-touched";
+const TESTS_KEPT = "tests-kept";
+const COVERAGE = "coverage";
+const PROTECTED = "protected";
 
 function testsTouched(job: Job, cwd: string): Result {
   const [src, tests] = sourceAndTests(job, cwd);
   if (!src.length || tests.length) {
-    return [
-      "tests-touched",
-      true,
-      "",
+    return passing(
+      TESTS_TOUCHED,
       `source files changed: ${src.length}, test files changed: ${tests.length}`,
-    ];
+    );
   }
   if (job.no_tests) {
-    return ["tests-touched", true, "", `no test changed; build said why: ${job.no_tests}`];
+    return passing(TESTS_TOUCHED, `no test changed; build said why: ${job.no_tests}`);
   }
-  return [
-    "tests-touched",
-    false,
+  return failing(
+    TESTS_TOUCHED,
     "no tests changed",
     `source changed but no test did: ${src.slice(0, SOURCE_FILES_SHOWN).join(", ")}\nAdd or change a test, or have build report \`job status <id> READY <why no test fits>\`.`,
-  ];
+  );
 }
 
 function testsKept(job: Job, cwd: string): Result {
   const problems = oracleProblems(job, cwd);
   if (!problems.length) {
-    return ["tests-kept", true, "", ""];
+    return passing(TESTS_KEPT, "");
   }
-  return [
-    "tests-kept",
-    false,
+  return failing(
+    TESTS_KEPT,
     "existing tests were weakened",
     `${problems.join("\n")}\nExisting tests are the oracle: add new tests instead of changing old ones. If the change is intended, name each path in spec.md and have the user approve the spec again.`,
-  ];
+  );
 }
 
 const pct = (percent: number): string => String(Number(percent.toPrecision(PERCENT_DIGITS)));
@@ -106,24 +114,22 @@ function coverageCheck(
       (min === undefined || typeof min === "number"),
     'coverage must be {"command": "<cmd>", "min": <percent>}',
   );
-  const [ok, out] = runCheck(command, cwd, env, limit);
+  const { ok, out } = runCheck(command, cwd, env, limit);
   const log = `$ ${command}\n${rtk(out).slice(-LOG_TAIL_CHARS)}`;
   const low = min ?? 0;
   const nums = [...out.matchAll(/(\d+(?:\.\d+)?)\s*%/g)];
   if (!ok) {
-    return ["coverage", false, "coverage command failed", log];
+    return failing(COVERAGE, "coverage command failed", log);
   }
   if (!nums.length) {
-    return ["coverage", false, "coverage printed no percentage", log];
+    return failing(COVERAGE, "coverage printed no percentage", log);
   }
   const [, lastPercent] = nums.at(-1) ?? [];
   const got = Number(lastPercent);
-  return [
-    "coverage",
-    got >= low,
-    got >= low ? "" : `coverage ${pct(got)}% is under ${pct(low)}%`,
-    `${log}\nchanged-line coverage: ${pct(got)}% (min ${pct(low)}%)`,
-  ];
+  const report = `${log}\nchanged-line coverage: ${pct(got)}% (min ${pct(low)}%)`;
+  return got >= low
+    ? passing(COVERAGE, report)
+    : failing(COVERAGE, `coverage ${pct(got)}% is under ${pct(low)}%`, report);
 }
 
 export function cmdGate(jid: string): void {
@@ -137,18 +143,14 @@ export function cmdGate(jid: string): void {
   const results: Result[] = [];
   const hits = protectedHits(cwd, baseOf(job));
   if (hits.length) {
-    results.push(["protected", false, `protected paths touched: ${hits.join(", ")}`, ""]);
+    results.push(failing(PROTECTED, `protected paths touched: ${hits.join(", ")}`, ""));
   } else {
     const env: Record<string, string | undefined> = { ...process.env, ALPHONSE_BASE: baseOf(job) };
     delete env["ALPHONSE_HUMAN_KEY"];
     for (const [name, cmd] of Object.entries(cmds)) {
-      const [ok, out] = runCheck(cmd, cwd, env, cfg.checks_timeout);
-      results.push([
-        name,
-        ok,
-        ok ? "" : `${name} failed`,
-        `$ ${cmd}\n${rtk(out).slice(-LOG_TAIL_CHARS)}`,
-      ]);
+      const { ok, out } = runCheck(cmd, cwd, env, cfg.checks_timeout);
+      const log = `$ ${cmd}\n${rtk(out).slice(-LOG_TAIL_CHARS)}`;
+      results.push(ok ? passing(name, log) : failing(name, `${name} failed`, log));
     }
     results.push(testsTouched(job, cwd));
     results.push(testsKept(job, cwd));
@@ -157,30 +159,28 @@ export function cmdGate(jid: string): void {
     }
   }
   const tree = fingerprint(cwd);
-  const passed = results.every(([, ok]) => ok);
+  const passed = results.every(({ ok }) => ok);
   const verdict = passed ? "PASS" : "FAIL";
-  const reason = results
-    .filter(([, ok]) => !ok)
-    .map(([, , why]) => why)
-    .join("; ");
+  const failed = results.filter(({ ok }) => !ok);
+  const reason = failed.map(({ why }) => why).join("; ");
   const rd = join(jobdir(jid), `round-${job.round}`);
   if (!existsSync(rd)) {
     mkdirSync(rd);
   }
   let head = `GATE: ${verdict}\nTREE: ${tree}\n${reason ? `REASON: ${reason}\n` : ""}`;
-  head += results.map(([name, ok]) => `${name.toUpperCase()}: ${ok ? "PASS" : "FAIL"}\n`).join("");
+  head += results
+    .map(({ name, ok }) => `${name.toUpperCase()}: ${ok ? "PASS" : "FAIL"}\n`)
+    .join("");
   const body = results
-    .filter(([, , , out]) => out)
-    .map(([name, , , out]) => `\n## ${name}\n\n${out}\n`)
+    .filter(({ out }) => out)
+    .map(({ name, out }) => `\n## ${name}\n\n${out}\n`)
     .join("");
   writeFileSync(join(rd, CHECKS_FILE), `${head}${body}`);
   if (!passed) {
-    const items: string[] = [];
-    for (const [, ok, why, out] of results) {
-      if (!ok) {
-        items.push(why, ...firstErrors(dropFirstLine(out)).map((line) => `  ${line}`));
-      }
-    }
+    const items = failed.flatMap(({ why, out }) => [
+      why,
+      ...firstErrors(dropFirstLine(out)).map((line) => `  ${line}`),
+    ]);
     addLesson(jid, `Round ${job.round}: gate failed after ${job.gate_for || "build"}`, items);
   }
   audit("gate", jid, verdict + (reason ? ` (${reason})` : ""));

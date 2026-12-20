@@ -28,12 +28,12 @@ function passTimeout(): number {
 }
 
 async function stopGroup(pid: number, exited: Promise<unknown>): Promise<void> {
-  for (const [hard, grace] of [
-    [false, STOP_GRACE_MS],
-    [true, 0],
+  for (const [sig, grace] of [
+    ["SIGTERM", STOP_GRACE_MS],
+    ["SIGKILL", 0],
   ] as const) {
     try {
-      killGroup(pid, hard);
+      killGroup(pid, sig);
     } catch {
       break; // gone, or macOS answering EPERM for a group that is only a zombie now
     }

@@ -248,7 +248,7 @@ async function grantedTab(tabId) {
       return tab;
     }
     const popup = isPopupGranted(await readPopups(), tabId);
-    return popupAllowed(await currentSettings(), popup) ? tab : null;
+    return popupAllowed(await currentSettings(), { openerGranted: popup }) ? tab : null;
   } catch (error) {
     console.log(`tab ${tabId} is not granted: ${error?.message ?? error}`);
     return null;
@@ -329,7 +329,7 @@ async function grantedTabs() {
   const perGroup = await Promise.all(
     groups.map((group) => chrome.tabs.query({ groupId: group.id })),
   );
-  const popups = popupAllowed(await currentSettings(), true)
+  const popups = popupAllowed(await currentSettings(), { openerGranted: true })
     ? await Promise.all(
         Object.keys(await readPopups()).map((id) => chrome.tabs.get(Number(id)).catch(() => null)),
       )
@@ -358,11 +358,9 @@ const actionTitle = (tabId, title) =>
   chrome.action.setTitle({ tabId, title }).catch(logFailure("action title"));
 
 const cardFor = (handoff) =>
-  handoffCardScript(
-    handoff.agent || DEFAULT_AGENT,
-    handoff.message,
-    Boolean(handoff.untilGone || handoff.untilUrl),
-  );
+  handoffCardScript(handoff.agent || DEFAULT_AGENT, handoff.message, {
+    continuesByItself: Boolean(handoff.untilGone || handoff.untilUrl),
+  });
 
 const evaluateInTab = (tabId, expression) =>
   chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", { expression });
@@ -617,7 +615,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
     return;
   }
   const opener = await grantedTab(tab.openerTabId);
-  if (!popupAllowed(await currentSettings(), Boolean(opener))) {
+  if (!popupAllowed(await currentSettings(), { openerGranted: Boolean(opener) })) {
     return;
   }
   await writePopups(grantPopup(await readPopups(), tab.id, tab.openerTabId));

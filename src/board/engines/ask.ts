@@ -130,7 +130,7 @@ export async function ask(request: AskRequest): Promise<Obj> {
   }
   session ||= driver.freshSession?.() ?? "";
   const system =
-    askSystem(jid, board, act, doc) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
+    askSystem(jid, { board, act, doc }) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
   const [args, stdin] = driver.args({
     exe,
     me: realpathSync(join(SKILL_DIR, "bin", "job")),

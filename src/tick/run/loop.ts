@@ -6,7 +6,7 @@ import { pyDumps } from "../../lib/json.ts";
 import { LockBusy, flock } from "../../lib/lock.ts";
 import { type Harness, ROOT, die } from "../core/env.ts";
 import { policyGaps } from "../core/gaps.ts";
-import { cmdCheck, cmdInstall } from "../install/policy.ts";
+import { assertPolicyReady, cmdInstall } from "../install/policy.ts";
 import { driveRows } from "./drive.ts";
 import { jobCommand } from "./jobs.ts";
 import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
@@ -38,7 +38,7 @@ function claimLoopSlot(): void {
   const lockPath = join(state, "tick-loop.lock");
   const lock = openSync(lockPath, "w"); // held open for the lock
   try {
-    flock(lock, lockPath, true);
+    flock(lock, lockPath, "fail-if-busy");
   } catch (error) {
     if (error instanceof LockBusy) {
       die("another tick loop is already running for this project");
@@ -53,9 +53,9 @@ function claimLoopSlot(): void {
 
 export async function cmdLoop(harness: Harness, seconds: number, once: boolean): Promise<void> {
   if (policyGaps(harness).length) {
-    cmdInstall(harness); // the policy files follow the skill's code, so the loop brings them up to date itself
+    cmdInstall(harness);
   }
-  cmdCheck(harness, true);
+  assertPolicyReady(harness);
   claimLoopSlot();
   registerOwner(ROOT);
   // The owner watcher and `kill` use SIGTERM, and it takes the same Ctrl-C path.

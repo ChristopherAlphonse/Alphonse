@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { die, need } from "../lib/errors.ts";
-import { pyDumps } from "../lib/json.ts";
+import { JSON_INDENT, pyDumps } from "../lib/json.ts";
 import { type Config, loadConfig } from "../lib/config.ts";
 import { audit as writeAudit, now } from "../lib/time.ts";
 import { type Obj, isObj, obj } from "../lib/value.ts";
@@ -176,7 +176,7 @@ export function saveJob(job: Job): void {
     dir,
     `.${process.pid}.${Math.random().toString(RADIX_36).slice(RANDOM_FRACTION_PREFIX.length)}.tmp`,
   );
-  writeFileSync(tmp, pyDumps(job, { indent: 2 }));
+  writeFileSync(tmp, pyDumps(job, { indent: JSON_INDENT }));
   renameSync(tmp, join(dir, "job.json"));
 }
 

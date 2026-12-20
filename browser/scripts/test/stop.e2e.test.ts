@@ -8,6 +8,7 @@ const BROWSE = join(import.meta.dir, "..", "browse.ts");
 const STARTUP_POLLS = 100;
 const POLL_MS = 50;
 const E2E_TIMEOUT_MS = 15_000;
+const CLOSE_ACTIVE_CONNECTIONS = true;
 
 const running: ReturnType<typeof Bun.spawn>[] = [];
 afterEach(() => {
@@ -19,7 +20,7 @@ afterEach(() => {
 function freePort(): number {
   const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
   const { port } = probe;
-  void probe.stop(true);
+  void probe.stop(CLOSE_ACTIVE_CONNECTIONS);
   return port ?? 0;
 }
 

@@ -65,6 +65,6 @@ test("a picked model survives an engine change only when the engine offers it", 
 });
 
 test("the compaction switch says its threshold only when on", () => {
-  expect(compactText(true, 60).label).toBe("Auto-compact on, 60%");
-  expect(compactText(false, 60).label).toBe("Auto-compact off");
+  expect(compactText({ autoCompact: true, compactAt: 60 }).label).toBe("Auto-compact on, 60%");
+  expect(compactText({ autoCompact: false, compactAt: 60 }).label).toBe("Auto-compact off");
 });

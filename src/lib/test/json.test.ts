@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pyDumps, readJson, stripJsonc, writePrivate } from ".././json.ts";
+import { pyDumps, readJson, readJsonc, stripJsonc, writePrivate } from ".././json.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "json-test-"));
 
@@ -35,12 +35,13 @@ test("the shipped opencode policy parses", () => {
   expect(Object.keys(Object(stripJsonc(text)))).toContain("permission");
 });
 
-test("readJson returns {} for a missing or broken file", () => {
+test("readJson and readJsonc return {} for a missing or broken file; only readJsonc takes comments", () => {
   expect(readJson(join(dir, "none.json"))).toEqual({});
   writeFileSync(join(dir, "bad.json"), "{nope");
   expect(readJson(join(dir, "bad.json"))).toEqual({});
   writeFileSync(join(dir, "c.jsonc"), '// c\n{"a": 1}');
-  expect(readJson(join(dir, "c.jsonc"), true)).toEqual({ a: 1 });
+  expect(readJsonc(join(dir, "c.jsonc"))).toEqual({ a: 1 });
+  expect(readJsonc(join(dir, "bad.json"))).toEqual({});
   expect(readJson(join(dir, "c.jsonc"))).toEqual({});
 });
 

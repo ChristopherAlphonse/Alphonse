@@ -41,7 +41,13 @@ const boardAgentGuide = (): string => {
   }
 };
 
-export function askSystem(jid: string, board = "build", act = false, doc = ""): string {
+/** Where the ask-bar question comes from: the board, whether act mode is on, and the open docs page. */
+export type AskContext = { board?: string; act?: boolean; doc?: string };
+
+export function askSystem(
+  jid: string,
+  { board = "build", act = false, doc = "" }: AskContext = {},
+): string {
   const me = realpathSync(join(SKILL_DIR, "bin", "job"));
   const review = board === "review";
   const rules = standingRules();

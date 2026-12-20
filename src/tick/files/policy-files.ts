@@ -1,7 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { pyDumps } from "../../lib/json.ts";
+import { EXIT } from "../../lib/errors.ts";
+import { JSON_INDENT, pyDumps } from "../../lib/json.ts";
 import { type Json, obj, shquote, uniq } from "../../lib/value.ts";
 import {
   BIN,
@@ -25,7 +26,7 @@ const KIRO_DESCRIPTION =
 const KIRO_PROMPT =
   "Use the alphonse skill. Run one pass and stop. Plain git commit and push are allowed; never force-push, merge, or create a PR or MR.";
 
-const json = (value: Json): string => `${pyDumps(value, { indent: 2 })}\n`;
+const json = (value: Json): string => `${pyDumps(value, { indent: JSON_INDENT })}\n`;
 const commandHook = (command: string) => ({ type: "command", command });
 
 function claudeHooks(guardHooks: Json | null): Json {
@@ -33,7 +34,7 @@ function claudeHooks(guardHooks: Json | null): Json {
   const handoff = commandHook(`${SETUP_HOOK_MARK}${shquote(JOB)} handoff`);
 
   const pipelineCheck = commandHook(
-    `grep -q 'alphonse/pipeline.json' || exit 0; ${SETUP_HOOK_MARK}${shquote(JOB)} pipeline check >&2 || exit 2`,
+    `grep -q 'alphonse/pipeline.json' || exit ${EXIT.ok}; ${SETUP_HOOK_MARK}${shquote(JOB)} pipeline check >&2 || exit ${EXIT.blocked}`,
   );
   return {
     ...obj(guardHooks),

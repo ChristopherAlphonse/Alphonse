@@ -5,6 +5,8 @@ import {
   BRIDGE_PIDFILE,
   BRIDGE_START_POLLS,
   BRIDGE_START_POLL_MS,
+  EXTENSION_CONNECT_POLLS,
+  EXTENSION_CONNECT_POLL_MS,
   PROTOCOL_VERSION,
   STATE_DIR,
 } from "../shared/config.ts";
@@ -45,11 +47,23 @@ export async function ensureBridge(): Promise<void> {
   for (let poll = 0; poll < BRIDGE_START_POLLS; poll++) {
     forgetToken();
     if ((await bridgeReady())?.version === PROTOCOL_VERSION) {
+      await pairedExtensionReconnected();
       return;
     }
     await sleep(BRIDGE_START_POLL_MS);
   }
   throw new Error("the bridge did not start");
+}
+
+async function pairedExtensionReconnected(): Promise<void> {
+  for (let poll = 0; poll < EXTENSION_CONNECT_POLLS; poll++) {
+    const status = await bridgeReady();
+    const isSettled = !status?.keyId || status.ext;
+    if (isSettled) {
+      return;
+    }
+    await sleep(EXTENSION_CONNECT_POLL_MS);
+  }
 }
 
 /**

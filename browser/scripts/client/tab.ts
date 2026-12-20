@@ -10,7 +10,14 @@ import {
   PAGE_LOAD_POLL_MS,
 } from "../shared/config.ts";
 import { challengeWarning, classifyChallenge, probeFrom, probeScript } from "./challenge.ts";
-import { bridgeCall, evaluate, evaluateIn, type Send } from "./client.ts";
+import {
+  bridgeCall,
+  evaluate,
+  evaluateIn,
+  ExtensionRefusal,
+  type Send,
+  TargetMissing,
+} from "./client.ts";
 import { field, logFailure, record, sleep } from "../shared/util.ts";
 import * as page from "./page.ts";
 
@@ -94,8 +101,8 @@ export async function warnOnChallenge(tab: string): Promise<void> {
 const quietly =
   (what: string) =>
   (error: unknown): null => {
-    const message = error instanceof Error ? error.message : String(error);
-    return /^(blocked|refused):|^no match for /.test(message) ? null : logFailure(what)(error);
+    const isExpected = error instanceof ExtensionRefusal || error instanceof TargetMissing;
+    return isExpected ? null : logFailure(what)(error);
   };
 
 export type Step = { doing: string; action: string };

@@ -9,6 +9,7 @@ import {
   eventsFor,
   evaluate,
   evaluateIn,
+  ExtensionRefusal,
   session,
   valueOf,
   type EvalOutcome,
@@ -600,7 +601,7 @@ const loggingFailure =
     } catch (error) {
       const [tab] = args;
       const [reason = ""] = (error instanceof Error ? error.message : String(error)).split("\n");
-      const shouldAnnounce = tab && !/^(blocked|refused):/.test(reason);
+      const shouldAnnounce = tab && !(error instanceof ExtensionRefusal);
       if (shouldAnnounce) {
         await announce(tab, `failed: ${reason.slice(FIRST_CHARACTER_INDEX, FAILURE_LOGGED_MAX)}`);
       }

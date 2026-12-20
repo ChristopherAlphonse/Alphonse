@@ -314,26 +314,24 @@ The `browse.ts` CLI never talks to Chrome itself. It sends one HTTP request per 
 
 #### Pros
 
-- The rules live in the extension, next to the browser, so they bind whatever the CLI sends. This is likely the main reason for the design, inferred from `guard` and the missing settings operation. It checks each CDP method against an allowlist and each page against your site rules, and the bridge protocol has no settings operation, so an agent cannot relax them.
-- The CLI is a new process for every command, so something long‑lived has to hold the state (inferred from the code): the pairing key, the token, the one extension connection and the buffered console and network lines. One bridge per user does that.
-- The extension dials out to `127.0.0.1`, so the bridge is the only listener, and it upgrades only a request from the fixed extension origin. Whether Chrome lets an extension listen on a port is not something this repository shows.
+- The rules live in the extension, next to the browser, so they bind whatever the CLI sends. It checks each CDP method against an allowlist and each page against your site rules, and the bridge protocol has no settings operation, so an agent cannot relax them.
+- The CLI is a new process for every command (`browser/scripts/browse.ts`). The bridge outlives it, one per user (`bridge.pid`), and holds the token, the pairing key, the one extension connection and the buffered console and network lines.
+- The extension opens the connection (`new WebSocket` in `background.js`) to `127.0.0.1`, and the bridge upgrades only a request from the fixed extension origin.
 - The CLI and the extension authenticate separately: a bearer token for the CLI, and a paired key with mutual proof for the extension.
 - Access is per tab. A tab joins the "Agent" group when you click the extension icon, and leaves it when you click again.
 
 #### Cons
 
-- Three parts and two protocols, where Playwright is one library. A change to an op touches the CLI, the bridge and the extension, and `PROTOCOL_VERSION` has to move with it.
+- Three parts and two protocols. A change to an op touches the CLI, the bridge and the extension, and `PROTOCOL_VERSION` has to move with it.
 - One more local process, and a one‑time load of the unpacked extension and pairing.
 - The extension must be reloaded when its ops change, and an old extension refuses newer ops.
 
 #### Alternatives
 
-- Chrome's own remote debugging port, driven straight from the CLI. As far as we know it needs Chrome started with a flag and exposes the whole protocol with no per‑tab or per‑site rules, so Alphonse would have to enforce them in the CLI, which the agent controls. The code does not record that this was weighed.
 - Chrome Native Messaging in place of the WebSocket. It needs a host manifest installed in the operating system, and the extension deliberately requests no native‑messaging permission. See [The browser pairs with a one‑time code](#the-browser-pairs-with-a-one-time-code).
-- Content scripts in place of `chrome.debugger`. They run inside the page, so a hostile page can reach them, and they can't use the DevTools commands the allowlist relies on, such as screenshots. The code does not record that this was weighed.
 - The CLI hosting the WebSocket itself. Each command would be a new server, with no place to keep the extension connection or the event buffer.
 
-**Revisit when** a second client needs the same Chrome, or when Chrome offers a way to scope the remote debugging port to granted tabs.
+**Revisit when** a second client needs the same Chrome.
 
 ## Releases come from PR titles and release PRs
 

@@ -11,7 +11,7 @@ import type {
   WaitingJob,
 } from "@/store/types.ts";
 
-export type RequestOptions = { method?: string; body?: string; timeoutMs?: number };
+export type RequestOptions = { method?: string; body?: string; timeoutMs?: number; etag?: string };
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const PROGRESS_LENGTH = 2;
@@ -21,12 +21,12 @@ type UnknownRecord = Record<string, unknown>;
 
 export function request(
   path: string,
-  { timeoutMs = REQUEST_TIMEOUT_MS, ...options }: RequestOptions = {},
+  { timeoutMs = REQUEST_TIMEOUT_MS, etag, ...options }: RequestOptions = {},
 ): Promise<Response> {
   return fetch(path, {
     ...options,
     credentials: "same-origin",
-    headers: { "X-Alphonse": "1" },
+    headers: { "X-Alphonse": "1", ...(etag ? { "If-None-Match": etag } : {}) },
     signal: AbortSignal.timeout(timeoutMs),
   });
 }

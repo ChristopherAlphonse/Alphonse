@@ -127,6 +127,26 @@ test("a request for a path under /static/ never falls through to the API", async
   expect((await call(req("GET", "/static/api/boards", TRUSTED))).status).toBe(403);
 });
 
+test("board jobs and stages answer 304 when the client already holds the current body", async () => {
+  for (const path of ["/api/build/jobs", "/api/build/stages"]) {
+    const first = await call(req("GET", path, TRUSTED));
+    const etag = first.headers.get("etag") ?? "";
+    expect(first.status).toBe(200);
+    const again = await call(req("GET", path, { ...TRUSTED, "if-none-match": etag }));
+    expect(again.status).toBe(304);
+    expect(await again.text()).toBe("");
+    const stale = await call(req("GET", path, { ...TRUSTED, "if-none-match": '"old"' }));
+    expect(stale.status).toBe(200);
+  }
+});
+
+test("a 304 for jobs still carries the dist stamp the page uses to reload itself", async () => {
+  const first = await call(req("GET", "/api/build/jobs", TRUSTED));
+  const etag = first.headers.get("etag") ?? "";
+  const again = await call(req("GET", "/api/build/jobs", { ...TRUSTED, "if-none-match": etag }));
+  expect(again.headers.get("x-dist")).toBe(first.headers.get("x-dist"));
+});
+
 test("the sessions routes need a trusted request and answer lists; a bad run id is 404", async () => {
   for (const path of ["/api/runs", "/api/runs?job=x", "/api/tick-log", "/api/audit?job=x"]) {
     expect((await call(req("GET", path, HOST))).status).toBe(403);

@@ -5,6 +5,7 @@ export const EXIT = { ok: 0, fail: 1, blocked: 2, interrupted: 130 } as const;
 export const HTTP = {
   ok: 200,
   seeOther: 303,
+  notModified: 304,
   badRequest: 400,
   forbidden: 403,
   notFound: 404,

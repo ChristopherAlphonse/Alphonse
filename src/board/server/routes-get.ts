@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HTTP } from "../../lib/errors.ts";
+import { formatJson } from "../../lib/json.ts";
 import { txt } from "../../lib/value.ts";
 import { snapshot } from "../../job/logic/snapshot.ts";
 import { BASE_ORDER, pipeline } from "../../job/pipeline/pipeline.ts";
@@ -16,7 +17,7 @@ import { BOARD_SPECS, boardRoute, jobFile, type BoardSpec } from "./boards.ts";
 import { chatTail } from "./chat.ts";
 import { distStamp, rebuildDashboard } from "./dashboard.ts";
 import { listDocs, readDoc } from "./docs.ts";
-import { forbidden, jsonRes, notFound, send, type Reply } from "./http.ts";
+import { forbidden, jsonRes, notFound, revalidatable, send, type Reply } from "./http.ts";
 import { favicon } from "./markup.ts";
 import { servePage } from "./pages.ts";
 import { auditSince, tickSince } from "./session-logs.ts";
@@ -27,7 +28,13 @@ import { own } from "./util.ts";
 const FAVICON_ROUTE = /^\/favicon-(?<board>[a-z]+)\.svg$/;
 const TEXT = "text/plain; charset=utf-8";
 
-type BoardGet = { board: string; spec: BoardSpec; ctx: Ctx; query: URLSearchParams };
+type BoardGet = {
+  board: string;
+  spec: BoardSpec;
+  ctx: Ctx;
+  query: URLSearchParams;
+  ifNoneMatch: string | null;
+};
 
 const PREFIXED: { prefix: string; serve: (name: string, access: Access) => Response }[] = [
   { prefix: STATIC_PREFIX, serve: serveStatic },
@@ -83,12 +90,12 @@ const QUERY_API: Record<string, (query: URLSearchParams) => Reply> = {
   },
 };
 
-function stages({ board }: BoardGet): Response {
+function stages({ board, ifNoneMatch }: BoardGet): Response {
   const comp = pipeline(ROOT);
   const custom = Object.keys(BASE_ORDER)
     .flatMap((workflow) => Object.values(comp[workflow]?.custom ?? {}))
     .filter((stage) => stage["workflow"] === board);
-  return jsonRes(HTTP.ok, {
+  const body = formatJson({
     order: comp[board]?.order ?? [],
     custom: Object.fromEntries(
       custom.map((stage) => [
@@ -98,11 +105,13 @@ function stages({ board }: BoardGet): Response {
     ),
     proposal: proposalSummary(),
   });
+  return revalidatable(body, ifNoneMatch);
 }
 
-function jobs({ spec, ctx }: BoardGet): Response {
+function jobs({ spec, ctx, ifNoneMatch }: BoardGet): Response {
   rebuildDashboard();
-  return jsonRes(HTTP.ok, JSON.stringify(allJobs().filter(spec.pick).map(snapshot)), {
+  const body = JSON.stringify(allJobs().filter(spec.pick).map(snapshot));
+  return revalidatable(body, ifNoneMatch, {
     "X-Dist": distStamp(),
     ...(ctx.stale() ? { "X-Board-Stale": "1" } : {}),
   });
@@ -123,7 +132,8 @@ function serveFavicon(board: string, dot: boolean, access: Access): Response {
   return access.hostOk ? send(HTTP.ok, favicon(board, { dot }), "image/svg+xml") : forbidden();
 }
 
-export function handleGet(ctx: Ctx, url: URL, access: Access): Reply {
+export function handleGet(ctx: Ctx, req: Request, access: Access): Reply {
+  const url = new URL(req.url);
   const path = url.pathname;
   const query = url.searchParams;
   if (path === "/") {
@@ -151,5 +161,6 @@ export function handleGet(ctx: Ctx, url: URL, access: Access): Reply {
   const { board, kind } = boardRoute(path);
   const spec = own(BOARD_SPECS, board);
   const boardGet = own(BOARD_GET, kind);
-  return spec && boardGet ? boardGet({ board, spec, ctx, query }) : notFound();
+  const ifNoneMatch = req.headers.get("if-none-match");
+  return spec && boardGet ? boardGet({ board, spec, ctx, query, ifNoneMatch }) : notFound();
 }

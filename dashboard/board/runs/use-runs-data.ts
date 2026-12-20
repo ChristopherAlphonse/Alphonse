@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { parseAudit, parseRun, text, type AuditLine, type Run } from "@/board/sessions-data.ts";
+import { everyVisible } from "@/lib/visible-interval.ts";
 import { request } from "@/store/payloads.ts";
 
 export type View = "run" | "tick" | "audit";
@@ -75,10 +76,10 @@ export function useRunsData({
       }
     };
     void refresh();
-    const timer = window.setInterval(() => void refresh(), open ? REFRESH_MS : IDLE_REFRESH_MS);
+    const stop = everyVisible(() => void refresh(), open ? REFRESH_MS : IDLE_REFRESH_MS);
     return () => {
       stale.abort();
-      window.clearInterval(timer);
+      stop();
     };
   }, [open, view, job, selected]);
 

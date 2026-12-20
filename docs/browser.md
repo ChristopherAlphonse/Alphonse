@@ -8,7 +8,7 @@ agent → browse.ts (CLI) → bridge (127.0.0.1:9223) → extension → a tab in
 
 ## How the browser is controlled
 
-The extension uses Chrome's own `chrome.debugger` extension API, which speaks the Chrome DevTools Protocol (CDP) to a tab. It requests the `debugger` permission in `browser/extension/manifest.json`. No browser-automation library is involved: not Playwright, not Puppeteer, and no browser is launched. The extension attaches to tabs in your already-running Chrome, so the agent uses your signed-in sessions. [Agents drive your own Chrome](decisions.md#agents-drive-your-own-chrome) explains why.
+The extension uses Chrome's own `chrome.debugger` extension API, which speaks the Chrome DevTools Protocol (CDP) to a tab. It requests the `debugger` permission in `browser/extension/manifest.json`. No browser-automation library is involved: not Playwright, not Puppeteer, and no browser is launched. The extension attaches to tabs in your already-running Chrome, so the agent uses your signed-in sessions. [Agents drive your own Chrome](decisions.md#agents-drive-your-own-chrome) explains why. [The CLI reaches Chrome through a bridge and an extension](decisions.md#the-cli-reaches-chrome-through-a-bridge-and-an-extension) explains why there are three parts.
 
 | Step    | Call                                                                                                          | Where in `background.js`    |
 | ------- | ------------------------------------------------------------------------------------------------------------- | --------------------------- |

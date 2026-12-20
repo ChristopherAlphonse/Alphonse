@@ -1,5 +1,7 @@
 # Browser internals
 
+The wire contract between the CLI, the bridge and the extension is in [Browser bridge protocol](browser-protocol.md).
+
 ```
 agent → browse.ts (CLI) → bridge (127.0.0.1:9223) → extension → a tab in the "Agent" group
 ```

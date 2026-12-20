@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Refused } from "../../lib/errors.ts";
 import { prContent } from "../repo/pr-body.ts";
 import { forgeOf } from "../repo/open-pr.ts";
 
@@ -53,6 +54,8 @@ case "$1 $2" in
 esac`,
   );
 const request = (id: string) => writeFileSync(join(dir(id), "openpr-requested.md"), "now\n");
+const TITLE_REFUSAL = "pr-body.md needs a `Title: type(scope): subject` line";
+const TESTS_REFUSAL = "pr-body.md needs a Tests or How to Test section";
 const PR_BODY =
   "STATUS: READY\n\nTitle: feat: x\n\n## Summary\n\nwhy\n\n## Tests\n\nran it\n\n## Review notes\n\nnit\n";
 
@@ -117,8 +120,8 @@ test("the PR body runs from Title to the end of Tests and drops STATUS and Revie
 });
 
 test("a PR body without a Title or a Tests section is refused with the reason", () => {
-  expect(prContent("## Tests\n\nx")).toContain("Title");
-  expect(prContent("Title: t\n\n## Summary\n\ns")).toContain("Tests");
+  expect(() => prContent("## Tests\n\nx")).toThrow(new Refused(TITLE_REFUSAL));
+  expect(() => prContent("Title: t\n\n## Summary\n\ns")).toThrow(new Refused(TESTS_REFUSAL));
 });
 
 test("the forge CLI follows the origin host, https or ssh, and an unknown host is refused", () => {

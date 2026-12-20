@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
-import { commandOf, alive, killGroup, pidAlive, terminate } from "../../lib/compat.ts";
+import { ProcessGone, alive, commandOf, killGroup, pidAlive, terminate } from "../../lib/compat.ts";
 import { EXIT, Refused } from "../../lib/errors.ts";
 import { pyDumps, writePrivate } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
@@ -90,9 +90,9 @@ function listening(port: number): Promise<boolean> {
   });
 }
 
-function readWatch(): Obj {
+function readWatch(watchFile: string = join(state, WATCH_FILE)): Obj {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(join(state, WATCH_FILE), "utf8"));
+    const parsed: unknown = JSON.parse(readFileSync(watchFile, "utf8"));
     return isObj(parsed) ? parsed : {};
   } catch {
     return {};
@@ -160,7 +160,7 @@ export async function cmdEnsure(): Promise<void> {
         console.log(txt(info["url"]));
         return;
       }
-      await cmdStop(true);
+      await stopBoard();
       console.error(
         `board replaced: its code changed since it started. The old link (${txt(info["url"])}) no longer works.`,
       );
@@ -179,32 +179,50 @@ export async function cmdEnsure(): Promise<void> {
   }
 }
 
-export async function cmdStop(quiet = false): Promise<void> {
-  const info = readWatch();
+/** What {@link stopBoard} found: no board of ours behind the watch file, or one it stopped. */
+export type StopBoardResult = { status: "not-running" } | { status: "stopped"; pid: number };
+
+/**
+ * Stops the board recorded in `watchFile` and waits until its process has exited.
+ *
+ * Signals the recorded pid only while it listens on the recorded port and runs `bin/board`;
+ * otherwise it treats the record as stale and removes the file.
+ *
+ * @throws Refused when the board is still running once the wait is over.
+ */
+export async function stopBoard(
+  watchFile: string = join(state, WATCH_FILE),
+): Promise<StopBoardResult> {
+  const info = readWatch(watchFile);
   const pid = Number(info["pid"]);
-  const noBoard = (): void => {
-    if (!quiet) {
-      console.log("no board running");
-    }
-  };
   if (!Object.keys(info).length) {
-    noBoard();
-    return;
+    return { status: "not-running" };
   }
   const command = pidAlive(pid) ? commandOf(pid) : "";
   const isThisBoard = (await listening(Number(info["port"] ?? 0))) && command.includes(BOARD_BIN);
   if (!isThisBoard) {
-    rmSync(join(state, WATCH_FILE), { force: true });
-    noBoard();
-    return;
+    rmSync(watchFile, { force: true });
+    return { status: "not-running" };
   }
-  terminate(pid);
-  for (let attempt = 0; attempt < STOP_ATTEMPTS && pidAlive(pid); attempt++) {
+  try {
+    terminate(pid);
+  } catch (error) {
+    if (!(error instanceof ProcessGone)) {
+      throw error;
+    }
+  }
+  for (let attempt = 0; attempt < STOP_ATTEMPTS; attempt++) {
+    if (!pidAlive(pid)) {
+      return { status: "stopped", pid };
+    }
     await Bun.sleep(STOP_POLL_MS);
   }
-  if (!quiet) {
-    console.log(`stopped board ${pid}`);
-  }
+  throw new Refused(`the board (pid ${pid}) did not stop`);
+}
+
+export async function cmdStop(): Promise<void> {
+  const result = await stopBoard();
+  console.log(result.status === "stopped" ? `stopped board ${result.pid}` : "no board running");
 }
 
 function shutDown(): void {

@@ -5,7 +5,7 @@ const FIRST_USER_ARG = 2;
 const [cmd, arg] = process.argv.slice(FIRST_USER_ARG);
 try {
   if (cmd === "watch") {
-    cmdWatch(arg ?? String(FIRST_PORT)); // the server keeps the process alive
+    cmdWatch(arg ?? String(FIRST_PORT));
   } else if (cmd === "ensure") {
     await cmdEnsure();
     process.exit(EXIT.ok);

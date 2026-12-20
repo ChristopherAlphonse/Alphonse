@@ -149,7 +149,7 @@ The extension and the bridge pair once with an ECDH key exchange that you confir
 #### Alternatives
 
 - A static token pasted into the extension. It’s simpler, but the token would sit in extension storage and travel on every connection.
-- Chrome Native Messaging. It needs a host manifest installed in the operating system, and the extension deliberately requests no native‑messaging permission.
+- Chrome Native Messaging. Chrome requires a native messaging host manifest, and on Windows an installer‑created registry key ([native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)). The extension deliberately requests no native‑messaging permission.
 
 ## Each job gets its own git worktree
 
@@ -324,11 +324,15 @@ The `browse.ts` CLI never talks to Chrome itself. It sends one HTTP request per 
 
 - Three parts and two protocols. A change to an op touches the CLI, the bridge and the extension, and `PROTOCOL_VERSION` has to move with it.
 - One more local process, and a one‑time load of the unpacked extension and pairing.
+- Chrome shows a warning bar in every window of the profile while an extension is attached ([chrome.debugger](https://developer.chrome.com/docs/extensions/reference/api/debugger)).
+- Chrome supports `chrome.debugger` only on a best‑effort basis for developer‑facing debugging extensions ([DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/#extension)), and says CDP is not a supported public API for third parties and may change without notice ([FAQ](https://chromedevtools.github.io/devtools-protocol/#is-cdp-supported)). R14 in [Known risks](risks.md) tracks this.
 - The extension must be reloaded when its ops change, and an old extension refuses newer ops.
 
 #### Alternatives
 
-- Chrome Native Messaging in place of the WebSocket. It needs a host manifest installed in the operating system, and the extension deliberately requests no native‑messaging permission. See [The browser pairs with a one‑time code](#the-browser-pairs-with-a-one-time-code).
+- Chrome Native Messaging in place of the WebSocket. Chrome requires a native messaging host manifest, and on Windows an installer‑created registry key ([native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)). The extension deliberately requests no native‑messaging permission. See [The browser pairs with a one‑time code](#the-browser-pairs-with-a-one-time-code).
+- Chrome's remote debugging port, driven from the CLI. Launching Chrome with `--remote-debugging-port` starts a local HTTP server that exposes REST endpoints and WebSocket connections for CDP ([DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/#endpoints)). The allowlist and tab grants live in the extension today, and with the port they would have to live elsewhere. The repository does not record why it was not chosen.
+- Content scripts in place of `chrome.debugger`. They run in an isolated world inside the page and can use only a short list of extension APIs directly (`dom`, `i18n`, `storage` and some of `runtime`); `chrome.debugger` is not on it ([content scripts](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts)).
 - The CLI hosting the WebSocket itself. Each command would be a new server, with no place to keep the extension connection or the event buffer.
 
 **Revisit when** a second client needs the same Chrome.

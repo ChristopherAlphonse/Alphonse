@@ -17,7 +17,7 @@ The extension uses Chrome's own `chrome.debugger` extension API, which speaks th
 | Events  | `chrome.debugger.onEvent`, slimmed and sent to the bridge                                                     | `FORWARD`                   |
 | Detach  | `chrome.debugger.onDetach` forgets the tab                                                                    | listener under `attach`     |
 
-Only a tab in the "Agent" group is attached. `attach` tolerates an "already attached" error from Chrome and carries on.
+Only a tab in the "Agent" group is attached, and Chrome shows a warning bar in every window of the profile while an extension is attached ([chrome.debugger](https://developer.chrome.com/docs/extensions/reference/api/debugger)). Chrome supports `chrome.debugger` only on a best‑effort basis for developer‑facing debugging extensions, and says CDP may change without notice ([DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/#extension)). `attach` tolerates an "already attached" error from Chrome and carries on.
 
 ### What an agent can send
 

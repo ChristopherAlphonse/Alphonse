@@ -16,6 +16,7 @@ import {
 import {
   BASELINE_DIR,
   BASELINE_DIR_MODE,
+  BRIDGE_PIDFILE,
   CHANGES_SHOWN_MAX,
   DEFAULT_BASELINE,
   ELEMENT_WAIT_POLLS,
@@ -33,6 +34,7 @@ import {
   formatBody,
   formatFrames,
   formatRules,
+  formatStop,
   formatTabs,
   type Frame,
   type Tab,
@@ -54,7 +56,7 @@ import {
   NOT_FOUND,
   SINGULAR_COUNT,
 } from "./tour-flow.ts";
-import { offerExtensionSetup } from "../client/startup.ts";
+import { offerExtensionSetup, stopBridge } from "../client/startup.ts";
 import {
   agent,
   announce,
@@ -184,10 +186,8 @@ const singleCommands: Record<string, Command> = {
     }
     throw new Error("the code expired before the extension used it; run `browse pair` again");
   },
-  bridge() {
-    runBridge();
-    return Promise.resolve();
-  },
+  bridge: () => Promise.resolve(runBridge()),
+  stop: async () => formatStop(await stopBridge(), BRIDGE_PIDFILE),
   async rules() {
     return formatRules(record(await bridgeCall({ op: "rules" })));
   },

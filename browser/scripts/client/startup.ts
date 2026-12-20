@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   BRIDGE_PIDFILE,
@@ -50,6 +50,43 @@ export async function ensureBridge(): Promise<void> {
     await sleep(BRIDGE_START_POLL_MS);
   }
   throw new Error("the bridge did not start");
+}
+
+/**
+ * What {@link stopBridge} found. `not-responding` means a live process holds the PID file but no
+ * bridge answers on the port, so that process was left running.
+ */
+export type StopBridgeResult =
+  | { status: "already-stopped" }
+  | { status: "not-responding"; pid: number }
+  | { status: "stopped"; pid: number };
+
+/**
+ * Stops the bridge this state folder recorded, and waits until its process has exited.
+ *
+ * Signals the PID file's process only while a bridge answers on the port with this folder's
+ * token; when none answers it leaves that process and the PID file alone.
+ *
+ * @throws Error when the bridge is still running once the wait is over.
+ */
+export async function stopBridge(): Promise<StopBridgeResult> {
+  if (!isAlive(BRIDGE_PIDFILE)) {
+    rmSync(BRIDGE_PIDFILE, { force: true });
+    return { status: "already-stopped" };
+  }
+  const pid = Number(readFileSync(BRIDGE_PIDFILE, "utf8"));
+  if (!(await bridgeReady())) {
+    return { status: "not-responding", pid };
+  }
+  process.kill(pid);
+  for (let poll = 0; poll < BRIDGE_START_POLLS; poll++) {
+    if (!isAlive(BRIDGE_PIDFILE)) {
+      rmSync(BRIDGE_PIDFILE, { force: true });
+      return { status: "stopped", pid };
+    }
+    await sleep(BRIDGE_START_POLL_MS);
+  }
+  throw new Error(`the bridge (pid ${pid}) did not stop`);
 }
 
 export function offerExtensionSetup(): string {

@@ -68,7 +68,7 @@ Every command is in [SKILL.md](SKILL.md).
 
 ## Stop and remove
 
-- **Stop the bridge:** end the process that started it (its terminal tab). The extension then shows the bridge as disconnected.
+- **Stop the bridge:** `bun browser/scripts/browse.ts stop`. The extension then shows the bridge as disconnected, and the next command starts it again.
 - **Unpair:** `bun browser/scripts/browse.ts pair --revoke` deletes the shared pairing key.
 - **Remove the extension:** remove it from `chrome://extensions`. A remove also deletes its rules and activity list from that Chrome profile; the agent rules live only there.
 - **Remove local state:** `rm -rf ~/.cache/browse` (or `$BROWSE_STATE`). That folder holds the bridge token, the pairing key and the bridge PID file.

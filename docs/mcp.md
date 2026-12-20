@@ -28,7 +28,7 @@ with `ALPHONSE_ROOT` set. The prompt tells the agent to:
 
 Success is the existence of `posted.md`; the job audit log records `post-comments: posted`. Any other outcome, including Kiro not being enabled or not on `PATH`, appends the reason to `post-requested.md`, leaves the click as a `post` row in `job queue`, and a session finishes the job by hand. `SKILL.md` describes that fallback as posting "through the forge MCP tool".
 
-Alphonse writes no MCP configuration for this. The GitLab server must already be set up in the user's own Kiro configuration under the name `gitlab`, since the trusted tool names are `@gitlab/...`. Without it, Kiro cannot call those tools and the run ends without `posted.md`.
+Alphonse writes no MCP configuration for this. The trusted tool names use the `@gitlab/<tool>` form, which Kiro's CLI reference describes as `@server` references for `--trust-tools`, and it documents `kiro-cli mcp add` for configuring a server ([Kiro CLI reference](https://kiro.dev/docs/reference/cli-commands/)). If `posted.md` is missing after the run, `postByAgent` takes the failure path above.
 
 ### Limits
 
@@ -37,13 +37,13 @@ Alphonse writes no MCP configuration for this. The GitLab server must already be
 
 ## Where MCP is turned off
 
-| CLI      | How                                                                                                                            | Source                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Claude   | `--strict-mcp-config --mcp-config '{"mcpServers":{}}'`: ignores every other MCP source and loads none                          | `src/board/engines/claude.ts`; asserted in `src/board/engines/test/drivers.test.ts` |
-| Kiro     | `--trust-tools` lists only `execute_bash,fs_read`, so no MCP tool is pre-trusted                                               | `src/board/engines/kiro.ts`                                                         |
-| OpenCode | Nothing. The driver passes `run --auto` and no MCP option, so MCP servers the user configured in OpenCode are not switched off | `src/board/engines/opencode.ts`                                                     |
+| CLI      | How                                                                                                                                                                                                                                                                                 | Source                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Claude   | `--strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Claude's docs say the flag skips MCP servers from places such as `.mcp.json`, `~/.claude.json` or a plugin and loads only those passed with `--mcp-config` ([CLI reference](https://code.claude.com/docs/en/cli-reference)) | `src/board/engines/claude.ts`; asserted in `src/board/engines/test/drivers.test.ts` |
+| Kiro     | `--trust-tools=execute_bash,fs_read`. Kiro's docs say the flag pre-approves the listed tools and that interactive V3 ignores it ([CLI reference](https://kiro.dev/docs/reference/cli-commands/)). The driver does not pass `--no-interactive`                                       | `src/board/engines/kiro.ts`                                                         |
+| OpenCode | Nothing. The driver passes `run --auto` and no MCP option                                                                                                                                                                                                                           | `src/board/engines/opencode.ts`                                                     |
 
-OpenCode is the gap: nothing in the driver or its tests limits MCP there.
+OpenCode is the gap: nothing in the driver or its tests limits MCP there. What OpenCode itself does with MCP servers and `--auto` is not documented here yet.
 
 ## Guard behaviour
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.45.3
+
+- fix(board): keep the dev board running and cut its polling cost (#189)
+
 ## 1.45.2
 
 - Feat/browse stop (#188)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { parseStatus, type SyncStatus } from "@/sync/status.ts";
+import { everyVisible } from "@/lib/visible-interval.ts";
 import { request } from "@/store/payloads.ts";
 
 const REFRESH_MS = 30_000;
@@ -26,8 +27,7 @@ export function useSyncStatus() {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), REFRESH_MS);
-    return () => window.clearInterval(timer);
+    return everyVisible(() => void refresh(), REFRESH_MS);
   }, [refresh]);
 
   return { status, refresh };

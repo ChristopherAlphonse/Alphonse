@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { guardedLines } from "@/editor/lines.ts";
+import { everyVisible } from "@/lib/visible-interval.ts";
 import type { EditorDependencies, Snapshot } from "@/editor/types.ts";
 
 const FILE_POLL_INTERVAL_MS = 3000;
@@ -53,10 +54,10 @@ export function useEditorFile(
         changedOnDisk(snapshot);
       }
     };
-    const timer = window.setInterval(() => void poll(), FILE_POLL_INTERVAL_MS);
+    const stop = everyVisible(() => void poll(), FILE_POLL_INTERVAL_MS);
     return () => {
       closed = true;
-      window.clearInterval(timer);
+      stop();
     };
   }, [deps]);
 

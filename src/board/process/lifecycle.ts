@@ -15,7 +15,7 @@ import { ProcessGone, alive, commandOf, killGroup, pidAlive, terminate } from ".
 import { EXIT, Refused } from "../../lib/errors.ts";
 import { formatJson, writePrivate } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
-import { exitWhenOrphaned } from "../../job/owners.ts";
+import { exitWhenOrphaned, registerOwner } from "../../job/owners.ts";
 import { startSession } from "../../job/sessions.ts";
 import {
   CHAT_HASH_FILE,
@@ -225,10 +225,22 @@ export async function cmdStop(): Promise<void> {
   console.log(result.status === "stopped" ? `stopped board ${result.pid}` : "no board running");
 }
 
+function runFiles(run: string): string[] {
+  try {
+    return readdirSync(run);
+  } catch (err) {
+    const isMissing = err instanceof Error && "code" in err && err.code === "ENOENT";
+    if (isMissing) {
+      return [];
+    }
+    throw err;
+  }
+}
+
 function shutDown(): void {
   const run = join(JOB_STATE, "run");
   try {
-    for (const file of readdirSync(run).filter(
+    for (const file of runFiles(run).filter(
       (name) => name.startsWith(`${process.pid}-`) && name.endsWith(".json"),
     )) {
       try {
@@ -293,5 +305,6 @@ export function cmdWatch(port: string): void {
       Math.min((limit / IDLE_CHECKS_PER_LIMIT) * MS_PER_SECOND, MAX_IDLE_CHECK_MS),
     );
   }
+  registerOwner(ROOT);
   void exitWhenOrphaned(ROOT, shutDown);
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { parseReport, type WorktreeReport } from "@/board/worktrees/report.ts";
+import { everyVisible } from "@/lib/visible-interval.ts";
 import { isRecord, request } from "@/store/payloads.ts";
 
 const REFRESH_MS = 30_000;
@@ -40,8 +41,7 @@ export function useWorktreeReport(open: boolean) {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), REFRESH_MS);
-    return () => window.clearInterval(timer);
+    return everyVisible(() => void refresh(), REFRESH_MS);
   }, [refresh]);
 
   useEffect(() => {

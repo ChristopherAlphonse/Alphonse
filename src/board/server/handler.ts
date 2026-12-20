@@ -12,7 +12,7 @@ export function handler(ctx: Ctx): (req: Request) => Reply {
     const url = new URL(req.url);
     const access = accessOf(req, ctx.port);
     if (req.method === "GET") {
-      return handleGet(ctx, url, access);
+      return handleGet(ctx, req, access);
     }
     return req.method === "POST" && access.trusted
       ? handlePost(ctx, req, url.pathname)

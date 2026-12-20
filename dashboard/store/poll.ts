@@ -1,5 +1,6 @@
 import { requireElement } from "@/lib/dom.ts";
-import { parseJobs, parseJson, parseStages, request } from "@/store/payloads.ts";
+import { parseJobs, parseJson, parseStages } from "@/store/payloads.ts";
+import { fetchRevalidated } from "@/store/revalidate.ts";
 import { renderAll } from "@/render/canvas.ts";
 import { renderTabs } from "@/render/nav.ts";
 import { isFinished, needsHumanCount, state, stateChanged } from "@/store/state.ts";
@@ -41,15 +42,12 @@ function applyStages(boardView: BoardView, payload: StagesPayload): void {
 
 async function fetchJobs(boardView: BoardView): Promise<void> {
   try {
-    const [jobsResponse, stagesResponse] = await Promise.all([
-      request(`/api/${boardView.definition.id}/jobs`),
-      request(`/api/${boardView.definition.id}/stages`),
+    const [jobs, stages] = await Promise.all([
+      fetchRevalidated(`/api/${boardView.definition.id}/jobs`),
+      fetchRevalidated(`/api/${boardView.definition.id}/stages`),
     ]);
-    if (!jobsResponse.ok || !stagesResponse.ok) {
-      throw new Error(`status ${jobsResponse.status}/${stagesResponse.status}`);
-    }
-    state.boardIsStale = jobsResponse.headers.get("X-Board-Stale") === "1";
-    const stamp = jobsResponse.headers.get("X-Dist");
+    state.boardIsStale = jobs.response.headers.get("X-Board-Stale") === "1";
+    const stamp = jobs.response.headers.get("X-Dist");
     if (stamp && pageStamp === null) {
       pageStamp = stamp;
     }
@@ -58,8 +56,7 @@ async function fetchJobs(boardView: BoardView): Promise<void> {
       window.location.reload();
       return;
     }
-    const [jobsText, stagesText] = await Promise.all([jobsResponse.text(), stagesResponse.text()]);
-    const payloadSignature = `${jobsText}\n${stagesText}`;
+    const payloadSignature = `${jobs.text}\n${stages.text}`;
     if (payloadSignature === boardView.payloadSignature) {
       if (boardView.definition.id === state.activeBoardId) {
         renderTabs();
@@ -69,14 +66,14 @@ async function fetchJobs(boardView: BoardView): Promise<void> {
       return;
     }
     boardView.payloadSignature = payloadSignature;
-    boardView.jobs = parseJobs(parseJson(jobsText, "jobs"));
+    boardView.jobs = parseJobs(parseJson(jobs.text, "jobs"));
     const isFilterTabGone =
       (boardView.filter === "needs" && needsHumanCount(boardView) === 0) ||
       (boardView.filter === "done" && !boardView.jobs.some(isFinished));
     if (isFilterTabGone) {
       boardView.filter = "all";
     }
-    applyStages(boardView, parseStages(parseJson(stagesText, "stages")));
+    applyStages(boardView, parseStages(parseJson(stages.text, "stages")));
     if (boardView.definition.id === state.activeBoardId) {
       renderAll();
     } else {

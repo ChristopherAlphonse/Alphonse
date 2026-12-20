@@ -41,6 +41,12 @@ test("claude limits the shell to the job CLI and turns MCP off", () => {
   expect(after(args, "--append-system-prompt")).toBe("SYS");
 });
 
+test("kiro runs non-interactive so its trust list applies", () => {
+  const [args] = kiro.args(turn);
+  expect(args).toContain("--no-interactive");
+  expect(args).toContain("--trust-tools=execute_bash,fs_read");
+});
+
 test("claude adds model, effort and resume only when given", () => {
   const [bare] = claude.args(turn);
   for (const flag of ["--model", "--effort", "--resume"]) {

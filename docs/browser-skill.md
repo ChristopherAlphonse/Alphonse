@@ -14,7 +14,7 @@ Each agent command passes through four parts before it touches a page.
 agent → browse.ts (CLI) → bridge on 127.0.0.1:9223 → Chrome extension → tabs in the blue “Agent” group
 ```
 
-The agent runs `bun browser/scripts/browse.ts`. That command talks to a local bridge, the bridge talks to the Chrome extension over a WebSocket, and the extension drives the tab through the Chrome DevTools protocol. The agent sees only tabs in the “Agent” tab group, and clicking the extension icon on a tab grants or takes back access.
+The agent runs `bun browser/scripts/browse.ts`. That command talks to a local bridge, the bridge talks to the Chrome extension over a WebSocket, and the extension drives the tab through the Chrome DevTools protocol, using Chrome's own `chrome.debugger` API and no automation library such as Playwright ([how](browser.md#how-the-browser-is-controlled)). The agent sees only tabs in the “Agent” tab group, and clicking the extension icon on a tab grants or takes back access.
 
 When a page needs you, such as a sign‑in, a two‑factor prompt or a payment, the agent hands the tab to you. A card in the corner and a WAIT badge on the extension icon stay until you’re done, even across reloads and redirects.
 

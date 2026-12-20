@@ -73,6 +73,7 @@ export const kiro: Driver = {
       exe,
       "chat",
       "--v3",
+      "--no-interactive",
       "--output-format",
       "stream-json",
       "--trust-tools=execute_bash,fs_read",

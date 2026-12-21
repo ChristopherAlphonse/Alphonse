@@ -8,6 +8,7 @@ import { justify } from "../logic/justify.ts";
 import { oracleProblems } from "../logic/oracle.ts";
 import { transitions } from "../logic/workflow.ts";
 import { fingerprint, protectedHits } from "../repo/repo.ts";
+import { sandboxCommand } from "../sandbox.ts";
 import {
   CHECKS_FILE,
   type Job,
@@ -47,10 +48,12 @@ function runCheck(
   cwd: string,
   env: Record<string, string | undefined>,
   limit: number,
+  jid: string,
 ): CheckRun {
-  const result = Bun.spawnSync(["/bin/sh", "-c", cmd], {
+  const command = sandboxCommand("checks", ["/bin/sh", "-c", cmd], env, jid);
+  const result = Bun.spawnSync(command.argv, {
     cwd,
-    env,
+    env: command.env,
     timeout: limit * MS_PER_SECOND,
   });
   if (result.exitedDueToTimeout) {
@@ -105,6 +108,7 @@ function coverageCheck(
   cwd: string,
   env: Record<string, string | undefined>,
   limit: number,
+  jid: string,
 ): Result {
   const command = isObj(cov) ? cov["command"] : undefined;
   const min = isObj(cov) ? cov["min"] : undefined;
@@ -114,7 +118,7 @@ function coverageCheck(
       (min === undefined || typeof min === "number"),
     'coverage must be {"command": "<cmd>", "min": <percent>}',
   );
-  const { ok, out } = runCheck(command, cwd, env, limit);
+  const { ok, out } = runCheck(command, cwd, env, limit, jid);
   const log = `$ ${command}\n${rtk(out).slice(-LOG_TAIL_CHARS)}`;
   const low = min ?? 0;
   const nums = [...out.matchAll(/(\d+(?:\.\d+)?)\s*%/g)];
@@ -148,14 +152,14 @@ export function cmdGate(jid: string): void {
     const env: Record<string, string | undefined> = { ...process.env, ALPHONSE_BASE: baseOf(job) };
     delete env["ALPHONSE_HUMAN_KEY"];
     for (const [name, cmd] of Object.entries(cmds)) {
-      const { ok, out } = runCheck(cmd, cwd, env, cfg.checks_timeout);
+      const { ok, out } = runCheck(cmd, cwd, env, cfg.checks_timeout, jid);
       const log = `$ ${cmd}\n${rtk(out).slice(-LOG_TAIL_CHARS)}`;
       results.push(ok ? passing(name, log) : failing(name, `${name} failed`, log));
     }
     results.push(testsTouched(job, cwd));
     results.push(testsKept(job, cwd));
     if (cfg["coverage"]) {
-      results.push(coverageCheck(cfg["coverage"], cwd, env, cfg.checks_timeout));
+      results.push(coverageCheck(cfg["coverage"], cwd, env, cfg.checks_timeout, jid));
     }
   }
   const tree = fingerprint(cwd);

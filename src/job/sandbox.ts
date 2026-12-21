@@ -1,0 +1,387 @@
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { git } from "../lib/git.ts";
+import { EXIT, die, need } from "../lib/errors.ts";
+import { JSON_INDENT, formatJson } from "../lib/json.ts";
+import { uniq } from "../lib/value.ts";
+import type { Harness } from "../tick/core/env.ts";
+import { ROOT, STATE, config, loadJob, repoOf } from "./state.ts";
+
+/** The sandbox runner every agent CLI is wrapped in: `@anthropic-ai/sandbox-runtime`. */
+export const SANDBOX_PROGRAM = "srt";
+
+/** The command that installs {@link SANDBOX_PROGRAM}, quoted in every refusal. */
+export const SANDBOX_INSTALL = "bun add -g @anthropic-ai/sandbox-runtime";
+
+type HarnessSandbox = {
+  domains: string[];
+  writes: string[];
+  readonlyHome: string[];
+  argv: (argv: string[]) => string[];
+};
+
+const OPENCODE_STANDALONE = "--standalone";
+
+function withOpencodeStandalone(argv: string[]): string[] {
+  const [program = "", subcommand = "", ...rest] = argv;
+  const isRun = subcommand === "run";
+  const hasFlag = rest.includes(OPENCODE_STANDALONE);
+  return isRun && !hasFlag ? [program, subcommand, OPENCODE_STANDALONE, ...rest] : argv;
+}
+
+/**
+ * What each agent CLI needs inside the sandbox: the hosts of its own service, the folders in the
+ * home directory it writes, the folders under those that must stay read-only because the CLI runs
+ * what they hold, and the change its argv needs. Sources are listed in docs/sandbox.md.
+ */
+export const HARNESS_SANDBOX: Record<Harness, HarnessSandbox> = {
+  claude: {
+    domains: ["api.anthropic.com"],
+    writes: ["~/.claude/projects"],
+    readonlyHome: [],
+    argv: (argv) => argv,
+  },
+  opencode: {
+    domains: ["opencode.ai", "*.opencode.ai", "models.dev"],
+    writes: ["~/.local/share/opencode"],
+    readonlyHome: [],
+    argv: withOpencodeStandalone,
+  },
+  kiro: {
+    domains: [
+      "app.kiro.dev",
+      "eu-central-1.app.kiro.dev",
+      "assets.app.kiro.dev",
+      "cli.kiro.dev",
+      "prod.us-east-1.auth.desktop.kiro.dev",
+      "prod.us-east-1.telemetry.desktop.kiro.dev",
+      "prod.download.desktop.kiro.dev",
+      "prod.download.cli.kiro.dev",
+      "desktop-release.q.us-east-1.amazonaws.com",
+      "q.us-east-1.amazonaws.com",
+      "q.eu-central-1.amazonaws.com",
+      "runtime.us-east-1.kiro.dev",
+      "runtime.eu-central-1.kiro.dev",
+      "management.us-east-1.kiro.dev",
+      "management.eu-central-1.kiro.dev",
+      "telemetry.us-east-1.kiro.dev",
+      "telemetry.eu-central-1.kiro.dev",
+    ],
+    writes: ["~/.kiro"],
+    readonlyHome: [
+      "~/.kiro/agents",
+      "~/.kiro/hooks",
+      "~/.kiro/settings",
+      "~/.kiro/skills",
+      "~/.kiro/steering",
+      "~/.kiro/workflows",
+      "~/.kiro/powers",
+    ],
+    argv: (argv) => argv,
+  },
+};
+
+/** Hosts every pass may reach whatever its CLI: the npm registry, for `bun install`. */
+export const COMMON_DOMAINS = ["registry.npmjs.org"];
+
+/** Credential stores no agent may read unless `sandbox.allow_read` names them. */
+export const SECRET_PATHS = [
+  "~/.ssh",
+  "~/.aws",
+  "~/.gnupg",
+  "~/.azure",
+  "~/.kube",
+  "~/.docker",
+  "~/.config/gcloud",
+  "~/.netrc",
+  "~/.git-credentials",
+];
+
+const PROJECT_POLICY_PATHS = [
+  ".claude",
+  ".opencode",
+  "opencode.json",
+  "opencode.jsonc",
+  ".kiro",
+  ".planning/alphonse/config.json",
+  ".planning/alphonse/sandbox",
+  ".planning/alphonse/hooks",
+];
+
+const GITHUB_API = "api.github.com";
+const GITHUB = "github.com";
+const REMOTE_HOST = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?(?<host>[^:/]+)/i;
+
+/** The `sandbox` block of `.planning/alphonse/config.json`, with defaults applied. */
+export type SandboxSettings = {
+  enabled: boolean;
+  allowed_domains: string[];
+  allow_write: string[];
+  allow_read: string[];
+  deny_read: string[];
+  allow_local_binding: boolean;
+};
+
+const SANDBOX_DEFAULTS: SandboxSettings = {
+  enabled: true,
+  allowed_domains: [],
+  allow_write: [],
+  allow_read: [],
+  deny_read: [],
+  allow_local_binding: false,
+};
+
+const LIST_KEYS = ["allowed_domains", "allow_write", "allow_read", "deny_read"] as const;
+const FLAG_KEYS = ["enabled", "allow_local_binding"] as const;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Reads and checks the `sandbox` block of the project config.
+ *
+ * @throws {Refused} when the block or one of its keys has the wrong type.
+ */
+export function sandboxSettings(raw: unknown = config()["sandbox"]): SandboxSettings {
+  if (raw === undefined) {
+    return SANDBOX_DEFAULTS;
+  }
+  need(isRecord(raw), "sandbox must be an object");
+  const known = new Set<string>([...LIST_KEYS, ...FLAG_KEYS]);
+  const unknown = Object.keys(raw).filter((key) => !known.has(key));
+  need(!unknown.length, `sandbox has unknown keys: ${unknown.join(", ")}`);
+  const list = (key: (typeof LIST_KEYS)[number]): string[] => {
+    const value = raw[key] ?? SANDBOX_DEFAULTS[key];
+    const isList =
+      Array.isArray(value) && value.every((item) => typeof item === "string" && item !== "");
+    need(isList, `sandbox.${key} must be a list of strings`);
+    return value;
+  };
+  const flag = (key: (typeof FLAG_KEYS)[number]): boolean => {
+    const value = raw[key] ?? SANDBOX_DEFAULTS[key];
+    need(typeof value === "boolean", `sandbox.${key} must be true or false`);
+    return value;
+  };
+  return {
+    enabled: flag("enabled"),
+    allowed_domains: list("allowed_domains"),
+    allow_write: list("allow_write"),
+    allow_read: list("allow_read"),
+    deny_read: list("deny_read"),
+    allow_local_binding: flag("allow_local_binding"),
+  };
+}
+
+const expandHome = (path: string): string =>
+  path === "~" || path.startsWith("~/") ? `${homedir()}${path.slice("~".length)}` : path;
+
+const absolute = (path: string): string => resolve(ROOT, expandHome(path));
+
+/**
+ * The hosts of the project's `origin` remote that git and the forge CLI use to push and open PRs.
+ *
+ * @example
+ * forgeDomains("git@github.com:acme/app.git"); // ["github.com", "api.github.com"]
+ */
+export function forgeDomains(remoteUrl: string): string[] {
+  const host = REMOTE_HOST.exec(remoteUrl.trim())?.groups?.["host"]?.toLowerCase();
+  if (!host) {
+    return [];
+  }
+  return host === GITHUB ? [GITHUB, GITHUB_API] : [host];
+}
+
+function originUrl(repo: string): string {
+  const result = git(["remote", "get-url", "origin"], repo);
+  return result.code === EXIT.ok ? result.stdout : "";
+}
+
+function jobRepo(jid: string | undefined): string | null {
+  if (!jid) {
+    return null;
+  }
+  try {
+    return repoOf(loadJob(jid));
+  } catch {
+    return null;
+  }
+}
+
+/** A path `srt` reads as itself, never as a pattern, so it holds even before the path exists. */
+export type LiteralPath = { path: string; literal: true };
+
+const literal = (path: string): LiteralPath => ({ path, literal: true });
+
+/** The `srt` settings for one agent pass, as the JSON object written to its settings file. */
+export type SrtSettings = {
+  network: {
+    allowedDomains: string[];
+    deniedDomains: string[];
+    allowLocalBinding: boolean;
+  };
+  filesystem: {
+    denyRead: LiteralPath[];
+    allowRead: string[];
+    allowWrite: string[];
+    denyWrite: LiteralPath[];
+  };
+};
+
+function gitControlFiles(gitDir: string): string[] {
+  const worktrees = join(gitDir, "worktrees");
+  const perWorktree = existsSync(worktrees)
+    ? readdirSync(worktrees).map((name) => join(worktrees, name, "config.worktree"))
+    : [];
+  return [join(gitDir, "config"), join(gitDir, "hooks"), ...perWorktree];
+}
+
+const CHECKS_SANDBOX: HarnessSandbox = {
+  domains: [],
+  writes: [],
+  readonlyHome: [],
+  argv: (argv) => argv,
+};
+
+/** Which sandbox a command gets: one of the three CLIs, or the gate's `checks`. */
+export type SandboxProfile = Harness | "checks";
+
+const profileOf = (name: SandboxProfile): HarnessSandbox =>
+  name === "checks" ? CHECKS_SANDBOX : HARNESS_SANDBOX[name];
+
+/**
+ * Builds the sandbox for one agent pass or one run of the checks. Writes are limited to the job
+ * worktrees, the job state folder and the repository's git folder; the project's Alphonse policy
+ * files, config and git hooks stay read-only; credential stores cannot be read; the network
+ * reaches only the CLI's own service, the forge and the npm registry, plus
+ * `sandbox.allowed_domains`.
+ */
+export function srtSettings(
+  name: SandboxProfile,
+  settings: SandboxSettings,
+  repos: string[] = [ROOT],
+): SrtSettings {
+  const cli = profileOf(name);
+  const gitDirs = repos.map((repo) => join(repo, ".git"));
+  const forge = repos.flatMap((repo) => forgeDomains(originUrl(repo)));
+  const denyRead = [...SECRET_PATHS, ...settings.deny_read].map(absolute);
+  const denyWrite = [
+    ...PROJECT_POLICY_PATHS.map((path) => join(ROOT, path)),
+    ...gitDirs.flatMap(gitControlFiles),
+    ...cli.readonlyHome.map(absolute),
+  ];
+  return {
+    network: {
+      allowedDomains: uniq([
+        ...cli.domains,
+        ...COMMON_DOMAINS,
+        ...forge,
+        ...settings.allowed_domains,
+      ]),
+      deniedDomains: [],
+      allowLocalBinding: settings.allow_local_binding,
+    },
+    filesystem: {
+      denyRead: uniq(denyRead).map(literal),
+      allowRead: uniq(settings.allow_read.map(absolute)),
+      allowWrite: uniq([
+        join(ROOT, ".worktrees"),
+        STATE,
+        ...gitDirs,
+        ...cli.writes.map(absolute),
+        ...settings.allow_write.map(absolute),
+      ]),
+      denyWrite: uniq(denyWrite).map(literal),
+    },
+  };
+}
+
+const isSandboxHarness = (name: string): name is Harness => Object.hasOwn(HARNESS_SANDBOX, name);
+
+/** Where the settings file of one sandbox is written, read-only to what runs inside it. */
+export const sandboxSettingsPath = (name: SandboxProfile): string =>
+  join(STATE, "sandbox", `${name}.json`);
+
+/** The temp folder a sandboxed command gets in place of the shared one, inside the job state. */
+export const sandboxTmp = (name: SandboxProfile): string => join(STATE, "tmp", name);
+
+type Env = Record<string, string | undefined>;
+
+const TMP_VARIABLES = ["TMPDIR", "TMP", "TEMP"];
+const INSIDE_SANDBOX_VARIABLE = "SANDBOX_RUNTIME";
+
+/** A command line and environment, ready to spawn. */
+export type AgentCommand = { argv: string[]; env: Env };
+
+/**
+ * Wraps a command in the named sandbox, or returns it unchanged when `sandbox.enabled` is false
+ * or the caller already runs inside an `srt` sandbox (`SANDBOX_RUNTIME` is set), whose rules then
+ * hold for the command as well. Writes the `srt` settings file and points the command's temp
+ * folder at {@link sandboxTmp}, through `env` inside the sandbox: `srt` keeps the system temp
+ * folder for its own sockets, whose paths must stay short.
+ *
+ * @throws {Refused} when the sandbox is on and `srt` is not on PATH, naming the install command.
+ * @example
+ * sandboxCommand("opencode", ["opencode", "run", "hi"], process.env, "j-12").argv;
+ * // ["srt", "--settings", ".../sandbox/opencode.json", "--", "env", "TMPDIR=...", "TMP=...",
+ * //  "TEMP=...", "opencode", "run", "--standalone", "hi"]
+ */
+export function sandboxCommand(
+  name: SandboxProfile,
+  argv: string[],
+  env: Env,
+  jid?: string,
+): AgentCommand {
+  const settings = sandboxSettings();
+  const isInsideSandbox = Boolean(process.env[INSIDE_SANDBOX_VARIABLE]);
+  if (!settings.enabled || isInsideSandbox) {
+    return { argv, env };
+  }
+  if (!Bun.which(SANDBOX_PROGRAM)) {
+    die(
+      `the agent sandbox is on and ${SANDBOX_PROGRAM} is not on PATH. Install it: ${SANDBOX_INSTALL} (Linux also needs bubblewrap, socat and ripgrep). To run agents without it, set "sandbox": {"enabled": false} in .planning/alphonse/config.json`,
+      EXIT.blocked,
+    );
+  }
+  const repo = jobRepo(jid);
+  const repos = repo && repo !== ROOT ? [ROOT, repo] : [ROOT];
+  const path = sandboxSettingsPath(name);
+  mkdirSync(join(STATE, "sandbox"), { recursive: true });
+  writeFileSync(
+    path,
+    `${formatJson(srtSettings(name, settings, repos), { indent: JSON_INDENT })}\n`,
+  );
+  const tmp = sandboxTmp(name);
+  mkdirSync(tmp, { recursive: true });
+  const tmpEnv = TMP_VARIABLES.map((variable) => `${variable}=${tmp}`);
+  return {
+    argv: [
+      SANDBOX_PROGRAM,
+      "--settings",
+      path,
+      "--",
+      "env",
+      ...tmpEnv,
+      ...profileOf(name).argv(argv),
+    ],
+    env,
+  };
+}
+
+/**
+ * {@link sandboxCommand} for a caller that holds the CLI's name as a plain string, such as the
+ * board's engines.
+ *
+ * @throws {Refused} for a name that is not one of the three CLIs, so no agent runs unsandboxed.
+ */
+export function sandboxEngineCommand(
+  engine: string,
+  argv: string[],
+  env: Env,
+  jid?: string,
+): AgentCommand {
+  if (!isSandboxHarness(engine)) {
+    return die(`no sandbox is defined for ${engine}`, EXIT.blocked);
+  }
+  return sandboxCommand(engine, argv, env, jid);
+}

@@ -63,7 +63,7 @@ The human-only board actions are not `bin/job` commands: `approve`, `commit`, `u
 | `tick install [harness]`                 | Writes every generated policy file that differs, backs up foreign files as `<file>.alphonse-backup`, removes orphaned stamped files and updates `.git/info/exclude`.                         |
 | `tick check [harness]`                   | Refuses if the installed policy misses a rule or a skill is missing.                                                                                                                         |
 | `tick print [harness]`                   | Prints every file `install` would write, with its path. Writes nothing.                                                                                                                      |
-| `tick doctor [harness]`                  | Checks the CLI on `PATH`, policy files and, for Kiro, `--v3`, login and memory mode. Prints a fix for each failure.                                                                          |
+| `tick doctor [harness]`                  | Checks the CLI on `PATH`, policy files, the agent sandbox (a real sandboxed write) and, for Kiro, `--v3`, login and memory mode. Prints a fix for each failure.                              |
 | `tick alias`                             | Links `alphonse-stop` into `~/.local/bin` and adds that folder to `PATH` in `~/.zshenv` for zsh users. Skipped on Windows, with `ALPHONSE_NO_SHELL_ALIAS=1`, or with `"shell_alias": false`. |
 | `tick list`                              | Prints the built-in list of always-blocked shell commands.                                                                                                                                   |
 

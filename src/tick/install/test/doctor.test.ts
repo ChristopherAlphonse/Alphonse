@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { diagnose, type Probe } from "../doctor.ts";
+import { diagnose, type Probe, type SandboxState } from "../doctor.ts";
 
 const probe = (
   replies: Record<string, { code: number; out: string }>,
@@ -54,7 +54,11 @@ test("an unset memory.mode counts as off, since Kiro defaults to off", () => {
 
 test("a missing CLI fails on PATH and skips the kiro-only checks", () => {
   const found = diagnose("kiro", probe({}, { present: false }), []);
-  expect(found.map((finding) => finding.name)).toEqual(["kiro-cli on PATH", "policy files"]);
+  expect(found.map((finding) => finding.name)).toEqual([
+    "kiro-cli on PATH",
+    "policy files",
+    "agent sandbox",
+  ]);
   expect(failing(found)).toEqual(["kiro-cli on PATH"]);
 });
 
@@ -62,6 +66,7 @@ test("claude and opencode get only the shared checks", () => {
   expect(diagnose("claude", probe({}), []).map((finding) => finding.name)).toEqual([
     "claude on PATH",
     "policy files",
+    "agent sandbox",
   ]);
 });
 
@@ -72,4 +77,30 @@ test("a wanted read_write mode fails while memory is disabled and passes once it
     "kiro-cli settings memory.mode": { code: 0, out: 'memory.mode = "read_write" (global)' },
   };
   expect(failing(diagnose("kiro", probe(on), [], "read_write"))).toEqual([]);
+});
+
+test("the sandbox passes only when it started and refused the checkout write, and off is reported as off", () => {
+  const base: SandboxState = { enabled: true, missing: [], started: true, blocked: true };
+  const sandboxOf = (state: SandboxState) =>
+    diagnose("claude", probe({}), [], "disabled", state).find(
+      (finding) => finding.name === "agent sandbox",
+    );
+  expect(sandboxOf(base)).toMatchObject({ ok: true });
+  expect(sandboxOf({ ...base, blocked: false })).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("wrote the checkout"),
+  });
+  expect(sandboxOf({ ...base, started: false })).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("could not write its own temp folder"),
+  });
+  expect(sandboxOf({ ...base, missing: ["srt", "bwrap"] })).toMatchObject({
+    ok: false,
+    detail: "missing srt, bwrap",
+    fix: expect.stringContaining("bun add -g @anthropic-ai/sandbox-runtime"),
+  });
+  expect(sandboxOf({ ...base, enabled: false })).toMatchObject({
+    ok: true,
+    detail: expect.stringContaining("off"),
+  });
 });

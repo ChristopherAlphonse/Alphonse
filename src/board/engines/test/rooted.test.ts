@@ -31,7 +31,12 @@ beforeAll(async () => {
   mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
   writeFileSync(
     join(root, ".planning", "alphonse", "config.json"),
-    JSON.stringify({ engines: ["kiro", "bogus", "claude"], compact_at: 50, compact_window: 1000 }),
+    JSON.stringify({
+      engines: ["kiro", "bogus", "claude"],
+      compact_at: 50,
+      compact_window: 1000,
+      sandbox: { enabled: false },
+    }),
   );
   const run = Bun.spawn([process.execPath, join(import.meta.dir, "drive.ts")], {
     cwd: root,
@@ -68,6 +73,7 @@ test("setAutoCompact flips the setting and keeps the other config keys", () => {
     engines: ["kiro", "bogus", "claude"],
     compact_at: 50,
     compact_window: 1000,
+    sandbox: { enabled: false },
     auto_compact: false,
   });
   expect(out["settingOn"].auto_compact).toBe(true);

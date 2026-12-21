@@ -63,9 +63,19 @@ Files Alphonse wrote carry a stamp (`alphonse-gen v1 sha256:...`). `install` alw
 
 Generated files, `.planning/` and `.worktrees/` go in `.git/info/exclude`, so `git status` stays clean.
 
+## Sandbox
+
+Every pass, on every harness, runs inside the same operating-system sandbox (`src/job/sandbox.ts`). What differs per CLI is listed in [Agent sandbox](sandbox.md#what-each-cli-needs).
+
+| Harness    | Hosts it may reach besides the forge and npm | Change to its command |
+| ---------- | -------------------------------------------- | --------------------- |
+| `claude`   | `api.anthropic.com`                          | None                  |
+| `opencode` | `opencode.ai`, `*.opencode.ai`, `models.dev` | `run --standalone`    |
+| `kiro`     | The CLI hosts on Kiro's firewall page        | None                  |
+
 ## Doctor
 
-`bin/tick doctor [harness]` checks the CLI is on PATH, the policy files match `tick print`, and, for `kiro`, that `kiro-cli chat` still offers `--v3`, that you are signed in, and that `memory.mode` is off or unset. Each failure prints the one command that fixes it. Kiro refuses `memory.mode` and `memory.reflection` per project (`kiro-cli settings --workspace` errors), so Alphonse reports it and cannot pin it. Claude and OpenCode get the PATH and policy checks only: neither has a login or memory check that Alphonse reads.
+`bin/tick doctor [harness]` checks the CLI is on PATH, the policy files match `tick print`, the agent sandbox refuses a write to the checkout, and, for `kiro`, that `kiro-cli chat` still offers `--v3`, that you are signed in, and that `memory.mode` is off or unset. Each failure prints the one command that fixes it. Kiro refuses `memory.mode` and `memory.reflection` per project (`kiro-cli settings --workspace` errors), so Alphonse reports it and cannot pin it. Claude and OpenCode get the PATH and policy checks only: neither has a login or memory check that Alphonse reads.
 
 ## Switching harness
 

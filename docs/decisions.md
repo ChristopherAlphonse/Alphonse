@@ -170,7 +170,7 @@ Each job works in `.worktrees/<id>` on its own `feature/<TICKET>` branch. Review
 
 - Branches in the main checkout, which is unsafe while you work there.
 - Full clones, which are slower and heavier.
-- Containers, which isolate better but take far more setup. See [Project checks run without a sandbox](#project-checks-run-without-a-sandbox).
+- Containers, which isolate better but take far more setup. See [Agents and checks run in an srt sandbox](#agents-and-checks-run-in-an-srt-sandbox).
 
 ## Tampering is detected by replaying the audit log
 
@@ -211,7 +211,7 @@ One guard checks every tool call in all three agent CLIs, even though each CLI h
 #### Alternatives
 
 - Relying on each CLI’s own permissions, which behave inconsistently.
-- Operating system sandboxing such as seccomp, App Control or containers. It’s stronger, but platform‑specific. See [Project checks run without a sandbox](#project-checks-run-without-a-sandbox).
+- Operating system sandboxing such as seccomp, App Control or containers. It’s stronger, but platform‑specific. See [Agents and checks run in an srt sandbox](#agents-and-checks-run-in-an-srt-sandbox).
 
 ## Three agent CLIs share one code path
 
@@ -229,22 +229,23 @@ Every change to how Alphonse drives agents covers Claude Code, OpenCode and Kiro
 
 **Alternatives:** one first‑class CLI, with community adapters for the others.
 
-## Project checks run without a sandbox
+## Agents and checks run in an srt sandbox
 
-The gate runs the project’s `checks` directly on your machine with `/bin/sh -c`.
+Every agent pass and every `checks` command runs under [Anthropic Sandbox Runtime](https://github.com/anthropics/sandbox-runtime) (`srt`), which uses `bubblewrap` on Linux and `sandbox-exec` on macOS. See [Agent sandbox](sandbox.md).
 
 #### Pros
 
-- It works with any stack and local toolchain, with no container images to maintain.
-- Checks run as fast as they do when you run them yourself.
+- One code path for all three CLIs and for the checks, wrapped around the whole process: file tools are covered as well as shell commands.
+- No container images to maintain; checks still use the local toolchain.
+- The guard's command rules keep working; the sandbox covers what they cannot see, such as a test file the agent wrote and ran.
 
 #### Cons
 
-- Reviewing an untrusted branch runs that branch’s code as you. This is the largest remaining risk (T9, CWE‑829).
+- A new requirement: `srt`, and on Linux `bwrap`, `socat` and `ripgrep`.
+- Each CLI's service hosts and state folders must be listed and kept current.
+- Reads outside the credential stores stay open, so it isolates less than a container.
 
-**Alternatives:** running checks in a container (Docker or Podman) or a microVM. `bun run ci:local` already shows the Docker pattern for this repo.
-
-**Revisit first** among the hardening items in [Known risks](risks.md), for any organization that reviews outside contributions.
+**Alternatives:** each CLI's own sandbox (they differ: Kiro's covers shell commands only, per [Kiro's docs](https://kiro.dev/docs/sandbox/)); a container or microVM for checks.
 
 ## The dashboard bundle is committed
 

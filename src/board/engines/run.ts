@@ -13,6 +13,7 @@ import { killGroup, procStart } from "../../lib/compat.ts";
 import { formatJson } from "../../lib/json.ts";
 import { LockBusy, flock } from "../../lib/lock.ts";
 import { closeRun, openRun, type RunLabel } from "../../job/runs.ts";
+import { sandboxEngineCommand } from "../../job/sandbox.ts";
 import { ROOT, STATE, audit, now } from "../../job/state.ts";
 import type { Done } from "./types.ts";
 
@@ -59,10 +60,11 @@ interface ChildSpec {
 
 async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Promise<Done> {
   const engine = label.harness;
-  const [exe = "", ...rest] = args;
+  const command = sandboxEngineCommand(engine, args, env, label.job);
+  const [exe = "", ...rest] = command.argv;
   const child = spawn(exe, rest, {
     cwd: ROOT,
-    env,
+    env: command.env,
     detached: true,
     stdio: [stdin === null ? "ignore" : "pipe", "pipe", "pipe"],
   });

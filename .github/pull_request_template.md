@@ -6,6 +6,15 @@
 
 <!-- -->
 
+## CLIs
+
+<!-- For each CLI, say "done", "not affected", or name what it lacks and why. A follow-up or
+"deferred" is not a reason: AGENTS.md (Support every CLI) asks for all three in one PR. -->
+
+- Claude Code:
+- OpenCode:
+- Kiro:
+
 ## Verification
 
 - [ ] `bun run verify` passes locally

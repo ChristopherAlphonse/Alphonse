@@ -92,7 +92,7 @@ The table maps seven Common Weakness Enumeration (CWE) entries to what Alphonse 
 
 ## Automated verification
 
-Continuous integration (CI) runs every check below. The pull request workflows (`ci.yml`, `validate-setup.yml`, `supply-chain-watch.yml` and `npmscan.yml`) run when a pull request is opened, reopened or updated, and again when it gets the `factory` label. `npmscan.yml` runs only when `package.json` changes. CodeQL runs weekly rather than on each pull request, to save Actions minutes. The local `bun run check` runs the first check.
+Continuous integration (CI) runs every check below. The pull request workflows (`ci.yml`, `validate-setup.yml`, `supply-chain-watch.yml` and `npmscan.yml`) run only on a pull request labelled `factory`: adding the label starts them, and a push to a labelled pull request runs them again. A pull request without the label gets no CI, so label it before merging. `npmscan.yml` runs only when `package.json` changes. CodeQL runs weekly rather than on each pull request, to save Actions minutes. The local `bun run check` runs the first check.
 
 | Check                 | Tool                                                                                                            | When                    |
 | --------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------- |

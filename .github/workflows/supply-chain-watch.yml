@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   ioc-watch:
-    if: github.event.action != 'labeled' || github.event.label.name == 'factory'
+    if: contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory')
     name: IOC watch
     runs-on: ubuntu-latest
     timeout-minutes: 10

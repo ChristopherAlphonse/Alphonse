@@ -17,7 +17,7 @@ defaults:
 
 jobs:
   verify:
-    if: github.event.action != 'labeled' || github.event.label.name == 'factory'
+    if: contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

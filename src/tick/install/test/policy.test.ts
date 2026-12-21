@@ -42,8 +42,6 @@ test("install writes the kiro orchestrator agent, the guard and every stage agen
   }
   expect(JSON.parse(read(root, ".kiro/agents/alphonse.json")).name).toBe("alphonse");
   expect(run.out).toContain(`installed ${BUILD_AGENT}`);
-  expect(existsSync(join(root, ".claude"))).toBe(false);
-  expect(existsSync(join(root, "opencode.jsonc"))).toBe(false);
 });
 
 test("install on an up-to-date project prints nothing", () => {
@@ -121,16 +119,6 @@ test("install removes a stamped stage agent that no stage uses, and keeps the us
   expect(existsSync(join(root, ".kiro/agents/alphonse-gone.json"))).toBe(false);
   expect(existsSync(join(root, ".kiro/agents/alphonse-mine.json"))).toBe(true);
   expect(existsSync(join(root, ".kiro/agents/reviewer.json"))).toBe(true);
-});
-
-test("install refuses a config.json that still names a removed harness", () => {
-  for (const removed of ["claude", "opencode"]) {
-    const root = project(removed);
-    const run = tick(root, ["install"]);
-    expect(run.code).toBe(2);
-    expect(run.err).toContain(`harness in config.json is '${removed}', expected one of kiro`);
-    expect(existsSync(join(root, ".kiro"))).toBe(false);
-  }
 });
 
 test("check fails before install, naming what is missing, and passes after", () => {

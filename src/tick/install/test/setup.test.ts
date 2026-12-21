@@ -59,16 +59,6 @@ test("setup with no harness and no config writes kiro, the only harness", () => 
   expect(run.out).toContain("setup: kiro policy ok");
 });
 
-test("setup with a removed harness and no config writes nothing and names the harness", () => {
-  for (const removed of ["claude", "opencode"]) {
-    const root = newDir({ git: true });
-    const run = setup(root, newDir(), [removed]);
-    expect(run.code).toBe(2);
-    expect(run.err).toContain(`unknown harness '${removed}', expected one of kiro`);
-    expect(existsSync(join(root, ".planning", "alphonse", "config.json"))).toBe(false);
-  }
-});
-
 test("setup with an existing config.json reads the harness from it and leaves the file alone", () => {
   const root = newDir({ git: true });
   writeConfig(root, { harness: "kiro", checks: "make test", concurrency: 3 });
@@ -79,13 +69,6 @@ test("setup with an existing config.json reads the harness from it and leaves th
   expect(run.out).not.toContain("wrote config.json");
   expect(readFileSync(join(root, ".planning", "alphonse", "config.json"), "utf8")).toBe(before);
   expect(existsSync(join(root, ".kiro", "agents", "alphonse.json"))).toBe(true);
-});
-
-test("setup with a config.json that names a removed harness is refused", () => {
-  const root = newDir({ harness: "claude", git: true });
-  const run = setup(root, newDir(), ["kiro"]);
-  expect(run.code).toBe(2);
-  expect(run.err).toContain("harness in config.json is 'claude', expected one of kiro");
 });
 
 test("setup links the alphonse and browser skills into the kiro skills folder when it exists", () => {

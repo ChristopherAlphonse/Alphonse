@@ -34,17 +34,6 @@ test("a given harness that matches config.json is accepted", () => {
   expect(harnessFor({ harness: "kiro" }, "kiro")).toEqual({ ok: "kiro" });
 });
 
-test("a harness that is no longer supported is refused, given or in config.json", () => {
-  for (const removed of ["claude", "opencode"]) {
-    expect(harnessFor({ harness: "kiro" }, removed)).toEqual({
-      err: `unknown harness '${removed}', expected one of kiro`,
-    });
-    expect(harnessFor({ harness: removed })).toEqual({
-      err: `harness in config.json is '${removed}', expected one of kiro`,
-    });
-  }
-});
-
 test("an unknown given harness is refused before config.json is read", () => {
   const result = harnessFor(null, "emacs");
   expect(result).toEqual({

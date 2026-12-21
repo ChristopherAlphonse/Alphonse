@@ -215,7 +215,7 @@ One guard checks every tool call Kiro makes, even though Kiro has its own permis
 
 ## Kiro is the only agent CLI
 
-Alphonse drives Kiro (`kiro-cli`) only. `AGENTS.md` makes this a rule: changes to how Alphonse drives an agent target Kiro. Earlier versions also drove Claude Code and OpenCode; that support has been removed.
+Alphonse drives Kiro (`kiro-cli`) only. `AGENTS.md` makes this a rule: changes to how Alphonse drives an agent target Kiro.
 
 #### Pros
 

@@ -7,7 +7,7 @@
 
 ## Unreleased
 
-- feat(vscode): start Claude and Kiro with `--model claude-opus-5.5 --effort high`; OpenCode is not pinned (it needs a `provider/model` id and has no effort flag)
+- feat(vscode): start Kiro with `--model claude-opus-5.5 --effort high`
 
 ## 0.2.0
 

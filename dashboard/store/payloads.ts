@@ -240,6 +240,7 @@ function parseJob(value: unknown): Job {
     canReview: optionalBoolean(raw["can_review"], "job.can_review"),
     canPost: optionalBoolean(raw["can_post"], "job.can_post"),
     canOpenPr: optionalBoolean(raw["can_open_pr"], "job.can_open_pr"),
+    hasDiff: optionalBoolean(raw["has_diff"], "job.has_diff"),
     openPrPending: optionalBoolean(raw["open_pr_pending"], "job.open_pr_pending"),
     prUrl: optionalString(raw["pr_url"], "job.pr_url"),
     prState: optionalString(raw["pr_state"], "job.pr_state"),

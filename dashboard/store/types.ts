@@ -53,6 +53,7 @@ interface JobFields {
   canReview?: boolean | undefined;
   canPost?: boolean | undefined;
   canOpenPr?: boolean | undefined;
+  hasDiff?: boolean | undefined;
   openPrPending?: boolean | undefined;
   prUrl?: string | undefined;
   prState?: string | undefined;

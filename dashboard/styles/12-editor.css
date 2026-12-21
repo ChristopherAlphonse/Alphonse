@@ -203,3 +203,13 @@ body.settled .ed {
   background: var(--raise-2);
   color: var(--text);
 }
+.ed .edmain.split.code,
+.ed.edside-off .edmain.split.code {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ed .edmain.code .edwrap {
+  border-right: 0;
+}
+.ed .edmain.code textarea {
+  cursor: text;
+}

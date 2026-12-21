@@ -1,3 +1,5 @@
+import { DIFF_FILE } from "@/editor/markup.ts";
+
 const GUARDED_LINE_PATTERN = /^[A-Z]{3,}:.*$/gm;
 const GUARDED_LINE_START_PATTERN = /^[A-Z]{3,}:/;
 const WHITESPACE_RUN = /\s+/g;
@@ -64,11 +66,18 @@ export function buildCommentText(
   quotedText: string,
   noteText: string,
 ): string {
+  const isDiff = fileName === DIFF_FILE;
+  const target = isDiff
+    ? `the diff of job ${jobId} (its changes against their base, shown on the board as ${DIFF_FILE})`
+    : `.planning/alphonse/jobs/${jobId}/${fileName}`;
+  const refind = isDiff
+    ? "The quote is diff lines: find them in the changed files before acting, because the diff may have moved."
+    : "Re-find the quoted text in the file before acting, because line numbers may have moved.";
   return [
-    `Comment on .planning/alphonse/jobs/${jobId}/${fileName}, lines ${formatLineRange(firstLine, lastLine)} (job ${jobId}):`,
+    `Comment on ${target}, lines ${formatLineRange(firstLine, lastLine)} (job ${jobId}):`,
     `> ${quotedText}`,
     noteText,
-    "Re-find the quoted text in the file before acting, because line numbers may have moved.",
+    refind,
   ].join("\n");
 }
 

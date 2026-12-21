@@ -1,6 +1,7 @@
 import { type ReactNode, useRef } from "react";
 import { Button, Chip, Heading, Section, Stats } from "@/panel/parts.tsx";
 import { closeJob, postAction } from "@/render/actions.ts";
+import { DIFF_FILE } from "@/editor/markup.ts";
 import { openFileEditor } from "@/render/file.ts";
 import { editorKeyFor, state } from "@/store/state.ts";
 import type { BoardView, Job, Needs } from "@/store/types.ts";
@@ -189,6 +190,7 @@ export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) 
   const latest = job.activity?.at(-1);
   const place = definition.place(job);
   const statusRows = definition.statusBits(job).filter((bits) => bits.length);
+  const files = job.hasDiff ? [DIFF_FILE, ...job.files] : job.files;
   return (
     <>
       <Section>
@@ -233,9 +235,9 @@ export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) 
         </Section>
       )}
       <Section>
-        <Heading text="Files" count={job.files.length} />
+        <Heading text="Files" count={files.length} />
         <div className="list">
-          {job.files.map((fileName) => (
+          {files.map((fileName) => (
             <FileRow
               key={fileName}
               fileName={fileName}

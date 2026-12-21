@@ -34,9 +34,17 @@ export function makeRoot(opts: { harness?: string; git?: boolean } = {}): string
 
 export const removeRoot = (root: string): void => rmSync(root, { recursive: true, force: true });
 
+/**
+ * Writes `.planning/alphonse/config.json`. The agent sandbox is off unless `config` sets a
+ * `sandbox` block, so a test with a fake CLI passes the same whether or not the host has `srt`.
+ * A test of the sandbox itself passes `sandbox: {}` to get the default, which is on.
+ */
 export function writeConfig(root: string, config: Record<string, unknown>): void {
   mkdirSync(join(root, ".planning", "alphonse"), { recursive: true });
-  writeFileSync(join(root, ".planning", "alphonse", "config.json"), JSON.stringify(config));
+  writeFileSync(
+    join(root, ".planning", "alphonse", "config.json"),
+    JSON.stringify({ sandbox: { enabled: false }, ...config }),
+  );
 }
 
 const env = (root: string, extra: Record<string, string>) => ({

@@ -16,7 +16,7 @@ const HARNESSES = ["claude", "opencode", "kiro"] as const;
 function project(config: Record<string, unknown> = {}, remote = ""): string {
   const root = makeRoot({ git: true });
   roots.push(root);
-  writeConfig(root, { harness: "claude", ...config });
+  writeConfig(root, { harness: "claude", sandbox: {}, ...config });
   if (remote) {
     Bun.spawnSync(["git", "remote", "add", "origin", remote], { cwd: root });
   }

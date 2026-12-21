@@ -313,14 +313,20 @@ const runs: Record<string, Run> = answer(
 for (const [b, behaviour] of BEHAVIOURS.entries()) {
   for (const [h, harness] of HARNESSES.entries()) {
     const cli = behaviour.clis[harness];
-    const run = runs[runId(b, h)] as Run;
+    const runOf = (): Run => {
+      const run = runs[runId(b, h)];
+      if (!run) {
+        throw new Error(`no run was read for ${harness}: ${behaviour.name}`);
+      }
+      return run;
+    };
     if ("unsupported" in cli) {
       test(`${harness} cannot: ${behaviour.name} (${cli.unsupported})`, () => {
         expect(behaviour.absent).toBeDefined();
-        behaviour.absent?.(run);
+        behaviour.absent?.(runOf());
       });
     } else {
-      test(`${harness}: ${behaviour.name}`, () => behaviour.holds(run));
+      test(`${harness}: ${behaviour.name}`, () => behaviour.holds(runOf()));
     }
   }
 }

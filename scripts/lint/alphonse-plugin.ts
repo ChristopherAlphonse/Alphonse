@@ -1,3 +1,5 @@
+import { noLowValueComments } from "./no-low-value-comments.ts";
+
 type Node = { type: string; value?: unknown; name?: unknown; property?: Node };
 type Call = Node & { callee: Node; arguments: Node[] };
 type Context = { report(problem: { node: Node; message: string }): void };
@@ -50,7 +52,8 @@ function checkCall(context: Context, node: Call): void {
  * Alphonse's own oxlint rules, loaded through `jsPlugins` in `.oxlintrc.json`.
  *
  * `no-boolean-argument` reports `true`/`false` passed straight to a call: a reader cannot tell
- * what `flock(fd, path, true)` means without opening `flock`.
+ * what `flock(fd, path, true)` means without opening `flock`. `no-low-value-comments` reports
+ * comments that only repeat the code (see {@link noLowValueComments}).
  */
 export default {
   meta: { name: "alphonse" },
@@ -62,5 +65,6 @@ export default {
         NewExpression: (node: Call) => checkCall(context, node),
       }),
     },
+    "no-low-value-comments": noLowValueComments,
   },
 };

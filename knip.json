@@ -14,9 +14,11 @@
         "**/*.test.ts",
         "**/test/**/*.ts",
         "browser/extension/icons/render.ts",
-        "browser/scripts/e2e/*.ts"
+        "browser/scripts/e2e/*.ts",
+        "evals/*/run.ts",
+        "evals/*/pass.ts"
       ],
-      "project": ["bin/**", "src/**", "dashboard/**", "scripts/**", "browser/**"],
+      "project": ["bin/**", "src/**", "dashboard/**", "scripts/**", "browser/**", "evals/**"],
       "ignore": ["dashboard/dist/**", "browser/extension/*.d.ts"],
       "ignoreDependencies": ["@commitlint/cli", "mermaid"],
       "ignoreBinaries": ["pbcopy"]

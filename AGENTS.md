@@ -40,6 +40,8 @@ Think before changing anything. Understand the system before touching it. Fix th
 
 - **Respect branch ownership.** Agents may create branches (`git branch`) and rebase (`git rebase`, never `-i`). Do the work in the user's own checkout so the IDE shows it: after creating a branch, `git switch` to it, and never work in a hidden `git worktree` under `/tmp`. Tell the user which branch the checkout is on. Force-push, merge, and `git checkout` remain blocked. The rules live in `policy/*` and `src/tick/core/policy.ts`. Policy changes take effect after `bun bin/tick install`.
 
+- **Eval prompt changes.** A change to what an agent sees (`nodes/*.json`, `nodes/rules.md`, `skills/*`, the stage prompt) runs the eval that covers it, as `evals/README.md` says, and reports its summary in the PR. A failure an eval finds gets a case before the fix.
+
 - **Support every CLI.** Every change to how Alphonse drives an agent must cover Claude, OpenCode, and Kiro together, through one shared code path or one complete comparison table. If a CLI lacks equivalent functionality, explicitly document that limitation and why. Never ship a one-CLI-only implementation.
 
 - **Open a PR for every pushed branch.** Right after pushing a branch, open its PR (a draft if it is not ready). A pushed branch with no PR is lost work.

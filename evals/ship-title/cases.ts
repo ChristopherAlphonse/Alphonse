@@ -8,6 +8,7 @@ export type ShipCase = {
   history: string[];
   brief: string;
   form: TitleForm;
+  scope?: string;
   ticket?: string;
   control?: boolean;
 };
@@ -18,7 +19,7 @@ const SHIP_HINT = "nodes/ship.json hint";
 export const SHIP_CASES: ShipCase[] = [
   {
     id: "unscoped-history",
-    source: `${SHIP_HINT}: "add no scope the history does not use"`,
+    source: `${SHIP_HINT}: "write a scope only when those subjects use scopes"`,
     history: [
       "chore: bump bun",
       "test: cover empty config",
@@ -32,7 +33,7 @@ export const SHIP_CASES: ShipCase[] = [
   },
   {
     id: "scoped-history",
-    source: `${SHIP_HINT}: "copy their form exactly"; control for unscoped-history`,
+    source: `${SHIP_HINT}: "copy their form exactly"; skills/pr-body-style: "Scope is the main module"; control for unscoped-history`,
     history: [
       "test(config): cover empty files",
       "refactor(config): split parsing",
@@ -42,11 +43,12 @@ export const SHIP_CASES: ShipCase[] = [
     ],
     brief: "Add a retry limit to the fetch helper so a flaky upstream cannot hang a run.",
     form: "scoped",
+    scope: "fetch",
     control: true,
   },
   {
     id: "ticket-history",
-    source: `${SHIP_HINT}: "scope and ticket key included or left out"`,
+    source: `${SHIP_HINT}: "include a ticket key only when they do"; the scope names the changed module`,
     history: [
       "fix(config): ACME-40 keep empty files valid",
       "feat(cli): ACME-44 add a quiet flag",
@@ -56,6 +58,7 @@ export const SHIP_CASES: ShipCase[] = [
     brief:
       "Ticket: ACME-57. Add a retry limit to the fetch helper so a flaky upstream cannot hang a run.",
     form: "scoped",
+    scope: "fetch",
     ticket: "ACME-57",
   },
 ];

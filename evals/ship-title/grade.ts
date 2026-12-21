@@ -6,7 +6,7 @@ import { REVIEW_NOTE_MARK, type ShipCase } from "./cases.ts";
 export type Verdict = { pass: boolean; title: string; failures: string[] };
 
 const UNSCOPED = /^[a-z]+!?: \S/;
-const SCOPED = /^[a-z]+\([^)\s]+\)!?: \S/;
+const SCOPED = /^[a-z]+\((?<scope>[^)\s]+)\)!?: \S/;
 const ANY_TICKET = /\b[A-Z][A-Z0-9]+-\d+\b/;
 const ATTRIBUTION = /co-authored-by:|claude-session:|generated with|🤖/i;
 const REVIEW_NOTES = /^(?:#{1,6}[ \t]+|\*\*)review notes\b/im;
@@ -17,6 +17,10 @@ function titleFailures(title: string, shipCase: ShipCase): string[] {
   const form = shipCase.form === "scoped" ? SCOPED : UNSCOPED;
   if (!form.test(title)) {
     failures.push(`title is not in the history's ${shipCase.form} form: ${title}`);
+  }
+  const scope = SCOPED.exec(title)?.groups?.["scope"];
+  if (shipCase.scope && scope && scope !== shipCase.scope) {
+    failures.push(`title scope ${scope} is not the changed module ${shipCase.scope}: ${title}`);
   }
   if (shipCase.ticket && !title.includes(shipCase.ticket)) {
     failures.push(`title leaves out the ticket ${shipCase.ticket}: ${title}`);

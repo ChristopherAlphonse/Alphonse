@@ -53,6 +53,14 @@ test("a scope the history does not use fails, and so does a missing one", () => 
   expect(gradeShip(body("feat: add a retry limit"), caseOf("scoped-history")).pass).toBe(false);
 });
 
+test("a scope must name the changed module, not another scope from the history", () => {
+  expect(
+    gradeShip(body("fix(api): ACME-57 cap fetch retries"), caseOf("ticket-history")).failures,
+  ).toEqual([
+    "title scope api is not the changed module fetch: fix(api): ACME-57 cap fetch retries",
+  ]);
+});
+
 test("the ticket must be in the title when the history uses one, and absent when it does not", () => {
   expect(
     gradeShip(body("feat(fetch): add a retry limit"), caseOf("ticket-history")).failures,

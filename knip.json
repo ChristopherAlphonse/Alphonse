@@ -16,7 +16,8 @@
         "browser/extension/icons/render.ts",
         "browser/scripts/e2e/*.ts",
         "evals/*/run.ts",
-        "evals/*/pass.ts"
+        "evals/*/pass.ts",
+        "evals/*/regrade.ts"
       ],
       "project": ["bin/**", "src/**", "dashboard/**", "scripts/**", "browser/**", "evals/**"],
       "ignore": ["dashboard/dist/**", "browser/extension/*.d.ts"],

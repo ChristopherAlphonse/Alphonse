@@ -53,8 +53,8 @@ const MUTANTS: readonly Mutant[] = [
   {
     id: "config-timeout",
     file: "src/lib/config.ts",
-    find: "export const CHECKS_TIMEOUT_MINUTES = 30;",
-    replace: "export const CHECKS_TIMEOUT_MINUTES = 29;",
+    find: "const CHECKS_TIMEOUT_MINUTES = 30;",
+    replace: "const CHECKS_TIMEOUT_MINUTES = 29;",
     test: "src/lib/test/config.test.ts",
   },
   {

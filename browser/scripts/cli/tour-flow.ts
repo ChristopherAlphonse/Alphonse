@@ -25,9 +25,9 @@ export const NEXT_ARG = 1;
 export const NOT_FOUND = -1;
 export const SINGULAR_COUNT = 1;
 
-export const LOGIN_FIELD = 'input[type="password"]';
+const LOGIN_FIELD = 'input[type="password"]';
 
-export function flagValue(args: string[], name: string): string | undefined {
+function flagValue(args: string[], name: string): string | undefined {
   const at = args.indexOf(name);
   return at === NOT_FOUND ? undefined : arg(args, at + NEXT_ARG, name);
 }
@@ -74,11 +74,11 @@ export async function waitForUser(tab: string, seconds: number): Promise<string>
   );
 }
 
-export const BASELINE_NAME = /^[\w.-]{1,64}$/;
+const BASELINE_NAME = /^[\w.-]{1,64}$/;
 export const NO_MARK_FLAG = "--no-mark";
 export const DEFAULT_TOUR_TITLE = "Walkthrough";
 export const STEP_NUMBER_OFFSET = 1;
-export const NEXT_STEP = 1;
+const NEXT_STEP = 1;
 
 export function baselineFile(name: string): string {
   if (!BASELINE_NAME.test(name)) {
@@ -110,7 +110,7 @@ export function comparisonNotes(before: PagePrint, after: PagePrint): string[] {
 export const stepCount = (count: number): string =>
   `${count} step${count === SINGULAR_COUNT ? "" : "s"}`;
 
-export async function resumeTour(
+async function resumeTour(
   tab: string,
   tour: Tour,
   last: { step: number; clicked: boolean },

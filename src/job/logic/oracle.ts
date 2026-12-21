@@ -56,7 +56,7 @@ function testPatterns(): string[] {
   return cfg.test_paths.length ? cfg.test_paths : TEST_PATHS;
 }
 
-export function testChanges(cwd: string, base: string): TestChanges {
+function testChanges(cwd: string, base: string): TestChanges {
   const patterns = testPatterns();
   const isTest = (path: string): boolean => pathMatches(path, patterns);
   const tracked = gitFiles(["diff", "--name-only", "--no-renames", "-z", base], cwd).filter(isTest);
@@ -75,7 +75,7 @@ export function testChanges(cwd: string, base: string): TestChanges {
   );
 }
 
-export function testsAllowedBySpec(job: Job): (path: string) => boolean {
+function testsAllowedBySpec(job: Job): (path: string) => boolean {
   if (!specApproved(job)) {
     return () => false;
   }

@@ -35,7 +35,7 @@ export type RunLabel = { source: string; harness: string; job?: string; stage?: 
 export type RunEvent = { kind: string; title: string; body: string; ref?: string };
 const withRef = (event: RunEvent, ref: unknown): RunEvent =>
   txt(ref) ? { ...event, ref: txt(ref) } : event;
-export type ToolMix = Record<string, number>[];
+type ToolMix = Record<string, number>[];
 export type RunSummary = RunLabel & {
   id: string;
   start: string;
@@ -162,7 +162,7 @@ function readKiro(event: Obj, reader: Reader): void {
   }
 }
 
-export function toolMixOf(events: RunEvent[]): ToolMix {
+function toolMixOf(events: RunEvent[]): ToolMix {
   const mix: ToolMix = [{}];
   for (const event of events) {
     if (event.kind === "compact") {

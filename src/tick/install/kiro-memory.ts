@@ -4,7 +4,7 @@ import { obj } from "../../lib/value.ts";
 import { CONFIG, die } from "../core/env.ts";
 import { out } from "./fs-util.ts";
 
-export const KIRO_MEMORY_MODES = ["disabled", "read_only", "read_write"] as const;
+const KIRO_MEMORY_MODES = ["disabled", "read_only", "read_write"] as const;
 export type KiroMemoryMode = (typeof KIRO_MEMORY_MODES)[number];
 
 export interface KiroRunner {

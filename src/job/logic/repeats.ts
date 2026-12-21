@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { type Obj, txt } from "../../lib/value.ts";
 
-export const REPEAT_LIMIT = 2;
+const REPEAT_LIMIT = 2;
 const SIGNATURE_CHARS = 80;
 const FIX_ID_HEX = 8;
 const GATE_FAIL = /^FAIL \((?<reasons>.*)\)$/;

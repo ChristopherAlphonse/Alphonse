@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { die, need } from "./errors.ts";
 
 const SECONDS_PER_MINUTE = 60;
-export const CHECKS_TIMEOUT_MINUTES = 30;
+const CHECKS_TIMEOUT_MINUTES = 30;
 export const DEFAULT_MAX_ROUNDS = 6;
 const CHECK_NAME_MAX_LENGTH = 24;
 const DEFAULT_CHECK_NAME = "test";

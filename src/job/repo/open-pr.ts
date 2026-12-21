@@ -23,16 +23,16 @@ const INTEGRATION_BRANCHES = new Set(["main", "master"]);
 const URL_IN_OUTPUT = /https?:\/\/\S+/g;
 const HOST_OF_REMOTE = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?(?<host>[^/:]+)/i;
 
-export type PrState = "open" | "draft" | "merged" | "closed";
+type PrState = "open" | "draft" | "merged" | "closed";
 export type Cli = "gh" | "glab";
-export type Ran = { code: number; stdout: string; stderr: string };
+type Ran = { code: number; stdout: string; stderr: string };
 export type Run = (argv: string[], cwd: string, stdin?: string) => Promise<Ran>;
 type Found = { id: string; url: string; state: PrState };
 
 const tailOf = (text: string): string => text.trim().slice(-REASON_TAIL_CHARS);
 const failure = (ran: Ran): string => tailOf(`${ran.stdout}\n${ran.stderr}`);
 
-export const realRun: Run = async (argv, cwd, stdin) => {
+const realRun: Run = async (argv, cwd, stdin) => {
   const env = { ...process.env };
   delete env["ALPHONSE_HUMAN_KEY"];
   const proc = Bun.spawn(argv, {
@@ -226,7 +226,7 @@ async function commitAndPush(run: Run, cwd: string, branch: string, title: strin
 
 export type Opened = { url: string; state: PrState };
 
-export async function openPr(jid: string, run: Run = realRun): Promise<Opened> {
+async function openPr(jid: string, run: Run = realRun): Promise<Opened> {
   const job = loadJob(jid);
   need(!job.review, `${jid} is a review job`);
   const dir = jobdir(jid);

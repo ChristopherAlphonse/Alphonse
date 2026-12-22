@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENCE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-blue?style=flat-square"></a>
+  <a href="LICENCE"><img alt="Licence: BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-blue?style=flat-square"></a>
   <a href="https://github.com/ChristopherAlphonse/Alphonse/releases"><img alt="Version" src="https://img.shields.io/github/v/release/ChristopherAlphonse/Alphonse?style=flat-square"></a>
 </p>
 
@@ -108,4 +108,4 @@ Agents handle the work from start to finish: creating, advancing, and editing jo
 
 # Licence
 
-MIT. See [LICENCE](LICENCE).
+BSD-2-Clause. See [LICENCE](LICENCE).

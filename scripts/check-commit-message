@@ -22,5 +22,3 @@ if grep -viE '^[[:space:]]*#' "$msg" | grep -qiF 'co-authored-by'; then
   echo "Other commit rules: header 'type(scope): subject'; body lines at most 100 characters." >&2
   exit 1
 fi
-
-"$(dirname "$0")/check-private-history" --message "$msg"

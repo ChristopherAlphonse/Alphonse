@@ -100,12 +100,12 @@ A launcher that opens your agent CLI in an editor tab with the Alphonse skill lo
 
 ## Supporting scripts (`scripts/`)
 
-| Script                                                                 | Purpose                                                                                                                                                            |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `route.ts`, `route-hook`, `route-rules.json`                           | A prompt hook that suggests stack-specific skills from the changed files. It never blocks a prompt.                                                                |
-| `alphonse-teach-hook`                                                  | A `UserPromptSubmit` hook that adds narration instructions when Alphonse is mentioned.                                                                             |
-| `statusline`                                                           | Claude Code status line: model, folder, branch, context, usage, last skill.                                                                                        |
-| `autocommit`, `autocommit.ps1`                                         | An optional foreground auto-commit loop for personal use; it stops itself after 30 minutes.                                                                        |
-| `check-private-names`, `check-private-history`, `check-commit-message` | Privacy guards run from `.githooks/` ([Privacy and leak prevention for the repository itself](security.md#privacy-and-leak-prevention-for-the-repository-itself)). |
-| `ci/*`                                                                 | Version calculation, changelog, IOC scan, advisory sources, workflow-hardening validator.                                                                          |
-| `build-dashboard.ts`                                                   | Bundles the dashboard and stamps its source hash.                                                                                                                  |
+| Script                                       | Purpose                                                                                             |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `route.ts`, `route-hook`, `route-rules.json` | A prompt hook that suggests stack-specific skills from the changed files. It never blocks a prompt. |
+| `alphonse-teach-hook`                        | A `UserPromptSubmit` hook that adds narration instructions when Alphonse is mentioned.              |
+| `statusline`                                 | Claude Code status line: model, folder, branch, context, usage, last skill.                         |
+| `autocommit`, `autocommit.ps1`               | An optional foreground auto-commit loop for personal use; it stops itself after 30 minutes.         |
+| `check-commit-message`                       | Rejects a commit message with a `Co-Authored-By` trailer. Run from `.githooks/commit-msg`.          |
+| `ci/*`                                       | Version calculation, changelog, IOC scan, advisory sources, workflow-hardening validator.           |
+| `build-dashboard.ts`                         | Bundles the dashboard and stamps its source hash.                                                   |

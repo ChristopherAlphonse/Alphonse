@@ -15,5 +15,5 @@ This index maps each topic in the guide to the files that back it, so you can ch
 | Browser                      | `browser/`, `docs/browser.md`, `docs/browser-security.md`                                         |
 | VS Code                      | `vscode/extension.js`, `vscode/package.json`, `vscode/README.md`                                  |
 | CI, release and supply chain | `.github/workflows/`, `scripts/ci/`, `.github/dependabot.yml`, `docs/releases.md`                 |
-| Privacy guards               | `.githooks/`, `scripts/check-private-*`, `scripts/check-commit-message`                           |
+| Commit message hook          | `.githooks/commit-msg`, `scripts/check-commit-message`                                            |
 | Formal security argument     | `ASSURANCE_CASE.md`                                                                               |

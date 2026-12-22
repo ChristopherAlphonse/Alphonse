@@ -1,6 +1,6 @@
 # Security architecture
 
-Alphonse’s central security claim is that an agent can’t advance, approve or commit work without evidence, and can’t quietly rewrite the record of what happened. This page covers the threat model, every cryptographic primitive in use, authentication, audit integrity, command policy, repository privacy guards and the known gaps.
+Alphonse’s central security claim is that an agent can’t advance, approve or commit work without evidence, and can’t quietly rewrite the record of what happened. This page covers the threat model, every cryptographic primitive in use, authentication, audit integrity, command policy and the known gaps.
 
 The formal argument is in `ASSURANCE_CASE.md`: ten threats (T1 to T10), seven design principles and seven CWE mappings. This page summarizes it and adds the cryptography inventory and the gaps.
 
@@ -76,12 +76,9 @@ Alphonse implements **no cryptographic algorithm of its own**. Every primitive c
 - **Allowed:** read-only tools, plain `git add`, `commit` and `push`, `git rm <named path>`, and the project’s build, test and lint tools.
 - **Policy self-healing:** an unattended loop reinstalls any missing or changed policy before its first pass (`policyGaps`).
 
-## Privacy and leak prevention for the repository itself
+## Commit message hook
 
-- `.githooks/pre-commit` runs `check-private-history --ident` (blocks a work-specific git name or email) and `check-private-names` (scans every tracked and unignored file name and content).
-- `.githooks/commit-msg` runs `check-commit-message` (blocks `Co-Authored-By` trailers and work-specific names) and `commitlint`.
-- `.githooks/pre-push` scans the author, committer and message of every commit being pushed.
-- The pattern list lives **outside the repository** (`$PRIVATE_NAMES_FILE`, otherwise `~/.config/calphonse-skills/private-names`), so the names to hide are never committed. The scripts print `file:line` or commit hashes, never the matched text. A missing or empty list is an error, not a pass.
+`.githooks/commit-msg` runs `check-commit-message`, which blocks `Co-Authored-By` trailers, and then `commitlint`.
 
 ## Known security gaps (from `docs/guard-hooks.md` and `ASSURANCE_CASE.md`)
 

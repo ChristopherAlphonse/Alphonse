@@ -50,9 +50,17 @@ Think before changing anything. Understand the system before touching it. Fix th
 
 - **Report the repository state.** End every reply that touched Git with one line: `checkout: <branch> · open PRs: <numbers or none> · unpushed: <count>`.
 
-- **Keep employer details out.** Never write an employer, internal host, ticket key or work email into code, tests, docs, commit messages or git identity. The `.githooks` and `scripts/check-private-*` guards read a private pattern list outside the repo and block the commit or push.
-
 - **Make ownership explicit.** End every reply with either `done` or `waiting on you for X`. Never leave the user guessing who is responsible for the next step.
+
+## Design principles
+
+These are good defaults, not hard rules. The developer's preferences override them.
+
+- **Performance without compromise.** Consider the performance impact of every change. Common regressions are sending too much data over WebSockets, CSS animations that spike the GPU, and lists that are expensive to render.
+- **Ambitious ideas, simple systems.** Find the real constraint, then build the smallest model that makes the correct behavior unsurprising. Do not preserve complexity just because it already exists, and do not add machinery because it looks architecturally impressive.
+- **Measure twice, cut once, and YAGNI.** Fight scope creep. Honor the developer's intent in a way that is both minimal and realistic.
+- **Complexity belongs at the adapter boundary.** Keep orchestration pure and the UI dumb.
+- **Keep scratch work out of commits.** Never commit implementation plans, research notes, or agent scratch files. Keep temporary material outside the worktree, apart from `.planning/`.
 
 ## Review standard
 
@@ -88,6 +96,10 @@ Every numeric literal in code gets a named constant, including argument position
 ### Magic booleans
 
 Never pass a bare `true` or `false` as an argument: `flock(fd, path, true)` says nothing at the call site. Name the mode instead, with a string union (`flock(fd, path, "fail-if-busy")`), an options object (`favicon(board, { dot: true })`), two functions (`readJson` and `readJsonc`), or, for an API we do not own, a named constant (`server.stop(CLOSE_ACTIVE_CONNECTIONS)`). A function that takes a flag only to stay quiet is doing two jobs: split the work from the printing. `alphonse/no-boolean-argument` (`scripts/lint/alphonse-plugin.ts`) fails the lint on a bare boolean argument.
+
+### Types
+
+Prefer inferred types over annotations. Never use `any`.
 
 ### TypeScript iteration
 

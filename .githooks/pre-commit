@@ -1,4 +1,0 @@
-#!/bin/sh
-hook_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-"$hook_dir/../scripts/check-private-history" --ident || exit $?
-"$hook_dir/../scripts/check-private-names" || exit $?

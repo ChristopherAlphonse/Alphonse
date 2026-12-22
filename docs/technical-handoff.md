@@ -19,7 +19,7 @@ Every claim names the file that backs it, and anything inferred from the code is
 - **One engine, three agent CLIs.** The same policy, guard and stage rules drive Claude Code, OpenCode and Kiro (`src/tick/`, `policy/`).
 - **Everything runs locally.** No server, account, telemetry or cloud component of its own. Everything runs on the developer’s machine, and the board listens only on `127.0.0.1`.
 
-**Shape of the codebase.** About 24,000 lines of TypeScript and JavaScript in production code and 12,700 lines of tests (958 tests in 127 files), all run with Bun. MIT licence, a single maintainer, 28 releases recorded in `CHANGELOG.md` (1.26.1 to 1.43.1).
+**Shape of the codebase.** About 24,000 lines of TypeScript and JavaScript in production code and 12,700 lines of tests (958 tests in 127 files), all run with Bun. BSD-2-Clause licence, a single maintainer, 28 releases recorded in `CHANGELOG.md` (1.26.1 to 1.43.1).
 
 **Add-ons.**
 

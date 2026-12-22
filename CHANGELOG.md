@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.46.0
+
+- chore(deps): bump @types/react from 19.3.3 to 19.3.4 (#197)
+- chore(deps): bump tsrs from 7.1.0-rc.1 to 7.1.0 (#196)
+- chore(deps): bump oxlint from 1.97.0 to 1.98.0 (#194)
+- chore(deps): bump the actions group with 2 updates (#193)
+- chore: remove private name guards and add design principles (#200)
+- feat: agent sandbox, prompt evals, CLI contract test and board diff view (#192)
+- chore: change licence from MIT to BSD-2-Clause (#199)
+
 ## 1.45.3
 
 - fix(board): keep the dev board running and cut its polling cost (#189)

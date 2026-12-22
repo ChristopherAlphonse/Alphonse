@@ -46,8 +46,10 @@ export function useScrollSync({ text, preview, gutter }: Panes, onScrolled: () =
     current: (): ScrollPair => [text.current?.scrollTop ?? 0, preview.current?.scrollTop ?? 0],
     restore: ([textScroll, previewScroll]: ScrollPair) => {
       lead(RESTORING);
-      if (text.current && preview.current) {
+      if (text.current) {
         text.current.scrollTop = textScroll;
+      }
+      if (preview.current) {
         preview.current.scrollTop = previewScroll;
       }
     },

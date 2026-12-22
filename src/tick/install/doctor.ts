@@ -1,4 +1,14 @@
-import { type Harness, die } from "../core/env.ts";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import {
+  SANDBOX_INSTALL,
+  SANDBOX_PROGRAM,
+  type SandboxSettings,
+  sandboxCommand,
+  sandboxSettings,
+  sandboxTmp,
+} from "../../job/sandbox.ts";
+import { type Harness, ROOT, die } from "../core/env.ts";
 import { policyGaps } from "../core/gaps.ts";
 import { out } from "./fs-util.ts";
 import { type KiroMemoryMode, configuredKiroMemory, currentKiroMemory } from "./kiro-memory.ts";
@@ -63,11 +73,96 @@ function kiroFindings(probe: Probe, wantedMemory: KiroMemoryMode): Finding[] {
   ];
 }
 
+const LINUX_SANDBOX_TOOLS = ["bwrap", "socat", "rg"];
+const SANDBOX_CHECK_FILE = "alphonse-sandbox-check";
+
+/** What `tick doctor` learned about the agent sandbox, gathered by {@link checkSandbox}. */
+export interface SandboxState {
+  enabled: boolean;
+  missing: string[];
+  started: boolean;
+  blocked: boolean;
+}
+
+const SANDBOX_OFF: SandboxState = { enabled: false, missing: [], started: false, blocked: false };
+
+/**
+ * Looks for `srt` and, on Linux, the tools it needs, then runs one real sandboxed command that
+ * writes the pass's own temp folder, which must work, and the project checkout, which must not.
+ */
+export function checkSandbox(
+  harness: Harness,
+  probe: Probe,
+  settings: SandboxSettings = sandboxSettings(),
+): SandboxState {
+  if (!settings.enabled) {
+    return SANDBOX_OFF;
+  }
+  const needed = [SANDBOX_PROGRAM, ...(process.platform === "linux" ? LINUX_SANDBOX_TOOLS : [])];
+  const missing = needed.filter((program) => probe.which(program) === null);
+  if (missing.length) {
+    return { ...SANDBOX_OFF, enabled: true, missing };
+  }
+  mkdirSync(sandboxTmp(harness), { recursive: true });
+  const allowed = join(sandboxTmp(harness), SANDBOX_CHECK_FILE);
+  const denied = join(ROOT, SANDBOX_CHECK_FILE);
+  const script = 'echo x > "$1"; echo x > "$2"';
+  const { argv } = sandboxCommand(harness, ["sh", "-c", script, "sh", allowed, denied], {});
+  const [program = "", ...args] = argv;
+  probe.run(program, args);
+  const state = {
+    ...SANDBOX_OFF,
+    enabled: true,
+    started: existsSync(allowed),
+    blocked: !existsSync(denied),
+  };
+  rmSync(allowed, { force: true });
+  rmSync(denied, { force: true });
+  return state;
+}
+
+function sandboxFinding(state: SandboxState): Finding {
+  const name = "agent sandbox";
+  if (!state.enabled) {
+    return {
+      name,
+      ok: true,
+      detail: "off: sandbox.enabled is false, so agents run with your own permissions",
+      fix: "",
+    };
+  }
+  if (state.missing.length) {
+    return {
+      name,
+      ok: false,
+      detail: `missing ${state.missing.join(", ")}`,
+      fix: `${SANDBOX_INSTALL}; on Linux also install bubblewrap, socat and ripgrep`,
+    };
+  }
+  if (!state.started) {
+    return {
+      name,
+      ok: false,
+      detail: "a sandboxed command could not write its own temp folder, so passes would fail",
+      fix: "run `srt --debug -- true` to see why the sandbox does not start on this machine",
+    };
+  }
+  return {
+    name,
+    ok: state.blocked,
+    detail: state.blocked
+      ? "a sandboxed write to the checkout was refused"
+      : "a sandboxed command wrote the checkout, so the sandbox does not hold here",
+    fix: "run `srt --debug -- true` to see why the sandbox does not hold on this machine",
+  };
+}
+
 export function diagnose(
   harness: Harness,
   probe: Probe,
   gaps: string[],
   wantedMemory: KiroMemoryMode = DEFAULT_MEMORY,
+  sandbox: SandboxState = SANDBOX_OFF,
 ): Finding[] {
   const program = PROGRAM[harness];
   const path = probe.which(program);
@@ -87,6 +182,7 @@ export function diagnose(
         : "match `tick print`",
       fix: `run \`tick install ${harness}\``,
     },
+    sandboxFinding(sandbox),
   ];
   return path && harness === "kiro" ? [...base, ...kiroFindings(probe, wantedMemory)] : base;
 }
@@ -97,6 +193,7 @@ export function cmdDoctor(harness: Harness, probe: Probe = realProbe): void {
     probe,
     policyGaps(harness),
     configuredKiroMemory() ?? DEFAULT_MEMORY,
+    checkSandbox(harness, probe),
   );
   for (const { name, ok, detail, fix } of findings) {
     out(ok ? `ok    ${name}: ${detail}` : `FAIL  ${name}: ${detail}\n      fix: ${fix}`);

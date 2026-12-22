@@ -42,7 +42,13 @@ type Coverage = { command: string; min: number };
 const setChecks = (checks: string, coverage?: Coverage) =>
   writeFileSync(
     join(root, ".planning", "alphonse", "config.json"),
-    JSON.stringify({ harness: "claude", engines: ["claude", "opencode"], checks, coverage }),
+    JSON.stringify({
+      harness: "claude",
+      engines: ["claude", "opencode"],
+      checks,
+      coverage,
+      sandbox: { enabled: false },
+    }),
   );
 type Reply = {
   answer?: string;
@@ -435,7 +441,15 @@ test("the Post comments click hands comments.md to a kiro run that may only use 
   );
   chmodSync(join(fakeBin, "kiro-cli"), 0o755);
   const cfg = join(root, ".planning", "alphonse", "config.json");
-  writeFileSync(cfg, JSON.stringify({ harness: "claude", engines: ["kiro"], checks: "true" }));
+  writeFileSync(
+    cfg,
+    JSON.stringify({
+      harness: "claude",
+      engines: ["kiro"],
+      checks: "true",
+      sandbox: { enabled: false },
+    }),
+  );
   expect(job("create", "pc-2", "Review", "--review", "main", "feature/FL-9").code).toBe(0);
   const file = join(dir("pc-2"), "job.json");
   writeFileSync(

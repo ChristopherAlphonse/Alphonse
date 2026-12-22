@@ -21,12 +21,12 @@ function agent(
 ): { root: string; outcome: Outcome } {
   const root = makeRoot();
   roots.push(root);
-  writeConfig(root, { harness, ...config });
+  writeConfig(root, { harness, sandbox: { enabled: false }, ...config });
   prepare?.(root);
   const run = inRoot(
     root,
     `import { runAgent } from ${src("tick/run/agent.ts")};
-     try { console.log(JSON.stringify({ code: await runAgent(${JSON.stringify(harness)}, process.env.BRIEF) })); }
+     try { console.log(JSON.stringify({ code: await runAgent(${JSON.stringify(harness)}, process.env.BRIEF, { source: "test" }) })); }
      catch (error) { console.log(JSON.stringify({ err: error.message })); }
      process.exit(0); // the stop grace timer would otherwise keep the process alive for 5 more seconds`,
     { BRIEF: brief, ...inherited },

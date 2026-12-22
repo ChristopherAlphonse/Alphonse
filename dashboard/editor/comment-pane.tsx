@@ -1,5 +1,5 @@
 import { formatLineRange } from "@/editor/lines.ts";
-import { COMMENT_HINT, COMMENT_PLACEHOLDER, NO_AUTOFILL } from "@/editor/markup.ts";
+import { COMMENT_PLACEHOLDER, NO_AUTOFILL } from "@/editor/markup.ts";
 import type { CommentThread } from "@/editor/types.ts";
 
 const COMMENT_ROWS = 4;
@@ -34,6 +34,7 @@ function ThreadCard({
 export function CommentPane({
   fileName,
   rangeLabel,
+  hint,
   quote,
   draft,
   threads,
@@ -44,6 +45,7 @@ export function CommentPane({
 }: {
   fileName: string;
   rangeLabel: string;
+  hint: string;
   quote: string;
   draft: string;
   threads: ThreadEntry[];
@@ -77,7 +79,7 @@ export function CommentPane({
           }}
         />
         <div className="edsend">
-          <span className="edhint">{COMMENT_HINT}</span>
+          <span className="edhint">{hint}</span>
           <button type="button" className="go" onClick={onSend}>
             Send to agent
           </button>

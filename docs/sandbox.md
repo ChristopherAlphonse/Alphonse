@@ -1,0 +1,49 @@
+# Agent sandbox
+
+Every agent CLI that Alphonse starts, and every `checks` command the gate runs, runs inside an operating-system sandbox. The guard hook decides which tool calls an agent may make. The sandbox limits what any process can reach, including a script the agent wrote and then ran through an allowed command such as `bun test`. The guard cannot see inside such a script.
+
+The sandbox is [Anthropic Sandbox Runtime](https://github.com/anthropics/sandbox-runtime) (`srt`, npm `@anthropic-ai/sandbox-runtime`). It uses `bubblewrap` on Linux and `sandbox-exec` on macOS, and sends all network traffic through a proxy that enforces a host allow list. Alphonse calls it as an external program, the same way it calls the agent CLIs, so the engine still has no runtime npm dependencies.
+
+## What runs inside it
+
+| Started by                         | Code                                     | Sandbox profile |
+| ---------------------------------- | ---------------------------------------- | --------------- |
+| Stage passes and the probe         | `runAgent` in `src/tick/run/agent.ts`    | The harness     |
+| Board chat and comment posts       | `runAgent` in `src/board/engines/run.ts` | The engine      |
+| The gate's `checks` and `coverage` | `runCheck` in `src/job/commands/gate.ts` | `checks`        |
+
+All three call `sandboxCommand` in `src/job/sandbox.ts`, so claude, opencode and kiro share one code path. A command started from inside a sandbox (`SANDBOX_RUNTIME` is set, which `srt` does) is not wrapped again: `srt` cannot nest on Linux, and the outer sandbox's rules already hold.
+
+## The rules
+
+| What        | Allowed                                                                                                                        | Refused                                                                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Writes      | `.worktrees/`, `.planning/alphonse/`, the repository's `.git/`, the CLI's own state folder, `sandbox.allow_write`              | The checkout itself; `.claude/`, `.opencode/`, `.kiro/`, `opencode.json(c)`; `config.json`, `sandbox/` and `hooks/` under `.planning/alphonse/`; `.git/config`, `.git/hooks`, each worktree's `config.worktree` |
+| Reads       | Everything else                                                                                                                | `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.azure`, `~/.kube`, `~/.docker`, `~/.config/gcloud`, `~/.netrc`, `~/.git-credentials`, `sandbox.deny_read`, less `sandbox.allow_read`                                        |
+| Network     | The CLI's own service, the host of `origin` (and `api.github.com` for GitHub), `registry.npmjs.org`, `sandbox.allowed_domains` | Every other host. Local ports, unless `sandbox.allow_local_binding`                                                                                                                                             |
+| Temp folder | `.planning/alphonse/tmp/<profile>`, set as `TMPDIR`, `TMP` and `TEMP` inside the sandbox                                       | The shared system temp folder                                                                                                                                                                                   |
+
+The refused writes are the files that would run code later, outside the sandbox: the policy files that configure the guard, the git hooks and `core.hooksPath` that Alphonse sets per worktree (`releaseHooks` in `src/job/repo/repo.ts`), and the sandbox settings themselves. `srt` also refuses writes to shell startup files, `.gitconfig`, `.mcp.json`, `.vscode`, `.idea`, `.claude/commands` and `.claude/agents` on its own (`DANGEROUS_FILES` in `srt`'s `src/sandbox/sandbox-utils.ts`). Each path is written as a literal entry, so it holds even before it exists.
+
+`allow_local_binding` stays off by default. On macOS it also lets the sandbox connect to any local port, which includes the board's own API ([`srt` configuration](https://github.com/anthropics/sandbox-runtime#other-configuration)). On Linux the sandbox has its own network namespace: a test may open a local port inside it, and services on the host's loopback stay out of reach.
+
+## What each CLI needs
+
+| CLI      | Hosts                                                                                                                      | Writes outside the project                                                                 | Command change             | Source                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| claude   | `api.anthropic.com`                                                                                                        | `~/.claude/projects`                                                                       | None                       | Host: Anthropic's [devcontainer firewall](https://github.com/anthropics/claude-code/blob/main/.devcontainer/init-firewall.sh). Writes: a `-p` pass, and a `--resume` of it, ran under `srt` with only these writes allowed (Claude Code 2.1.353).                                                                                                                                                                    |
+| opencode | `opencode.ai`, `*.opencode.ai`, `models.dev`                                                                               | `~/.local/share/opencode`                                                                  | `run` gains `--standalone` | [`opencode run --standalone`](https://opencode.ai/docs/cli/commands/) runs a private server instead of the background service, which would otherwise do the work outside the sandbox. The hosts and folder are those an `opencode run --standalone` pass (OpenCode 2.6.6, its default model) needed under `srt`; the database lives in that folder per [Troubleshooting](https://opencode.ai/docs/troubleshooting/). |
+| kiro     | The CLI and core hosts of [Firewalls, proxies, and data perimeters](https://kiro.dev/docs/privacy-and-security/firewalls/) | `~/.kiro`, less `agents`, `hooks`, `settings`, `skills`, `steering`, `workflows`, `powers` | None                       | Hosts: the Kiro page. Sessions: `~/.kiro` per [Session management](https://kiro.dev/docs/cli/chat/session-management/). The read-only folders are the ones Kiro's own [local command sandbox](https://kiro.dev/docs/sandbox/) protects, plus `settings`, which holds `permissions.yaml`. Not run here: the Kiro CLI download host was not reachable from the environment this was built in.                          |
+
+An OpenCode user whose model provider is not OpenCode's own adds the provider's API host to `sandbox.allowed_domains`. A Claude Code user on Amazon Bedrock or Google Vertex adds that endpoint the same way.
+
+## Proving it on a machine
+
+`tick doctor` checks that `srt` is on `PATH` (and, on Linux, `bwrap`, `socat` and `rg`), then runs one sandboxed command that writes the profile's temp folder, which must work, and the checkout, which must not. `src/job/test/sandbox.test.ts` runs a real pass and a real check the same way when `srt` is installed: a write to the checkout, a policy file, a git hook or the job hook folder, a read of a denied secret, and a write to the shared temp folder all fail, while the worktree and the private temp folder stay writable.
+
+## Known limits
+
+- `git push -u` from inside the sandbox pushes, but cannot record the upstream, because `.git/config` is read-only. Git prints `could not write config file` and still exits 0.
+- An `ssh` remote cannot push from inside the sandbox: `~/.ssh` is unreadable and only HTTP and SOCKS traffic leaves through the proxy. Use an `https` remote with your forge CLI's credential helper.
+- Alphonse has not found where Kiro keeps its sign-in database, so it may lie outside `~/.kiro`. If the probe fails on Kiro with the sandbox on and Kiro reports a folder it cannot write, add that folder to `sandbox.allow_write`.
+- Reads stay open by default apart from the credential stores above. A read-only secret elsewhere in your home folder needs `sandbox.deny_read`.

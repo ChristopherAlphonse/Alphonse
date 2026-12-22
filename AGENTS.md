@@ -40,6 +40,8 @@ Think before changing anything. Understand the system before touching it. Fix th
 
 - **Respect branch ownership.** Agents may create branches (`git branch`) and rebase (`git rebase`, never `-i`). Do the work in the user's own checkout so the IDE shows it: after creating a branch, `git switch` to it, and never work in a hidden `git worktree` under `/tmp`. Tell the user which branch the checkout is on. Force-push, merge, and `git checkout` remain blocked. The rules live in `policy/*` and `src/tick/core/policy.ts`. Policy changes take effect after `bun bin/tick install`.
 
+- **Eval prompt changes.** A change to what an agent sees (`nodes/*.json`, `nodes/rules.md`, `skills/*`, the stage prompt) runs the eval that covers it, as `evals/README.md` says, and reports its summary in the PR. A failure an eval finds gets a case before the fix.
+
 - **Support every CLI.** Every change to how Alphonse drives an agent must cover Claude, OpenCode, and Kiro together, through one shared code path or one complete comparison table. If a CLI lacks equivalent functionality, explicitly document that limitation and why. Never ship a one-CLI-only implementation.
 
 - **Open a PR for every pushed branch.** Right after pushing a branch, open its PR (a draft if it is not ready). A pushed branch with no PR is lost work.
@@ -70,7 +72,7 @@ Comments are not a substitute for readable code. Do not use them to explain away
 - Never write documentation comments that simply restate a function, class, or constant name.
 - Write TSDoc on exported functions, types and constants. Editors show it on hover through the language server, so make it useful to a caller: what it does, when to use it, constraints, side effects, thrown errors, units, and an `@example` for non-obvious usage. Do not add `@param`, `@returns`, or stability tags that only repeat the types. A `getAverage(x: number, y: number): number` does not need "Returns the average of two numbers".
 - No comment on a guard clause or early `return`. The condition above it already says why.
-- Before committing, scan `git diff` for added comment lines (`//`, `#`, `///`) and delete every one that does not meet the exception above. Reviewers read the diff line by line, so each extra comment costs review time.
+- Before committing, scan `git diff` for added comment lines (`//`, `#`, `///`) and delete every one that does not meet the exception above. `alphonse/no-low-value-comments` (`scripts/lint/no-low-value-comments.ts`) fails the lint on dividers, test step labels, unlinked TODOs, bare PR numbers, JSDoc types, commented-out code, comments that repeat the next name, and `//` comments over four lines; the rest is still yours to judge. Reviewers read the diff line by line, so each extra comment costs review time.
 - Comments are written for human readers. An agent-written comment can drift from the code or state something false, and nothing fails when it does. If you cannot verify a claim from the code in front of you, do not write it.
 
 **The code must explain what it does. Comments exist only to explain why something non-obvious must be done.**

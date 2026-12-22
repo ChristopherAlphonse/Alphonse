@@ -49,12 +49,12 @@ export async function probeCli(harness: Harness, signal?: AbortSignal): Promise<
   }
   if (got === null) {
     die(
-      `${version}: a stage agent could not write a file, so every stage would stall. Its permission rules changed: fix them in src/tick/core/policy.ts, run \`tick install\`, then start the loop again.`,
+      `${version}: a stage agent could not write a file, so every stage would stall. Run \`tick doctor\`: if the agent sandbox fails there, fix that first; otherwise its permission rules changed: fix them in src/tick/core/policy.ts, run \`tick install\`, then start the loop again.`,
     );
   }
   if (got !== (want || "ok")) {
     die(
-      `${version}: a stage agent could not read ${source}, so stages cannot use their skills. Its permission rules changed: fix them in src/tick/files/policy-files.ts, run \`tick install\`, then start the loop again.`,
+      `${version}: a stage agent could not read ${source}, so stages cannot use their skills. If sandbox.deny_read in config.json covers it, take it out; otherwise its permission rules changed: fix them in src/tick/files/policy-files.ts, run \`tick install\`, then start the loop again.`,
     );
   }
   writeFileSync(record, formatJson({ ...seen, [harness]: version }));

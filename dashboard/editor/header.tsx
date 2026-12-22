@@ -14,7 +14,7 @@ export function Header({
   dirty: boolean;
   action: HeaderAction;
   onBack: () => void;
-  onSave: () => void;
+  onSave: (() => void) | null;
   onClose: () => void;
 }) {
   return (
@@ -33,7 +33,7 @@ export function Header({
       >
         {action?.label ?? ""}
       </button>
-      <button type="button" className="go" onClick={onSave}>
+      <button type="button" className="go" hidden={onSave === null} onClick={onSave ?? undefined}>
         Save
       </button>
       <button type="button" onClick={onClose}>

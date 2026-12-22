@@ -31,7 +31,10 @@ import {
   FAB_ICON_PATHS,
   FAB_LABEL,
   NO_ANSWER,
+  COMMENT_HINT,
   NO_AUTOFILL,
+  READ_ONLY_COMMENT_HINT,
+  READ_ONLY_STATUS,
   SIDE_OFF_CLASS,
 } from "@/editor/markup.ts";
 import { Preview } from "@/editor/preview.tsx";
@@ -48,6 +51,7 @@ import { useEditorFile } from "@/editor/use-editor-file.ts";
 import { useScrollSync } from "@/editor/use-scroll-sync.ts";
 
 const CLICK_TEXT_LENGTH = 80;
+const NO_LOCKED_LINES = new Set<number>();
 const CLOSE_PANE_KEY = "Escape";
 const FILE_CHANGED_ON_DISK = "The file changed on disk. Saving will be refused until you reload.";
 
@@ -82,6 +86,7 @@ export function Editor({
   ref: Ref<EditorApi>;
 }) {
   const saved = deps.initial ?? null;
+  const readOnly = deps.readOnly === true;
   const textRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
@@ -336,7 +341,9 @@ export function Editor({
   const onRootKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if ((event.metaKey || event.ctrlKey) && event.key === "s") {
       event.preventDefault();
-      void saveText();
+      if (!readOnly) {
+        void saveText();
+      }
     }
     if (event.key === CLOSE_PANE_KEY && sideOpen) {
       event.preventDefault();
@@ -360,34 +367,41 @@ export function Editor({
 
   const [firstLine, lastLine] = selectedLines;
   const action = deps.action?.() ?? null;
+  const savedStatus = dirty ? "Unsaved changes" : "Saved";
   return (
     <>
       <Header
         fileName={deps.fileName}
-        status={statusNote || (dirty ? "Unsaved changes" : "Saved")}
+        status={statusNote || (readOnly ? READ_ONLY_STATUS : savedStatus)}
         dirty={dirty}
         action={action}
         onBack={deps.back}
-        onSave={() => {
-          focusText();
-          void saveText();
-        }}
+        onSave={
+          readOnly
+            ? null
+            : () => {
+                focusText();
+                void saveText();
+              }
+        }
         onClose={requestClose}
       />
       <Banner message={bannerMessage} visible={bannerVisible} />
-      <div className="edmain">
-        <Preview
-          text={text}
-          paneRef={previewRef}
-          onScroll={scroll.onPreviewScroll}
-          onClick={onPreviewClick}
-          onMouseUp={onPreviewMouseUp}
-        />
+      <div className={readOnly ? "edmain split code" : "edmain"}>
+        {!readOnly && (
+          <Preview
+            text={text}
+            paneRef={previewRef}
+            onScroll={scroll.onPreviewScroll}
+            onClick={onPreviewClick}
+            onMouseUp={onPreviewMouseUp}
+          />
+        )}
         <div className="edwrap">
           <Gutter
             ref={gutterRef}
             lineTotal={lineCount(text)}
-            lockedLines={guardedLineNumbers(file.savedText)}
+            lockedLines={readOnly ? NO_LOCKED_LINES : guardedLineNumbers(file.savedText)}
             selected={selectedLines}
             commented={(lineNumber) =>
               threads.some(
@@ -398,6 +412,7 @@ export function Editor({
           />
           <textarea
             ref={textRef}
+            readOnly={readOnly}
             wrap="off"
             spellCheck={false}
             aria-label={`Text of ${deps.fileName}`}
@@ -418,6 +433,7 @@ export function Editor({
         </div>
         <CommentPane
           fileName={deps.fileName}
+          hint={readOnly ? READ_ONLY_COMMENT_HINT : COMMENT_HINT}
           rangeLabel={
             previewPick === null
               ? `${deps.fileName}:${formatLineRange(firstLine, lastLine)}`

@@ -80,6 +80,7 @@
     "array-callback-return": "error",
     "no-magic-numbers": ["error", { "ignore": [0, 1, -1], "detectObjects": true }],
     "alphonse/no-boolean-argument": "error",
+    "alphonse/no-low-value-comments": "error",
     "id-length": ["warn", { "min": 2, "exceptions": ["_"] }],
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",

@@ -4,6 +4,7 @@ import { BROKEN_SEAL_REASON } from "../../lib/time.ts";
 import type { Obj } from "../../lib/value.ts";
 import { CHECKS_FILE, type Job, jobdir, kv } from "../state.ts";
 import { prLink } from "../repo/open-pr.ts";
+import { mayHaveDiff } from "../repo/repo.ts";
 import { canOpenPr, needsYou, openPrPending, postState, waitingOnHuman } from "./human.ts";
 import { stageSkill, workflowOf } from "./workflow.ts";
 
@@ -64,5 +65,6 @@ export function snapshot(job: Job): Obj {
     can_post: postState(job) === "ready",
     post_state: postState(job),
     can_review: canReview(job),
+    has_diff: mayHaveDiff(job),
   };
 }

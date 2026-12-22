@@ -43,6 +43,7 @@ Agents do the work. You approve the steps that matter.
 
 - Bun 1.4.5 or later.
 - One agent CLI: Claude Code (`claude`), OpenCode (`opencode`) or Kiro (`kiro-cli`).
+- The agent sandbox: `bun add -g @anthropic-ai/sandbox-runtime`. On Linux, also install `bubblewrap`, `socat` and `ripgrep`.
 
 # Add-ons
 
@@ -80,6 +81,8 @@ Open your project in your agent CLI and ask for Alphonse.
 | OpenCode    | `@alphonse <request>` |
 
 The reply starts with a link to your board. Open the link in a browser. The first call sets the project up; there is nothing else to install.
+
+Agents and checks run in a sandbox: they can write only the job's worktree and job files, cannot read your SSH, cloud or GPG keys, and reach only your agent's service, your git host and the npm registry. To allow another host or folder, add it under `"sandbox"` in `.planning/alphonse/config.json`, for example `"sandbox": { "allowed_domains": ["pypi.org"] }`. `bin/tick doctor` shows whether the sandbox works on your machine.
 
 To set the checks that must pass before review, edit `.planning/alphonse/config.json`. Add `.planning/` and `.worktrees/` to your project's `.gitignore`.
 

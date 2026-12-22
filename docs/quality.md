@@ -11,8 +11,13 @@ Alphonse is checked by one command, `bun run check`, which runs formatting, lint
 - 958 tests in 120 files, about 12,700 lines, beside the code they test (`*/test/`).
 - Security-specific suites: `browser/scripts/test/security.test.ts` (static rules over shipped files), `browser/scripts/test/attack.e2e.test.ts` (attacks a running bridge and the real extension code), `src/board/server/test/security.test.ts`, the guard tests in `bin/guard-lib/test/`, and the integrity and oracle tests in `src/job/test/`.
 - Behavioural contracts held by tests: the stage rules stay in the prompts (`src/tick/test/stage-rules.test.ts`); prompts share a cacheable prefix (`src/tick/test/run.test.ts`); a forged approval parks a job (`src/job/test/job.test.ts`); a weakened test fails the gate (`src/job/test/flow.test.ts`).
+- One contract table covers every CLI's run stream (`src/job/test/runs-contract.test.ts`): each behaviour has a fixture per CLI, and a CLI that lacks one names why.
 
 **Measured result for this snapshot:** 932 of 958 pass; all 26 failures are explained by the test container ([Verification run for this document](#verification-run-for-this-document)).
+
+## Evals
+
+Tests cannot show what a model does with Alphonse's prompt text. `evals/` runs a real CLI through `runAgent` against the real stage prompt and grades the file it writes, several samples per case, with a baseline to compare against. CI runs only the graders' unit tests; the evals themselves make paid calls. How to run one, and the rules for cases, are in `evals/README.md`.
 
 ## Conventions (`AGENTS.md`)
 

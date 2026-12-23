@@ -49,8 +49,11 @@ export function questionHeading(boardLabel: string, question: string): string {
   return boardLabel ? `${boardLabel}: ${firstLine}` : firstLine;
 }
 
+const LABELLED_OPTIONS: Partial<Record<MenuName, MenuOption[]>> = { effort: EFFORTS };
+
 export function menuDefaults(menu: MenuName, engine: string) {
-  const shown = ACT_DEFAULTS[engine]?.[menu] ?? "";
+  const value = ACT_DEFAULTS[engine]?.[menu] ?? "";
+  const shown = menuLabel(LABELLED_OPTIONS[menu] ?? [], value, value);
   return {
     placeholder: shown || menu,
     defaultLabel: shown ? `${DEFAULT_LABEL} (${shown})` : DEFAULT_LABEL,

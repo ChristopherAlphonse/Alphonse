@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { age, type WorktreeReport, type WorktreeRow } from "@/board/worktrees/report.ts";
+import {
+  age,
+  type WorktreeReport,
+  type WorktreeRow,
+  worktreesLabel,
+} from "@/board/worktrees/report.ts";
 import { removeWorktree, useWorktreeReport } from "@/board/worktrees/use-worktree-report.ts";
 import { Icon } from "@/components/icon.tsx";
 import { popovers, showPopover, usePopover } from "@/lib/popovers.ts";
@@ -89,10 +94,7 @@ export function WorktreesPopover({
     if (!report) {
       return;
     }
-    const count = report.rows.length;
-    const label = report.attention
-      ? `${count} worktrees, ${report.attention} need a look`
-      : `${count} worktrees`;
+    const label = worktreesLabel(report.rows.length, report.attention);
     button.className = report.attention ? "wt-attn-btn" : "";
     button.title = label;
     button.setAttribute("aria-label", label);

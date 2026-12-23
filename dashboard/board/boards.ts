@@ -73,10 +73,6 @@ function reviewVerdictChips(job: Job): { text: string; cls?: string }[] {
   }));
 }
 
-function stackChips(job: Job): { text: string; cls?: string }[][] {
-  return job.stack.length ? [job.stack.map((stackName) => ({ text: stackName }))] : [];
-}
-
 function humanActionPath(job: Job): string {
   if (job.canApprove) {
     return "approve";
@@ -118,7 +114,6 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
             ]
           : []),
       ],
-      ...stackChips(job),
     ],
   },
   review: {
@@ -143,7 +138,6 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     },
     humanActionPath: () => "unblock",
     statusBits: (job) => [
-      ...stackChips(job),
       ...(job.report.FINDINGS !== undefined
         ? [
             [
@@ -175,7 +169,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     intro: "Runs the real thing and writes a UAT. Nothing is edited, committed, pushed or posted.",
     kind: "Acceptance",
     stats: (job) => [[job.report.STATUS ?? "-", "result"]],
-    place: (job) => job.title,
+    place: () => null,
     humanActionPath: () => "unblock",
     statusBits: (job) =>
       job.report.STATUS ? [[{ text: `UAT ${job.report.STATUS}`, cls: job.report.STATUS }]] : [],

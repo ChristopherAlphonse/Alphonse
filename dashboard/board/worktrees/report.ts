@@ -22,6 +22,20 @@ export interface WorktreeReport {
 }
 
 const SHORT_SHA_LENGTH = 7;
+const ONE = 1;
+
+/**
+ * Text for the Worktrees button's title and accessible name, with singular forms for one.
+ *
+ * @example worktreesLabel(1, 1) // "1 worktree, 1 needs a look"
+ */
+export function worktreesLabel(total: number, attention: number): string {
+  const worktrees = `${total} ${total === ONE ? "worktree" : "worktrees"}`;
+  if (!attention) {
+    return worktrees;
+  }
+  return `${worktrees}, ${attention} ${attention === ONE ? "needs" : "need"} a look`;
+}
 
 function text(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;

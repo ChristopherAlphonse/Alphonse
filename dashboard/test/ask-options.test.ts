@@ -43,6 +43,10 @@ test("claude and kiro show their cheap act defaults; other engines show the menu
     placeholder: "claude-haiku-5.5",
     defaultLabel: "Default (claude-haiku-5.5)",
   });
+  expect(menuDefaults("effort", "claude")).toEqual({
+    placeholder: "Low",
+    defaultLabel: "Default (Low)",
+  });
   expect(menuDefaults("effort", "other")).toEqual({
     placeholder: "effort",
     defaultLabel: "Default",

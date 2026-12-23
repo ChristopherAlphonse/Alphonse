@@ -51,6 +51,13 @@ test("agents may create branches and rebase, but not switch, merge, checkout or 
   }
 });
 
+test("the installed hook blocks when it times out and refuses PowerShell", () => {
+  const [entry] = settings.hooks.PreToolUse;
+  expect(entry.hooks[0].onFailure).toBe("block");
+  expect(entry.matcher.split("|")).toContain("PowerShell");
+  expect(hook("PowerShell", { command: "ls" }).exitCode).toBe(2);
+});
+
 test("a missing bun blocks the call with exit 2, not 1", () => {
   const r = hook("Bash", { command: "ls -la" }, "/nonexistent");
   expect(r.exitCode).toBe(2);

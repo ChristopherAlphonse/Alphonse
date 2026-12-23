@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -28,13 +28,47 @@ const bash = (command: string, tool = "Bash") =>
   run({ tool_name: tool, tool_input: { command }, cwd: dir });
 
 test("every shell tool name is checked, and a block says why on stderr", () => {
-  for (const tool of ["Bash", "bash", "execute_bash", "shell"]) {
+  for (const tool of ["Bash", "bash", "execute_bash", "shell", "Monitor"]) {
     expect(bash("ls", tool).exitCode).toBe(0);
     const blocked = bash("whoami", tool);
     expect(blocked.exitCode).toBe(2);
     expect(blocked.stderr.toString()).toContain("`whoami` is not on the allow list");
   }
 });
+
+test("a PowerShell call is blocked even when bash would allow the same text", () => {
+  for (const tool of ["PowerShell", "execute_pwsh"]) {
+    const blocked = bash("ls", tool);
+    expect(blocked.exitCode).toBe(2);
+    expect(blocked.stderr.toString()).toContain("PowerShell");
+  }
+});
+
+const HUNG_GIT_TEST_TIMEOUT_MS = 15_000;
+const EXECUTABLE = 0o755;
+
+test(
+  "a git that hangs blocks the push instead of hanging or passing the guard",
+  () => {
+    const fakeBin = join(dir, "hung-git");
+    mkdirSync(fakeBin);
+    writeFileSync(join(fakeBin, "git"), "#!/bin/sh\nexec sleep 30\n", { mode: EXECUTABLE });
+    const pushRules = join(dir, "push-rules.json");
+    writeFileSync(
+      pushRules,
+      JSON.stringify({ deny: [], ask: [], allow: ["git push*"], no_write: [], write_only: [] }),
+    );
+    const event = { tool_name: "Bash", tool_input: { command: "git push origin x" }, cwd: dir };
+    const blocked = Bun.spawnSync([process.execPath, guard, pushRules], {
+      cwd: dir,
+      env: { ...process.env, PATH: `${fakeBin}:${process.env["PATH"] ?? ""}` },
+      stdin: new TextEncoder().encode(JSON.stringify(event)),
+    });
+    expect(blocked.exitCode).toBe(2);
+    expect(blocked.stderr.toString()).toContain("git did not answer");
+  },
+  HUNG_GIT_TEST_TIMEOUT_MS,
+);
 
 test("every write tool name is checked against no_write", () => {
   const tools = [

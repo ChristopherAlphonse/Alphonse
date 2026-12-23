@@ -35,8 +35,8 @@ const GUARD_WIRING: Record<
     {
       PreToolUse: [
         {
-          matcher: "Bash|Write|Edit|MultiEdit|NotebookEdit",
-          hooks: [{ type: "command", command }],
+          matcher: "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit",
+          hooks: [{ type: "command", command, onFailure: "block" }],
         },
       ],
     },

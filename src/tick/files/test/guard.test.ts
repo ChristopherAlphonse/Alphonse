@@ -78,9 +78,13 @@ test("claude wires the guard as a PreToolUse hook on the write and shell tools o
   expect(hooks).toEqual({
     PreToolUse: [
       {
-        matcher: "Bash|Write|Edit|MultiEdit|NotebookEdit",
+        matcher: "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit",
         hooks: [
-          { type: "command", command: guardCommand("claude", ".claude/hooks/alphonse-guard.json") },
+          {
+            type: "command",
+            command: guardCommand("claude", ".claude/hooks/alphonse-guard.json"),
+            onFailure: "block",
+          },
         ],
       },
     ],

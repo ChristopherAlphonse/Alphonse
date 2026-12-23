@@ -11,7 +11,8 @@ import { checkPeers } from "./guard-lib/peers.ts";
 import { isRecord, parseRules, type Rules } from "./guard-lib/rules.ts";
 import { splitCommands, words } from "./guard-lib/shell.ts";
 
-const SHELL_TOOLS = new Set(["execute_bash", "Bash", "bash", "shell"]);
+const SHELL_TOOLS = new Set(["execute_bash", "Bash", "bash", "shell", "Monitor"]);
+const POWERSHELL_TOOLS = new Set(["PowerShell", "execute_pwsh"]);
 const WRITE_TOOLS = new Set([
   "fs_write",
   "fs_append",
@@ -94,6 +95,8 @@ function main() {
       throw new TypeError("no command");
     }
     checkShell(rules, cwd, command);
+  } else if (POWERSHELL_TOOLS.has(tool)) {
+    block(`a PowerShell command (${tool}), because the guard reads bash syntax only`);
   }
 }
 

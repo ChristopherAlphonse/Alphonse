@@ -7,10 +7,20 @@ import { words } from "./shell.ts";
 
 const NOT_FOUND = -1;
 const NEXT_WORD = 1;
+const GIT_TIMEOUT_MS = 3000;
 const FORCE_OR_DELETE_PREFIXES = ["+", ":", "--force", "--delete", "--mirror", "--prune"];
 
 const gitOut = (cwd: string, ...args: string[]) => {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+  const result = spawnSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    timeout: GIT_TIMEOUT_MS,
+    killSignal: "SIGKILL",
+  });
+  const isStopped = result.signal !== null;
+  if (isStopped) {
+    block(`git did not answer within ${GIT_TIMEOUT_MS} ms, so the branch cannot be checked`);
+  }
   return result.status === 0 ? result.stdout.trim() : "";
 };
 

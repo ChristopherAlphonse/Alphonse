@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.48.0
+
+- feat: add project skills, a silenced-check gate and OpenCode limits (#206)
+- fix(dashboard): polish board UI from a full click-through (#205)
+- fix: update @anthropic-ai/sandbox-runtime dependency version and add CLAUDE_CODE_TMPDIR to environment variables
+- feat: add @anthropic-ai/sandbox-runtime as a dependency
+
 ## 1.47.0
 
 - feat: close the open guard, sandbox and audit gaps (#202)

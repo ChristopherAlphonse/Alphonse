@@ -43,7 +43,7 @@ Agents do the work. You approve the steps that matter.
 
 - Bun 1.4.5 or later.
 - One agent CLI: Claude Code (`claude`), OpenCode (`opencode`) or Kiro (`kiro-cli`).
-- The agent sandbox: `bun add -g @anthropic-ai/sandbox-runtime`. On Linux, also install `bubblewrap`, `socat` and `ripgrep`.
+- The agent sandbox: `bun add -g @anthropic-ai/sandbox-runtime`. On Linux, also install `bubblewrap`, `socat` and `ripgrep`. Ubuntu 24.04 and later also block the user namespaces it needs: run `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, or add an AppArmor profile that grants `userns` to `bwrap`.
 
 # Add-ons
 

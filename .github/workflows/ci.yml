@@ -31,6 +31,12 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Stub the sibling skills the tests look up
         run: bash scripts/ci/stub-skills.sh
+      # Ubuntu 24.04 and later block the user namespaces bubblewrap needs, so every sandboxed command fails.
+      - name: Set up the agent sandbox the tests run
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap socat ripgrep
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: bun run check
       - run: bun run check:mutation
       - run: bun run check:audit

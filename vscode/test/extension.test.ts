@@ -42,7 +42,8 @@ const present = (...bins: string[]) =>
     }
   }) as typeof fs.accessSync);
 
-const CLAUDE_LINE = 'claude --model claude-opus-5.5 --effort high "Use the alphonse skill"';
+const CLAUDE_LINE =
+  'claude --model opus --fallback-model sonnet --effort high "Use the alphonse skill"';
 const KIRO_LINE = 'kiro-cli chat --model claude-opus-5.5 --effort high "Use the alphonse skill"';
 const OPENCODE_LINE = 'opencode --prompt "Use the alphonse skill"';
 
@@ -81,16 +82,13 @@ test("skips a CLI that is not installed and takes the next one", () => {
   expect(state.sent).toEqual([KIRO_LINE]);
 });
 
-test("Claude and Kiro carry the same model and effort flags", () => {
-  const flags = (line: string | undefined) => /--model \S+ --effort \S+/.exec(line ?? "")?.[0];
-  present("claude", "kiro-cli");
-  state.clis = ["claude"];
+test("Claude launches on version-free model aliases", () => {
+  present("claude");
   run();
-  state.clis = ["kiro"];
-  run();
-  const [claudeLine, kiroLine] = state.sent;
-  expect(flags(claudeLine)).toBe("--model claude-opus-5.5 --effort high");
-  expect(flags(kiroLine)).toBe(flags(claudeLine));
+  const models = [...(state.sent[0] ?? "").matchAll(/--(?:fallback-)?model (\S+)/g)].map(
+    ([, model]) => model,
+  );
+  expect(models).toEqual(["opus", "sonnet"]);
 });
 
 test("OpenCode is not pinned to a model or effort", () => {

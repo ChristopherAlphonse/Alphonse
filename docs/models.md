@@ -51,7 +51,7 @@ How the pick reaches each CLI:
 
 ## VS Code launcher
 
-The extension starts Claude Code and Kiro with `--model claude-opus-5.5 --effort high` (`MODEL` and `EFFORT` in `vscode/extension.js`), for that terminal only. Nothing is written to the CLI's settings. OpenCode is started without either flag, because it needs a `provider/model` ID and has no effort flag. Changing the model needs an extension release (see [Component deep dives](components.md)).
+The extension starts Claude Code with `--model opus --fallback-model sonnet --effort high` and Kiro with `--model claude-opus-5.5 --effort high` (`CLAUDE_MODEL`, `CLAUDE_FALLBACK_MODEL`, `KIRO_MODEL` and `EFFORT` in `vscode/extension.js`), for that terminal only. Nothing is written to the CLI's settings. OpenCode is started without either flag, because it needs a `provider/model` ID and has no effort flag. `opus` is Claude Code's alias for the latest Opus model, so it needs no update when a new one ships, and Claude Code switches to `sonnet` when Opus is unavailable. Changing a pinned value needs an extension release (see [Component deep dives](components.md)).
 
 ## Known gaps
 

@@ -276,7 +276,7 @@ Every stage except `spec` uses the `small` model tier, which is `haiku` on Claud
 - Hard tasks take more rounds.
 - Results depend on the quality of the spec.
 
-**Revisit** per project by editing the stage files in `nodes/`. Separately, the VS Code launcher starts the orchestrator on a large model (`claude-opus-5.5`, high effort), because orchestration benefits from stronger reasoning.
+**Revisit** per project by editing the stage files in `nodes/`. Separately, the VS Code launcher starts the orchestrator on a large model (`opus` on Claude Code, `claude-opus-5.5` on Kiro, high effort), because orchestration benefits from stronger reasoning.
 
 ## Prompts put shared text first
 

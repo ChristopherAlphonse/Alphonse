@@ -7,18 +7,26 @@ const PROMPT = "Use the alphonse skill";
 const FIRST_WORKSPACE_FOLDER_INDEX = 0;
 const MISSING_BINARY_CODES = new Set(["ENOENT", "EACCES", "ENOTDIR"]);
 
-const MODEL = "claude-opus-5.5";
+const CLAUDE_MODEL = "opus";
+const CLAUDE_FALLBACK_MODEL = "sonnet";
+const KIRO_MODEL = "claude-opus-5.5";
 const EFFORT = "high";
-const modelFlags = () => `--model ${MODEL} --effort ${EFFORT}`;
 
 const CLIS = {
-  claude: { bin: "claude", line: (prompt) => `claude ${modelFlags()} ${prompt}` },
+  claude: {
+    bin: "claude",
+    line: (prompt) =>
+      `claude --model ${CLAUDE_MODEL} --fallback-model ${CLAUDE_FALLBACK_MODEL} --effort ${EFFORT} ${prompt}`,
+  },
   // why: OpenCode takes a provider/model id and has no effort flag, so it is not pinned
   opencode: {
     bin: "opencode",
     line: (prompt) => `opencode --prompt ${prompt}`,
   },
-  kiro: { bin: "kiro-cli", line: (prompt) => `kiro-cli chat ${modelFlags()} ${prompt}` },
+  kiro: {
+    bin: "kiro-cli",
+    line: (prompt) => `kiro-cli chat --model ${KIRO_MODEL} --effort ${EFFORT} ${prompt}`,
+  },
 };
 
 const EXTRA_DIRS = [".local/bin", ".opencode/bin", ".claude/local"].map((dir) =>

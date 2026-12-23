@@ -17,7 +17,7 @@ Open your agent CLI in an editor tab, ready to work with the [Alphonse](https://
 
 ## Model and effort
 
-Claude Code and Kiro start with `--model claude-opus-5.5 --effort high`. The flags apply to that session only and nothing is saved to the CLI's settings. OpenCode is not pinned: it needs a `provider/model` id and has no effort flag, so it starts with its own defaults.
+Claude Code starts with `--model opus --fallback-model sonnet --effort high`, and Kiro with `--model claude-opus-5.5 --effort high`. `opus` is Claude Code's alias for the latest Opus model, and `sonnet` takes over if Opus is unavailable. The flags apply to that session only and nothing is saved to the CLI's settings. OpenCode is not pinned: it needs a `provider/model` id and has no effort flag, so it starts with its own defaults.
 
 ## Settings
 

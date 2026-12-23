@@ -131,16 +131,16 @@ While Docs is open, messages in the chat bar go to Alphonse Bot with the open pa
 
 ## Sessions drawer
 
-| Control                                        | What it does                                                                                                                                               |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **← Board**, Esc or click outside              | Closes the drawer.                                                                                                                                         |
-| **Show runs for**                              | Filters runs and the audit log by job.                                                                                                                     |
-| Run count and tokens                           | Number of runs and the token total for the filtered set.                                                                                                   |
-| **Delete N earlier**                           | Deletes the run log files of every earlier board session. One click, no confirmation, no backup.                                                           |
-| Stages / Workers / Chat / Tick log / Audit log | The run list for this session, the subagents of a run, chat turns, the last 400 lines of `loop.log`, and the last 300 `audit.log` lines.                   |
-| Run header and **All agents**                  | Shows the harness, model, state, token counts (in, cache write, cache read, cache hit %, out) and compaction count. **All agents** clears a worker filter. |
-| Transcript rows                                | Text, tool calls (expand for input and output), results, errors and compaction rows.                                                                       |
-| Live updates                                   | The drawer refreshes every 3 s while open and every 15 s while closed. It reads local files only.                                                          |
+| Control                                        | What it does                                                                                                                                                                                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **← Board**, Esc or click outside              | Closes the drawer.                                                                                                                                                                                                           |
+| **Show runs for**                              | Filters runs and the audit log by job.                                                                                                                                                                                       |
+| Run count and tokens                           | Number of runs and the token total for the filtered set.                                                                                                                                                                     |
+| **Delete N earlier**                           | Deletes the run log files of every earlier board session. One click, no confirmation, no backup.                                                                                                                             |
+| Stages / Workers / Chat / Tick log / Audit log | The run list for this session, the subagents of a run, chat turns, the last 400 lines of `loop.log`, and the last 300 `audit.log` lines.                                                                                     |
+| Run header and **All agents**                  | Shows the harness, model and state, then labelled figures: In, Out, Cache read, Cache write, Cache hit and Compacted. The drawer header shows only the run count and one token total. **All agents** clears a worker filter. |
+| Transcript rows                                | Text, tool calls (expand for input and output), results, errors and compaction rows.                                                                                                                                         |
+| Live updates                                   | The drawer refreshes every 3 s while open and every 15 s while closed. It reads local files only.                                                                                                                            |
 
 ## Worktrees popover
 

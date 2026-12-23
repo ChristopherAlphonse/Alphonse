@@ -12,7 +12,7 @@ Each time you run **Open Alphonse**, the extension does four things.
 
 1. Finds the first installed CLI, in the order set by `alphonse.clis`: `claude`, `opencode`, then `kiro` by default. It searches `PATH` plus common install folders (`~/.local/bin`, `~/.opencode/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`), because VS Code started from a dock often gets a shorter `PATH` than your shell.
 2. Opens a terminal in an editor tab, not the bottom panel, in the first workspace folder.
-3. Starts Claude Code and Kiro with `--model claude-opus-5.5 --effort high`. The flags apply to that session only and nothing is saved to the CLI’s settings. OpenCode starts on its own defaults, because it needs a `provider/model` id and has no effort flag.
+3. Starts Claude Code with `--model opus --fallback-model sonnet --effort high` and Kiro with `--model claude-opus-5.5 --effort high`. The flags apply to that session only and nothing is saved to the CLI’s settings. OpenCode starts on its own defaults, because it needs a `provider/model` id and has no effort flag.
 4. Passes “Use the alphonse skill” on the same command line, as the CLI’s first prompt.
 
 If it finds no CLI, it shows an error and opens nothing.

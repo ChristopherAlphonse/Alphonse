@@ -31,12 +31,16 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Stub the sibling skills the tests look up
         run: bash scripts/ci/stub-skills.sh
-      # Ubuntu 24.04 and later block the user namespaces bubblewrap needs, so every sandboxed command fails.
+      # Ubuntu blocks the sandbox twice: a sysctl limits user namespaces, and since 25.04 an AppArmor
+      # profile takes away the capabilities of what bwrap starts, which the nested sandbox needs.
       - name: Set up the agent sandbox the tests run
         run: |
           sudo apt-get update
           sudo apt-get install -y bubblewrap socat ripgrep
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ -f /etc/apparmor.d/bwrap-userns-restrict ]; then
+            sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
+          fi
       - run: bun run check
       - run: bun run check:mutation
       - run: bun run check:audit

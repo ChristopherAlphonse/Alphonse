@@ -59,19 +59,15 @@ function Row({
       <td>
         <span className="wt-name">
           <b>{row.branch}</b>
-          {row.main && <span className="chip">main checkout</span>}
-          {flags.map((flag) => (
-            <span key={flag} className="chip wt-flag">
-              {flag}
-            </span>
-          ))}
+          {row.main && <span className="wt-dim">main checkout</span>}
+          {flags.length > 0 && <span className="wt-flag">{flags.join(" · ")}</span>}
         </span>
         <small title={row.path}>{shortPath(row.path, root)}</small>
       </td>
       <td>{row.main ? null : <JobCell job={row.job} />}</td>
       <td>
         {row.dirty ? (
-          <span className="chip wt-changed">{`${row.dirty} changed`}</span>
+          <span className="wt-changed">{`${row.dirty} changed`}</span>
         ) : (
           <span className="wt-dim">clean</span>
         )}

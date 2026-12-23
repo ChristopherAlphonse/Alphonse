@@ -229,13 +229,6 @@
   font-family: var(--sans);
   font-size: var(--t2);
 }
-.wt-table .chip {
-  display: inline-block;
-  padding: 0 var(--s2);
-  font-size: var(--t1);
-  line-height: 18px;
-  white-space: nowrap;
-}
 .wt-table .wt-name {
   display: flex;
   align-items: center;
@@ -246,9 +239,13 @@
   text-overflow: ellipsis;
 }
 .wt-changed,
-.wt-table .wt-flag {
+.wt-flag {
   color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+.wt-name .wt-dim,
+.wt-name .wt-flag {
+  font-size: var(--t1);
+  font-weight: 400;
 }
 .wt-num {
   font-variant-numeric: tabular-nums;

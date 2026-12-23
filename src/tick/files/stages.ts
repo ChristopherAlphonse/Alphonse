@@ -35,6 +35,7 @@ export const pickModel = (table: Record<string, string>, sid: string): string =>
     .find(Boolean) ?? "";
 
 export const EXPLORE_AGENT = `${SKILL}-explore`;
+export const EXPLORE_AREA = "notes";
 const RESERVED_AGENT_NAMES = new Set([`${SKILL}-guard`, EXPLORE_AGENT]);
 
 export type Stage = { sid: string; skill: string; brief: string };

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isRecord, isStrings, parseRules } from "../rules.ts";
+import { isRecord, isStrings, parseRules, rulesFor } from "../rules.ts";
 
 const valid = { deny: ["a"], ask: [], allow: ["b*"], no_write: ["c"], write_only: [] };
 
@@ -41,4 +41,13 @@ test("parseRules throws on a value that is not an object", () => {
   for (const raw of [null, [], "rules", 3, undefined]) {
     expect(() => parseRules(raw)).toThrow("bad rules");
   }
+});
+
+test("an agent named in agent_writes gets its own write areas, any other keeps the shared ones", () => {
+  const rules = parseRules({ ...valid, agent_writes: { "alphonse-build": ["**/.worktrees/**"] } });
+  expect(rulesFor(rules, "alphonse-build").write_only).toEqual(["**/.worktrees/**"]);
+  for (const other of [undefined, "Explore", "toString", 7]) {
+    expect(rulesFor(rules, other)).toEqual(rules);
+  }
+  expect(() => parseRules({ ...valid, agent_writes: { a: "x" } })).toThrow("bad rules");
 });

@@ -1,5 +1,6 @@
 import { mkdirSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { forwardAudit, startForwarding } from "../../job/audit-forward.ts";
 import { exitWhenOrphaned, registerOwner } from "../../job/owners.ts";
 import { procStart, terminate } from "../../lib/compat.ts";
 import { formatJson } from "../../lib/json.ts";
@@ -64,6 +65,7 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
     process.on(sig, () => ctl.abort());
   }
   void exitWhenOrphaned(ROOT, () => terminate(process.pid));
+  startForwarding();
   const stalls = new Map<string, number>();
   let last: string | null = null;
   let seen = new Set<string>();
@@ -76,6 +78,10 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
         last = status;
       }
       if (once) {
+        const problem = await forwardAudit();
+        if (problem) {
+          console.error(problem);
+        }
         return;
       }
       await sleep(seconds * MS_PER_SECOND, ctl.signal);

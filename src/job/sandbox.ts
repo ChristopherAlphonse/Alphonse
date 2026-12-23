@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { git } from "../lib/git.ts";
 import { EXIT, die, need } from "../lib/errors.ts";
 import { JSON_INDENT, formatJson } from "../lib/json.ts";
 import { uniq } from "../lib/value.ts";
 import type { Harness } from "../tick/core/env.ts";
-import { ROOT, STATE, config, loadJob, repoOf } from "./state.ts";
+import { ROOT, SKILL_DIR, STATE, config, loadJob, repoOf } from "./state.ts";
 
 /** The sandbox runner every agent CLI is wrapped in: `@anthropic-ai/sandbox-runtime`. */
 export const SANDBOX_PROGRAM = "srt";
@@ -18,6 +18,7 @@ type HarnessSandbox = {
   domains: string[];
   writes: string[];
   readonlyHome: string[];
+  reviewReads: string[] | null;
   argv: (argv: string[]) => string[];
 };
 
@@ -33,19 +34,28 @@ function withOpencodeStandalone(argv: string[]): string[] {
 /**
  * What each agent CLI needs inside the sandbox: the hosts of its own service, the folders in the
  * home directory it writes, the folders under those that must stay read-only because the CLI runs
- * what they hold, and the change its argv needs. Sources are listed in docs/sandbox.md.
+ * what they hold, the home paths it still reads while a review hides the rest (null leaves the
+ * home folder readable), and the change its argv needs. Sources are listed in docs/sandbox.md.
  */
 export const HARNESS_SANDBOX: Record<Harness, HarnessSandbox> = {
   claude: {
     domains: ["api.anthropic.com"],
     writes: ["~/.claude/projects"],
     readonlyHome: [],
+    reviewReads: ["~/.claude", "~/.claude.json", "~/.local/share/claude", "~/Library/Keychains"],
     argv: (argv) => argv,
   },
   opencode: {
     domains: ["opencode.ai", "*.opencode.ai", "models.dev"],
     writes: ["~/.local/share/opencode"],
     readonlyHome: [],
+    reviewReads: [
+      "~/.config/opencode",
+      "~/.local/share/opencode",
+      "~/.local/state/opencode",
+      "~/.cache/opencode",
+      "~/.opencode",
+    ],
     argv: withOpencodeStandalone,
   },
   kiro: {
@@ -78,6 +88,7 @@ export const HARNESS_SANDBOX: Record<Harness, HarnessSandbox> = {
       "~/.kiro/workflows",
       "~/.kiro/powers",
     ],
+    reviewReads: null,
     argv: (argv) => argv,
   },
 };
@@ -98,6 +109,22 @@ export const SECRET_PATHS = [
   "~/.git-credentials",
 ];
 
+const REVIEW_TOOL_READS = [
+  "~/.gitconfig",
+  "~/.config/git/config",
+  "~/.config/git/ignore",
+  "~/.local/bin",
+  "~/.bun",
+  "~/.nvm",
+  "~/.volta",
+  "~/.deno",
+  "~/.asdf",
+  "~/.local/share/mise",
+  "~/.pyenv",
+  "~/.cargo/bin",
+  "~/.rustup",
+];
+
 const PROJECT_POLICY_PATHS = [
   ".claude",
   ".opencode",
@@ -107,6 +134,7 @@ const PROJECT_POLICY_PATHS = [
   ".planning/alphonse/config.json",
   ".planning/alphonse/sandbox",
   ".planning/alphonse/hooks",
+  ".planning/alphonse/audit-forward.json",
 ];
 
 const GITHUB_API = "api.github.com";
@@ -121,6 +149,7 @@ export type SandboxSettings = {
   allow_read: string[];
   deny_read: string[];
   allow_local_binding: boolean;
+  confine_reviews: boolean;
 };
 
 const SANDBOX_DEFAULTS: SandboxSettings = {
@@ -130,10 +159,11 @@ const SANDBOX_DEFAULTS: SandboxSettings = {
   allow_read: [],
   deny_read: [],
   allow_local_binding: false,
+  confine_reviews: true,
 };
 
 const LIST_KEYS = ["allowed_domains", "allow_write", "allow_read", "deny_read"] as const;
-const FLAG_KEYS = ["enabled", "allow_local_binding"] as const;
+const FLAG_KEYS = ["enabled", "allow_local_binding", "confine_reviews"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -170,6 +200,7 @@ export function sandboxSettings(raw: unknown = config()["sandbox"]): SandboxSett
     allow_read: list("allow_read"),
     deny_read: list("deny_read"),
     allow_local_binding: flag("allow_local_binding"),
+    confine_reviews: flag("confine_reviews"),
   };
 }
 
@@ -197,14 +228,17 @@ function originUrl(repo: string): string {
   return result.code === EXIT.ok ? result.stdout : "";
 }
 
-function jobRepo(jid: string | undefined): string | null {
+type JobScope = { repo: string | null; isReview: boolean };
+
+function jobScope(jid: string | undefined): JobScope {
   if (!jid) {
-    return null;
+    return { repo: null, isReview: false };
   }
   try {
-    return repoOf(loadJob(jid));
+    const job = loadJob(jid);
+    return { repo: repoOf(job), isReview: Boolean(job.review) };
   } catch {
-    return null;
+    return { repo: null, isReview: false };
   }
 }
 
@@ -236,10 +270,30 @@ function gitControlFiles(gitDir: string): string[] {
   return [join(gitDir, "config"), join(gitDir, "hooks"), ...perWorktree];
 }
 
+const isAtOrUnder = (path: string, folder: string): boolean =>
+  path === folder || path.startsWith(folder + sep);
+
+/**
+ * The paths that make `path` readable without naming a parent of a writable folder. On Linux
+ * `srt` mounts a readable path read-only over the writable folders inside it, so a folder that
+ * holds one is replaced by its other entries.
+ */
+export function readableAround(path: string, writable: string[]): string[] {
+  if (writable.some((folder) => isAtOrUnder(path, folder))) {
+    return [];
+  }
+  const holdsWritable = writable.some((folder) => isAtOrUnder(folder, path));
+  if (!holdsWritable || !existsSync(path)) {
+    return [path];
+  }
+  return readdirSync(path).flatMap((name) => readableAround(join(path, name), writable));
+}
+
 const CHECKS_SANDBOX: HarnessSandbox = {
   domains: [],
   writes: [],
   readonlyHome: [],
+  reviewReads: [],
   argv: (argv) => argv,
 };
 
@@ -254,17 +308,34 @@ const profileOf = (name: SandboxProfile): HarnessSandbox =>
  * worktrees, the job state folder and the repository's git folder; the project's Alphonse policy
  * files, config and git hooks stay read-only; credential stores cannot be read; the network
  * reaches only the CLI's own service, the forge and the npm registry, plus
- * `sandbox.allowed_domains`.
+ * `sandbox.allowed_domains`. With `home` set to `"hidden"`, for a review, the rest of the home
+ * folder cannot be read either, except by a CLI whose `reviewReads` is null.
  */
 export function srtSettings(
   name: SandboxProfile,
   settings: SandboxSettings,
   repos: string[] = [ROOT],
+  home: "readable" | "hidden" = "readable",
 ): SrtSettings {
   const cli = profileOf(name);
+  const reviewReads = home === "hidden" ? cli.reviewReads : null;
+  const hiddenHome = reviewReads ? [homedir()] : [];
+
   const gitDirs = repos.map((repo) => join(repo, ".git"));
   const forge = repos.flatMap((repo) => forgeDomains(originUrl(repo)));
-  const denyRead = [...SECRET_PATHS, ...settings.deny_read].map(absolute);
+  const allowWrite = uniq([
+    join(ROOT, ".worktrees"),
+    STATE,
+    ...gitDirs,
+    ...cli.writes.map(absolute),
+    ...settings.allow_write.map(absolute),
+  ]);
+  const reopened = reviewReads
+    ? [ROOT, ...repos, SKILL_DIR, ...[...reviewReads, ...REVIEW_TOOL_READS].map(absolute)]
+    : [];
+  const secrets = [...SECRET_PATHS, ...settings.deny_read].map(absolute);
+  const denyRead = [...hiddenHome, ...secrets];
+  const isSecret = (path: string) => secrets.some((secret) => isAtOrUnder(path, secret));
   const denyWrite = [
     ...PROJECT_POLICY_PATHS.map((path) => join(ROOT, path)),
     ...gitDirs.flatMap(gitControlFiles),
@@ -283,14 +354,13 @@ export function srtSettings(
     },
     filesystem: {
       denyRead: uniq(denyRead).map(literal),
-      allowRead: uniq(settings.allow_read.map(absolute)),
-      allowWrite: uniq([
-        join(ROOT, ".worktrees"),
-        STATE,
-        ...gitDirs,
-        ...cli.writes.map(absolute),
-        ...settings.allow_write.map(absolute),
+      allowRead: uniq([
+        ...reopened
+          .flatMap((path) => readableAround(path, allowWrite))
+          .filter((path) => !isSecret(path)),
+        ...settings.allow_read.map(absolute),
       ]),
+      allowWrite,
       denyWrite: uniq(denyWrite).map(literal),
     },
   };
@@ -298,9 +368,14 @@ export function srtSettings(
 
 const isSandboxHarness = (name: string): name is Harness => Object.hasOwn(HARNESS_SANDBOX, name);
 
-/** Where the settings file of one sandbox is written, read-only to what runs inside it. */
-export const sandboxSettingsPath = (name: SandboxProfile): string =>
-  join(STATE, "sandbox", `${name}.json`);
+/**
+ * Where the settings file of one sandbox is written, read-only to what runs inside it. A review
+ * has its own file, so a pass that waits for the agent slot cannot replace its rules.
+ */
+export const sandboxSettingsPath = (
+  name: SandboxProfile,
+  home: "readable" | "hidden" = "readable",
+): string => join(STATE, "sandbox", `${name}${home === "hidden" ? "-review" : ""}.json`);
 
 /** The temp folder a sandboxed command gets in place of the shared one, inside the job state. */
 export const sandboxTmp = (name: SandboxProfile): string => join(STATE, "tmp", name);
@@ -343,13 +418,14 @@ export function sandboxCommand(
       EXIT.blocked,
     );
   }
-  const repo = jobRepo(jid);
+  const { repo, isReview } = jobScope(jid);
+  const home = isReview && settings.confine_reviews ? "hidden" : "readable";
   const repos = repo && repo !== ROOT ? [ROOT, repo] : [ROOT];
-  const path = sandboxSettingsPath(name);
+  const path = sandboxSettingsPath(name, home);
   mkdirSync(join(STATE, "sandbox"), { recursive: true });
   writeFileSync(
     path,
-    `${formatJson(srtSettings(name, settings, repos), { indent: JSON_INDENT })}\n`,
+    `${formatJson(srtSettings(name, settings, repos, home), { indent: JSON_INDENT })}\n`,
   );
   const tmp = sandboxTmp(name);
   mkdirSync(tmp, { recursive: true });

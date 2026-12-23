@@ -20,8 +20,18 @@ const settings = JSON.parse(readFileSync(join(project, ".claude", "settings.loca
 const command: string = settings.hooks.PreToolUse[0].hooks[0].command;
 const rulesFile = join(project, ".claude", "hooks", "alphonse-guard.json");
 
-function hook(tool: string, input: Record<string, unknown>, path = process.env["PATH"] ?? "") {
-  const event = JSON.stringify({ tool_name: tool, tool_input: input, cwd: project });
+function hook(
+  tool: string,
+  input: Record<string, unknown>,
+  path = process.env["PATH"] ?? "",
+  agent?: string,
+) {
+  const event = JSON.stringify({
+    tool_name: tool,
+    tool_input: input,
+    cwd: project,
+    agent_type: agent,
+  });
   return Bun.spawnSync(["/bin/sh", "-c", command], {
     stdin: new TextEncoder().encode(event),
     env: { ...env, PATH: path },
@@ -56,6 +66,23 @@ test("the installed hook blocks when it times out and refuses PowerShell", () =>
   expect(entry.hooks[0].onFailure).toBe("block");
   expect(entry.matcher.split("|")).toContain("PowerShell");
   expect(hook("PowerShell", { command: "ls" }).exitCode).toBe(2);
+});
+
+test("a stage subagent writes only its own area, by tool or redirect; the orchestrator is not limited", () => {
+  const path = process.env["PATH"];
+  const inJobs = join(project, ".planning", "alphonse", "jobs", "j1", "notes.md");
+  const inWorktree = join(project, ".worktrees", "j1", "a.ts");
+  const inCheckout = join(project, "a.ts");
+  const write = (file: string, agent?: string) =>
+    hook("Write", { file_path: file }, path, agent).exitCode;
+  expect(write(inWorktree, "alphonse-build")).toBe(0);
+  expect(write(inCheckout, "alphonse-build")).toBe(2);
+  expect(write(inJobs, "alphonse-explore")).toBe(0);
+  expect(write(inWorktree, "alphonse-explore")).toBe(2);
+  expect(hook("Bash", { command: `echo x > ${inCheckout}` }, path, "alphonse-build").exitCode).toBe(
+    2,
+  );
+  expect(write(inCheckout)).toBe(0);
 });
 
 test("a missing bun blocks the call with exit 2, not 1", () => {

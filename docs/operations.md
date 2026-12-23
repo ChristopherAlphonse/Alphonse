@@ -178,6 +178,20 @@ Files that stay unless you delete them: your own git branches and commits, and t
 | Browser: bridge port error                                                                                                                    | Port 9223 is in use                                                 | Set `BROWSE_BRIDGE_PORT` to another port and restart the bridge.                                                              |
 | Open PR/MR failed: `refused: <id> could not open the PR/MR, see openpr-requested.md`                                                          | `gh`/`glab` missing, not logged in, or a protected path was touched | Read the reason in `openpr-requested.md`, fix it, then run `bin/job openpr <id>`.                                             |
 
+## Forwarding the audit log
+
+To keep a copy of `audit.log` that agents on this machine cannot change, set `audit_forward` in `.planning/alphonse/config.json` to a command that reads lines on stdin and writes them to your store:
+
+```json
+{ "audit_forward": ["logger", "-t", "alphonse"] }
+```
+
+- While the board or `tick loop` runs, new lines are sent every 15 seconds, one JSON object per line. Lines written while neither runs are sent at the next start.
+- A send counts only when the command exits 0 within 10 seconds. A failed send is printed and repeated, so your store can receive a line twice.
+- If lines that were already sent have changed, a `violation` is recorded and the whole log is sent again. Your store then holds both versions.
+- The command runs outside the sandbox with your permissions. Agents cannot edit `config.json` or the forwarder's record, `audit-forward.json`.
+- Your store must refuse edits and deletes for the copy to count as evidence. Alphonse does not check that.
+
 ## Upgrading and rollback
 
 - **Upgrade:** `git -C ~/.alphonse pull`. The next loop pass reinstalls policy files whose stamps changed. A running board detects its own code changing (`stale()`) and shows a stale notice; click **Sync → Update now**, or restart with `bin/job board`.

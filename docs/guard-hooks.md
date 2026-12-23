@@ -4,16 +4,16 @@
 
 ## What `tick install` registers
 
-|                         | Claude Code                                              | Kiro                                             |
-| ----------------------- | -------------------------------------------------------- | ------------------------------------------------ |
-| Where                   | `.claude/settings.local.json`                            | `.kiro/agents/alphonse*.json`, inline `hooks`    |
-| Event                   | `PreToolUse`                                             | `preToolUse`                                     |
-| Matcher                 | `Bash\|PowerShell\|Write\|Edit\|MultiEdit\|NotebookEdit` | `*`                                              |
-| Command                 | shell form: `bun '<guard>' '<rules>'`                    | the same                                         |
-| Blocks with             | exit 2, with the reason on stderr                        | the same                                         |
-| Hook fails or times out | blocks, through `"onFailure": "block"` (2.1.295+)        | undocumented (see [Gaps on Kiro](#gaps-on-kiro)) |
-| Per-stage write scope   | none: every stage uses the orchestrator's rules          | one rules file per write area                    |
-| Other hooks             | `SessionStart` runs `tick setup claude`                  | none                                             |
+|                         | Claude Code                                                          | Kiro                                             |
+| ----------------------- | -------------------------------------------------------------------- | ------------------------------------------------ |
+| Where                   | `.claude/settings.local.json`                                        | `.kiro/agents/alphonse*.json`, inline `hooks`    |
+| Event                   | `PreToolUse`                                                         | `preToolUse`                                     |
+| Matcher                 | `Bash\|PowerShell\|Write\|Edit\|MultiEdit\|NotebookEdit`             | `*`                                              |
+| Command                 | shell form: `bun '<guard>' '<rules>'`                                | the same                                         |
+| Blocks with             | exit 2, with the reason on stderr                                    | the same                                         |
+| Hook fails or times out | blocks, through `"onFailure": "block"` (2.1.295+)                    | undocumented (see [Gaps on Kiro](#gaps-on-kiro)) |
+| Per-stage write scope   | `agent_writes` in the rules file, chosen by the event's `agent_type` | one rules file per write area                    |
+| Other hooks             | `SessionStart` runs `tick setup claude`                              | none                                             |
 
 ## Claude Code facts the guard depends on
 
@@ -34,13 +34,12 @@ From Claude Code's [hooks reference](https://code.claude.com/docs/en/hooks). Ver
 
 ## Gaps on Claude Code
 
-Fixed: PowerShell calls reach the guard, which blocks them, because its command splitter reads bash syntax. The hook sets `"onFailure": "block"`, so a guard that times out or cannot start blocks the call on Claude Code 2.1.295 or later. An older version has no such field, so there a timeout still lets the call through.
+Fixed: PowerShell calls reach the guard, which blocks them, because its command splitter reads bash syntax. The hook sets `"onFailure": "block"`, so a guard that times out or cannot start blocks the call on Claude Code 2.1.295 or later. An older version has no such field, so there a timeout still lets the call through. Each stage agent has the write scope of its stage: the guard reads `agent_type` from the event and looks it up in `agent_writes`. The orchestrator is not an `alphonse-<stage>` agent, so it keeps the shared rules.
 
 Still open:
 
-1. **Stage agents on Claude Code have no write scope.** Kiro stage agents get a guard rules file per write area. Claude stage agents share the orchestrator's guard. The event carries `agent_type`, so the guard could choose the write area from the `alphonse-<stage>` name. Subagent frontmatter hooks aren't an option here, because they don't run under `-p` in a folder nobody trusted interactively.
-2. **Commands injected by skills skip the guard.** `PreSkillShellCommand` closes this, but it needs 2.1.332. Older versions show an "Unknown hook event" warning dialog in every interactive session, so add it only once the minimum version is 2.1.332. No skill in this repo injects commands today, but stage agents load skills from other repos.
-3. **The `SessionStart` hook uses bash syntax** (`ALPHONSE_ROOT=... bun ... > /dev/null`). Without Git Bash it runs in PowerShell and fails. The failure doesn't block anything, so the policy isn't refreshed.
+1. **Commands injected by skills skip the guard.** `PreSkillShellCommand` closes this, but it needs 2.1.332. Older versions show an "Unknown hook event" warning dialog in every interactive session, so add it only once the minimum version is 2.1.332. No skill in this repo injects commands today, but stage agents load skills from other repos.
+2. **The `SessionStart` hook uses bash syntax** (`ALPHONSE_ROOT=... bun ... > /dev/null`). Without Git Bash it runs in PowerShell and fails. The failure doesn't block anything, so the policy isn't refreshed.
 
 ## Kiro facts the guard depends on
 

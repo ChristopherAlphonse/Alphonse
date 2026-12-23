@@ -4,11 +4,14 @@ export type Rules = {
   allow: string[];
   no_write: string[];
   write_only: string[];
+  agent_writes?: Record<string, string[]>;
 };
 export type Args = Record<string, unknown>;
 
 export const isRecord = (value: unknown): value is Args =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+const isAgentWrites = (value: unknown): value is Record<string, string[]> =>
+  isRecord(value) && Object.values(value).every(isStrings);
 export const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
@@ -16,15 +19,25 @@ export const isStrings = (value: unknown): value is string[] =>
 export function parseRules(raw: unknown): Rules {
   if (isRecord(raw)) {
     const { deny, ask, allow, no_write: noWrite, write_only: writeOnly } = raw;
+    const agentWrites = raw["agent_writes"] ?? {};
     const hasEveryList =
       isStrings(deny) &&
       isStrings(ask) &&
       isStrings(allow) &&
       isStrings(noWrite) &&
-      isStrings(writeOnly);
+      isStrings(writeOnly) &&
+      isAgentWrites(agentWrites);
     if (hasEveryList) {
-      return { deny, ask, allow, no_write: noWrite, write_only: writeOnly };
+      const rules = { deny, ask, allow, no_write: noWrite, write_only: writeOnly };
+      return raw["agent_writes"] === undefined ? rules : { ...rules, agent_writes: agentWrites };
     }
   }
   throw new TypeError("bad rules");
+}
+
+/** The rules for one agent: its own write areas when `agent_writes` names it, else the shared ones. */
+export function rulesFor(rules: Rules, agent: unknown): Rules {
+  const areas = rules.agent_writes ?? {};
+  const isScoped = typeof agent === "string" && Object.hasOwn(areas, agent);
+  return isScoped ? { ...rules, write_only: areas[agent] ?? [] } : rules;
 }

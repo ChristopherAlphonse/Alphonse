@@ -8,7 +8,7 @@ import { anyMatch, shellGlob } from "./guard-lib/glob.ts";
 import { checkPush } from "./guard-lib/git.ts";
 import { checkWrite, checkWrites } from "./guard-lib/paths.ts";
 import { checkPeers } from "./guard-lib/peers.ts";
-import { isRecord, parseRules, type Rules } from "./guard-lib/rules.ts";
+import { isRecord, parseRules, rulesFor, type Rules } from "./guard-lib/rules.ts";
 import { splitCommands, words } from "./guard-lib/shell.ts";
 
 const SHELL_TOOLS = new Set(["execute_bash", "Bash", "bash", "shell", "Monitor"]);
@@ -72,11 +72,12 @@ function checkShell(rules: Rules, startCwd: string, command: string) {
 
 function main() {
   const [, , rulesPath = ""] = process.argv;
-  const rules = parseRules(JSON.parse(readFileSync(rulesPath, "utf8")));
+  const shared = parseRules(JSON.parse(readFileSync(rulesPath, "utf8")));
   const event: unknown = JSON.parse(readFileSync(0, "utf8"));
   if (!isRecord(event)) {
     throw new TypeError("bad event");
   }
+  const rules = rulesFor(shared, event["agent_type"]);
   const tool = event["tool_name"];
   const args = event["tool_input"];
   const eventCwd = event["cwd"];

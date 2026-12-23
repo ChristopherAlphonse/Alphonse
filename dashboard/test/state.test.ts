@@ -6,6 +6,7 @@ import {
   editorKeyFor,
   isFinished,
   isVisible,
+  jobPlace,
   needsHumanCount,
   state,
 } from "../store/state.ts";
@@ -123,6 +124,21 @@ test("currentJob finds the open job of the active board", () => {
   expect(currentJob()).toBe(second);
   state.viewsByBoardId.set("main", view([first], "all", "gone"));
   expect(currentJob()).toBeUndefined();
+});
+
+test("jobPlace names the board and the column a job shows in, not its internal stage", () => {
+  const stages = [
+    { id: "build", label: "Feature", blurb: "" },
+    { id: "ready", label: "Ready", blurb: "" },
+  ];
+  const board = { ...definition, label: "Feature", stages, homeStage: "build" };
+  state.viewsByBoardId.set("main", {
+    ...view([job("checking", "gate"), job("done", "ready")]),
+    definition: board,
+  });
+  expect(jobPlace("checking")).toEqual({ board: "Feature", column: "Feature" });
+  expect(jobPlace("done")).toEqual({ board: "Feature", column: "Ready" });
+  expect(jobPlace("unknown")).toBeNull();
 });
 
 test("editorKeyFor joins board, job and file with slashes", () => {

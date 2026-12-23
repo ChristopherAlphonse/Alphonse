@@ -2,29 +2,10 @@ import { useEffect } from "react";
 import { requireElement } from "@/lib/dom.ts";
 import { selectJob } from "@/render/actions.ts";
 import { applyScale } from "@/render/canvas.ts";
-import { currentView, isVisible, jobStatus, useBoardState } from "@/store/state.ts";
-import type { BoardView, Job, Stage } from "@/store/types.ts";
+import { columnIdFor, currentView, isVisible, jobStatus, useBoardState } from "@/store/state.ts";
+import type { Job, Stage } from "@/store/types.ts";
 
 const COMPACT_COLUMN_WIDTH = "180px";
-
-const STAGE_NEEDS_HUMAN = "needs-human";
-const STAGE_GATE = "gate";
-const STAGE_REJECTED = "rejected";
-const STAGE_BUILD = "build";
-const STAGE_READY = "ready";
-
-function stageIdFor(boardView: BoardView, job: Job): string {
-  if (job.stage === STAGE_NEEDS_HUMAN) {
-    return job.parkedFrom ?? boardView.definition.homeStage;
-  }
-  if (job.stage === STAGE_GATE) {
-    return STAGE_BUILD;
-  }
-  if (job.stage === STAGE_REJECTED) {
-    return STAGE_READY;
-  }
-  return job.stage;
-}
 
 const repoLabel = (job: Job): string => job.repo?.split("/").pop() ?? "";
 
@@ -120,7 +101,7 @@ export function Lanes() {
             <StageNode
               key={stage.id}
               stage={stage}
-              jobs={repoJobs.filter((job) => stageIdFor(boardView, job) === stage.id)}
+              jobs={repoJobs.filter((job) => columnIdFor(boardView, job) === stage.id)}
               openId={boardView.openId}
             />
           ))}

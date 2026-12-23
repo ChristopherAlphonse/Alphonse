@@ -146,11 +146,9 @@ While Docs is open, messages in the chat bar go to Alphonse Bot with the open pa
 
 | Control                            | What it does                                                                                                                                                                                                                                                                                            |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Refresh**                        | Reloads the worktree report. The server caches it for 5 seconds.                                                                                                                                                                                                                                        |
-| Table                              | Every worktree of the repository: path, branch, job, state, ahead/behind counts, last commit and flags (`dirty`, `merged`, `missing`, `idle <n>d`).                                                                                                                                                     |
+| **Refresh** (icon)                 | Reloads the worktree report. The server caches it for 5 seconds.                                                                                                                                                                                                                                        |
+| Table                              | Every worktree of the repository: branch with its path from the repository root, the job with the board and column it shows in, uncommitted changes, ahead/behind counts and last commit. Flags (`merged`, `missing`, `idle <n>d`) show as amber chips beside the branch.                               |
 | **Remove** then **Confirm remove** | Two clicks. Runs `git worktree remove <path>`, or `git worktree prune` when the folder is missing. The server refuses a worktree that is unknown, the main checkout, owned by a job, dirty, unmerged or locked. The branch is kept. The log goes to `.planning/alphonse/worktrees.log` and `audit.log`. |
-
-The header line says “Read-only.” for the report, but the **Remove** button changes worktrees on disk.
 
 ## Sync popover
 

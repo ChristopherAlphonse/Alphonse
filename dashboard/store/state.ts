@@ -68,6 +68,46 @@ export function currentView(): BoardView {
   return boardView;
 }
 
+const STAGE_NEEDS_HUMAN = "needs-human";
+const STAGE_GATE = "gate";
+const STAGE_REJECTED = "rejected";
+const STAGE_BUILD = "build";
+const STAGE_READY = "ready";
+
+/**
+ * The stage column a job is drawn in. Internal stages that have no column of their own map to
+ * the one the user sees: a parked job to where it came from, gate to build, rejected to ready.
+ */
+export function columnIdFor(boardView: BoardView, job: Job): string {
+  if (job.stage === STAGE_NEEDS_HUMAN) {
+    return job.parkedFrom ?? boardView.definition.homeStage;
+  }
+  if (job.stage === STAGE_GATE) {
+    return STAGE_BUILD;
+  }
+  if (job.stage === STAGE_REJECTED) {
+    return STAGE_READY;
+  }
+  return job.stage;
+}
+
+/**
+ * The board and column labels a job appears under, looked up across every loaded board,
+ * or null when no loaded board holds the job.
+ */
+export function jobPlace(jobId: string): { board: string; column: string } | null {
+  for (const boardView of state.viewsByBoardId.values()) {
+    const job = boardView.jobs.find((candidate) => candidate.id === jobId);
+    if (!job) {
+      continue;
+    }
+    const columnId = columnIdFor(boardView, job);
+    const stage = boardView.definition.stages.find((candidate) => candidate.id === columnId);
+    return { board: boardView.definition.label, column: stage?.label ?? columnId };
+  }
+  return null;
+}
+
 export function currentJob(): Job | undefined {
   const boardView = currentView();
   return boardView.jobs.find((job) => job.id === boardView.openId);

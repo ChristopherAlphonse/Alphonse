@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { commitLine, parseStatus, type SyncStatus } from "@/sync/status.ts";
+import {
+  commitLine,
+  LABELS,
+  outOfDateReasons,
+  parseStatus,
+  type SyncStatus,
+} from "@/sync/status.ts";
 
 const ZONE = "America/New_York";
 const plainSpaces = (text: string): string => text.replace(/\s/g, " ");
@@ -35,6 +41,18 @@ test("commitLine drops the date when the time is missing or invalid", () => {
   expect(commitLine(status({ commit_subject: "fix: thing" }), ZONE)).toBe("ac70a0f · fix: thing");
   const invalid = status({ commit_subject: "fix: thing", commit_time: "not a date" });
   expect(commitLine(invalid, ZONE)).toBe("ac70a0f · fix: thing");
+});
+
+test("the top-bar button announces an update; the popover button runs it", () => {
+  expect(LABELS.outdated).toBe("Update available");
+});
+
+test("out-of-date reasons read as list items", () => {
+  expect(outOfDateReasons(status({ policy_current: false, board_stale: true }))).toEqual([
+    "Policy files for this project are out of date",
+    "The board runs older code than the skill on disk",
+  ]);
+  expect(outOfDateReasons(status({ policy_current: true }))).toEqual([]);
 });
 
 test("commitLine is empty when there is no subject", () => {

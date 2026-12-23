@@ -122,19 +122,32 @@ export function SyncPopover({
         <>
           <Icon paths={ICONS[ICON_BY_MODE[mode] ?? "ok"]} />
           <span className="sync-label">{LABELS[mode]}</span>
+          {mode === "outdated" && <span className="wt-dot" />}
         </>,
         button,
       )}
       <p className="sync-head">
-        {reasons.length
-          ? `Out of date: ${reasons.join("; ")}.`
-          : `Up to date with skill ${status.version}.`}
+        <b>{reasons.length ? "Update available" : "Up to date"}</b>
       </p>
-      <button type="button" className="sync-run" disabled={running} onClick={() => void runSync()}>
-        {running ? "Updating…" : "Update now"}
-      </button>
+      {reasons.length > 0 && (
+        <ul className="sync-reasons">
+          {reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      )}
       {commit ? <p className="sync-commit">{commit}</p> : null}
-      <pre className="sync-log">{logText(status.log)}</pre>
+      {status.log.length > 0 && <pre className="sync-log">{logText(status.log)}</pre>}
+      <div className="sync-actions">
+        <button
+          type="button"
+          className="sync-run"
+          disabled={running}
+          onClick={() => void runSync()}
+        >
+          {running ? "Updating…" : "Update now"}
+        </button>
+      </div>
     </>
   );
 }

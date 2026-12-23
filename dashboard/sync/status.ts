@@ -21,7 +21,7 @@ export type Mode = "current" | "outdated" | "failed" | "running" | "updated";
 
 export const LABELS: Record<Mode, string> = {
   current: "Up to date",
-  outdated: "Update now",
+  outdated: "Update available",
   failed: "Retry update",
   running: "Updating…",
   updated: "Updated",
@@ -95,8 +95,8 @@ export function modeOf(status: SyncStatus, running: boolean, justUpdated: boolea
 
 export function outOfDateReasons(status: SyncStatus): string[] {
   return [
-    status.policyCurrent ? "" : "the policy files for this project are out of date",
-    status.boardStale ? "the board is running older code than the skill on disk" : "",
+    status.policyCurrent ? "" : "Policy files for this project are out of date",
+    status.boardStale ? "The board runs older code than the skill on disk" : "",
   ].filter(Boolean);
 }
 

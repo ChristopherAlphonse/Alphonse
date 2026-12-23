@@ -2,10 +2,9 @@ name: Supply-Chain Watch
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
 permissions:
@@ -13,7 +12,6 @@ permissions:
 
 jobs:
   ioc-watch:
-    if: contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory')
     name: IOC watch
     runs-on: ubuntu-latest
     timeout-minutes: 10

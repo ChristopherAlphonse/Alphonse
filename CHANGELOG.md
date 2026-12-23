@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.48.1
+
+- fix(vscode): launch Claude on the opus alias with a sonnet fallback (#207)
+
 ## 1.48.0
 
 - feat: add project skills, a silenced-check gate and OpenCode limits (#206)

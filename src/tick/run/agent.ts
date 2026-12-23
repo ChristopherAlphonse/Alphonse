@@ -16,7 +16,8 @@ import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
 
 const DEFAULT_PASS_TIMEOUT_SECONDS = 7200;
 const STOP_GRACE_MS = 5000;
-const EXIT_TIMED_OUT = 124;
+/** What {@link runAgent} returns for a pass it stopped at `pass_timeout`. */
+export const EXIT_TIMED_OUT = 124;
 const UNKNOWN_SIGNAL = 1;
 
 function passTimeout(): number {

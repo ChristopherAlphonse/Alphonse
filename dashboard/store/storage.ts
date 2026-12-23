@@ -29,6 +29,8 @@ export function saveLayout(): void {
 }
 
 const EDITORS_STORAGE_KEY = "alphonse.editors";
+// The server serves only Markdown job files, so a saved tab for anything else can never open.
+const JOB_FILE_EXTENSION = ".md";
 export interface StoredEditor {
   boardId: string;
   jobId: string;
@@ -88,7 +90,8 @@ export function readEditors(): StoredEditors {
       return {
         open: raw["open"]
           .map(parseStoredEditor)
-          .filter((editor): editor is StoredEditor => editor !== null),
+          .filter((editor): editor is StoredEditor => editor !== null)
+          .filter((editor) => editor.fileName.endsWith(JOB_FILE_EXTENSION)),
         active: typeof active === "string" ? active : null,
       };
     }

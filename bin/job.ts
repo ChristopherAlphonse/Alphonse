@@ -57,6 +57,7 @@ const HUMAN_ONLY = new Set([
   "approve",
   "commit",
   "unblock",
+  "retry",
   "restore-audit",
   "review-branch",
   "post-comments",

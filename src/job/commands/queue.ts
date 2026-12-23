@@ -3,6 +3,7 @@ import { enforce } from "../logic/enforce.ts";
 import { hintParts } from "../logic/hint.ts";
 import { openPrPending, postState, waitingOnHuman } from "../logic/human.ts";
 import { integrityProblems } from "../logic/integrity.ts";
+import { stallOf } from "../logic/stall.ts";
 import { TERMINAL, allJobs, auditLines, config, loadJob } from "../state.ts";
 import { serialized } from "./shared.ts";
 
@@ -50,7 +51,7 @@ export function cmdQueue(): void {
       action = "post";
     } else if (TERMINAL.has(stage)) {
       action = "done";
-    } else if (waitingOnHuman(job)) {
+    } else if (waitingOnHuman(job) || stallOf(job)) {
       action = "hold";
     } else if (running < cap) {
       action = "run";

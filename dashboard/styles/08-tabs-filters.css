@@ -88,9 +88,6 @@ body.settled #edtabs {
 .eicon.md {
   color: var(--acc);
 }
-.eicon.diff {
-  color: var(--warn);
-}
 .etab .tabx {
   visibility: hidden;
 }

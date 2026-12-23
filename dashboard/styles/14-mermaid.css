@@ -26,9 +26,6 @@
 .ed.edside-off .edmain {
   grid-template-columns: minmax(0, 1fr);
 }
-.ed.edside-off .edmain.split {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
 .ed-fab {
   position: fixed;
   bottom: 24px;

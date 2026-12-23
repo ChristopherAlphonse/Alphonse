@@ -28,7 +28,7 @@ Each tick runs these steps in order (`src/tick/run/drive.ts` `driveRows`).
 
 1. **Warn about stray agents.** `job procs` lists agent CLI processes. Any that Alphonse didn’t start and that aren’t yours are marked `UNMANAGED`, and the loop prints an alert the first time it sees each one.
 2. **Read the queue.** `job queue` returns one line per job with an action. Before it answers, it parks any job whose state disagrees with the audit log.
-3. **Skip when idle or stuck.** With nothing to run, the tick ends with `idle: nothing to run`. If two ticks have already run from exactly the same job state without changing any `job.json`, the loop stops starting agents for that state and reports `stalled: <ids> made no progress in 2 passes, look at the board`. Any change to a job, such as your click on the board, clears it.
+3. **Skip when idle or stuck.** With nothing to run, the tick ends with `idle: nothing to run`, or with the stalled jobs and their reasons. A job stalls when two passes leave its `job.json` unchanged, or after one pass when a first-round build ticked every task but reported no status. The reason goes to `stalled.json` in the job folder and to the audit log, and the job shows under **Needs you** with a **Try again** button. The hold survives a loop restart. **Try again**, or any change to the job such as `job status`, releases it. Other jobs keep running.
 4. **Check the agent CLI.** The first tick after the CLI’s version changes runs a probe pass, described in [The CLI probe](#the-cli-probe).
 5. **Run each runnable job.** A job at `gate` gets `job gate <id>`, which the engine runs itself with no agent. Every other runnable stage gets one fresh agent pass, described in [One agent pass](#one-agent-pass).
 6. **Advance each job.** After each pass, `job advance <id> auto` tries every legal next stage and keeps the first one the evidence allows. If none is allowed, the job stays where it is and the tick records `held (<reason>)`.
@@ -44,7 +44,7 @@ Each tick runs these steps in order (`src/tick/run/drive.ts` `driveRows`).
 | `openpr` | You clicked **Open PR/MR** and the board couldn’t finish it. | Skips it. Your orchestrator session handles it. |
 | `post`   | You clicked **Post comments**.                               | Skips it. Your orchestrator session posts once. |
 | `done`   | The job is `ready` or `rejected`.                            | Nothing.                                        |
-| `hold`   | The job waits on you: spec approval, commit or unblock.      | Nothing until you act on the board.             |
+| `hold`   | The job waits on you: approval, commit, unblock or stalled.  | Nothing until you act on the board.             |
 | `run`    | The job can move, and fewer than `concurrency` jobs run.     | Runs its stage or its gate.                     |
 | `wait`   | The job could move, but `concurrency` jobs already run.      | Nothing this tick.                              |
 
@@ -99,18 +99,18 @@ The probe runs the CLI’s `--version`. If that version matches the one recorded
 
 The loop runs unattended for hours, so it guards against the failures that would otherwise waste agent time.
 
-| Risk                                        | Protection                                                                             |
-| ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Two loops driving the same project          | `tick-loop.lock`, taken without waiting. The second loop exits.                        |
-| Two agents editing the project at once      | `run/agent.lock`, shared with the board chat.                                          |
-| A loop left running after you close the CLI | The owner watcher stops the loop 5 seconds after every owner session has ended.        |
-| An agent that never finishes                | `pass_timeout`, then the whole process group is stopped.                               |
-| An agent orphaned by a crashed loop         | `run/<pid>.json` lets `job cleanup` find and stop its group.                           |
-| Ticks that spin without progress            | The stall check stops starting agents after 2 ticks from the same unchanged job state. |
-| A CLI update that breaks permissions        | The probe stops the loop with the file to fix.                                         |
-| A signed-out CLI                            | `auth-<harness>.block` stops further passes until you sign in and delete it.           |
-| Out-of-date policy files                    | The loop reinstalls them before its first tick.                                        |
-| Edited job state                            | `job queue` parks any job whose `job.json` disagrees with the audit log.               |
+| Risk                                        | Protection                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------- |
+| Two loops driving the same project          | `tick-loop.lock`, taken without waiting. The second loop exits.                 |
+| Two agents editing the project at once      | `run/agent.lock`, shared with the board chat.                                   |
+| A loop left running after you close the CLI | The owner watcher stops the loop 5 seconds after every owner session has ended. |
+| An agent that never finishes                | `pass_timeout`, then the whole process group is stopped.                        |
+| An agent orphaned by a crashed loop         | `run/<pid>.json` lets `job cleanup` find and stop its group.                    |
+| Ticks that spin without progress            | A job unchanged after 2 passes is held, with its reason under **Needs you**.    |
+| A CLI update that breaks permissions        | The probe stops the loop with the file to fix.                                  |
+| A signed-out CLI                            | `auth-<harness>.block` stops further passes until you sign in and delete it.    |
+| Out-of-date policy files                    | The loop reinstalls them before its first tick.                                 |
+| Edited job state                            | `job queue` parks any job whose `job.json` disagrees with the audit log.        |
 
 The board chat writes `auth-<harness>.block` when the CLI’s output shows a refused login. The tick loop honours the file but doesn’t create it, so a signed-out CLI during a stage pass shows up as a failed pass instead.
 
@@ -187,14 +187,14 @@ All of these live in `.planning/alphonse/config.json`.
 
 ## Troubleshooting the loop
 
-| Symptom                                   | Cause                                                    | Fix                                                                              |
-| ----------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| A job sits in a stage and never moves     | No loop is running for this project                      | Start the loop. A second start exits on its own, so starting it is always safe.  |
-| `another tick loop is already running`    | A loop holds `tick-loop.lock`                            | Expected. Find it with `bin/job procs`, or stop it with `bin/tick stop`.         |
-| `stalled: … made no progress in 2 passes` | Two ticks changed nothing                                | Open the board and read the job’s note and the last pass’s run.                  |
-| `held (…)` in the loop log                | The agent finished, but its evidence didn’t allow a move | Read the reason. The next tick runs the stage again.                             |
-| `<harness> refused its login earlier`     | The CLI is signed out                                    | Sign in, then delete `.planning/alphonse/run/auth-<harness>.block`.              |
-| `a stage agent could not write a file`    | The CLI’s permission rules changed                       | Update the rules in `src/tick/core/policy.ts`, run `tick install`, restart.      |
-| `config.json says harness 'x', not 'y'`   | You named a different harness on the command line        | Drop the argument, or change `harness` in `config.json`.                         |
-| `alert: unmanaged agent process(es)`      | An agent CLI is running that Alphonse didn’t start       | Check it with `bin/job procs`. Stop it with `bin/job stop-proc <pid>` if needed. |
-| A pass ended with exit 124                | It hit `pass_timeout`                                    | Split the work, or raise `pass_timeout` in `config.json`.                        |
+| Symptom                                 | Cause                                                    | Fix                                                                              |
+| --------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| A job sits in a stage and never moves   | No loop is running for this project                      | Start the loop. A second start exits on its own, so starting it is always safe.  |
+| `another tick loop is already running`  | A loop holds `tick-loop.lock`                            | Expected. Find it with `bin/job procs`, or stop it with `bin/tick stop`.         |
+| `stalled, click Try again on the board` | A job made no progress. The line gives the reason        | Fix the reason, then click **Try again** under **Needs you**.                    |
+| `held (…)` in the loop log              | The agent finished, but its evidence didn’t allow a move | Read the reason. The next tick runs the stage again.                             |
+| `<harness> refused its login earlier`   | The CLI is signed out                                    | Sign in, then delete `.planning/alphonse/run/auth-<harness>.block`.              |
+| `a stage agent could not write a file`  | The CLI’s permission rules changed                       | Update the rules in `src/tick/core/policy.ts`, run `tick install`, restart.      |
+| `config.json says harness 'x', not 'y'` | You named a different harness on the command line        | Drop the argument, or change `harness` in `config.json`.                         |
+| `alert: unmanaged agent process(es)`    | An agent CLI is running that Alphonse didn’t start       | Check it with `bin/job procs`. Stop it with `bin/job stop-proc <pid>` if needed. |
+| A pass ended with exit 124              | It hit `pass_timeout`                                    | Split the work, or raise `pass_timeout` in `config.json`.                        |

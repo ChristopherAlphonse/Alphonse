@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { EXIT, need } from "../../lib/errors.ts";
 import { integrityProblems } from "../logic/integrity.ts";
 import { specApproved } from "../logic/human.ts";
+import { clearStall, stallOf } from "../logic/stall.ts";
 import { compOf } from "../logic/workflow.ts";
 import {
   archiveJob,
@@ -133,6 +134,17 @@ function specRerecord(job: Job): PlannedRow[] {
         },
       ]
     : [];
+}
+
+/** Releases a job the loop held for making no progress, so its stage runs again. */
+export function cmdRetry(jid: string): void {
+  serialized(() => {
+    humanOnly();
+    const stall = stallOf(loadJob(jid));
+    need(stall, `${jid} is not stalled`);
+    clearStall(jid);
+    audit("retry", jid, stall.stage);
+  });
 }
 
 export function cmdUnblock(jid: string): void {

@@ -28,6 +28,13 @@ test("status chips leave the detected stack to the Skills section", () => {
   }
 });
 
+test("the button of a stalled job runs its stage again on every board", () => {
+  for (const board of Object.values(BOARD_DEFINITIONS)) {
+    expect(board.humanActionPath({ ...job, canRetry: true })).toBe("retry");
+    expect(board.humanActionPath(job)).toBe("unblock");
+  }
+});
+
 test("an acceptance job shows no branch line instead of repeating its title", () => {
   expect(BOARD_DEFINITIONS["prove"]?.place(job)).toBeNull();
 });

@@ -74,3 +74,10 @@ test("readEditors keeps valid editors, drops bad ones and ignores a non-string a
   store.set("alphonse.editors", JSON.stringify({ open: [good], active: "b/j/spec.md" }));
   expect(readEditors().active).toBe("b/j/spec.md");
 });
+
+test("readEditors drops a saved changes.diff tab and keeps the other tabs in order", () => {
+  const tab = (fileName: string) => ({ boardId: "b", jobId: "j", fileName, state: editorState });
+  const open = [tab("spec.md"), tab("changes.diff"), tab("report.md")];
+  store.set("alphonse.editors", JSON.stringify({ open, active: "b/j/changes.diff" }));
+  expect(readEditors().open).toEqual([tab("spec.md"), tab("report.md")]);
+});

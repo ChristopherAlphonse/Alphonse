@@ -4,8 +4,9 @@ import { BROKEN_SEAL_REASON } from "../../lib/time.ts";
 import type { Obj } from "../../lib/value.ts";
 import { CHECKS_FILE, type Job, jobdir, kv } from "../state.ts";
 import { prLink } from "../repo/open-pr.ts";
-import { mayHaveDiff } from "../repo/repo.ts";
 import { canOpenPr, needsYou, openPrPending, postState, waitingOnHuman } from "./human.ts";
+import { stallOf } from "./stall.ts";
+import { shownProgress } from "./tasks.ts";
 import { stageSkill, workflowOf } from "./workflow.ts";
 
 const HIDDEN = new Set([CHECKS_FILE, "build.md", "polish.md", "commit.md", "commit-push.md"]);
@@ -45,15 +46,18 @@ export function snapshot(job: Job): Obj {
   const dir = jobdir(job.id);
   const roundDir = join(dir, `round-${job.round}`);
   const waiting = waitingOnHuman(job);
+  const isStalled = !waiting && stallOf(job) !== null;
   return {
     ...Object.fromEntries(Object.entries(job)),
     kind: workflowOf(job),
+    progress: shownProgress(job),
     report: kv(join(dir, job.prove ? "uat.md" : "report.md")),
     gate: kv(join(roundDir, CHECKS_FILE))["GATE"] ?? null,
     reviews: job.review ? reviewVerdicts(job, roundDir) : {},
     files: existsSync(dir) ? jobFiles(dir) : [],
-    needs_human: waiting,
+    needs_human: waiting || isStalled,
     needs: needsYou(job),
+    can_retry: isStalled,
     stage_skill: stageSkill(job),
     can_approve: job.stage === "spec" && waiting,
     can_commit: job.stage === "ship" && waiting,
@@ -65,6 +69,5 @@ export function snapshot(job: Job): Obj {
     can_post: postState(job) === "ready",
     post_state: postState(job),
     can_review: canReview(job),
-    has_diff: mayHaveDiff(job),
   };
 }

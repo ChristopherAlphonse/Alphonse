@@ -6,23 +6,23 @@ The board talks only to its own local server. It makes no third-party calls, loa
 
 ## Actions that need care
 
-| Action                                                         | Where             | Cannot be undone?                                                     | Leaves machine?                               |
-| -------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| **Open PR/MR** / **Update PR/MR**                              | Job panel         | Yes: pushes the branch and creates or updates the PR/MR               | Yes: `git push` and `gh` or `glab`            |
-| **Post comments**                                              | Job panel         | Yes: comments land on the GitLab MR; delete them on GitLab to reverse | Yes: a Kiro agent posts through GitLab MCP    |
-| **Send to agent** / comment box                                | File editor       | The agent may edit a job file, add rules or start jobs                | Yes: agent CLI to its model provider          |
-| **Send** (chat bar)                                            | Ask bar           | Same as above, in Act mode                                            | Yes: agent CLI to its model provider          |
-| **Delete N earlier**                                           | Sessions drawer   | Yes: deletes earlier session run logs                                 | No                                            |
-| **Remove** / **Confirm remove**                                | Worktrees popover | Yes: removes a clean, merged worktree folder; the branch is kept      | No                                            |
-| **Archive N finished**                                         | Board bar         | No unarchive button in the board                                      | No                                            |
-| **Apply** (pipeline change)                                    | Overview panel    | No undo button; propose it again to reverse                           | No                                            |
-| **Discard** (pipeline change)                                  | Overview panel    | Discards the pending proposal only                                    | No                                            |
-| **Restore audit history**                                      | Job panel         | Yes: reseals the audit log at the current job state                   | No                                            |
-| **Approve spec** / **Commit locally** / **Unblock**            | Job panel         | Each records a permanent state change in the audit log                | No                                            |
-| **Sync: Update now**                                           | Sync popover      | Rewrites generated files and may restart the board                    | No                                            |
-| **Save** / **Reload and discard mine** / **Discard and close** | File editor       | Overwrites or discards file text; no undo in the board                | No                                            |
-| **Compact** menu                                               | Top bar           | Picking the previous choice restores it                               | No                                            |
-| **Review this branch**                                         | Job panel         | Creates a new review job                                              | No (its agents call the model provider later) |
+| Action                                                              | Where             | Cannot be undone?                                                     | Leaves machine?                               |
+| ------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------- | --------------------------------------------- |
+| **Open PR/MR** / **Update PR/MR**                                   | Job panel         | Yes: pushes the branch and creates or updates the PR/MR               | Yes: `git push` and `gh` or `glab`            |
+| **Post comments**                                                   | Job panel         | Yes: comments land on the GitLab MR; delete them on GitLab to reverse | Yes: a Kiro agent posts through GitLab MCP    |
+| **Send to agent** / comment box                                     | File editor       | The agent may edit a job file, add rules or start jobs                | Yes: agent CLI to its model provider          |
+| **Send** (chat bar)                                                 | Ask bar           | Same as above, in Act mode                                            | Yes: agent CLI to its model provider          |
+| **Delete N earlier**                                                | Sessions drawer   | Yes: deletes earlier session run logs                                 | No                                            |
+| **Remove** / **Confirm remove**                                     | Worktrees popover | Yes: removes a clean, merged worktree folder; the branch is kept      | No                                            |
+| **Archive N finished**                                              | Board bar         | No unarchive button in the board                                      | No                                            |
+| **Apply** (pipeline change)                                         | Overview panel    | No undo button; propose it again to reverse                           | No                                            |
+| **Discard** (pipeline change)                                       | Overview panel    | Discards the pending proposal only                                    | No                                            |
+| **Restore audit history**                                           | Job panel         | Yes: reseals the audit log at the current job state                   | No                                            |
+| **Approve spec** / **Commit locally** / **Unblock** / **Try again** | Job panel         | Each records a permanent state change in the audit log                | No                                            |
+| **Sync: Update now**                                                | Sync popover      | Rewrites generated files and may restart the board                    | No                                            |
+| **Save** / **Reload and discard mine** / **Discard and close**      | File editor       | Overwrites or discards file text; no undo in the board                | No                                            |
+| **Compact** menu                                                    | Top bar           | Picking the previous choice restores it                               | No                                            |
+| **Review this branch**                                              | Job panel         | Creates a new review job                                              | No (its agents call the model provider later) |
 
 ## Top bar
 
@@ -87,12 +87,12 @@ The Settings popover has one setting: **Light** or **Dark** theme. It applies at
 | Stats                                 | Round (`n/limit`), tasks (`done/total`), review findings and blockers, or UAT status.                                                                                                                                                                                                                                                 |
 | **Open PR/MR** / **Update PR/MR**     | Shown when the job has a PR body. Pushes the branch, then creates or updates the PR/MR with `gh` or `glab`. No confirmation dialog. The link appears under the button.                                                                                                                                                                |
 | PR/MR link                            | Opens the forge page in a new browser tab.                                                                                                                                                                                                                                                                                            |
-| Needs you callout                     | Shows the primary human action: **Approve spec**, **Commit locally** or **Unblock**, with the reason and what to do.                                                                                                                                                                                                                  |
+| Needs you callout                     | Shows the primary human action: **Approve spec**, **Commit locally**, **Unblock** or, when a job stalled, **Try again**, with the reason and what to do.                                                                                                                                                                              |
 | **Restore audit history**             | Shown when a job has no audit history to compare. Appends a `restore` line and reseals the audit log. Refused if the approved spec changed or the recorded commit is missing.                                                                                                                                                         |
 | **Review this branch**                | Shown on a finished build job. Creates a read-only review job for the branch. Afterwards the section shows `Review job: <id>`.                                                                                                                                                                                                        |
 | Comments status and **Post comments** | Shows whether `comments.md` is waiting, requested or posted. **Post comments** starts a Kiro agent that posts `comments.md` to the GitLab MR as one review and writes `posted.md`. If Kiro is not enabled or not on PATH, or the agent fails, the request stays in `job queue` for your orchestrator session. No confirmation dialog. |
 | Status chips                          | Gate pass or fail, commit short SHA, UAT result, findings and blockers, and reviewer verdicts.                                                                                                                                                                                                                                        |
-| Files                                 | One row per job file. Click a row to open it in the editor. A job with a worktree, or a review job, also lists `changes.diff`: its diff (a build job's worktree against its base, untracked files included; a review job's base to head). It opens read-only; select lines and use the comment box to send the agent a note on them.  |
+| Files                                 | One row per job file. Click a row to open it in the editor.                                                                                                                                                                                                                                                                           |
 | Skills (collapsed)                    | The stage skill and stack tags for the job.                                                                                                                                                                                                                                                                                           |
 | Stage note and **Save note**          | Writes a note for the current stage of this job. The next agent for that stage must follow it. Save an empty note to clear it.                                                                                                                                                                                                        |
 
@@ -112,8 +112,6 @@ The Settings popover has one setting: **Light** or **Dark** theme. It applies at
 | **Comment on this file** (floating button) | Opens or closes the comment box.                                                                                                                                                                                     |
 | **×** or Esc in the comment box            | Closes the comment box.                                                                                                                                                                                              |
 | Edit box action button                     | When the open file is the file for a waiting human action (for example `spec.md`), the header shows the same action button, such as **Approve spec**.                                                                |
-
-`changes.diff` comes from `GET /api/<board>/file?job=<id>&name=changes.diff`, which runs `git diff` on each read (`jobDiff` in `src/job/repo/repo.ts`) and never writes. The save route refuses it, and the editor shows it without the Markdown preview, without **Save**, and marked Read only. A comment on it names the job's diff rather than a job-folder file, so the agent finds the quoted lines in the changed files.
 
 The editor stores open tabs, unsaved text, comment drafts and threads in your browser (`localStorage`). They do not leave your machine.
 
@@ -190,16 +188,16 @@ There are no other keyboard shortcuts.
 
 ## Status colours
 
-| Dot            | Meaning                                                  |
-| -------------- | -------------------------------------------------------- |
-| `warn` (amber) | The job needs you: approve the spec, commit, or unblock. |
-| `bad` (red)    | The last gate failed, or the job has blockers.           |
-| `ok` (green)   | The job is finished: ready or rejected.                  |
-| `live` (blue)  | The job is running or ready for the next pass.           |
+| Dot            | Meaning                                                            |
+| -------------- | ------------------------------------------------------------------ |
+| `warn` (amber) | The job needs you: approve the spec, commit, unblock or try again. |
+| `bad` (red)    | The last gate failed, or the job has blockers.                     |
+| `ok` (green)   | The job is finished: ready or rejected.                            |
+| `live` (blue)  | The job is running or ready for the next pass.                     |
 
 ## Undo and recovery
 
-- **Approve spec, Commit locally, Unblock, Restore audit history** are recorded in the audit log and have no undo button. Approve again after editing `spec.md`; commit with git; park again only through a new run.
+- **Approve spec, Commit locally, Unblock, Try again, Restore audit history** are recorded in the audit log and have no undo button. Approve again after editing `spec.md`; commit with git; park again only through a new run.
 - **Delete N earlier** deletes run log files. There is no backup. The audit log still records what happened.
 - **Archive N finished** moves job folders under `.planning/alphonse/archive`. The folders remain on disk; moving one back into `.planning/alphonse/jobs/` restores it.
 - **Worktrees Remove** only accepts clean, merged worktrees that no job owns. The branch stays.

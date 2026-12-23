@@ -49,7 +49,7 @@ export function asHuman(root: string, body: string): Result {
     import { enforce } from ${JSON.stringify(join(SRC, "job", "logic", "enforce.ts"))};
     import { audit as writeAudit } from ${JSON.stringify(join(SRC, "lib", "time.ts"))};
     import { loadJob, STATE } from ${JSON.stringify(join(SRC, "job", "state.ts"))};
-    import { cmdArchiveFinished, cmdUnblock } from ${JSON.stringify(join(SRC, "job", "commands", "cleanup.ts"))};
+    import { cmdArchiveFinished, cmdRetry, cmdUnblock } from ${JSON.stringify(join(SRC, "job", "commands", "cleanup.ts"))};
     asHuman(() => { ${body} });
   `;
   return result(Bun.spawnSync([process.execPath, "-e", code], { cwd: root, env: env(root, {}) }));

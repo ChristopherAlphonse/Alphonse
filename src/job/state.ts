@@ -4,7 +4,6 @@ import {
   existsSync,
   readFileSync,
   readdirSync,
-  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -14,6 +13,7 @@ import { basename, join, resolve } from "node:path";
 import { die, need } from "../lib/errors.ts";
 import { JSON_INDENT, formatJson } from "../lib/json.ts";
 import { type Config, loadConfig } from "../lib/config.ts";
+import { projectRoot } from "../lib/root.ts";
 import { audit as writeAudit, now } from "../lib/time.ts";
 import { type Obj, isObj, obj } from "../lib/value.ts";
 
@@ -25,7 +25,7 @@ const RANDOM_FRACTION_PREFIX = "0.";
 const RULE_BULLET = "- ";
 const NEGATED_CLASS = "!";
 
-export const ROOT = realpathSync(resolve(process.env["ALPHONSE_ROOT"] || process.cwd()));
+export const ROOT = projectRoot();
 export const STATE = join(ROOT, ".planning", "alphonse");
 const JOBS = join(STATE, "jobs");
 export const ARCHIVE = join(STATE, "archive");
@@ -165,7 +165,7 @@ function readJob(path: string): Job {
 export function loadJob(jid: string): Job {
   const jobFile = join(jobdir(jid), "job.json");
   if (!existsSync(jobFile)) {
-    die(`no job ${jid}`);
+    die(`no job ${jid} in ${ROOT}`);
   }
   return readJob(jobFile);
 }

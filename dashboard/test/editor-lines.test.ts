@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { DIFF_FILE } from "@/editor/markup.ts";
 import {
   MAX_QUOTE_LENGTH,
   buildCommentText,
@@ -85,21 +84,6 @@ test("buildCommentText names the job file, the line range and the quote", () => 
   expect(body[2]).toBe("make it shorter");
   expect(body[3]).toContain("Re-find the quoted text");
   expect(buildCommentText("j", "f.md", [2, 2], "q", "n")).toContain("lines 2 (job j)");
-});
-
-test("a comment on the job's diff names the diff, not a job-folder file, and asks to find the lines in the changed files", () => {
-  const body = buildCommentText(
-    "job-1",
-    DIFF_FILE,
-    [7, 9],
-    "+const a = 3;",
-    "use a constant",
-  ).split("\n");
-  expect(body[0]).toBe(
-    `Comment on the diff of job job-1 (its changes against their base, shown on the board as ${DIFF_FILE}), lines 7-9 (job job-1):`,
-  );
-  expect(body[3]).toContain("find them in the changed files");
-  expect(body.join("\n")).not.toContain(".planning/alphonse/jobs");
 });
 
 test("linesForSelection drops a trailing newline from the last line", () => {

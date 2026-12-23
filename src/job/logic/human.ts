@@ -12,6 +12,7 @@ import {
   fileSha,
   jobdir,
 } from "../state.ts";
+import { stallOf } from "./stall.ts";
 
 export const specApproved = (job: Job): boolean => {
   const spec = join(jobdir(job.id), SPEC_FILE);
@@ -62,9 +63,21 @@ const COMMIT_LOCALLY: Obj = {
   todo: "Read pr-body.md, then commit.",
 };
 
+function tryAgain(job: Job): Obj | null {
+  const stall = stallOf(job);
+  return (
+    stall && {
+      action: "Try again",
+      files: "",
+      why: `The ${stall.stage} stage stopped making progress: ${stall.reason}`,
+      todo: "Fix the reason above first if it is yours to fix, then run the stage again.",
+    }
+  );
+}
+
 export function needsYou(job: Job): Obj | null {
   if (!waitingOnHuman(job)) {
-    return null;
+    return tryAgain(job);
   }
   if (job.stage === "spec") {
     return { ...APPROVE_SPEC };

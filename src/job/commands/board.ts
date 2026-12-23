@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
 import { type Obj } from "../../lib/value.ts";
 import { ACT_MINUTES, cmdAct, cmdApprove } from "./approve.ts";
-import { cmdArchiveFinished, cmdUnblock } from "./cleanup.ts";
+import { cmdArchiveFinished, cmdRetry, cmdUnblock } from "./cleanup.ts";
 import { cmdBrief } from "./notes.ts";
 import { cmdRestoreAudit } from "./restore-audit.ts";
 import { ensureWatcher, stopHint } from "./shared.ts";
@@ -20,6 +20,7 @@ export const ACTIONS: Record<string, (jid: string, body: Obj) => void> = {
   actoff: () => cmdAct("off"),
   commit: (jid) => cmdCommit(jid),
   unblock: (jid) => cmdUnblock(jid),
+  retry: (jid) => cmdRetry(jid),
   restoreaudit: (jid) => cmdRestoreAudit(jid),
   archivefinished: () => cmdArchiveFinished(),
   reviewbranch: (jid) => cmdReviewBranch(jid),

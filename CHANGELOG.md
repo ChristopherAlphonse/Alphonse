@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.47.0
+
+- feat: close the open guard, sandbox and audit gaps (#202)
+- chore(deps): bump typescript from 7.0.2 to 7.1.2 (#198)
+- chore(deps): bump oxfmt from 0.81.0 to 0.83.0 (#195)
+
 ## 1.46.0
 
 - chore(deps): bump @types/react from 19.3.3 to 19.3.4 (#197)

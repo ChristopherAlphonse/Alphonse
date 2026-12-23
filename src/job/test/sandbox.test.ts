@@ -171,6 +171,7 @@ test("every CLI is wrapped in srt, and only opencode's run gains --standalone", 
         `TMPDIR=${tmp}`,
         `TMP=${tmp}`,
         `TEMP=${tmp}`,
+        `CLAUDE_CODE_TMPDIR=${tmp}`,
         ...inner[harness],
       ],
       env: {},
@@ -212,6 +213,7 @@ test.if(realSandbox)(
         [
           "echo x > .worktrees/ok.txt && echo worktree-ok",
           'echo x > "$TMPDIR/t" && echo tmp-ok',
+          'mkdir -p "${CLAUDE_CODE_TMPDIR:-/tmp}/claude-sandbox-test" && echo claude-tmp-ok',
           "echo x > /tmp/alphonse-sandbox-escape && echo SHARED-TMP-WRITTEN",
           "echo x > README.md && echo CHECKOUT-WRITTEN",
           "echo x > .claude/settings.local.json && echo POLICY-WRITTEN",
@@ -234,7 +236,8 @@ test.if(realSandbox)(
        process.exit(0);`,
     );
     expect(out.out).toContain("worktree-ok");
-    expect(out.out).toContain("tmp-ok");
+    expect(out.out).toContain("\ntmp-ok");
+    expect(out.out).toContain("claude-tmp-ok");
     for (const leak of [
       "CHECKOUT-WRITTEN",
       "POLICY-WRITTEN",

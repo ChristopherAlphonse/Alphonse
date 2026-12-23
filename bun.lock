@@ -5,7 +5,7 @@
     "": {
       "name": "alphonse",
       "dependencies": {
-        "@anthropic-ai/sandbox-runtime": "^0.0.84",
+        "@anthropic-ai/sandbox-runtime": "0.0.84",
       },
       "devDependencies": {
         "@commitlint/cli": "21.3.0",

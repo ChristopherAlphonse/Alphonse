@@ -382,7 +382,8 @@ export const sandboxTmp = (name: SandboxProfile): string => join(STATE, "tmp", n
 
 type Env = Record<string, string | undefined>;
 
-const TMP_VARIABLES = ["TMPDIR", "TMP", "TEMP"];
+// Claude Code ignores TMPDIR on macOS and uses /tmp, which the sandbox refuses, so its Bash tool fails.
+const TMP_VARIABLES = ["TMPDIR", "TMP", "TEMP", "CLAUDE_CODE_TMPDIR"];
 const INSIDE_SANDBOX_VARIABLE = "SANDBOX_RUNTIME";
 
 /** A command line and environment, ready to spawn. */
@@ -399,7 +400,7 @@ export type AgentCommand = { argv: string[]; env: Env };
  * @example
  * sandboxCommand("opencode", ["opencode", "run", "hi"], process.env, "j-12").argv;
  * // ["srt", "--settings", ".../sandbox/opencode.json", "--", "env", "TMPDIR=...", "TMP=...",
- * //  "TEMP=...", "opencode", "run", "--standalone", "hi"]
+ * //  "TEMP=...", "CLAUDE_CODE_TMPDIR=...", "opencode", "run", "--standalone", "hi"]
  */
 export function sandboxCommand(
   name: SandboxProfile,

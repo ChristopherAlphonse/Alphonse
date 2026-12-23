@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- fix(vscode): launch Claude on the opus alias with a sonnet fallback (#207)
+- chore: change licence from MIT to BSD-2-Clause (#199)
+- docs: technical handoff guide, readable in a new board Docs page (#177)
+
 ## 0.3.0
 
 - feat(vscode): launch Claude and Kiro with claude-opus-5.5 at high effort (#169)

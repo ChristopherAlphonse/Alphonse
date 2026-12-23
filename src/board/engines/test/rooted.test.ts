@@ -67,7 +67,7 @@ test("compact limits cap the threshold from config and scale it by the window", 
   expect(out["setting"]).toEqual({ auto_compact: true, compact_at: 50 });
 });
 
-test("setAutoCompact flips the setting and keeps the other config keys", () => {
+test("saveCompact flips the setting and keeps the other config keys", () => {
   expect(out["settingOff"].auto_compact).toBe(false);
   expect(out["configAfterOff"]).toEqual({
     engines: ["kiro", "bogus", "claude"],

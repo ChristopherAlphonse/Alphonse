@@ -1,10 +1,17 @@
 import { useSyncExternalStore } from "react";
 import { requireElement } from "@/lib/dom.ts";
 
-export type PopoverName = "runs" | "worktrees" | "sync" | "settings";
+export type PopoverName = "runs" | "worktrees" | "sync" | "settings" | "compact";
 type OpenState = Record<PopoverName, boolean>;
 
-let open: OpenState = { runs: false, worktrees: false, sync: false, settings: false };
+const ALL_CLOSED: OpenState = {
+  runs: false,
+  worktrees: false,
+  sync: false,
+  settings: false,
+  compact: false,
+};
+let open: OpenState = ALL_CLOSED;
 const listeners = new Set<() => void>();
 
 function update(next: Partial<OpenState>): void {
@@ -25,10 +32,11 @@ export const popovers = {
   closeRuns: () => update({ runs: false }),
   showRuns: (shown: boolean) =>
     update(shown ? { runs: true, worktrees: false, sync: false } : { runs: false }),
-  toggleWorktrees: () => update({ worktrees: !open.worktrees, sync: false }),
-  toggleSync: () => update({ sync: !open.sync, worktrees: false }),
+  toggleWorktrees: () => update({ worktrees: !open.worktrees, sync: false, compact: false }),
+  toggleSync: () => update({ sync: !open.sync, worktrees: false, compact: false }),
   toggleSettings: () => update({ settings: !open.settings }),
-  openSync: () => update({ sync: true, worktrees: false }),
+  toggleCompact: () => update({ compact: !open.compact, worktrees: false, sync: false }),
+  openSync: () => update({ sync: true, worktrees: false, compact: false }),
 };
 
 export const isOpen = (name: PopoverName): boolean => open[name];
@@ -40,7 +48,7 @@ export function usePopover(name: PopoverName): boolean {
 export function installPopoverDismiss(): void {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      update({ runs: false, worktrees: false, sync: false, settings: false });
+      update(ALL_CLOSED);
     }
   });
   document.addEventListener("click", (event) => {
@@ -57,6 +65,9 @@ export function installPopoverDismiss(): void {
     }
     if (!within(["settings-pop", "settings-btn"])) {
       update({ settings: false });
+    }
+    if (!within(["compact-pop", "compact-btn"])) {
+      update({ compact: false });
     }
   });
 }

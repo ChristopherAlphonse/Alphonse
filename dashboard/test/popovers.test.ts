@@ -26,6 +26,18 @@ test("Sessions closes Worktrees and Sync when it opens, and only itself when it 
   expect(openOnes()).toEqual(["worktrees"]);
 });
 
+test("Compact shares the top-right corner, so it and Worktrees or Sync close each other", () => {
+  popovers.toggleCompact();
+  expect(isOpen("compact")).toBe(true);
+  popovers.toggleWorktrees();
+  expect(isOpen("compact")).toBe(false);
+  popovers.toggleCompact();
+  expect([isOpen("compact"), isOpen("worktrees")]).toEqual([true, false]);
+  popovers.openSync();
+  expect([isOpen("compact"), isOpen("sync")]).toEqual([false, true]);
+  popovers.toggleSync();
+});
+
 test("Worktrees and Sync close each other but leave Sessions open", () => {
   popovers.toggleRuns();
   popovers.toggleSync();

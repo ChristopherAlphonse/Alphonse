@@ -346,6 +346,24 @@ test("the Auto-compact switch is saved in config.json and every other key is kep
   );
 });
 
+test("the compaction threshold is saved with the switch, and an out-of-range one is refused", async () => {
+  const cfgPath = join(root, ".planning", "alphonse", "config.json");
+  const before = JSON.parse(readFileSync(cfgPath, "utf8"));
+  expect((await post("/api/compact", { on: true, at: 40 })).status).toBe(200);
+  expect(JSON.parse(readFileSync(cfgPath, "utf8"))).toEqual({
+    ...before,
+    auto_compact: true,
+    compact_at: 40,
+  });
+  expect(readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8")).toContain(
+    "on at 40%",
+  );
+  for (const at of [0, 96, 45.5, "40"]) {
+    expect((await post("/api/compact", { on: true, at })).status).toBe(400);
+  }
+  expect((await post("/api/compact", { on: true, at: 50 })).status).toBe(200);
+});
+
 test("opencode chats keep one session: the board makes the id and passes it back each turn", async () => {
   const seen = join(fakeBin, "opencode-calls");
   rmSync(seen, { force: true });

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   bubblesFromTurns,
+  compactChoices,
   compactText,
   effortBarCount,
   keptModel,
@@ -68,7 +69,20 @@ test("a picked model survives an engine change only when the engine offers it", 
   expect(keptModel("opus", ["auto"])).toBe("");
 });
 
-test("the compaction switch says its threshold only when on", () => {
-  expect(compactText({ autoCompact: true, compactAt: 60 }).label).toBe("Auto-compact on, 60%");
-  expect(compactText({ autoCompact: false, compactAt: 60 }).label).toBe("Auto-compact off");
+test("the compaction button says its threshold only when on, in a short label", () => {
+  expect(compactText({ autoCompact: true, compactAt: 60 }).label).toBe("Compact 60%");
+  expect(compactText({ autoCompact: false, compactAt: 60 }).label).toBe("Compact off");
+});
+
+test("the compaction menu offers off and the four thresholds, marking the one in use", () => {
+  expect(compactChoices({ autoCompact: true, compactAt: 40 })).toEqual([
+    { value: "off", label: "Off", on: false },
+    { value: "30", label: "30%", on: false },
+    { value: "40", label: "40%", on: true },
+    { value: "50", label: "50%", on: false },
+    { value: "60", label: "60%", on: false },
+  ]);
+  expect(compactChoices({ autoCompact: false, compactAt: 40 }).filter((c) => c.on)).toEqual([
+    { value: "off", label: "Off", on: true },
+  ]);
 });

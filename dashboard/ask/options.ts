@@ -78,15 +78,30 @@ export function keptModel(model: string, models: readonly string[]): string {
   return models.includes(model) ? model : "";
 }
 
-export function compactText({
-  autoCompact,
-  compactAt,
-}: {
-  autoCompact: boolean;
-  compactAt: number;
-}) {
+type CompactState = { autoCompact: boolean; compactAt: number };
+
+const COMPACT_THRESHOLDS = [30, 40, 50, 60];
+/** The value a compaction choice carries when it turns compaction off. */
+export const COMPACT_OFF = "off";
+
+/**
+ * Rows of the compaction menu: Off, then each offered threshold, with `on` marking the saved one.
+ * A threshold set by hand outside the offered list marks no row.
+ */
+export function compactChoices({ autoCompact, compactAt }: CompactState) {
+  return [
+    { value: COMPACT_OFF, label: "Off", on: !autoCompact },
+    ...COMPACT_THRESHOLDS.map((pct) => ({
+      value: String(pct),
+      label: `${pct}%`,
+      on: autoCompact && pct === compactAt,
+    })),
+  ];
+}
+
+export function compactText({ autoCompact, compactAt }: CompactState) {
   return {
-    label: autoCompact ? `Auto-compact on, ${compactAt}%` : "Auto-compact off",
+    label: autoCompact ? `Compact ${compactAt}%` : "Compact off",
     title: autoCompact
       ? `On for the whole board: the ask bar and every stage run compact past ${compactAt}% of the context window.`
       : "Off: Alphonse sets no compaction. Each CLI keeps its own defaults.",

@@ -1,7 +1,7 @@
 import { status, steps, toolSummary, type Run, type Step } from "@/board/sessions-data.ts";
 import { RunsIcon } from "@/board/runs/icons.tsx";
 import { Empty, Feed, PaneFacts } from "@/board/runs/pane.tsx";
-import { tokenLine, toolMixLines } from "@/board/runs/stats.tsx";
+import { tokenStats, toolMixLines } from "@/board/runs/stats.tsx";
 
 function CallRow({ step, run, agentFilter }: { step: Step; run: Run; agentFilter: string }) {
   const { call, output } = step;
@@ -69,23 +69,33 @@ export function RunPane({
   const worker = agentFilter ? run.agents[agentFilter] : undefined;
   const state = worker?.status ?? status(run);
   const shown = steps(run.events.filter((event) => !agentFilter || event.agent === agentFilter));
-  const facts = [
-    run.harness,
-    run.model,
-    state,
-    tokenLine(worker ? worker.tokens : run.tokens),
-    run.compactions ? `${run.compactions} compacted` : "",
-  ].filter(Boolean);
+  const meta = [run.harness, run.model, state].filter(Boolean);
+  const stats = [
+    ...tokenStats(worker ? worker.tokens : run.tokens),
+    ...(run.compactions ? [{ label: "Compacted", value: String(run.compactions) }] : []),
+  ];
   const mix = worker ? [] : toolMixLines(run.toolMix);
   return (
     <>
       <PaneFacts>
-        {worker && (
-          <button type="button" className="ss-link" onClick={onClearAgent}>
-            All agents
-          </button>
+        <div className="ss-meta">
+          {worker && (
+            <button type="button" className="ss-link" onClick={onClearAgent}>
+              All agents
+            </button>
+          )}
+          <span>{meta.join(" · ")}</span>
+        </div>
+        {stats.length > 0 && (
+          <dl className="ss-stats">
+            {stats.map((stat) => (
+              <div key={stat.label}>
+                <dt>{stat.label}</dt>
+                <dd>{stat.value}</dd>
+              </div>
+            ))}
+          </dl>
         )}
-        <span>{facts.join(" · ")}</span>
         {mix.map((line) => (
           <span key={line} className="ss-mix">
             {line}

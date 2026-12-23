@@ -89,11 +89,15 @@ export async function loadCompact(): Promise<void> {
   }
 }
 
-export async function toggleCompact(): Promise<void> {
+/**
+ * Saves the board-wide compaction setting: off, or on at a threshold percent.
+ * The store takes the server's answer, so a refused or offline save leaves the button as it was.
+ */
+export async function saveCompact(change: { on: boolean; at?: number }): Promise<void> {
   try {
     const response = await request(API.compact, {
       method: "POST",
-      body: JSON.stringify({ on: !askState().autoCompact }),
+      body: JSON.stringify(change),
     });
     if (response.ok) {
       applyCompact(await response.json());

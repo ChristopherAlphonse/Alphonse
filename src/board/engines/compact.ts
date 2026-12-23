@@ -41,11 +41,25 @@ export function compactSetting(): { auto_compact: boolean; compact_at: number } 
   return { auto_compact: cfg["auto_compact"] !== false, compact_at: compactPct(cfg["compact_at"]) };
 }
 
-export function setAutoCompact(on: boolean): void {
+/** True for a whole percent the board may save as `compact_at`: 1 to 95. */
+export const isCompactPct = (value: unknown): value is number =>
+  Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MAX_COMPACT_PCT;
+
+/**
+ * Saves `auto_compact`, and `compact_at` when `at` is given, to the project's config.json,
+ * keeping every other key, then appends an `auto-compact` audit line.
+ *
+ * @example saveCompact({ on: true, at: 40 }) // audit detail "on at 40%"
+ */
+export function saveCompact({ on, at }: { on: boolean; at?: number }): void {
   config();
   const path = join(STATE, CONFIG_FILE);
   const raw: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  const threshold = at === undefined ? {} : { compact_at: at };
   mkdirSync(STATE, { recursive: true });
-  writeFileSync(path, `${JSON.stringify({ ...obj(raw), auto_compact: on }, null, JSON_INDENT)}\n`);
-  audit("auto-compact", "", on ? "on" : "off");
+  writeFileSync(
+    path,
+    `${JSON.stringify({ ...obj(raw), auto_compact: on, ...threshold }, null, JSON_INDENT)}\n`,
+  );
+  audit("auto-compact", "", on ? `on at ${compactSetting().compact_at}%` : "off");
 }

@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Button, Chip, Heading, Section, Stats } from "@/panel/parts.tsx";
 import { closeJob, postAction } from "@/render/actions.ts";
 import { DIFF_FILE } from "@/editor/markup.ts";
@@ -16,12 +16,34 @@ const POST_NOTES: Record<string, string> = {
   posted: "Posted. See posted.md under Files for the links.",
 };
 
+function ClampedReason({ text }: { text: string }) {
+  const paragraph = useRef<HTMLParagraphElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  useLayoutEffect(() => {
+    const element = paragraph.current;
+    setClipped(element !== null && element.scrollHeight > element.clientHeight);
+  }, [text]);
+  return (
+    <>
+      <p ref={paragraph} className={expanded ? "why" : "why clamp"}>
+        {text}
+      </p>
+      {(clipped || expanded) && (
+        <button type="button" className="link-btn" onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Show less" : "Show all"}
+        </button>
+      )}
+    </>
+  );
+}
+
 function NeedsCallout({ needs, job, boardView }: { needs: Needs; job: Job; boardView: BoardView }) {
   return (
     <div className="callout amber">
       <b>Needs you</b>
-      <p>{needs.why}</p>
-      <p>{needs.todo}</p>
+      <ClampedReason key={needs.why} text={needs.why} />
+      {needs.todo.trim() && <p>{needs.todo}</p>}
       <Button
         label={needs.action}
         className="btn"

@@ -88,15 +88,20 @@
         hidden
         title="Bring this project's alphonse setup up to date"
       ></button>
-      <button class="pill flat" id="compact-btn" type="button" role="switch" aria-checked="true">
-        Auto-compact
-      </button>
+      <button
+        id="compact-btn"
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-controls="compact-pop"
+      ></button>
     </nav>
     <div id="edtabs" role="tablist" aria-label="Open files"></div>
     <div id="sync-pop" role="dialog" aria-label="Alphonse setup" hidden></div>
     <div id="wt-pop" role="dialog" aria-label="Worktrees" hidden></div>
     <div id="runs-pop" role="dialog" aria-label="Sessions" hidden></div>
     <div id="settings-pop" role="dialog" aria-label="Settings" hidden></div>
+    <div id="compact-pop" role="dialog" aria-label="Compaction" hidden></div>
     <aside id="side" aria-label="Boards">
       <div class="sidehead">Boards</div>
       <div id="boardlist"></div>

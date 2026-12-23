@@ -7,18 +7,35 @@ export function cacheHitPercent(tokens: Tokens): number | null {
   return allInput ? Math.round((tokens.cacheRead / allInput) * PERCENT) : null;
 }
 
-export function tokenLine(tokens: Tokens | null): string {
+/** One labelled figure in a run's stats row. */
+export interface Stat {
+  label: string;
+  value: string;
+}
+
+/**
+ * A run's token figures as labelled stats, in and out first. Cache figures appear only when
+ * the CLI reported cache use; a CLI without token counts (null) gives no stats.
+ */
+export function tokenStats(tokens: Tokens | null): Stat[] {
   if (!tokens) {
-    return "";
+    return [];
   }
   const hit = cacheHitPercent(tokens);
-  return [
-    `${short(tokens.input)} in`,
-    tokens.cacheWrite ? `${short(tokens.cacheWrite)} cache write` : "",
-    tokens.cacheRead ? `${short(tokens.cacheRead)} cache read` : "",
-    hit === null ? "" : `${hit}% cache hit`,
-    `${short(tokens.output)} out`,
-  ]
+  const stats = [
+    { label: "In", value: short(tokens.input) },
+    { label: "Out", value: short(tokens.output) },
+    { label: "Cache read", value: tokens.cacheRead ? short(tokens.cacheRead) : "" },
+    { label: "Cache write", value: tokens.cacheWrite ? short(tokens.cacheWrite) : "" },
+    { label: "Cache hit", value: tokens.cacheRead && hit !== null ? `${hit}%` : "" },
+  ];
+  return stats.filter((stat) => stat.value);
+}
+
+/** The drawer header: how many runs, and every token they used as one total. */
+export function totalLine(runs: number, tokens: Tokens): string {
+  const total = tokens.input + tokens.cacheRead + tokens.cacheWrite + tokens.output;
+  return [`${runs} ${runs === 1 ? "run" : "runs"}`, total ? `${short(total)} tokens` : ""]
     .filter(Boolean)
     .join(" · ");
 }

@@ -122,9 +122,12 @@ body.docs-open #edtabs {
   color: var(--text);
 }
 .docs-nav button.on {
-  background: var(--raise-2);
+  background: color-mix(in srgb, var(--acc) 12%, transparent);
   color: var(--text);
   font-weight: 600;
+}
+.docs-search:focus {
+  border-color: var(--acc);
 }
 .docs-toc ul {
   border-left: 1px solid var(--hair-2);

@@ -4,7 +4,7 @@ import { RunsIcon } from "@/board/runs/icons.tsx";
 import { AuditPane, TickPane } from "@/board/runs/log-panes.tsx";
 import { RunPane } from "@/board/runs/run-pane.tsx";
 import { RunsSidebar } from "@/board/runs/sidebar.tsx";
-import { tokenLine } from "@/board/runs/stats.tsx";
+import { totalLine } from "@/board/runs/stats.tsx";
 import { sumTokens } from "@/board/sessions-data.ts";
 import { useEarlierSessions } from "@/board/runs/use-earlier-sessions.ts";
 import { runsInJob, useRunsData, type View } from "@/board/runs/use-runs-data.ts";
@@ -61,7 +61,7 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
     setAgentFilter("");
   };
   const jobs = ["", ...new Set(runs.map((run) => run.job).filter(Boolean))];
-  const total = tokenLine(sumTokens(scoped.map((run) => run.tokens)));
+  const total = totalLine(scoped.length, sumTokens(scoped.map((run) => run.tokens)));
 
   const panes: Record<View, () => ReactNode> = {
     run: () => (
@@ -97,11 +97,7 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
             </option>
           ))}
         </select>
-        <span className="ss-total">
-          {[`${scoped.length} ${scoped.length === 1 ? "run" : "runs"}`, total]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
+        <span className="ss-total">{total}</span>
         {earlierRuns > 0 && (
           <button
             type="button"

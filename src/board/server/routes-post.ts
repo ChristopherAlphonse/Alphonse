@@ -4,7 +4,7 @@ import { ACTIONS } from "../../job/commands/board.ts";
 import { clearPreviousSessions } from "../../job/runs.ts";
 import { asHuman, audit } from "../../job/state.ts";
 import { removeWorktree, runSync } from "../process/admin.ts";
-import { compactSetting, setAutoCompact } from "../engines/compact.ts";
+import { compactSetting, isCompactPct, saveCompact } from "../engines/compact.ts";
 import { ask } from "../engines/ask.ts";
 import { postByAgent } from "../engines/post.ts";
 import { openPrByBoard } from "../engines/open-pr.ts";
@@ -56,10 +56,12 @@ const POST_API: Record<string, (req: PostReq) => Reply> = {
   "/api/sync/run": async ({ ctx }) =>
     jsonRes(HTTP.ok, await runSync(ctx.stale, ctx.startBoard, ctx.shutdown)),
   "/api/compact": ({ body }) => {
-    if (typeof body["on"] !== "boolean") {
+    const { on, at } = body;
+    const isValidAt = at === undefined || isCompactPct(at);
+    if (typeof on !== "boolean" || !isValidAt) {
       return badRequest();
     }
-    setAutoCompact(body["on"]);
+    saveCompact(at === undefined ? { on } : { on, at });
     return jsonRes(HTTP.ok, compactSetting());
   },
   "/api/ask": postAsk,

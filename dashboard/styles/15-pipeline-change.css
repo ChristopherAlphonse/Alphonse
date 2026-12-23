@@ -21,11 +21,50 @@
 }
 
 #compact-btn {
-  margin-left: auto;
+  height: var(--ctl-h);
+  display: inline-flex;
+  gap: var(--s2);
+  align-items: center;
+  padding: 0 var(--s3);
   flex: none;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--t3);
+  white-space: nowrap;
 }
-#compact-btn[aria-checked="false"] {
-  opacity: 0.55;
+#compact-btn:hover,
+#compact-btn.on {
+  background: var(--raise);
+  color: var(--text);
+}
+#compact-btn.off {
+  color: var(--text-3);
+}
+#compact-btn svg {
+  width: 18px;
+  height: 18px;
+}
+#compact-pop {
+  position: fixed;
+  top: 60px;
+  right: 20px;
+  z-index: 8;
+  min-width: 220px;
+  padding: 12px 14px;
+  background: var(--raise);
+  color: var(--text);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+#compact-pop[hidden] {
+  display: none;
+}
+.compact-note {
+  margin: var(--s2) 0 0;
+  color: var(--text-3);
+  font-size: var(--t2);
 }
 #ctx-pct {
   color: var(--text-3);
@@ -44,21 +83,43 @@
   top: 60px;
   right: 20px;
   z-index: 8;
-  width: min(520px, calc(100vw - 40px));
+  width: min(420px, calc(100vw - 40px));
   max-height: 60vh;
   overflow: auto;
   padding: var(--s3) var(--s4);
-  background: var(--raise);
+  background: var(--surface);
   color: var(--text);
-  border-radius: var(--r-ctl);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--hair-2),
+    0 12px 40px -12px rgba(0, 0, 0, 0.35);
 }
 #sync-pop[hidden] {
   display: none;
 }
 .sync-head {
-  margin: 0 0 var(--s3);
+  margin: 0 0 var(--s2);
   font-size: var(--t3);
+}
+.sync-reasons {
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: var(--t2);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.sync-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--s3);
+}
+#sync-pop .sync-run {
+  background: var(--acc);
+  color: #fff;
+  font-weight: 500;
+}
+#sync-pop .sync-run:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--acc) 88%, #000);
 }
 .sync-run {
   border: 0;
@@ -74,9 +135,9 @@
   opacity: 0.5;
 }
 .sync-commit {
-  margin: var(--s2) 0 0;
-  font-size: var(--t2);
-  color: var(--text-2);
+  margin: var(--s3) 0 0;
+  font-size: var(--t1);
+  color: var(--text-3);
 }
 .sync-log {
   margin: var(--s3) 0 0;
@@ -91,14 +152,16 @@
   top: 60px;
   right: 20px;
   z-index: 8;
-  width: min(980px, calc(100vw - 40px));
+  width: min(900px, calc(100vw - 40px));
   max-height: 70vh;
   overflow: auto;
-  padding: var(--s3) var(--s4);
-  background: var(--raise);
+  padding: var(--s2) var(--s2) var(--s3);
+  background: var(--surface);
   color: var(--text);
-  border-radius: var(--r-ctl);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--hair-2),
+    0 12px 40px -12px rgba(0, 0, 0, 0.35);
 }
 #wt-pop[hidden] {
   display: none;
@@ -106,15 +169,42 @@
 .wt-bar {
   display: flex;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--s2);
+  padding: var(--s1) var(--s2) var(--s2);
 }
-.wt-bar .sync-head {
-  margin: 0;
+.wt-bar b {
+  font-size: var(--t3);
+}
+.wt-refresh {
+  margin-left: auto;
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text-2);
+}
+.wt-refresh:hover {
+  background: var(--raise);
+  color: var(--text);
+}
+.wt-refresh svg {
+  width: 16px;
+  height: 16px;
+}
+.wt-notice {
+  margin: 0 var(--s2) var(--s2);
+  font-size: var(--t2);
+  color: var(--text-2);
+}
+.wt-dim {
+  color: var(--text-3);
+  font-size: var(--t2);
 }
 .wt-table {
   width: 100%;
-  margin-top: var(--s3);
   border-collapse: collapse;
+  table-layout: fixed;
   font-size: var(--t2);
 }
 .wt-table th {
@@ -122,30 +212,69 @@
   color: var(--text-3);
   font-weight: 500;
   padding: var(--s1) var(--s2);
+  border-bottom: 1px solid var(--hair);
+}
+.wt-table th:nth-child(1) {
+  width: 32%;
+}
+.wt-table th:nth-child(4) {
+  width: 104px;
+}
+.wt-table th:nth-child(6) {
+  width: 96px;
 }
 .wt-table td {
-  padding: var(--s2) var(--s2);
+  padding: var(--s2);
   vertical-align: top;
-  border-top: 1px solid rgba(128, 128, 128, 0.2);
+  border-bottom: 1px solid var(--hair);
 }
+.wt-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.wt-table tbody tr:hover td {
+  background: rgba(var(--ink), 0.03);
+}
+.wt-table td > span,
 .wt-table small {
   display: block;
-  color: var(--text-3);
-  word-break: break-all;
-}
-.wt-attn td:first-child {
-  box-shadow: inset 3px 0 0 currentColor;
-}
-.wt-warn,
-.wt-flags {
-  color: var(--text);
-}
-.wt-last {
-  min-width: 150px;
-}
-.wt-last small {
-  word-break: normal;
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wt-table small {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: var(--t1);
+}
+.wt-table .wt-place {
+  font-family: var(--sans);
+  font-size: var(--t2);
+}
+.wt-table .wt-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wt-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wt-changed,
+.wt-flag {
+  color: var(--warn);
+}
+.wt-name .wt-dim,
+.wt-name .wt-flag {
+  font-size: var(--t1);
+  font-weight: 400;
+}
+.wt-num {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.wt-act {
+  text-align: right;
 }
 #sync-btn,
 #wt-btn {
@@ -208,18 +337,10 @@
   white-space: nowrap;
 }
 #sync-btn.sync-outdated {
-  background: var(--raise);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--hair-2);
-  padding: 0 var(--s3) 0 var(--s3);
-}
-#sync-btn.sync-outdated:hover {
-  background: var(--raise-2);
 }
 #sync-btn.sync-failed {
   color: var(--bad);
-  box-shadow: inset 0 0 0 1px currentColor;
-  padding: 0 var(--s3) 0 var(--s3);
 }
 #sync-btn.sync-running {
   color: var(--text-2);
@@ -229,11 +350,6 @@
 #sync-btn.sync-updated {
   color: var(--ok);
   padding: 0 var(--s3) 0 var(--s3);
-}
-#sync-btn:focus-visible,
-#wt-btn:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
 }
 #wt-btn .wt-count {
   color: var(--text-3);

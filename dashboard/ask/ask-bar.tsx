@@ -2,17 +2,9 @@ import { useEffect } from "react";
 import { ChatSheet } from "@/ask/chat-sheet.tsx";
 import { useComposer } from "@/ask/composer.tsx";
 import { EnginePicker } from "@/ask/engine-picker.tsx";
-import {
-  compactText,
-  contextText,
-  EFFORTS,
-  effortBarCount,
-  menuDefaults,
-  modelOptions,
-} from "@/ask/options.ts";
+import { contextText, EFFORTS, effortBarCount, menuDefaults, modelOptions } from "@/ask/options.ts";
 import { SelectMenu } from "@/ask/select-menu.tsx";
 import { ask } from "@/ask/store.ts";
-import { toggleCompact } from "@/ask/transport.ts";
 import { useAsk } from "@/ask/use-ask.ts";
 
 const EFFORT_BARS = [
@@ -81,25 +73,10 @@ function useDismissal(): void {
   }, []);
 }
 
-function useCompactButton(
-  button: HTMLButtonElement,
-  autoCompact: boolean,
-  compactAt: number,
-): void {
-  useEffect(() => {
-    const { label, title } = compactText({ autoCompact, compactAt });
-    button.textContent = label;
-    button.title = title;
-    button.setAttribute("aria-checked", String(autoCompact));
-    button.onclick = () => void toggleCompact();
-  }, [button, autoCompact, compactAt]);
-}
-
-export function AskBar({ compactButton }: { compactButton: HTMLButtonElement }) {
+export function AskBar() {
   const chat = useAsk();
   const { form, submit, textarea } = useComposer();
   useDismissal();
-  useCompactButton(compactButton, chat.autoCompact, chat.compactAt);
 
   const models = chat.modelsByEngine[chat.engine] ?? [];
   const modelDefaults = menuDefaults("model", chat.engine);

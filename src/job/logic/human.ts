@@ -51,15 +51,15 @@ export function postState(job: Job): "ready" | "requested" | "posted" | null {
 const APPROVE_SPEC: Obj = {
   action: "Approve spec",
   files: "spec.md",
-  why: "Nothing is built until you approve spec.md, and editing it later cancels the approval.",
-  todo: "Read spec.md under Files, check its Done means line is the whole result you want, then click Approve spec.",
+  why: "Nothing is built until you approve spec.md. Editing it later cancels the approval.",
+  todo: "Check its Done means line is the result you want.",
 };
 
 const COMMIT_LOCALLY: Obj = {
   action: "Commit locally",
   files: "pr-body.md",
-  why: "The gate passed and the PR body is written; its Title line becomes the commit message. The branch still has no commit.",
-  todo: "Read pr-body.md under Files, then commit the branch or click Commit locally.",
+  why: "Checks passed. The Title line of pr-body.md becomes the commit message.",
+  todo: "Read pr-body.md, then commit.",
 };
 
 export function needsYou(job: Job): Obj | null {

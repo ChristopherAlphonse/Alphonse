@@ -47,5 +47,8 @@
   },
   "engines": {
     "bun": ">=1.4.5"
+  },
+  "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "^0.0.84"
   }
 }

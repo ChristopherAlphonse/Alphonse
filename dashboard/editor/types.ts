@@ -35,7 +35,6 @@ export type EditorDependencies = {
   closed: () => void;
   persist: () => void;
   initial?: EditorState | null;
-  readOnly?: boolean;
   action?: () => { label: string; run: () => Promise<void> } | null;
 };
 

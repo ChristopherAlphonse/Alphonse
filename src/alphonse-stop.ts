@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { EXIT } from "./lib/errors.ts";
+import { owningProject } from "./lib/root.ts";
 
 const SETTLE_MS = 500;
 const FIRST_USER_ARG = 2;
@@ -40,7 +41,7 @@ if (arg === "--all" && !extra.length) {
   process.exit(EXIT.fail);
 } else {
   const top = Bun.spawnSync(["git", "rev-parse", "--show-toplevel"]).stdout.toString().trim();
-  const env = { ...process.env, ALPHONSE_ROOT: top || process.cwd() };
+  const env = { ...process.env, ALPHONSE_ROOT: owningProject(top || process.cwd()) };
   const codes = ["board", "tick"].map(
     (name) =>
       Bun.spawnSync([process.execPath, join(BIN, `${name}.ts`), "stop"], {

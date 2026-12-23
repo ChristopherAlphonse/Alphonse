@@ -562,6 +562,19 @@ function summaryOf(name: string): RunSummary | null {
   return summary;
 }
 
+/** The final message of this job's newest run, or empty when it has none. */
+export function lastRunText(job: string): string {
+  if (!existsSync(RUNS_DIR)) {
+    return "";
+  }
+  const newest = readdirSync(RUNS_DIR)
+    .filter((name) => name.endsWith(".jsonl"))
+    .toSorted()
+    .toReversed()
+    .find((name) => summaryOf(name)?.job === job);
+  return newest ? runFinalText(newest) : "";
+}
+
 function earlierRunFiles(): string[] {
   if (!existsSync(RUNS_DIR)) {
     return [];

@@ -49,11 +49,11 @@ interface JobFields {
   canApprove?: boolean | undefined;
   canCommit?: boolean | undefined;
   canRestoreAudit?: boolean | undefined;
+  canRetry?: boolean | undefined;
   canUnblock?: boolean | undefined;
   canReview?: boolean | undefined;
   canPost?: boolean | undefined;
   canOpenPr?: boolean | undefined;
-  hasDiff?: boolean | undefined;
   openPrPending?: boolean | undefined;
   prUrl?: string | undefined;
   prState?: string | undefined;

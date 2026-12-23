@@ -1,10 +1,10 @@
 # Command reference
 
-This page lists every Alphonse command: `bin/job`, `bin/tick`, `bin/board`, `alphonse-stop`, `bin/status.ts`, `bin/guard.ts` and the browser CLI. Run them from your project folder. `bin/job`, `bin/tick` and `bin/board` read the project root from the current folder, or from `ALPHONSE_ROOT` when set.
+This page lists every Alphonse command: `bin/job`, `bin/tick`, `bin/board`, `alphonse-stop`, `bin/status.ts`, `bin/guard.ts` and the browser CLI. Run them from your project folder. `bin/job`, `bin/tick` and `bin/board` read the project root from the current folder, or from `ALPHONSE_ROOT` when set. Inside a job’s worktree they use the project that owns the job.
 
 Two kinds of command have restricted access:
 
-- **Human only**: the command refuses with `this is a human action, use the board` unless the board process calls it. `bin/job` does not dispatch any human-only name from the shell: `approve`, `commit`, `unblock`, `restore-audit`, `review-branch`, `post-comments` all exit with `is a human action: use the board`.
+- **Human only**: the command refuses with `this is a human action, use the board` unless the board process calls it. `bin/job` does not dispatch any human-only name from the shell: `approve`, `commit`, `unblock`, `retry`, `restore-audit`, `review-branch`, `post-comments` all exit with `is a human action: use the board`.
 - **Chat only**: the command works only when the board's chat bar runs it, proved by `ALPHONSE_CHAT_KEY` hashing to `.planning/alphonse/chat.sha256`.
 
 ## `bin/job`
@@ -47,7 +47,7 @@ Running `bin/job` with no valid command prints the list of commands. Most comman
 | `job retire <id>`                                                                                                | Moves any non-terminal job to `rejected`, releases its worktree and deletes its gate logs.                                                                                                                                                                                                                               | Writes state, audits `retire`.                                                                              | Any caller                        |
 | `job repeats [--open]`                                                                                           | Lists repeated failure signatures from the audit log. `--open` creates a `fix-<hash>` build job for each new signature with a brief on its `spec` stage.                                                                                                                                                                 | `--open` creates jobs.                                                                                      | Any caller                        |
 
-The human-only board actions are not `bin/job` commands: `approve`, `commit`, `unblock`, `restore-audit`, `review-branch` and `post-comments` exist only in the board server's action table (`ACTIONS` in `src/job/commands/board.ts`).
+The human-only board actions are not `bin/job` commands: `approve`, `commit`, `unblock`, `retry`, `restore-audit`, `review-branch` and `post-comments` exist only in the board server's action table (`ACTIONS` in `src/job/commands/board.ts`).
 
 ## `bin/tick`
 

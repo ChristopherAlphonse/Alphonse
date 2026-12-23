@@ -9,7 +9,6 @@ const PAGE = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z";
 const FOLD = "M14 3v5h5";
 const FILE_ICONS: Record<FileKind, string[]> = {
   md: [PAGE, FOLD, "M8.5 17v-4l1.75 2 1.75-2v4", "M14.5 13v4", "M13.25 15.75 14.5 17l1.25-1.25"],
-  diff: [PAGE, FOLD, "M12 10v5", "M9.5 12.5h5", "M9.5 17.5h5"],
   file: [PAGE, FOLD, "M9 13h6", "M9 17h6"],
 };
 

@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { POLICY_DIR, ROOT, die } from "../core/env.ts";
 
@@ -24,16 +22,4 @@ export function queueRows(): string[][] {
     .split("\n")
     .filter((line) => line.trim())
     .map((line) => line.split("\t"));
-}
-
-export function jobsFingerprint(): string {
-  const hash = createHash("sha256");
-  const jobs = join(ROOT, ".planning", "alphonse", "jobs");
-  for (const dir of existsSync(jobs) ? readdirSync(jobs).sort() : []) {
-    const jobFile = join(jobs, dir, "job.json");
-    if (existsSync(jobFile)) {
-      hash.update(readFileSync(jobFile));
-    }
-  }
-  return hash.digest("hex");
 }

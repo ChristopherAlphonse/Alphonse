@@ -65,9 +65,6 @@ body.settled .ed {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-.ed .edmain.split {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
 /* Preview is the visible surface; edwrap (textarea + gutter) is hidden — focus() makes it receive keys */
 .ed .edwrap {
   position: absolute;
@@ -76,18 +73,6 @@ body.settled .ed {
   width: 1px;
   height: 1px;
   overflow: hidden;
-}
-.ed .edmain.split .edwrap {
-  position: static;
-  opacity: 1;
-  pointer-events: auto;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  display: flex;
-  min-height: 0;
-  min-width: 0;
-  border-right: 1px solid var(--hair);
 }
 .ed .gutter {
   width: 56px;
@@ -189,11 +174,9 @@ body.settled .ed {
   text-align: left;
 }
 @media (max-width: 900px) {
-  .ed .edmain,
-  .ed .edmain.split {
+  .ed .edmain {
     grid-template-columns: 1fr;
   }
-  .ed .edmain.split .edprev,
   .ed .edside,
   .ed .edtab {
     display: none;
@@ -202,14 +185,4 @@ body.settled .ed {
 .ed .edhead button.go:not([hidden]) ~ button.go {
   background: var(--raise-2);
   color: var(--text);
-}
-.ed .edmain.split.code,
-.ed.edside-off .edmain.split.code {
-  grid-template-columns: minmax(0, 1fr);
-}
-.ed .edmain.code .edwrap {
-  border-right: 0;
-}
-.ed .edmain.code textarea {
-  cursor: text;
 }

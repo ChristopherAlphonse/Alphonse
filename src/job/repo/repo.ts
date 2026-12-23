@@ -88,35 +88,6 @@ export function reviewFiles(job: Job): string[] {
   return gitFiles(["diff", "--name-only", "-z", review.base, review.head], repoOf(job));
 }
 
-const NEW_FILE_SOURCE = "/dev/null";
-
-function untrackedDiff(cwd: string): string {
-  return gitFiles(["ls-files", "--others", "--exclude-standard", "-z"], cwd)
-    .map((file) => git(["diff", "--no-index", "--", NEW_FILE_SOURCE, file], cwd).stdout)
-    .join("");
-}
-
-/**
- * The job's change as one unified diff: base to head for a review job, and the worktree
- * against its base for a build job, untracked files included. Reads only: nothing is staged.
- * Empty when the job has no diff, such as an investigate job or a build job with no worktree yet.
- */
-export function jobDiff(job: Job): string {
-  if (job.review) {
-    return investigating(job)
-      ? ""
-      : git(["diff", job.review.base, job.review.head], repoOf(job)).stdout;
-  }
-  if (!job.worktree) {
-    return "";
-  }
-  return git(["diff", baseOf(job)], job.worktree).stdout + untrackedDiff(job.worktree);
-}
-
-/** Whether {@link jobDiff} can have anything to show, without running git. */
-export const mayHaveDiff = (job: Job): boolean =>
-  job.review ? !investigating(job) : Boolean(job.worktree);
-
 export function diffFiles(job: Job): string[] {
   try {
     if (job.review) {

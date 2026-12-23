@@ -80,6 +80,9 @@ function humanActionPath(job: Job): string {
   if (job.canCommit) {
     return "commit";
   }
+  if (job.canRetry) {
+    return "retry";
+  }
   return "unblock";
 }
 
@@ -136,7 +139,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
       }
       return job.review.head ? `${job.review.baseRef} .. ${job.review.headRef}` : "investigation";
     },
-    humanActionPath: () => "unblock",
+    humanActionPath,
     statusBits: (job) => [
       ...(job.report.FINDINGS !== undefined
         ? [
@@ -170,7 +173,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     kind: "Acceptance",
     stats: (job) => [[job.report.STATUS ?? "-", "result"]],
     place: () => null,
-    humanActionPath: () => "unblock",
+    humanActionPath,
     statusBits: (job) =>
       job.report.STATUS ? [[{ text: `UAT ${job.report.STATUS}`, cls: job.report.STATUS }]] : [],
   },

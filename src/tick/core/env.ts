@@ -1,8 +1,9 @@
 import { realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { projectRoot } from "../../lib/root.ts";
 
 export const SKILL = "alphonse";
-export const ROOT = realpathSync(resolve(process.env["ALPHONSE_ROOT"] || process.cwd()));
+export const ROOT = projectRoot();
 export const POLICY_DIR = resolve(import.meta.dir, "..", "..", "..");
 export const BIN = join(POLICY_DIR, "bin");
 export const TICK = realpathSync(join(BIN, "tick.ts"));

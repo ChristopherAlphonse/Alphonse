@@ -1,7 +1,7 @@
 /** Icon kind for an editor tab, chosen from the file extension. */
-export type FileKind = "md" | "diff" | "file";
+export type FileKind = "md" | "file";
 
-const KIND_BY_EXTENSION: Record<string, FileKind> = { md: "md", diff: "diff" };
+const KIND_BY_EXTENSION: Record<string, FileKind> = { md: "md" };
 
 export function fileKind(fileName: string): FileKind {
   const extension = fileName.split(".").at(-1) ?? "";

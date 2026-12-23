@@ -13,14 +13,7 @@ import { syncStatus, worktreeReport } from "../process/admin.ts";
 import { compactSetting } from "../engines/compact.ts";
 import { modelChoices } from "../engines/models.ts";
 import { FRAME_PREFIX, mermaidLibrary, serveFrame, serveStatic, STATIC_PREFIX } from "./assets.ts";
-import {
-  BOARD_SPECS,
-  DIFF_FILE,
-  boardJobDiff,
-  boardRoute,
-  jobFile,
-  type BoardSpec,
-} from "./boards.ts";
+import { BOARD_SPECS, boardRoute, jobFile, type BoardSpec } from "./boards.ts";
 import { chatTail } from "./chat.ts";
 import { distStamp, rebuildDashboard } from "./dashboard.ts";
 import { listDocs, readDoc } from "./docs.ts";
@@ -125,13 +118,7 @@ function jobs({ spec, ctx, ifNoneMatch }: BoardGet): Response {
 }
 
 function file({ board, query }: BoardGet): Response {
-  const jid = query.get("job") ?? "";
-  const name = query.get("name") ?? "";
-  if (name === DIFF_FILE) {
-    const diff = boardJobDiff(board, jid);
-    return diff === null ? notFound() : send(HTTP.ok, diff, TEXT, { "X-Base": sha(diff) });
-  }
-  const path = jobFile(board, jid, name);
+  const path = jobFile(board, query.get("job") ?? "", query.get("name") ?? "");
   if (!path) {
     return notFound();
   }

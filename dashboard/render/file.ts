@@ -1,7 +1,6 @@
 import { editorActsOn } from "@/board/action-files.ts";
 import { requestAnswer } from "@/ask/transport.ts";
 import { requireElement } from "@/lib/dom.ts";
-import { DIFF_FILE } from "@/editor/markup.ts";
 import { openEditor } from "@/editor/session.ts";
 import { request } from "@/store/payloads.ts";
 import { persistEditors, saveLayout, type StoredEditor } from "@/store/storage.ts";
@@ -66,7 +65,6 @@ export async function openFileEditor(fileName: string, target?: StoredEditor): P
     fileName,
     ...snapshot,
     initial: target?.state ?? null,
-    readOnly: fileName === DIFF_FILE,
     persist: persistEditors,
     load: () => readFileSnapshot(boardId, jobId, fileName),
     save: async (text, base) => {

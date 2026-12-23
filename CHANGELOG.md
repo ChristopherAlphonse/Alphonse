@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.48.2
+
+- fix: hold stalled jobs under Needs you and drop changes.diff (#210)
+
 ## 1.48.1
 
 - fix(vscode): launch Claude on the opus alias with a sonnet fallback (#207)

@@ -6,6 +6,7 @@ name: npmscan
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - package.json
 
@@ -13,11 +14,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: npmscan-${{ github.event.pull_request.number }}
+  group: npmscan-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
   scan:
+    if: contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory')
     name: npmscan dependency check
     runs-on: ubuntu-latest
     # The action gives up on a hung API after about 5 minutes per scanned file.

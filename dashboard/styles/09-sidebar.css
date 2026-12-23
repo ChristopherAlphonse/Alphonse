@@ -10,8 +10,10 @@
   gap: var(--s1);
   padding: 0 var(--s2) var(--s4);
   overflow: hidden;
-  border-right: 1px solid var(--hair);
-  background: var(--bg);
+  /* The edge line starts below the file tabs, so the tab strip's rounded corner shows beside it. */
+  background:
+    linear-gradient(var(--hair), var(--hair)) right 0 top var(--tabs-h) / 1px 100% no-repeat,
+    var(--bg);
 }
 body.settled #side {
   transition:

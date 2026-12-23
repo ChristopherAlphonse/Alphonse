@@ -8,7 +8,8 @@ import { formatJson, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
-import { applyCompaction, passEnv } from "./compaction.ts";
+import { stepLimit } from "../core/steps.ts";
+import { applyCompaction, opencodeStepConfig, passEnv } from "./compaction.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { STATE, log } from "./state.ts";
 import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
@@ -87,7 +88,8 @@ export async function runAgent(
   label: Omit<RunLabel, "harness">,
   signal?: AbortSignal,
 ): Promise<number> {
-  const cliArgv = stageArgv(customStageCommand(), harness, prompt);
+  const stage = label.stage ?? "";
+  const cliArgv = stageArgv(customStageCommand(), harness, prompt, stepLimit(stage));
   const [cli = ""] = cliArgv;
   if (!Bun.which(cli)) {
     die(`${cli} is not on PATH`);
@@ -96,7 +98,8 @@ export async function runAgent(
   log(harness, "start");
   const { applied, note } = applyCompaction(harness);
   log(harness, note);
-  const command = sandboxCommand(harness, cliArgv, passEnv(process.env, applied), label.job);
+  const env = passEnv(process.env, applied, opencodeStepConfig(harness, stage));
+  const command = sandboxCommand(harness, cliArgv, env, label.job);
   const [program = "", ...programArgs] = command.argv;
   const dir = join(STATE, "run");
   mkdirSync(dir, { recursive: true });

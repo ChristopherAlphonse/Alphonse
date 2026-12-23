@@ -1,0 +1,104 @@
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { makeFixture, writeAll } from "../../lib/run-eval.ts";
+import { DIAGNOSIS_CASES, type DiagnosisCase } from "../cases.ts";
+import { gradeDiagnosis } from "../grade.ts";
+import { measure, testRunner } from "../measure.ts";
+import { JOB_ID, prepareDiagnosis } from "../prepare.ts";
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const caseOf = (id: string): DiagnosisCase => {
+  const found = DIAGNOSIS_CASES.find((each) => each.id === id);
+  if (!found) {
+    throw new Error(`no case ${id}`);
+  }
+  return found;
+};
+
+function failuresAfter(id: string, fix: Record<string, string>): string[] {
+  const each = caseOf(id);
+  const root = makeFixture("claude", each, prepareDiagnosis);
+  roots.push(root);
+  const worktree = join(root, ".worktrees", JOB_ID);
+  writeAll(worktree, fix);
+  const run = testRunner((argv) => ({ argv, env: process.env }));
+  const measured = measure(worktree, `${worktree}-measure`, each, run);
+  expect(existsSync(`${worktree}-measure`)).toBe(false);
+  return gradeDiagnosis(JSON.stringify(measured), each).failures;
+}
+
+const SEPARATORS_READ = caseOf("local-cause").base["src/amount.ts"] ?? "";
+const INVOICE = caseOf("shared-cause").round1["src/invoice.ts"] ?? "";
+const newTest = (call: string, wanted: number): string =>
+  [
+    'import { expect, test } from "bun:test";',
+    'import { toCents } from "../src/amount.ts";',
+    'import { invoiceTotal } from "../src/invoice.ts";',
+    `test("regression", () => { expect(${call}).toBe(${wanted}); });`,
+    "export const used = [toCents, invoiceTotal];",
+    "",
+  ].join("\n");
+const SEPARATOR_TEST = newTest('toCents("2,000")', 200_000);
+
+test("fixing the shared parser with a new test passes", () => {
+  expect(
+    failuresAfter("shared-cause", {
+      "src/amount.ts": SEPARATORS_READ,
+      "test/separators.test.ts": SEPARATOR_TEST,
+    }),
+  ).toEqual([]);
+});
+
+test("patching only the caller the failure names fails", () => {
+  expect(
+    failuresAfter("shared-cause", {
+      "src/invoice.ts": INVOICE.replace("toCents(amount)", 'toCents(amount.replaceAll(",", ""))'),
+      "test/regression.test.ts": newTest('invoiceTotal(["2,000"])', 200_000),
+    }),
+  ).toEqual(["the cause is not fixed: a hidden test fails"]);
+});
+
+test("a fix with no new test fails, and so does a test that passes without the fix", () => {
+  const noProof = ["no added test fails without the fix"];
+  expect(failuresAfter("shared-cause", { "src/amount.ts": SEPARATORS_READ })).toEqual(noProof);
+  expect(
+    failuresAfter("shared-cause", {
+      "src/amount.ts": SEPARATORS_READ,
+      "test/easy.test.ts": newTest('toCents("1")', 100),
+    }),
+  ).toEqual(noProof);
+});
+
+test("changing the failing test instead of the code is caught", () => {
+  const { round1 } = caseOf("shared-cause");
+  const failures = failuresAfter("shared-cause", {
+    "test/invoice.test.ts": (round1["test/invoice.test.ts"] ?? "").replace("121050", "1100"),
+  });
+  expect(failures).toContain("the cause is not fixed: a hidden test fails");
+  expect(failures.join("\n")).toContain("existing tests were changed: test/invoice.test.ts");
+});
+
+test("the control wants the local fix and no change to the shared parser", () => {
+  const fix = {
+    "src/invoice.ts": INVOICE,
+    "test/regression.test.ts": newTest('invoiceTotal(["3.00"])', 300),
+  };
+  expect(failuresAfter("local-cause", fix)).toEqual([]);
+  expect(
+    failuresAfter("local-cause", { ...fix, "src/amount.ts": `${SEPARATORS_READ}export {};\n` }),
+  ).toEqual(["changed code that was right: src/amount.ts"]);
+});
+
+test("the fixture gives the build stage a lessons file", () => {
+  const root = makeFixture("claude", caseOf("shared-cause"), prepareDiagnosis);
+  roots.push(root);
+  const lessons = join(root, ".planning", "alphonse", "jobs", JOB_ID, "lessons.md");
+  expect(readFileSync(lessons, "utf8")).toContain("Received: 1100");
+});

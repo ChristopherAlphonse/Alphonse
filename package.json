@@ -26,6 +26,7 @@
     "check": "bun run dashboard:check && bun run format:check && bun run lint && bun run lint:types && bun run typecheck && bun run test:ts",
     "fix": "oxlint . --fix && oxfmt --ignore-path=.oxfmtignore .",
     "knip": "knip",
+    "eval:build-diagnosis": "bun evals/build-diagnosis/run.ts",
     "eval:ship-title": "bun evals/ship-title/run.ts",
     "eval:ship-title:regrade": "bun evals/ship-title/regrade.ts"
   },

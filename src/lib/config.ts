@@ -36,6 +36,7 @@ const RESERVED_CHECKS = new Set([
   "protected",
   "tests-touched",
   "tests-kept",
+  "checks-kept",
   "coverage",
 ]);
 

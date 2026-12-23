@@ -29,7 +29,7 @@ This page describes each part of the codebase in turn: what it is responsible fo
 
 1. Fails immediately if the change touches a protected path. The floor list is always on (`src/lib/config.ts` `PROTECTED_FLOOR`): CI configs, `CODEOWNERS`, `.env*`, git hooks, `.npmrc`, `.gitmodules`, `.gitattributes` and Alphonse’s own state.
 2. Runs each named check with `/bin/sh -c` in the job’s worktree, with `ALPHONSE_HUMAN_KEY` removed from the environment and a timeout (default 30 minutes).
-3. Adds `tests-touched` (source changed but no test changed fails, unless the build stage gave a reason), `tests-kept` (the oracle check) and optional `coverage`.
+3. Adds `tests-touched` (source changed but no test changed fails, unless the build stage gave a reason), `tests-kept` (the oracle check), `checks-kept` (no new suppression comment, empty error handler or “not implemented” stub, unless the approved spec names the file) and optional `coverage`. `checks-kept` reads changed source and tests; it does not see a rule turned off in a config file such as `.oxlintrc.json` or `tsconfig.json`.
 4. Computes the **tree fingerprint**: `git read-tree HEAD`, `git add -A` and `git write-tree` into a scratch index, so the user’s real index is never touched (`fingerprint` in `repo.ts`). A later commit must match this tree.
 5. Writes `GATE: PASS|FAIL`, `TREE: <sha>` and `REASON:`, appends failures to `lessons.md` for the next round, and audits the result.
 
@@ -39,7 +39,8 @@ This page describes each part of the codebase in turn: what it is responsible fo
 
 - `tick setup|install|check|print|doctor`: writes the harness files ([Harness adapters and policy](#harness-adapters-and-policy-srctick-policy)). Files it writes carry a stamp (`alphonse-gen v1 sha256:<digest>`, `src/tick/files/stamp.ts`). A file of the same name that Alphonse did not write is backed up as `<file>.alphonse-backup` before it is replaced. Generated files are added to `.git/info/exclude` so `git status` stays clean.
 - `tick loop <harness>`: the unattended driver ([How a stage pass works](architecture.md#how-a-stage-pass-works)). It refuses a harness that differs from `config.json` and never reads `PATH` to choose one.
-- **Compaction** (`src/tick/run/compaction.ts`): `compact_at` (default 50%) reaches Claude Code through `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` and Kiro through `.kiro/settings/cli.json`. OpenCode is not applied, because its setting takes tokens, not a percentage.
+- **Compaction** (`src/tick/run/compaction.ts`): `compact_at` (default 50%) reaches Claude Code through `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` and Kiro through `.kiro/settings/cli.json`. OpenCode gets it as `compaction.buffer`, the share to keep free, through `OPENCODE_CONFIG_CONTENT`.
+- **Step limits** (`src/tick/core/steps.ts`): the five agents that only read and report have a most number of turns, on the CLIs that support one ([Harnesses](harnesses.md#step-limits)).
 - **Login guard**: if a harness refused its login, an `auth-<harness>.block` file stops further passes until the user signs in.
 
 ## Board server and dashboard (`src/board/`, `dashboard/`)

@@ -159,15 +159,22 @@ test("kiro is told to compact at compact_at percent through the project's cli.js
   expect(auditText(root)).toContain("kiro: auto-compact on: compaction.autoCompactionThreshold=65");
 });
 
-test("opencode has no compaction setting to apply, and the log says so", () => {
-  const { root } = agent(
-    { stage_command: sh('printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt') },
-    "opencode",
-  );
-  expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("unset");
-  expect(auditText(root)).toContain(
-    "opencode: auto-compact on: no compaction setting known for this CLI",
-  );
+test("opencode is told to keep free what compact_at leaves over, through its config variable", () => {
+  const read = 'printf %s "${OPENCODE_CONFIG_CONTENT-unset}" > config.txt';
+  const on = agent({ compact_at: 65, stage_command: sh(read) }, "opencode");
+  expect(JSON.parse(readFileSync(join(on.root, "config.txt"), "utf8"))).toEqual({
+    compaction: { auto: true, buffer: "35%" },
+  });
+  expect(auditText(on.root)).toContain("opencode: auto-compact on: compaction.buffer=35%");
+  const off = agent({ auto_compact: false, stage_command: sh(read) }, "opencode");
+  expect(readFileSync(join(off.root, "config.txt"), "utf8")).toBe("unset");
+});
+
+test("a broken inherited OpenCode config is refused by name", () => {
+  const { outcome } = agent({ stage_command: ["true"] }, "opencode", "b", undefined, {
+    OPENCODE_CONFIG_CONTENT: "{nope",
+  });
+  expect(outcome).toEqual({ err: "OPENCODE_CONFIG_CONTENT does not hold a JSON object" });
 });
 
 test("a harness whose login was refused earlier is blocked until the user removes the block file", () => {

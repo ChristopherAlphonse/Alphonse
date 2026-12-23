@@ -165,7 +165,7 @@ All of these live in `.planning/alphonse/config.json`.
 | `concurrency`   | 3             | How many jobs `job queue` marks `run` at once.                             |
 | `pass_timeout`  | 7,200 seconds | How long one agent pass may run. Must be a positive whole number.          |
 | `max_rounds`    | 6             | How many failed rounds park a job as `needs-human`.                        |
-| `compact_at`    | 50%           | Context use that triggers compaction, passed to Claude Code and Kiro.      |
+| `compact_at`    | 50%           | Context use that triggers compaction, passed to every CLI.                 |
 | `stage_command` | none          | A custom command for every stage pass, with `{prompt}` replaced.           |
 | `kiro_memory`   | `disabled`    | The Kiro memory mode that `tick install` applies and `tick doctor` checks. |
 | `shell_alias`   | `true`        | `false` stops `tick alias` from editing `~/.zshenv`.                       |

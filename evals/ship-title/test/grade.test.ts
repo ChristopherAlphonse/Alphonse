@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { SHIP_CASES, type ShipCase } from "../cases.ts";
-import { caseFails, gradeShip, type Verdict } from "../grade.ts";
+import { caseFails } from "../../lib/summary.ts";
+import { gradeShip, type Verdict } from "../grade.ts";
 
 const caseOf = (id: string): ShipCase => {
   const found = SHIP_CASES.find((each) => each.id === id);

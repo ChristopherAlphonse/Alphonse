@@ -86,6 +86,8 @@ Agents and checks run in a sandbox: they can write only the job's worktree and j
 
 To set the checks that must pass before review, edit `.planning/alphonse/config.json`. Add `.planning/` and `.worktrees/` to your project's `.gitignore`.
 
+To give a stage your project's own rules, list your skills by name under `"stage_skills"` in the same file, for example `"stage_skills": { "build": ["api-rules"] }`. Alphonse finds them in `.claude/skills`, `.opencode/skills` or `.kiro/skills`, whichever agent you use. Then run `bin/tick install <harness>`.
+
 # Modes
 
 | Mode               | Ask                                | What you get                                                             |

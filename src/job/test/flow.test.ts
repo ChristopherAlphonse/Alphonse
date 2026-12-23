@@ -211,11 +211,44 @@ test("the gate fails a job that rewrites or skips an existing test", async () =>
   expect(gate.checks).toContain("removed or changed lines in existing tests: keep.test.ts");
   expect(gate.checks).toContain("skip or only markers added: keep.test.ts");
   expect(stage("or-1")).toBe("build");
+  expect(readFileSync(join(dir("or-1"), "lessons.md"), "utf8")).toContain(
+    "removed or changed lines in existing tests: keep.test.ts",
+  );
 });
 
 test("an existing test named in the approved spec may change", async () => {
   const gate = await gateEditingTest("or-2", "Change keep.test.ts: the expected value moves to 2.");
   expect(gate.checks).toContain("TESTS-KEPT: PASS");
+  expect(gate.out).toContain("GATE: PASS");
+});
+
+const gateSilencing = async (id: string, spec: string) => {
+  expect(job("create", id, "Floor", "--quick").code).toBe(0);
+  writeFileSync(join(dir(id), "spec.md"), `STATUS: READY\n\n${spec}\n`);
+  await post("/api/build/approve", { id });
+  expect(job("status", id, "READY", "no test fits").code).toBe(0);
+  const worktree = join(root, ".worktrees", id);
+  writeFileSync(join(worktree, "a.ts"), "// @ts-ignore\nexport const a: number = 'a';\n");
+  writeFileSync(join(worktree, "fresh.ts"), "export const go = () => {\n  try {} catch {}\n};\n");
+  expect(job("advance", id, "gate").code).toBe(0);
+  const gatedRound = round(id);
+  const out = job("gate", id).out;
+  return { out, checks: readFileSync(join(dir(id), `round-${gatedRound}`, "checks.md"), "utf8") };
+};
+
+test("the gate fails a job that silences a check, and the lesson names the file and line", async () => {
+  const gate = await gateSilencing("ck-1", "spec");
+  expect(gate.out).toContain("GATE: FAIL");
+  expect(gate.checks).toContain("CHECKS-KEPT: FAIL");
+  expect(stage("ck-1")).toBe("build");
+  const lessons = readFileSync(join(dir("ck-1"), "lessons.md"), "utf8");
+  expect(lessons).toContain("silenced check: a.ts: // @ts-ignore");
+  expect(lessons).toContain("error swallowed by an empty handler: fresh.ts: catch {}");
+});
+
+test("files named in the approved spec may silence a check", async () => {
+  const gate = await gateSilencing("ck-2", "a.ts and fresh.ts keep their suppressions.");
+  expect(gate.checks).toContain("CHECKS-KEPT: PASS");
   expect(gate.out).toContain("GATE: PASS");
 });
 

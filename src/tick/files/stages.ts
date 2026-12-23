@@ -9,6 +9,7 @@ import {
   readState,
   stageRules,
 } from "../../job/pipeline/pipeline.ts";
+import { projectSkillsPrompt } from "../../job/pipeline/project-skills.ts";
 import { type Json, type Obj, isObj, strs } from "../../lib/value.ts";
 import { ROOT, SKILL, die } from "../core/env.ts";
 
@@ -84,6 +85,10 @@ export function stagePrompt({ sid, skill, brief }: Stage, area: string): string 
   const rules = stageRules(sid);
   if (rules) {
     parts.push(rules);
+  }
+  const ownSkills = projectSkillsPrompt(ROOT, sid);
+  if (ownSkills) {
+    parts.push(ownSkills);
   }
   if (area === "code") {
     parts.push(

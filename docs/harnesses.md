@@ -14,11 +14,27 @@ The source of each generated file, the merge and backup rules, and the restore s
 
 `compact_at` (default 50) and `auto_compact` in `.planning/alphonse/config.json` apply to every harness the same way. Each pass applies them through the harness's own setting, from the adapters in `src/tick/run/compaction.ts`. To support a new harness, add one adapter there.
 
-| Harness    | How `compact_at` reaches the CLI                                                          |
-| ---------- | ----------------------------------------------------------------------------------------- |
-| `claude`   | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the pass's environment                               |
-| `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only) |
-| `opencode` | Not applied: its `compaction` block takes tokens, not a percentage, so it keeps its own   |
+| Harness    | How `compact_at` reaches the CLI                                                                                                                                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude`   | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the pass's environment                                                                                                                                                                            |
+| `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only)                                                                                                                                              |
+| `opencode` | `compaction.buffer` in the pass's `OPENCODE_CONFIG_CONTENT`: the share of the window to keep free, so `compact_at` 50 is `"50%"` and 65 is `"35%"`. A config you already pass in that variable is kept, with these keys merged over it |
+
+## Step limits
+
+Five agents only read and write one report, so each has a most number of model turns: `explore`, `report` and `ship` 30, `scope` and `build-review` 40 (`src/tick/core/steps.ts`). It is a stop for an agent that runs away, not a target. Stages that write code or a whole review have none, because a cut-off loses their work; `pass_timeout` still ends one that hangs.
+
+| Harness    | The generated agent    | A `tick loop` pass                                                                                                                                                |
+| ---------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude`   | `maxTurns` frontmatter | `--max-turns`                                                                                                                                                     |
+| `opencode` | `steps`                | `steps` on the `build` agent, which `opencode run` uses, through `OPENCODE_CONFIG_CONTENT`. A project that sets another `default_agent` gets no limit in the loop |
+| `kiro`     | None                   | None: Kiro documents no step or turn limit, for an agent or for a run                                                                                             |
+
+A `stage_command` of your own gets no Claude flag; add one to the command.
+
+## Project skills
+
+`stage_skills` in `config.json` attaches a project's own skills to a stage ([config reference](config-reference.md)). It works the same on every harness, because Alphonse writes each skill's name, summary and path into the stage prompt itself instead of using a CLI's skill loader. The agent opens the file only when it fits the files it touches.
 
 ## Prompt cache
 

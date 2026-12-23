@@ -12,6 +12,7 @@ import {
 import { dirname, join } from "node:path";
 import { findOwner } from "../../job/owners.ts";
 import { SKILLS_DIR, missingSkills, pipelineSkills } from "../../job/pipeline/pipeline.ts";
+import { projectSkillProblems } from "../../job/pipeline/project-skills.ts";
 import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Obj } from "../../lib/value.ts";
 import { BIN, CONFIG, HARNESSES, ROOT, die, isHarness } from "../core/env.ts";
@@ -68,6 +69,9 @@ export function cmdSetup(given?: string): void {
   const missing = missingSkills(pipelineSkills(ROOT));
   if (missing.length) {
     out(`warning: skills not found in ${SKILLS_DIR}: ${missing.join(", ")}`);
+  }
+  for (const problem of projectSkillProblems(ROOT)) {
+    out(`warning: ${problem}`);
   }
   out(`setup: ${harness} policy ok`);
   cmdLinkSkills();

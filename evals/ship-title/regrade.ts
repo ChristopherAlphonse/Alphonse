@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { SHIP_CASES } from "./cases.ts";
-import { caseFails, gradeShip, type Verdict } from "./grade.ts";
+import { caseFails } from "../lib/summary.ts";
+import { gradeShip, type Verdict } from "./grade.ts";
 
 type SavedRow = { case: string; sample: number; body: string | null };
 

@@ -235,7 +235,7 @@ test.if(realSandbox)(
        await runAgent("claude", "brief", { source: "test" });
        process.exit(0);`,
     );
-    expect(out.out).toContain("worktree-ok");
+    expect(out.out, out.err).toContain("worktree-ok");
     expect(out.out).toContain("\ntmp-ok");
     expect(out.out).toContain("claude-tmp-ok");
     for (const leak of [
@@ -270,14 +270,12 @@ test("a command already inside an srt sandbox is not wrapped a second time", () 
 test.if(realSandbox)("a real check cannot write the checkout but can write its worktree", () => {
   const root = project();
   mkdirSync(join(root, ".worktrees", "j1"), { recursive: true });
-  const got = run(
+  const stderr = run(
     root,
     `const c = sandbox.sandboxCommand("checks", ["sh", "-c", "echo x > .worktrees/j1/out; echo x > escaped"], process.env);
-     Bun.spawnSync(c.argv, { cwd: ${JSON.stringify(root)}, env: c.env });
-     return null;`,
+     return Bun.spawnSync(c.argv, { cwd: ${JSON.stringify(root)}, env: c.env }).stderr.toString();`,
   );
-  expect(got).toBeNull();
-  expect(existsSync(join(root, ".worktrees", "j1", "out"))).toBe(true);
+  expect(existsSync(join(root, ".worktrees", "j1", "out")), stderr).toBe(true);
   expect(existsSync(join(root, "escaped"))).toBe(false);
 });
 
@@ -376,13 +374,14 @@ test.if(realSandbox)("a real review reads the project but nothing else in the ho
     "echo x > .worktrees/w && echo x > .planning/alphonse/s && echo x > ~/.claude/projects/p",
     "echo x > escaped; echo x > README.md; true",
   ].join("; ");
-  const seen = run(
+  const { seen, stderr } = run(
     root,
     `const c = sandbox.sandboxCommand("claude", ["sh", "-c", ${JSON.stringify(script)}], process.env, "review-1");
-     return Bun.spawnSync(c.argv, { cwd: ${JSON.stringify(root)}, env: c.env }).stdout.toString();`,
+     const ran = Bun.spawnSync(c.argv, { cwd: ${JSON.stringify(root)}, env: c.env });
+     return { seen: ran.stdout.toString(), stderr: ran.stderr.toString() };`,
     { HOME: home },
   );
-  expect(seen).toContain("PROJECT-FILE");
+  expect(seen, stderr).toContain("PROJECT-FILE");
   expect(seen).toContain("CLI-STATE");
   expect(seen).not.toContain("PROJECT-SECRET");
   expect(seen).not.toContain("HOME-FILE");

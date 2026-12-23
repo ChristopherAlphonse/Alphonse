@@ -36,7 +36,7 @@ const REQUIRED: Record<string, string[]> = {
   prove: ["prove"],
 };
 const STAGE_ID = /^[a-z][a-z0-9-]{1,23}$/;
-const SKILL_NAME = /^[a-z0-9][a-z0-9-]*$/;
+export const SKILL_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const MAX_CUSTOM = 12;
 const MAX_LABEL = 24;
 const MAX_BRIEF = 200;

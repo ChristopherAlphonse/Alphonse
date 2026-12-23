@@ -16,6 +16,7 @@ import {
   pipelineFile,
   readState,
 } from "./pipeline.ts";
+import { projectSkillProblems } from "./project-skills.ts";
 import { ROOT, STATE, allJobs, audit, isHuman } from "../state.ts";
 
 const ADD_ARGS = 3;
@@ -290,6 +291,8 @@ function propose(op: string, args: string[]): void {
 
 function check(): void {
   readState(ROOT); // throws Refused with every problem when pipeline.json is invalid
+  const problems = projectSkillProblems(ROOT);
+  need(!problems.length, problems.join("; "));
   console.log("ok");
 }
 

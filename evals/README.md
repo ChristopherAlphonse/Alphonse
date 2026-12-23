@@ -4,9 +4,10 @@ An eval runs a real agent CLI against Alphonse's real prompt text and scores wha
 
 Write or run an eval when a change touches what an agent sees: `nodes/*.json` hints, `nodes/rules.md`, `skills/*`, `src/tick/run/prompt.ts`, or anything `hintParts` adds.
 
-| Eval                      | Measures                                                                                                                         |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| [ship-title](ship-title/) | Whether the ship stage writes a `pr-body.md` that Alphonse accepts, with a title in the history's form and no attribution lines. |
+| Eval                                | Measures                                                                                                                         |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [ship-title](ship-title/)           | Whether the ship stage writes a `pr-body.md` that Alphonse accepts, with a title in the history's form and no attribution lines. |
+| [build-diagnosis](build-diagnosis/) | Whether a build the gate sent back fixes the cause of the failure, keeps the existing tests and adds one that proves the fix.    |
 
 ## Run an eval
 
@@ -17,12 +18,12 @@ Each pass runs inside the agent sandbox, as a real stage pass does, so `srt` mus
 
 ## The shape of an eval
 
-- `evals/<eval>/run.ts` is the entry point, with a `package.json` script `eval:<eval>`.
+- `evals/<eval>/run.ts` is the entry point, with a `package.json` script `eval:<eval>`. It calls `runEval` (`evals/lib/run-eval.ts`), which owns the flags, the temp projects, the pass and the summary.
 - `evals/<eval>/README.md` says what the eval measures, how to run it and what a run costs.
 - Cases are data in `cases.ts`. Each case has an `id`, names the rule or failure it comes from, and says what must hold.
 - The eval builds its prompt from source (`stagePrompt`, `hintParts`, the node files) and runs it through `runAgent`, the same code path and sandbox as a real pass. Never copy prompt text into an eval.
 - Flags: `--out <dir>` (required), `--cli`, `--case <ids>`, `--samples <n>` and `--baseline <earlier results.json>`. Unknown cases and a bad baseline are refused before any model call.
-- A run writes `results.json`, a `summary.md` for a person, and each sample's `pr-body.md` and run transcript.
+- A run writes `results.json`, a `summary.md` for a person, and each sample's graded output and run transcript.
 - `test/grade.test.ts` tests the grader, which is plain logic. It runs in CI.
 
 ## Rules for cases

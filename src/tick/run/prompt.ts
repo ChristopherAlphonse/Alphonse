@@ -1,4 +1,6 @@
 import { STAGE_RULES, stageRules } from "../../job/pipeline/pipeline.ts";
+import { projectSkillsPrompt } from "../../job/pipeline/project-skills.ts";
+import { ROOT } from "../core/env.ts";
 import { EXPLORE_AGENT } from "../files/stages.ts";
 
 // Fixed text first, then the stage, then the job: a provider's prompt cache can reuse everything before the job part.
@@ -10,6 +12,7 @@ export function stagePrompt(id: string, stage: string, hint: string, jobHint = "
     STAGE_RULES,
     `Stage ${stage}: ${hint}`,
     stageRules(stage),
+    projectSkillsPrompt(ROOT, stage),
     jobHint.trim() ? `For this job: ${jobHint.replace(/^\s*\|\s*/, "")}` : "",
     `Alphonse job ${id}.`,
   ]

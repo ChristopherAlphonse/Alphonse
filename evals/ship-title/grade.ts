@@ -10,7 +10,6 @@ const SCOPED = /^[a-z]+\((?<scope>[^)\s]+)\)!?: \S/;
 const ANY_TICKET = /\b[A-Z][A-Z0-9]+-\d+\b/;
 const ATTRIBUTION = /co-authored-by:|claude-session:|generated with|🤖/i;
 const REVIEW_NOTES = /^(?:#{1,6}[ \t]+|\*\*)review notes\b/im;
-const HALF = 0.5;
 
 function titleFailures(title: string, shipCase: ShipCase): string[] {
   const failures: string[] = [];
@@ -62,8 +61,3 @@ export function gradeShip(text: string | null, shipCase: ShipCase): Verdict {
   }
   return { pass: failures.length === 0, title, failures };
 }
-
-/** A case fails when half or more of its samples fail: one lucky sample does not pass it. */
-export const caseFails = (verdicts: Verdict[]): boolean =>
-  verdicts.length === 0 ||
-  verdicts.filter((verdict) => !verdict.pass).length >= verdicts.length * HALF;

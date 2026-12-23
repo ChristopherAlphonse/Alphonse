@@ -2,6 +2,7 @@ import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Json, type Obj } from "../../lib/value.ts";
 import { type Harness, SKILL } from "../core/env.ts";
 import { NO_WRITE, WRITE_AREAS, kiroPermissions, opencodeRules } from "../core/policy.ts";
+import { stepLimit } from "../core/steps.ts";
 import { GUARD_DIR, guardCommand, guardRules } from "./guard.ts";
 import { type Files, withNotices } from "./shared.ts";
 import { stamp } from "./stamp.ts";
@@ -28,6 +29,7 @@ const CLAUDE_TOOLS = [
   "Skill",
 ];
 const OPENCODE_DROPPED = ["task", "webfetch", "websearch", "codesearch"];
+const EXPLORE = "explore";
 const EXPLORE_TIER = "small";
 const EXPLORE_DESCRIPTION =
   "Read-only search across many files. Give it a question; it answers with the conclusion and the file:line evidence, not the files.";
@@ -100,6 +102,15 @@ function kiroStageFiles(): Files {
   return files;
 }
 
+const claudeTurns = (sid: string): string[] => {
+  const steps = stepLimit(sid);
+  return steps === undefined ? [] : [`maxTurns: ${steps}`];
+};
+const opencodeSteps = (sid: string): Obj => {
+  const steps = stepLimit(sid);
+  return steps === undefined ? {} : { steps };
+};
+
 function claudeStageFiles(): Files {
   const mark = stamp();
   const files: Files = {};
@@ -111,6 +122,7 @@ function claudeStageFiles(): Files {
       `description: Alphonse ${sid} stage agent. ${mark}`,
       `tools: ${CLAUDE_TOOLS.join(", ")}`,
       ...(model ? [`model: ${model}`] : []), // no model the CLI has: it runs its own default
+      ...claudeTurns(sid),
     ];
     files[`.claude/agents/${SKILL}-${sid}.md`] =
       `---\n${head.join("\n")}\n---\n\n${stagePrompt(stage, areaOf(sid))}\n`;
@@ -120,6 +132,7 @@ function claudeStageFiles(): Files {
     `description: ${EXPLORE_DESCRIPTION} ${mark}`,
     `tools: ${CLAUDE_EXPLORE_TOOLS.join(", ")}`,
     `model: ${CLAUDE_TIER[EXPLORE_TIER] ?? ""}`,
+    ...claudeTurns(EXPLORE),
   ];
   files[`.claude/agents/${EXPLORE_AGENT}.md`] =
     `---\n${explore.join("\n")}\n---\n\n${EXPLORE_PROMPT}\n`;
@@ -151,6 +164,7 @@ export function opencodeStageAgents(): Obj {
       prompt: stagePrompt(stage, area),
       tools: Object.fromEntries(OPENCODE_DROPPED.map((tool) => [tool, false])),
       permission: { edit, bash: shell },
+      ...opencodeSteps(sid),
     };
   }
   agents[EXPLORE_AGENT] = {
@@ -159,6 +173,7 @@ export function opencodeStageAgents(): Obj {
     prompt: EXPLORE_PROMPT,
     tools: Object.fromEntries(OPENCODE_EXPLORE_DROPPED.map((tool) => [tool, false])),
     permission: { edit: { "*": "deny" }, bash: { "*": "deny" } },
+    ...opencodeSteps(EXPLORE),
   };
   return agents;
 }

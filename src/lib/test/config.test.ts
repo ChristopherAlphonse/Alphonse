@@ -70,7 +70,9 @@ test("checkCommands refuses reserved, malformed and empty entries", () => {
   ]) {
     expect(() => checkCommands(JSON.parse(JSON.stringify({ checks })))).toThrow(Refused);
   }
-  expect(() => checkCommands({ checks: { gate: "x" } })).toThrow(/not coverage, gate, protected/);
+  expect(() => checkCommands({ checks: { gate: "x" } })).toThrow(
+    /not checks-kept, coverage, gate, protected/,
+  );
 });
 
 test("a config.json that is broken or not an object is refused, not crashed on", () => {

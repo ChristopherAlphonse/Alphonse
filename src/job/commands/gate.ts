@@ -6,6 +6,7 @@ import { sourceAndTests } from "../logic/changes.ts";
 import { enforce } from "../logic/enforce.ts";
 import { justify } from "../logic/justify.ts";
 import { oracleProblems } from "../logic/oracle.ts";
+import { silencedProblems } from "../logic/silenced.ts";
 import { transitions } from "../logic/workflow.ts";
 import { fingerprint, protectedHits } from "../repo/repo.ts";
 import { sandboxCommand } from "../sandbox.ts";
@@ -31,17 +32,31 @@ const MS_PER_SECOND = 1000;
 const LOG_TAIL_CHARS = 4000;
 const SOURCE_FILES_SHOWN = 10;
 const PERCENT_DIGITS = 6;
+const SILENCED_SHOWN = 20;
 
 const dropFirstLine = (text: string): string => {
   const [, ...rest] = text.split("\n");
   return rest.length ? rest.join("\n") : text;
 };
 
-type Result = { name: string; ok: boolean; why: string; out: string };
+type Result = { name: string; ok: boolean; why: string; out: string; lesson: string[] };
 type CheckRun = { ok: boolean; out: string };
 
-const passing = (name: string, out: string): Result => ({ name, ok: true, why: "", out });
-const failing = (name: string, why: string, out: string): Result => ({ name, ok: false, why, out });
+const passing = (name: string, out: string): Result => ({
+  name,
+  ok: true,
+  why: "",
+  out,
+  lesson: [],
+});
+const failing = (
+  name: string,
+  why: string,
+  out: string,
+  lesson = firstErrors(dropFirstLine(out)),
+): Result => ({ name, ok: false, why, out, lesson });
+const failingRule = (name: string, why: string, problems: string[], fix: string): Result =>
+  failing(name, why, [...problems, fix].join("\n"), [...problems, fix]);
 
 function runCheck(
   cmd: string,
@@ -67,6 +82,7 @@ function runCheck(
 
 const TESTS_TOUCHED = "tests-touched";
 const TESTS_KEPT = "tests-kept";
+const CHECKS_KEPT = "checks-kept";
 const COVERAGE = "coverage";
 const PROTECTED = "protected";
 
@@ -81,10 +97,11 @@ function testsTouched(job: Job, cwd: string): Result {
   if (job.no_tests) {
     return passing(TESTS_TOUCHED, `no test changed; build said why: ${job.no_tests}`);
   }
-  return failing(
+  return failingRule(
     TESTS_TOUCHED,
     "no tests changed",
-    `source changed but no test did: ${src.slice(0, SOURCE_FILES_SHOWN).join(", ")}\nAdd or change a test, or have build report \`job status <id> READY <why no test fits>\`.`,
+    [`source changed but no test did: ${src.slice(0, SOURCE_FILES_SHOWN).join(", ")}`],
+    "Add or change a test, or have build report `job status <id> READY <why no test fits>`.",
   );
 }
 
@@ -93,10 +110,25 @@ function testsKept(job: Job, cwd: string): Result {
   if (!problems.length) {
     return passing(TESTS_KEPT, "");
   }
-  return failing(
+  return failingRule(
     TESTS_KEPT,
     "existing tests were weakened",
-    `${problems.join("\n")}\nExisting tests are the oracle: add new tests instead of changing old ones. If the change is intended, name each path in spec.md and have the user approve the spec again.`,
+    problems,
+    "Existing tests are the oracle: add new tests instead of changing old ones. If the change is intended, name each path in spec.md and have the user approve the spec again.",
+  );
+}
+
+function checksKept(job: Job, cwd: string): Result {
+  const problems = silencedProblems(job, cwd);
+  if (!problems.length) {
+    return passing(CHECKS_KEPT, "");
+  }
+  const hidden = problems.length - SILENCED_SHOWN;
+  return failingRule(
+    CHECKS_KEPT,
+    "checks were silenced or work left unfinished",
+    [...problems.slice(0, SILENCED_SHOWN), ...(hidden > 0 ? [`and ${hidden} more`] : [])],
+    "Fix the code the check points at, handle the error, or finish the stub. If it must stay, name each path in spec.md and have the user approve the spec again.",
   );
 }
 
@@ -158,6 +190,7 @@ export function cmdGate(jid: string): void {
     }
     results.push(testsTouched(job, cwd));
     results.push(testsKept(job, cwd));
+    results.push(checksKept(job, cwd));
     if (cfg["coverage"]) {
       results.push(coverageCheck(cfg["coverage"], cwd, env, cfg.checks_timeout, jid));
     }
@@ -181,10 +214,7 @@ export function cmdGate(jid: string): void {
     .join("");
   writeFileSync(join(rd, CHECKS_FILE), `${head}${body}`);
   if (!passed) {
-    const items = failed.flatMap(({ why, out }) => [
-      why,
-      ...firstErrors(dropFirstLine(out)).map((line) => `  ${line}`),
-    ]);
+    const items = failed.flatMap(({ why, lesson }) => [why, ...lesson.map((line) => `  ${line}`)]);
     addLesson(jid, `Round ${job.round}: gate failed after ${job.gate_for || "build"}`, items);
   }
   audit("gate", jid, verdict + (reason ? ` (${reason})` : ""));

@@ -43,7 +43,7 @@ Agents do the work. You approve the steps that matter.
 
 - Bun 1.4.5 or later.
 - One agent CLI: Claude Code (`claude`), OpenCode (`opencode`) or Kiro (`kiro-cli`).
-- The agent sandbox: `bun add -g @anthropic-ai/sandbox-runtime`. On Linux, also install `bubblewrap`, `socat` and `ripgrep`.
+- The agent sandbox: `bun add -g @anthropic-ai/sandbox-runtime`. On Linux, also install `bubblewrap`, `socat` and `ripgrep`. Ubuntu 24.04 and later also block the user namespaces it needs: run `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, and if `/etc/apparmor.d/bwrap-userns-restrict` exists, `sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict`. Both loosen a system-wide protection and last until the next restart.
 
 # Add-ons
 
@@ -85,6 +85,8 @@ The reply starts with a link to your board. Open the link in a browser. The firs
 Agents and checks run in a sandbox: they can write only the job's worktree and job files, cannot read your SSH, cloud or GPG keys, and reach only your agent's service, your git host and the npm registry. To allow another host or folder, add it under `"sandbox"` in `.planning/alphonse/config.json`, for example `"sandbox": { "allowed_domains": ["pypi.org"] }`. `bin/tick doctor` shows whether the sandbox works on your machine.
 
 To set the checks that must pass before review, edit `.planning/alphonse/config.json`. Add `.planning/` and `.worktrees/` to your project's `.gitignore`.
+
+To give a stage your project's own rules, list your skills by name under `"stage_skills"` in the same file, for example `"stage_skills": { "build": ["api-rules"] }`. Alphonse finds them in `.claude/skills`, `.opencode/skills` or `.kiro/skills`, whichever agent you use. Then run `bin/tick install <harness>`.
 
 # Modes
 

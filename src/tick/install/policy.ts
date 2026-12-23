@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { SKILLS_DIR, missingSkills, pipelineSkills } from "../../job/pipeline/pipeline.ts";
+import { projectSkillProblems } from "../../job/pipeline/project-skills.ts";
 import { obj } from "../../lib/value.ts";
 import { CLAUDE_SETTINGS, type Harness, ROOT, SKILL, die } from "../core/env.ts";
 import { GUARD_DIR } from "../files/guard.ts";
@@ -124,6 +125,10 @@ export function assertPolicyReady(harness: Harness): void {
     die(
       `skills not found in ${SKILLS_DIR}: ${missing.join(", ")}. Restore them from the alphonse repo.`,
     );
+  }
+  const problems = projectSkillProblems(ROOT);
+  if (problems.length) {
+    die(problems.join("; "));
   }
 }
 

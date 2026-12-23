@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { NODES, STAGE_RULES, loadCatalog, pipelineBytes } from "../../job/pipeline/pipeline.ts";
+import { projectSkillsPrompt } from "../../job/pipeline/project-skills.ts";
 import { formatJson } from "../../lib/json.ts";
 import { ROOT } from "../core/env.ts";
 import { pipelineStages, skillText } from "./stages.ts";
@@ -12,7 +13,7 @@ export function stamp(): string {
     pipelineBytes(ROOT),
     Buffer.from(
       pipelineStages()
-        .map(({ skill }) => skillText(skill))
+        .map(({ sid, skill }) => `${skillText(skill)}${projectSkillsPrompt(ROOT, sid)}`)
         .join("\0"),
     ),
     Buffer.from(formatJson([NODES, loadCatalog(), STAGE_RULES], { sortKeys: true })),

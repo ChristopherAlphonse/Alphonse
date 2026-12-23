@@ -1,15 +1,13 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, gitFiles } from "../repo/repo.ts";
 import { type Job, SPEC_FILE, TEST_PATHS, baseOf, config, jobdir, pathMatches } from "../state.ts";
+import { BARE_PATCH, diffOf, patchPath, readFresh, splitChanged } from "./diff-text.ts";
 import { specApproved } from "./human.ts";
 
 const SKIP_MARKER =
   /\b(?:(?:it|test|describe|context)\.(?:skip|only|todo)|x(?:it|describe|test)|f(?:it|describe))\s*\(|@pytest\.mark\.(?:skip|xfail)|\bt\.Skip\(|\[(?:Ignore|Fact\(Skip\s*=)|@Disabled\b|@Ignore\b/;
 
 const STATUS_DELETED = "D";
-const LITERAL_PATHS = { ...process.env, GIT_LITERAL_PATHSPECS: "1" };
-const PATCH_FILE = /^diff --git a\/(?<path>.+) b\//;
 
 export type TestChanges = { deleted: string[]; weakened: string[]; skipped: string[] };
 
@@ -31,9 +29,9 @@ export function readTestChanges(
   const skipped = new Set<string>();
   let current = "";
   for (const line of patch.split("\n")) {
-    const header = PATCH_FILE.exec(line);
-    if (header) {
-      current = header.groups?.["path"] ?? "";
+    const path = patchPath(line);
+    if (path !== null) {
+      current = path;
       continue;
     }
     const isOwnRemoval = isRemovedLine(line) && !deleted.includes(current);
@@ -58,24 +56,16 @@ function testPatterns(): string[] {
 
 export function testChanges(cwd: string, base: string): TestChanges {
   const patterns = testPatterns();
-  const isTest = (path: string): boolean => pathMatches(path, patterns);
-  const tracked = gitFiles(["diff", "--name-only", "--no-renames", "-z", base], cwd).filter(isTest);
-  const fresh = gitFiles(["ls-files", "--others", "--exclude-standard", "-z"], cwd).filter(isTest);
-  const scoped = (args: string[]): string =>
-    tracked.length ? git([...args, base, "--", ...tracked], cwd, LITERAL_PATHS).stdout : "";
-  const freshFiles = Object.fromEntries(
-    fresh
-      .filter((path) => existsSync(join(cwd, path)))
-      .map((path) => [path, readFileSync(join(cwd, path), "utf8")]),
-  );
+  const { tracked, fresh } = splitChanged(cwd, base, (path) => pathMatches(path, patterns));
   return readTestChanges(
-    scoped(["diff", "--name-status", "--no-renames"]),
-    scoped(["diff", "--no-renames", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "-U0"]),
-    freshFiles,
+    diffOf(cwd, base, tracked, ["--name-status"]),
+    diffOf(cwd, base, tracked, BARE_PATCH),
+    readFresh(cwd, fresh),
   );
 }
 
-export function testsAllowedBySpec(job: Job): (path: string) => boolean {
+/** Whether the approved spec names a path, which is how a user lets a job past a gate rule for that file. */
+export function allowedBySpec(job: Job): (path: string) => boolean {
   if (!specApproved(job)) {
     return () => false;
   }
@@ -84,7 +74,7 @@ export function testsAllowedBySpec(job: Job): (path: string) => boolean {
 }
 
 export function oracleProblems(job: Job, cwd: string): string[] {
-  const allowed = testsAllowedBySpec(job);
+  const allowed = allowedBySpec(job);
   const changes = testChanges(cwd, baseOf(job));
   const kinds: [string, string[]][] = [
     ["deleted test files", changes.deleted],

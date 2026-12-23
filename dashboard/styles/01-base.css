@@ -94,6 +94,17 @@ button {
   outline: 2px solid var(--acc);
   outline-offset: 2px;
 }
+body {
+  accent-color: var(--acc);
+}
+::selection {
+  background: color-mix(in srgb, var(--acc) 28%, transparent);
+}
+input,
+textarea,
+[contenteditable] {
+  caret-color: var(--acc);
+}
 .glass {
   background: var(--elev);
   backdrop-filter: blur(20px) saturate(1.2);

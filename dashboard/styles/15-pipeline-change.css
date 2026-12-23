@@ -46,10 +46,6 @@
   width: 18px;
   height: 18px;
 }
-#compact-btn:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
 #compact-pop {
   position: fixed;
   top: 60px;
@@ -272,11 +268,6 @@
 #sync-btn.sync-updated {
   color: var(--ok);
   padding: 0 var(--s3) 0 var(--s3);
-}
-#sync-btn:focus-visible,
-#wt-btn:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
 }
 #wt-btn .wt-count {
   color: var(--text-3);

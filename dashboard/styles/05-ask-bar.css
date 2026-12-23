@@ -118,6 +118,11 @@ body.settled #ask {
     0 0 0 1px var(--hair-2),
     0 24px 64px -24px rgba(0, 0, 0, 0.7);
 }
+#ask-form:has(#ask-input:focus) {
+  box-shadow:
+    0 0 0 1px var(--acc),
+    0 24px 64px -24px rgba(0, 0, 0, 0.7);
+}
 #ask-input {
   width: 100%;
   border: 0;

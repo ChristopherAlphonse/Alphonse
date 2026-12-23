@@ -144,7 +144,8 @@
   background: rgba(var(--ink), 0.04);
 }
 .ss-row.on {
-  background: var(--raise);
+  background: color-mix(in srgb, var(--acc) 12%, transparent);
+  box-shadow: inset 2px 0 var(--acc);
 }
 .ss-row-title {
   flex: 1;

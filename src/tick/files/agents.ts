@@ -5,7 +5,14 @@ import { NO_WRITE, WRITE_AREAS, kiroPermissions, opencodeRules } from "../core/p
 import { GUARD_DIR, guardCommand, guardRules } from "./guard.ts";
 import { type Files, withNotices } from "./shared.ts";
 import { stamp } from "./stamp.ts";
-import { EXPLORE_AGENT, areaOf, pickModel, pipelineStages, stagePrompt } from "./stages.ts";
+import {
+  EXPLORE_AGENT,
+  EXPLORE_AREA,
+  areaOf,
+  pickModel,
+  pipelineStages,
+  stagePrompt,
+} from "./stages.ts";
 
 export const KIRO_TOOLS = ["read", "write", "shell", "grep", "glob", "subagent"];
 const STAGE_TOOLS = KIRO_TOOLS.filter((tool) => tool !== "subagent"); // only the orchestrator spawns agents
@@ -21,7 +28,6 @@ const CLAUDE_TOOLS = [
   "Skill",
 ];
 const OPENCODE_DROPPED = ["task", "webfetch", "websearch", "codesearch"];
-const EXPLORE_AREA = "notes";
 const EXPLORE_TIER = "small";
 const EXPLORE_DESCRIPTION =
   "Read-only search across many files. Give it a question; it answers with the conclusion and the file:line evidence, not the files.";

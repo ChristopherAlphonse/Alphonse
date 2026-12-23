@@ -277,3 +277,115 @@ test.if(realSandbox)("a real check cannot write the checkout but can write its w
   expect(existsSync(join(root, ".worktrees", "j1", "out"))).toBe(true);
   expect(existsSync(join(root, "escaped"))).toBe(false);
 });
+
+const REVIEW_JOB = { review: { base_ref: "main", head_ref: "x", head: "x", mode: "review" } };
+
+function withJob(root: string, id: string, extra: Record<string, unknown>): void {
+  Bun.spawnSync(["git", "init", "-q", "-b", "main"], { cwd: root });
+  Bun.spawnSync(
+    ["git", "-c", "user.name=T", "-c", "user.email=t@e.invalid"].concat([
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base",
+    ]),
+    { cwd: root },
+  );
+  const created = inRoot(
+    root,
+    `import { cmdCreate } from ${src("job/commands/create.ts")}; cmdCreate("${id}", "t");`,
+  );
+  expect(created.err).toBe("");
+  const path = join(root, ".planning", "alphonse", "jobs", id, "job.json");
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), ...extra }));
+}
+
+test("a review hides the home folder on claude and opencode, and kiro says it does not", () => {
+  const root = project();
+  for (const harness of [...HARNESSES, "checks"] as const) {
+    const [open, hidden] = run(
+      root,
+      `return ["readable", "hidden"].map((home) =>
+         sandbox.srtSettings(${JSON.stringify(harness)}, sandbox.sandboxSettings(), [${JSON.stringify(root)}], home).filesystem);`,
+    );
+    expect(paths(open.denyRead)).not.toContain(homedir());
+    expect(open.allowRead).toEqual([]);
+    expect(paths(hidden.denyRead).includes(homedir())).toBe(harness !== "kiro");
+    expect(hidden.allowRead.length > 0).toBe(harness !== "kiro");
+    expect(paths(hidden.denyRead)).toContain(join(homedir(), ".ssh"));
+  }
+});
+
+test("only a review job gets the review settings file, and confine_reviews turns it off", () => {
+  const root = project();
+  const fakeSrt = join(root, "bin");
+  mkdirSync(fakeSrt);
+  writeFileSync(join(fakeSrt, "srt"), "#!/bin/sh\n", { mode: 0o755 });
+  withJob(root, "build-1", {});
+  withJob(root, "review-1", REVIEW_JOB);
+  const settingsFor = (id: string): string =>
+    run(root, `return sandbox.sandboxCommand("claude", ["claude"], {}, "${id}").argv[2];`, {
+      PATH: `${fakeSrt}:${process.env["PATH"] ?? ""}`,
+    });
+  expect(settingsFor("build-1")).toEndWith("sandbox/claude.json");
+  expect(settingsFor("review-1")).toEndWith("sandbox/claude-review.json");
+  writeConfig(root, { harness: "claude", sandbox: { confine_reviews: false } });
+  expect(settingsFor("review-1")).toEndWith("sandbox/claude.json");
+});
+
+test("a readable folder that holds a writable one is replaced by its other entries", () => {
+  const root = project();
+  mkdirSync(join(root, "src"));
+  mkdirSync(join(root, "a", "out"), { recursive: true });
+  mkdirSync(join(root, "a", "in"));
+  const around = (path: string, writable: string[]) =>
+    run(
+      root,
+      `return sandbox.readableAround(${JSON.stringify(path)}, ${JSON.stringify(writable)});`,
+    );
+  const out = join(root, "a", "out");
+  expect(around(join(root, "a"), [out])).toEqual([join(root, "a", "in")]);
+  expect(around(join(root, "src"), [out])).toEqual([join(root, "src")]);
+  expect(around(join(out, "deep"), [out])).toEqual([]);
+  expect(around(root, [out])).toEqual(expect.arrayContaining([join(root, "src")]));
+  expect(around(root, [out])).not.toContain(join(root, "a"));
+});
+
+test.if(realSandbox)("a real review reads the project but nothing else in the home folder", () => {
+  const home = makeRoot();
+  roots.push(home);
+  const root = join(home, "code", "app");
+  mkdirSync(root, { recursive: true });
+  writeConfig(root, { harness: "claude", sandbox: { deny_read: ["secret"] } });
+  withJob(root, "review-1", REVIEW_JOB);
+  mkdirSync(join(root, "secret"));
+  mkdirSync(join(home, ".claude"));
+  writeFileSync(join(root, "secret", "key"), "PROJECT-SECRET");
+  writeFileSync(join(root, "README.md"), "PROJECT-FILE");
+  writeFileSync(join(home, "taxes.txt"), "HOME-FILE");
+  writeFileSync(join(home, ".claude", "state"), "CLI-STATE");
+  mkdirSync(join(root, ".worktrees"));
+  mkdirSync(join(home, ".claude", "projects"));
+  const script = [
+    "cat README.md ~/.claude/state",
+    "cat secret/key ~/taxes.txt",
+    "echo x > .worktrees/w && echo x > .planning/alphonse/s && echo x > ~/.claude/projects/p",
+    "echo x > escaped; echo x > README.md; true",
+  ].join("; ");
+  const seen = run(
+    root,
+    `const c = sandbox.sandboxCommand("claude", ["sh", "-c", ${JSON.stringify(script)}], process.env, "review-1");
+     return Bun.spawnSync(c.argv, { cwd: ${JSON.stringify(root)}, env: c.env }).stdout.toString();`,
+    { HOME: home },
+  );
+  expect(seen).toContain("PROJECT-FILE");
+  expect(seen).toContain("CLI-STATE");
+  expect(seen).not.toContain("PROJECT-SECRET");
+  expect(seen).not.toContain("HOME-FILE");
+  expect(existsSync(join(root, ".worktrees", "w"))).toBe(true);
+  expect(existsSync(join(root, ".planning", "alphonse", "s"))).toBe(true);
+  expect(existsSync(join(home, ".claude", "projects", "p"))).toBe(true);
+  expect(existsSync(join(root, "escaped"))).toBe(false);
+  expect(readFileSync(join(root, "README.md"), "utf8")).toBe("PROJECT-FILE");
+});

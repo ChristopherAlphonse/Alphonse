@@ -4,15 +4,16 @@
 
 ## What `tick install` registers
 
-|                       | Claude Code                                     | Kiro                                          |
-| --------------------- | ----------------------------------------------- | --------------------------------------------- |
-| Where                 | `.claude/settings.local.json`                   | `.kiro/agents/alphonse*.json`, inline `hooks` |
-| Event                 | `PreToolUse`                                    | `preToolUse`                                  |
-| Matcher               | `Bash\|Write\|Edit\|MultiEdit\|NotebookEdit`    | `*`                                           |
-| Command               | shell form: `bun '<guard>' '<rules>'`           | the same                                      |
-| Blocks with           | exit 2, with the reason on stderr               | the same                                      |
-| Per-stage write scope | none: every stage uses the orchestrator's rules | one rules file per write area                 |
-| Other hooks           | `SessionStart` runs `tick setup claude`         | none                                          |
+|                         | Claude Code                                                          | Kiro                                             |
+| ----------------------- | -------------------------------------------------------------------- | ------------------------------------------------ |
+| Where                   | `.claude/settings.local.json`                                        | `.kiro/agents/alphonse*.json`, inline `hooks`    |
+| Event                   | `PreToolUse`                                                         | `preToolUse`                                     |
+| Matcher                 | `Bash\|PowerShell\|Write\|Edit\|MultiEdit\|NotebookEdit`             | `*`                                              |
+| Command                 | shell form: `bun '<guard>' '<rules>'`                                | the same                                         |
+| Blocks with             | exit 2, with the reason on stderr                                    | the same                                         |
+| Hook fails or times out | blocks, through `"onFailure": "block"` (2.1.295+)                    | undocumented (see [Gaps on Kiro](#gaps-on-kiro)) |
+| Per-stage write scope   | `agent_writes` in the rules file, chosen by the event's `agent_type` | one rules file per write area                    |
+| Other hooks             | `SessionStart` runs `tick setup claude`                              | none                                             |
 
 ## Claude Code facts the guard depends on
 
@@ -33,13 +34,12 @@ From Claude Code's [hooks reference](https://code.claude.com/docs/en/hooks). Ver
 
 ## Gaps on Claude Code
 
-Checked against `bin/tick` and `bin/guard` on this branch, with Claude Code 2.1.317 and Git Bash installed. Nothing here is fixed yet.
+Fixed: PowerShell calls reach the guard, which blocks them, because its command splitter reads bash syntax. The hook sets `"onFailure": "block"`, so a guard that times out or cannot start blocks the call on Claude Code 2.1.295 or later. An older version has no such field, so there a timeout still lets the call through. Each stage agent has the write scope of its stage: the guard reads `agent_type` from the event and looks it up in `agent_writes`. The orchestrator is not an `alphonse-<stage>` agent, so it keeps the shared rules.
 
-1. **PowerShell commands skip the guard.** The matcher leaves out `PowerShell`, `SHELL_TOOLS` in `bin/guard` leaves it out, and `bin/tick` writes no `PowerShell(...)` permission rules. A headless `claude -p` pass still denies unlisted PowerShell calls, because nobody can answer the prompt. An interactive session in auto or bypass mode runs them with no check at all. Stage agents can't call PowerShell (`CLAUDE_TOOLS` leaves it out), but the orchestrator can. Fixing this takes more than adding the name: the guard's command splitter reads bash syntax, so either check PowerShell commands against that parser deliberately or block the PowerShell tool outright. Kiro's `execute_pwsh` has the same gap (item 1 under [Gaps on Kiro](#gaps-on-kiro)).
-2. **The guard lets calls through when it can't run.** The hook doesn't set `onFailure`. If `bun` isn't on PATH, or the hook times out, the call goes ahead. Add `"onFailure": "block"`, which 2.1.317 supports. Switching to exec form (`"command": "python", "args": [guard, rules]`) would also remove the shell quoting.
-3. **Stage agents on Claude Code have no write scope.** Kiro stage agents get a guard rules file per write area. Claude stage agents share the orchestrator's guard. The event carries `agent_type`, so the guard could choose the write area from the `alphonse-<stage>` name. Subagent frontmatter hooks aren't an option here, because they don't run under `-p` in a folder nobody trusted interactively.
-4. **Commands injected by skills skip the guard.** `PreSkillShellCommand` closes this, but it needs 2.1.332. Older versions show an "Unknown hook event" warning dialog in every interactive session, so add it only once the minimum version is 2.1.332. No skill in this repo injects commands today, but stage agents load skills from other repos.
-5. **The `SessionStart` hook uses bash syntax** (`ALPHONSE_ROOT=... bun ... > /dev/null`). Without Git Bash it runs in PowerShell and fails. The failure doesn't block anything, so the policy isn't refreshed.
+Still open:
+
+1. **Commands injected by skills skip the guard.** `PreSkillShellCommand` closes this, but it needs 2.1.332. Older versions show an "Unknown hook event" warning dialog in every interactive session, so add it only once the minimum version is 2.1.332. No skill in this repo injects commands today, but stage agents load skills from other repos.
+2. **The `SessionStart` hook uses bash syntax** (`ALPHONSE_ROOT=... bun ... > /dev/null`). Without Git Bash it runs in PowerShell and fails. The failure doesn't block anything, so the policy isn't refreshed.
 
 ## Kiro facts the guard depends on
 
@@ -54,11 +54,12 @@ From Kiro's hooks pages. Alphonse runs Kiro as `kiro-cli chat --v3`, so these ar
 
 ## Gaps on Kiro
 
-Checked against the generated Kiro config. Nothing here is fixed yet.
+Fixed: `execute_pwsh` calls are blocked, for the same reason as PowerShell on Claude Code.
 
-1. **Windows shell calls skip the guard.** `bin/guard` checks shell commands only for tool names in `SHELL_TOOLS` (`execute_bash`, `Bash`, `bash`). Kiro on Windows calls its shell tool `execute_pwsh`. The guard treats that as an unknown tool and exits 0, so it allows the call, which contradicts the guard's "fails closed" promise.
-2. **MCP tools pass unchecked.** `mcp_*` calls aren't shell or write tools, so the guard allows them. The profiles' `tools` lists leave MCP out today, but nothing in the guard enforces that.
-3. **Hook key spelling.** The generated profiles use `"preToolUse"`. Standalone hook files need PascalCase (`PreToolUse`). Check Kiro's [agent configuration reference](https://kiro.dev/docs/custom-agents/configuration-reference.md#hooks-field) to confirm whether `preToolUse` is the legacy inline form.
-4. **A global hook can change the input after the guard checked it.** A user's `~/.kiro/hooks/` `PreToolUse` hook that returns `updatedInput` runs alongside the guard, and the guard never sees the new input. Kiro's permission rules still check it, but `--trust-all-tools` skips their `ask` rules.
-5. **Timeout behaviour is undocumented.** Kiro's docs don't say whether a timed-out `PreToolUse` hook blocks the call or allows it.
-6. **`tools: ["grep", "glob"]`.** `KIRO_TOOLS` in `src/tick/files/agents.ts` lists `grep` and `glob`, which aren't V3 tool IDs or matcher tags. Check that Kiro still resolves them.
+Checked against the generated Kiro config. Still open:
+
+1. **MCP tools pass unchecked.** `mcp_*` calls aren't shell or write tools, so the guard allows them. The profiles' `tools` lists leave MCP out today, but nothing in the guard enforces that.
+2. **Hook key spelling.** The generated profiles use `"preToolUse"`. Standalone hook files need PascalCase (`PreToolUse`). Check Kiro's [agent configuration reference](https://kiro.dev/docs/custom-agents/configuration-reference.md#hooks-field) to confirm whether `preToolUse` is the legacy inline form.
+3. **A global hook can change the input after the guard checked it.** A user's `~/.kiro/hooks/` `PreToolUse` hook that returns `updatedInput` runs alongside the guard, and the guard never sees the new input. Kiro's permission rules still check it, but `--trust-all-tools` skips their `ask` rules.
+4. **Timeout behaviour is undocumented.** Kiro's docs don't say whether a timed-out `PreToolUse` hook blocks the call or allows it. To stay clear of the 60-second limit, the guard stops any `git` it runs after 3 seconds and blocks the call (`GIT_TIMEOUT_MS` in `bin/guard-lib/git.ts`). That limit covers all three CLIs.
+5. **`tools: ["grep", "glob"]`.** `KIRO_TOOLS` in `src/tick/files/agents.ts` lists `grep` and `glob`, which aren't V3 tool IDs or matcher tags. Check that Kiro still resolves them.

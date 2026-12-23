@@ -3,10 +3,11 @@ import { join } from "node:path";
 import { EXIT } from "../../lib/errors.ts";
 import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Json, type Obj, obj, shquote } from "../../lib/value.ts";
-import { BIN, type Harness, JOB, ROOT, SKILL, TICK } from "../core/env.ts";
-import { NO_WRITE, shellPolicy } from "../core/policy.ts";
+import { BIN, type Harness, JOB, ROOT, SKILL, TICK, die } from "../core/env.ts";
+import { NO_WRITE, WRITE_AREAS, shellPolicy } from "../core/policy.ts";
 import { opencodePlugin } from "./opencode-plugin.ts";
 import { type Files, read, withNotices } from "./shared.ts";
+import { EXPLORE_AGENT, EXPLORE_AREA, areaOf, pipelineStages } from "./stages.ts";
 
 export const GUARD_DIR: Record<Harness, string> = {
   kiro: ".kiro/hooks",
@@ -14,8 +15,24 @@ export const GUARD_DIR: Record<Harness, string> = {
   opencode: ".opencode/guard",
 };
 
+function agentWrites(): Record<string, string[]> {
+  const areas = pipelineStages().map(({ sid }) => [`${SKILL}-${sid}`, areaOf(sid)]);
+  return Object.fromEntries(
+    [...areas, [EXPLORE_AGENT, EXPLORE_AREA]].map(([agent, area = ""]) => [
+      agent,
+      WRITE_AREAS[area] ?? die(`${agent}: unknown write area ${area}`),
+    ]),
+  );
+}
+
 export function guardRules(harness: Harness, writeOnly: string[] | null): string {
-  return `${formatJson({ ...shellPolicy(harness), no_write: NO_WRITE, write_only: writeOnly ?? [] }, { indent: JSON_INDENT })}\n`;
+  const rules = {
+    ...shellPolicy(harness),
+    no_write: NO_WRITE,
+    write_only: writeOnly ?? [],
+    ...(harness === "claude" ? { agent_writes: agentWrites() } : {}),
+  };
+  return `${formatJson(rules, { indent: JSON_INDENT })}\n`;
 }
 
 export function guardCommand(harness: Harness, rulesRel: string): string {
@@ -35,8 +52,8 @@ const GUARD_WIRING: Record<
     {
       PreToolUse: [
         {
-          matcher: "Bash|Write|Edit|MultiEdit|NotebookEdit",
-          hooks: [{ type: "command", command }],
+          matcher: "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit",
+          hooks: [{ type: "command", command, onFailure: "block" }],
         },
       ],
     },

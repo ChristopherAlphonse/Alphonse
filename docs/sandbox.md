@@ -16,16 +16,33 @@ All three call `sandboxCommand` in `src/job/sandbox.ts`, so claude, opencode and
 
 ## The rules
 
-| What        | Allowed                                                                                                                        | Refused                                                                                                                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Writes      | `.worktrees/`, `.planning/alphonse/`, the repository's `.git/`, the CLI's own state folder, `sandbox.allow_write`              | The checkout itself; `.claude/`, `.opencode/`, `.kiro/`, `opencode.json(c)`; `config.json`, `sandbox/` and `hooks/` under `.planning/alphonse/`; `.git/config`, `.git/hooks`, each worktree's `config.worktree` |
-| Reads       | Everything else                                                                                                                | `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.azure`, `~/.kube`, `~/.docker`, `~/.config/gcloud`, `~/.netrc`, `~/.git-credentials`, `sandbox.deny_read`, less `sandbox.allow_read`                                        |
-| Network     | The CLI's own service, the host of `origin` (and `api.github.com` for GitHub), `registry.npmjs.org`, `sandbox.allowed_domains` | Every other host. Local ports, unless `sandbox.allow_local_binding`                                                                                                                                             |
-| Temp folder | `.planning/alphonse/tmp/<profile>`, set as `TMPDIR`, `TMP` and `TEMP` inside the sandbox                                       | The shared system temp folder                                                                                                                                                                                   |
+| What        | Allowed                                                                                                                        | Refused                                                                                                                                                                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Writes      | `.worktrees/`, `.planning/alphonse/`, the repository's `.git/`, the CLI's own state folder, `sandbox.allow_write`              | The checkout itself; `.claude/`, `.opencode/`, `.kiro/`, `opencode.json(c)`; `config.json`, `sandbox/` and `hooks/` under `.planning/alphonse/`; `.git/config`, `.git/hooks`, each worktree's `config.worktree`                                   |
+| Reads       | Everything else                                                                                                                | `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.azure`, `~/.kube`, `~/.docker`, `~/.config/gcloud`, `~/.netrc`, `~/.git-credentials`, `sandbox.deny_read`, less `sandbox.allow_read`. In a review, also the rest of the home folder (see [Reviews](#reviews)) |
+| Network     | The CLI's own service, the host of `origin` (and `api.github.com` for GitHub), `registry.npmjs.org`, `sandbox.allowed_domains` | Every other host. Local ports, unless `sandbox.allow_local_binding`                                                                                                                                                                               |
+| Temp folder | `.planning/alphonse/tmp/<profile>`, set as `TMPDIR`, `TMP` and `TEMP` inside the sandbox                                       | The shared system temp folder                                                                                                                                                                                                                     |
 
 The refused writes are the files that would run code later, outside the sandbox: the policy files that configure the guard, the git hooks and `core.hooksPath` that Alphonse sets per worktree (`releaseHooks` in `src/job/repo/repo.ts`), and the sandbox settings themselves. `srt` also refuses writes to shell startup files, `.gitconfig`, `.mcp.json`, `.vscode`, `.idea`, `.claude/commands` and `.claude/agents` on its own (`DANGEROUS_FILES` in `srt`'s `src/sandbox/sandbox-utils.ts`). Each path is written as a literal entry, so it holds even before it exists.
 
 `allow_local_binding` stays off by default. On macOS it also lets the sandbox connect to any local port, which includes the board's own API ([`srt` configuration](https://github.com/anthropics/sandbox-runtime#other-configuration)). On Linux the sandbox has its own network namespace: a test may open a local port inside it, and services on the host's loopback stay out of reach.
+
+## Reviews
+
+A review runs code from a branch you may not trust, so a review job gets a tighter sandbox: the home folder cannot be read, apart from the paths below. `src/job/sandbox.ts` holds the lists, and `sandbox.confine_reviews: false` turns this off.
+
+| Still readable           | Paths                                                                                                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The project and Alphonse | The project root, the job's repository, the Alphonse checkout                                                                                                                             |
+| Claude Code              | `~/.claude`, `~/.claude.json`, `~/.local/share/claude`, `~/Library/Keychains`                                                                                                             |
+| OpenCode                 | `~/.config/opencode`, `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.cache/opencode`, `~/.opencode`                                                                            |
+| Git and toolchains       | `~/.gitconfig`, `~/.config/git/config` and `ignore`, `~/.local/bin`, `~/.bun`, `~/.nvm`, `~/.volta`, `~/.deno`, `~/.asdf`, `~/.local/share/mise`, `~/.pyenv`, `~/.cargo/bin`, `~/.rustup` |
+
+**Kiro is not covered.** Alphonse has not found where Kiro keeps its sign-in database, so hiding the home folder could sign Kiro out. A Kiro review keeps the ordinary read rules above.
+
+A file or folder added at the top of the project while a review pass runs is not visible to that pass. On Linux, a write next to those top-level entries goes to a temporary folder and is lost when the pass ends.
+
+If a review needs another folder in your home, such as a package cache, add it to `sandbox.allow_read`. The credential stores and `sandbox.deny_read` stay unreadable inside a readable folder.
 
 ## What each CLI needs
 
@@ -46,4 +63,4 @@ An OpenCode user whose model provider is not OpenCode's own adds the provider's 
 - `git push -u` from inside the sandbox pushes, but cannot record the upstream, because `.git/config` is read-only. Git prints `could not write config file` and still exits 0.
 - An `ssh` remote cannot push from inside the sandbox: `~/.ssh` is unreadable and only HTTP and SOCKS traffic leaves through the proxy. Use an `https` remote with your forge CLI's credential helper.
 - Alphonse has not found where Kiro keeps its sign-in database, so it may lie outside `~/.kiro`. If the probe fails on Kiro with the sandbox on and Kiro reports a folder it cannot write, add that folder to `sandbox.allow_write`.
-- Reads stay open by default apart from the credential stores above. A read-only secret elsewhere in your home folder needs `sandbox.deny_read`.
+- Outside reviews, reads stay open by default apart from the credential stores above. A read-only secret elsewhere in your home folder needs `sandbox.deny_read`.

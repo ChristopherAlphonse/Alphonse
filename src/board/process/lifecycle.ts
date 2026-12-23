@@ -16,6 +16,7 @@ import { EXIT, Refused } from "../../lib/errors.ts";
 import { formatJson, writePrivate } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { exitWhenOrphaned, registerOwner } from "../../job/owners.ts";
+import { startForwarding } from "../../job/audit-forward.ts";
 import { startSession } from "../../job/sessions.ts";
 import {
   CHAT_HASH_FILE,
@@ -305,6 +306,7 @@ export function cmdWatch(port: string): void {
       Math.min((limit / IDLE_CHECKS_PER_LIMIT) * MS_PER_SECOND, MAX_IDLE_CHECK_MS),
     );
   }
+  startForwarding();
   registerOwner(ROOT);
   void exitWhenOrphaned(ROOT, shutDown);
 }

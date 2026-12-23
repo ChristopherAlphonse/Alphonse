@@ -297,6 +297,26 @@ body.edside #edside-toggle svg {
 .callout p {
   margin: 0;
 }
+.callout .why {
+  white-space: pre-wrap;
+}
+.callout .clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.callout .link-btn {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .callout .btn {
   justify-self: start;
   margin-top: var(--s2);

@@ -2,13 +2,7 @@ import { useEffect } from "react";
 import { ChatSheet } from "@/ask/chat-sheet.tsx";
 import { useComposer } from "@/ask/composer.tsx";
 import { EnginePicker } from "@/ask/engine-picker.tsx";
-import {
-  contextText,
-  EFFORTS,
-  effortBarCount,
-  menuDefaults,
-  modelOptions,
-} from "@/ask/options.ts";
+import { contextText, EFFORTS, effortBarCount, menuDefaults, modelOptions } from "@/ask/options.ts";
 import { SelectMenu } from "@/ask/select-menu.tsx";
 import { ask } from "@/ask/store.ts";
 import { useAsk } from "@/ask/use-ask.ts";

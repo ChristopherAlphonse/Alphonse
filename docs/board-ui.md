@@ -21,22 +21,22 @@ The board talks only to its own local server. It makes no third-party calls, loa
 | **Approve spec** / **Commit locally** / **Unblock**            | Job panel         | Each records a permanent state change in the audit log                | No                                            |
 | **Sync: Update now**                                           | Sync popover      | Rewrites generated files and may restart the board                    | No                                            |
 | **Save** / **Reload and discard mine** / **Discard and close** | File editor       | Overwrites or discards file text; no undo in the board                | No                                            |
-| **Auto-compact** switch                                        | Top bar           | Toggling back restores the previous setting                           | No                                            |
+| **Compact** menu                                               | Top bar           | Picking the previous choice restores it                               | No                                            |
 | **Review this branch**                                         | Job panel         | Creates a new review job                                              | No (its agents call the model provider later) |
 
 ## Top bar
 
-| Control                         | What it does                                                                                                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Boards** (sidebar icon)       | Shows or hides the board list. Saved in your browser.                                                                                                                           |
-| **Home** (project name)         | Closes Docs, Sessions, the open file and the open job, and returns to the board overview.                                                                                       |
-| **Status text**                 | Shows `connecting`, `offline, retrying`, `restart the board: its code changed since it started`, `page code changed: save your edits, then reload`, or a refusal message.       |
-| **Docs**                        | Opens the Docs view: the pages in the Alphonse install's `docs/` folder.                                                                                                        |
-| **Sessions**                    | Opens the Sessions drawer: every agent run, stage run, chat turn, tick log and audit log. It shows a live count and dot while an agent runs.                                    |
-| **Worktrees**                   | Opens the Worktrees popover. It appears after the worktree report loads and shows an amber dot when a worktree needs a look.                                                    |
-| **Sync**                        | Opens the Sync popover. The label is `Up to date`, `Update now`, `Retry update`, `Updating…` or `Updated`. It is disabled while an update runs.                                 |
-| **Auto-compact**                | Toggles `auto_compact` in `.planning/alphonse/config.json` for the whole board: the chat bar and every stage run. The label shows `Auto-compact on, 50%` or `Auto-compact off`. |
-| **Collapse panel** (edge arrow) | Hides or shows the side panel. Saved in your browser.                                                                                                                           |
+| Control                         | What it does                                                                                                                                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Boards** (sidebar icon)       | Shows or hides the board list. Saved in your browser.                                                                                                                                                                              |
+| **Home** (project name)         | Closes Docs, Sessions, the open file and the open job, and returns to the board overview.                                                                                                                                          |
+| **Status text**                 | Shows `connecting`, `offline, retrying`, `restart the board: its code changed since it started`, `page code changed: save your edits, then reload`, or a refusal message.                                                          |
+| **Docs**                        | Opens the Docs view: the pages in the Alphonse install's `docs/` folder.                                                                                                                                                           |
+| **Sessions**                    | Opens the Sessions drawer: every agent run, stage run, chat turn, tick log and audit log. It shows a live count and dot while an agent runs.                                                                                       |
+| **Worktrees**                   | Opens the Worktrees popover. It appears after the worktree report loads and shows an amber dot when a worktree needs a look.                                                                                                       |
+| **Sync**                        | Opens the Sync popover. The label is `Up to date`, `Update now`, `Retry update`, `Updating…` or `Updated`. It is disabled while an update runs.                                                                                    |
+| **Compact**                     | Opens a menu: Off, 30%, 40%, 50% or 60%. A choice saves `auto_compact` and `compact_at` in `.planning/alphonse/config.json` for the whole board: the chat bar and every stage run. The label shows `Compact 50%` or `Compact off`. |
+| **Collapse panel** (edge arrow) | Hides or shows the side panel. Saved in your browser.                                                                                                                                                                              |
 
 The browser tab title shows the project name and `(N)` when N jobs need you.
 
@@ -172,7 +172,7 @@ The header line says “Read-only.” for the report, but the **Remove** button 
 | Context indicator (`N% full`) | Shows how full this chat's context is, from the server estimate.                                                                                                                        |
 | **Log**                       | Shows or hides the chat log sheet.                                                                                                                                                      |
 | Chat sheet **×** / Esc        | Closes the log sheet.                                                                                                                                                                   |
-| **Auto-compact**              | The top-bar switch. On means the ask bar and every stage run compact past `compact_at`% of the context window.                                                                          |
+| **Compact**                   | The top-bar menu. A percent means the ask bar and every stage run compact past that share of the context window; Off leaves each CLI's own default.                                     |
 
 The chat bar has no Act-mode switch: every board chat message runs in Act mode. See [Alphonse Bot](bot.md#what-it-can-and-cannot-change).
 

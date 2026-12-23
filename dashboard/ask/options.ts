@@ -80,7 +80,9 @@ export function keptModel(model: string, models: readonly string[]): string {
 
 type CompactState = { autoCompact: boolean; compactAt: number };
 
+// oxlint-disable no-magic-numbers -- the percents are the menu's choices, named by this table
 const COMPACT_THRESHOLDS = [30, 40, 50, 60];
+// oxlint-enable no-magic-numbers
 /** The value a compaction choice carries when it turns compaction off. */
 export const COMPACT_OFF = "off";
 

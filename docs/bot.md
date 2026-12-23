@@ -101,7 +101,7 @@ When the estimated context for the chat session reaches the limit, the board:
 3. adds the summary to the system prompt under `Summary of the earlier chat:`;
 4. prefixes the reply with “Compacted the earlier chat to keep it fast. A summary of it carried over.”.
 
-The summary turn is not written to `chat.jsonl`. Turning **Auto-compact** off in the top bar sets `"auto_compact": false` in `.planning/alphonse/config.json` for the whole board: chat and every stage pass. The context indicator (`N% full`) shows the current session estimate; it comes from the server response.
+The summary turn is not written to `chat.jsonl`. Choosing Off in the top bar's **Compact** menu sets `"auto_compact": false` in `.planning/alphonse/config.json` for the whole board: chat and every stage pass. Choosing 30%, 40%, 50% or 60% turns it on and saves that `compact_at`. The context indicator (`N% full`) shows the current session estimate; it comes from the server response.
 
 ## What leaves your machine
 

@@ -182,6 +182,14 @@ function projectAllow(): string[] {
   return uniq([...strs(extra).map((command) => command.trim()), ...cmds, ...partsTheHarnessChecks]);
 }
 
+/** Tells an agent which commands this project's config.json adds to the allow list, or "" when it adds none. */
+export function projectCommandsPrompt(): string {
+  const commands = projectAllow();
+  return commands.length
+    ? `This project also allows these commands, where * matches anything: ${commands.map((command) => `\`${command}\``).join(", ")}.`
+    : "";
+}
+
 export function shellPolicy(harness: Harness): Rules {
   const base = loadPolicy(harness);
   const stricter = [

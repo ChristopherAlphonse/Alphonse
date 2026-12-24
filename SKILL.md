@@ -60,6 +60,10 @@ The Open PR/MR button under the branch chip works on any job with `pr-body.md`. 
 
 Policy and its enforcement: `policy/`, `ASSURANCE_CASE.md`. Browser tasks: `browser/SKILL.md`.
 
+## Shell
+
+The guard checks your commands too. Read "Shell rules" in `nodes/rules.md` before your first command other than `JOB` and `TICK`, and when one is refused, take the alternative the message names instead of trying variants.
+
 ## Report
 
 End each reply with the board link, the jobs touched, and what each held job waits on.

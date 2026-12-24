@@ -12,6 +12,7 @@ import {
 import { projectSkillsPrompt } from "../../job/pipeline/project-skills.ts";
 import { type Json, type Obj, isObj, strs } from "../../lib/value.ts";
 import { ROOT, SKILL, die } from "../core/env.ts";
+import { projectCommandsPrompt } from "../core/policy.ts";
 
 const AREA_TEXT: Record<string, string> = {
   planning: "files under .planning/",
@@ -76,6 +77,10 @@ export function stagePrompt({ sid, skill, brief }: Stage, area: string): string 
     STAGE_RULES,
     `You are the alphonse ${sid} stage agent. The orchestrator's message gives the job id, the job folder, the worktree and branch, and this stage's brief. Do this stage only.`,
   ];
+  const projectCommands = projectCommandsPrompt();
+  if (projectCommands) {
+    parts.push(projectCommands);
+  }
   if (brief) {
     parts.push(`Stage brief: ${brief}`);
   }
@@ -99,8 +104,8 @@ export function stagePrompt({ sid, skill, brief }: Stage, area: string): string 
     `You may write only ${AREA_TEXT[area]}. Everything else is read-only.`,
     "Your shell may stay in the folder of your last `cd`, so run git as `cd <worktree> && git ...` in one command. `job` commands work from the project root and from inside the worktree.",
     PR_STAGES.has(sid)
-      ? 'Plain git commit, git push, git branch and git rebase are allowed, and you may open or update the job\'s PR or MR only after pr-body.md is written: copy it without its status lines to a temporary file and pass that file with `gh pr create --body-file` or `glab mr create --description "$(cat <file>)"`, never an empty body; ask the human before git switch; never force-push or merge, and never use the network beyond a plain push and that PR or MR.'
-      : "Plain git branch and git rebase are allowed; never git commit, git push, force-push, merge, or open a PR or MR, and ask the human before git switch. The commit is the human's Commit locally click, and only a commit-push stage may push.",
+      ? 'Plain git commit, git push, git branch and git rebase are allowed, and you may open or update the job\'s PR or MR only after pr-body.md is written: copy it without its status lines to a temporary file and pass that file with `gh pr create --body-file` or `glab mr create --description "$(cat <file>)"`, never an empty body; never git switch; never force-push or merge, and never use the network beyond a plain push and that PR or MR.'
+      : "Plain git branch and git rebase are allowed; never git commit, git push, force-push, merge, or open a PR or MR, and never git switch. The commit is the human's Commit locally click, and only a commit-push stage may push.",
     "Write only the files your stage names, each with its status line first; a stage that reports with `job status` writes no file. Then reply with one line.",
   );
   return parts.join(" ");

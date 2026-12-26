@@ -10,7 +10,9 @@ stateDiagram-v2
     spec --> build: you approve the spec
     build --> gate: job status READY
     gate --> build_review: GATE PASS
-    gate --> build: GATE FAIL
+    gate --> repair: GATE FAIL
+    repair --> gate: job status READY
+    repair --> build: REWORK (the work itself is missing)
     build_review --> polish: VERDICT PASS
     build_review --> build: CHANGES (a verified blocker)
     polish --> gate: job status DONE
@@ -19,7 +21,9 @@ stateDiagram-v2
     ship --> ready: a commit exists (your click or an agent)
     ready --> [*]
     rejected --> [*]
-    build --> needs_human: BLOCKED, or rounds used up
+    build --> needs_human: BLOCKED
+    repair --> needs_human: BLOCKED
+    gate --> needs_human: rounds used up
     needs_human --> build: you click Unblock
 ```
 

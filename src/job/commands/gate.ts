@@ -10,7 +10,7 @@ import { oracleProblems } from "../logic/oracle.ts";
 import { silencedProblems } from "../logic/silenced.ts";
 import { transitions } from "../logic/workflow.ts";
 import { fingerprint, protectedHits } from "../repo/repo.ts";
-import { sandboxCommand } from "../sandbox.ts";
+import { sandboxCommand, stopSandbox } from "../sandbox.ts";
 import {
   CHECKS_FILE,
   type Job,
@@ -73,6 +73,7 @@ function runCheck(
     timeout: limit * MS_PER_SECOND,
   });
   if (result.exitedDueToTimeout) {
+    stopSandbox(command);
     return { ok: false, out: `timed out after ${limit}s` };
   }
   return {

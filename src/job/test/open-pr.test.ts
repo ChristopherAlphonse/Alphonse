@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Refused } from "../../lib/errors.ts";
 import { prContent } from "../repo/pr-body.ts";
-import { forgeOf } from "../repo/open-pr.ts";
+import { forgeOf, realRun } from "../repo/open-pr.ts";
 
 const BIN = join(import.meta.dir, "..", "..", "..", "bin");
 const GITHUB_REMOTE = "https://github.com/o/r.git";
@@ -225,4 +225,11 @@ esac`,
   expect(calls()).toContain("mr create --source-branch feature/OP-");
   expect(calls()).toContain("--target-branch master");
   expect(calls()).toContain("--description-file - --yes --push=false --draft");
+});
+
+test("a sandboxed hook keeps the environment it was given, without the SSH agent", async () => {
+  const kept = await realRun(["/bin/sh", "-c", 'echo "$KEPT:$SSH_AUTH_SOCK"'], root, {
+    env: { KEPT: "yes" },
+  });
+  expect(kept.stdout).toBe("yes:\n");
 });

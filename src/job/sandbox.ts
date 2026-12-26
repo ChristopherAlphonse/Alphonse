@@ -7,6 +7,7 @@ import { EXIT, die, need } from "../lib/errors.ts";
 import { JSON_INDENT, formatJson } from "../lib/json.ts";
 import { uniq } from "../lib/value.ts";
 import type { Harness } from "../tick/core/env.ts";
+import { IN_SBX_VARIABLE, SBX_PROGRAM, sbxClientEnv, sbxCommand, sbxName } from "./sbx.ts";
 import { ROOT, SKILL_DIR, STATE, config, loadJob, repoOf } from "./state.ts";
 
 /** The sandbox runner every agent CLI is wrapped in: `@anthropic-ai/sandbox-runtime`. */
@@ -142,9 +143,15 @@ const GITHUB_API = "api.github.com";
 const GITHUB = "github.com";
 const REMOTE_HOST = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?(?<host>[^:/]+)/i;
 
+const RUNNERS = [SANDBOX_PROGRAM, SBX_PROGRAM] as const;
+
+/** `srt` limits a process on this computer; `sbx` runs it in a Docker sandbox, a virtual machine. */
+export type SandboxRunner = (typeof RUNNERS)[number];
+
 /** The `sandbox` block of `.planning/alphonse/config.json`, with defaults applied. */
 export type SandboxSettings = {
   enabled: boolean;
+  runner: SandboxRunner;
   allowed_domains: string[];
   allow_write: string[];
   allow_read: string[];
@@ -155,6 +162,7 @@ export type SandboxSettings = {
 
 const SANDBOX_DEFAULTS: SandboxSettings = {
   enabled: true,
+  runner: SANDBOX_PROGRAM,
   allowed_domains: [],
   allow_write: [],
   allow_read: [],
@@ -179,7 +187,7 @@ export function sandboxSettings(raw: unknown = config()["sandbox"]): SandboxSett
     return SANDBOX_DEFAULTS;
   }
   need(isRecord(raw), "sandbox must be an object");
-  const known = new Set<string>([...LIST_KEYS, ...FLAG_KEYS]);
+  const known = new Set<string>(["runner", ...LIST_KEYS, ...FLAG_KEYS]);
   const unknown = Object.keys(raw).filter((key) => !known.has(key));
   need(!unknown.length, `sandbox has unknown keys: ${unknown.join(", ")}`);
   const list = (key: (typeof LIST_KEYS)[number]): string[] => {
@@ -194,8 +202,11 @@ export function sandboxSettings(raw: unknown = config()["sandbox"]): SandboxSett
     need(typeof value === "boolean", `sandbox.${key} must be true or false`);
     return value;
   };
+  const runner = RUNNERS.find((option) => option === (raw["runner"] ?? SANDBOX_DEFAULTS.runner));
+  need(runner, `sandbox.runner must be one of: ${RUNNERS.join(", ")}`);
   return {
     enabled: flag("enabled"),
+    runner,
     allowed_domains: list("allowed_domains"),
     allow_write: list("allow_write"),
     allow_read: list("allow_read"),
@@ -208,7 +219,9 @@ export function sandboxSettings(raw: unknown = config()["sandbox"]): SandboxSett
 const expandHome = (path: string): string =>
   path === "~" || path.startsWith("~/") ? `${homedir()}${path.slice("~".length)}` : path;
 
-const absolute = (path: string): string => resolve(ROOT, expandHome(path));
+/** A path from the `sandbox` settings as an absolute one: `~` is the home folder. */
+export const settingsPath = (path: string): string => resolve(ROOT, expandHome(path));
+const absolute = settingsPath;
 
 /**
  * The hosts of the project's `origin` remote that git and the forge CLI use to push and open PRs.
@@ -229,17 +242,19 @@ function originUrl(repo: string): string {
   return result.code === EXIT.ok ? result.stdout : "";
 }
 
-type JobScope = { repo: string | null; isReview: boolean };
+type JobScope = { repo: string | null; worktree: string | null; isReview: boolean };
+
+const NO_JOB: JobScope = { repo: null, worktree: null, isReview: false };
 
 function jobScope(jid: string | undefined): JobScope {
   if (!jid) {
-    return { repo: null, isReview: false };
+    return NO_JOB;
   }
   try {
     const job = loadJob(jid);
-    return { repo: repoOf(job), isReview: Boolean(job.review) };
+    return { repo: repoOf(job), worktree: job.worktree, isReview: Boolean(job.review) };
   } catch {
-    return { repo: null, isReview: false };
+    return NO_JOB;
   }
 }
 
@@ -304,6 +319,21 @@ export type SandboxProfile = Harness | "checks";
 const profileOf = (name: SandboxProfile): HarnessSandbox =>
   name === "checks" ? CHECKS_SANDBOX : HARNESS_SANDBOX[name];
 
+/** Every host one sandbox may reach: its CLI's own service, the npm registry, the forge and `sandbox.allowed_domains`. */
+export function profileDomains(
+  name: SandboxProfile,
+  settings: SandboxSettings,
+  repos: string[],
+): string[] {
+  const forge = repos.flatMap((repo) => forgeDomains(originUrl(repo)));
+  return uniq([
+    ...profileOf(name).domains,
+    ...COMMON_DOMAINS,
+    ...forge,
+    ...settings.allowed_domains,
+  ]);
+}
+
 /**
  * Builds the sandbox for one agent pass or one run of the checks. Writes are limited to the job
  * worktrees, the job state folder and the repository's git folder; the project's Alphonse policy
@@ -323,7 +353,6 @@ export function srtSettings(
   const hiddenHome = reviewReads ? [homedir()] : [];
 
   const gitDirs = repos.map((repo) => join(repo, ".git"));
-  const forge = repos.flatMap((repo) => forgeDomains(originUrl(repo)));
   const allowWrite = uniq([
     join(ROOT, ".worktrees"),
     STATE,
@@ -344,12 +373,7 @@ export function srtSettings(
   ];
   return {
     network: {
-      allowedDomains: uniq([
-        ...cli.domains,
-        ...COMMON_DOMAINS,
-        ...forge,
-        ...settings.allowed_domains,
-      ]),
+      allowedDomains: profileDomains(name, settings, repos),
       deniedDomains: [],
       allowLocalBinding: settings.allow_local_binding,
     },
@@ -385,14 +409,25 @@ type Env = Record<string, string | undefined>;
 
 // Claude Code ignores TMPDIR on macOS and uses /tmp, which the sandbox refuses, so its Bash tool fails.
 const TMP_VARIABLES = ["TMPDIR", "TMP", "TEMP", "CLAUDE_CODE_TMPDIR"];
-const INSIDE_SANDBOX_VARIABLE = "SANDBOX_RUNTIME";
-
-/** A command line and environment, ready to spawn. */
-export type AgentCommand = { argv: string[]; env: Env };
+const INSIDE_SANDBOX_VARIABLES = ["SANDBOX_RUNTIME", IN_SBX_VARIABLE];
 
 /**
- * Wraps a command in the named sandbox, or returns it unchanged when `sandbox.enabled` is false
- * or the caller already runs inside an `srt` sandbox (`SANDBOX_RUNTIME` is set), whose rules then
+ * A command line and environment, ready to spawn. `stop` is set when the command runs in a virtual
+ * machine: killing `argv` ends only the client here, so pass the command to {@link stopSandbox}.
+ */
+export type AgentCommand = { argv: string[]; env: Env; stop?: string[] };
+
+/** Stops the virtual machine a command ran in, and with it everything the command left running. */
+export function stopSandbox({ stop }: AgentCommand): void {
+  if (stop) {
+    Bun.spawnSync(stop, { env: sbxClientEnv(), stdin: "ignore" });
+  }
+}
+
+/**
+ * Wraps a command in the named sandbox, an `srt` one or, with `sandbox.runner` set to `sbx`, a
+ * Docker one ({@link sbxCommand}), or returns it unchanged when `sandbox.enabled` is false
+ * or the caller already runs inside a sandbox (`SANDBOX_RUNTIME` or `ALPHONSE_IN_SBX`), whose rules then
  * hold for the command as well. Writes the `srt` settings file and points the command's temp
  * folder at {@link sandboxTmp}, through `env` inside the sandbox: `srt` keeps the system temp
  * folder for its own sockets, whose paths must stay short.
@@ -410,9 +445,16 @@ export function sandboxCommand(
   jid?: string,
 ): AgentCommand {
   const settings = sandboxSettings();
-  const isInsideSandbox = Boolean(process.env[INSIDE_SANDBOX_VARIABLE]);
+  const isInsideSandbox = INSIDE_SANDBOX_VARIABLES.some((variable) => process.env[variable]);
   if (!settings.enabled || isInsideSandbox) {
     return { argv, env };
+  }
+  const { repo, worktree, isReview } = jobScope(jid);
+  if (settings.runner === SBX_PROGRAM) {
+    const workdir = (name === "checks" && (worktree ?? repo)) || ROOT;
+    const inner = profileOf(name).argv(argv);
+    const run = { profile: name, argv: inner, env, tmp: sandboxTmp(name), repo: repo ?? ROOT };
+    return { ...sbxCommand(run, workdir), stop: [SBX_PROGRAM, "stop", sbxName(name)] };
   }
   if (!Bun.which(SANDBOX_PROGRAM)) {
     die(
@@ -420,7 +462,6 @@ export function sandboxCommand(
       EXIT.blocked,
     );
   }
-  const { repo, isReview } = jobScope(jid);
   const home = isReview && settings.confine_reviews ? "hidden" : "readable";
   const repos = repo && repo !== ROOT ? [ROOT, repo] : [ROOT];
   const path = sandboxSettingsPath(name, home);

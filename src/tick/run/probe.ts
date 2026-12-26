@@ -3,6 +3,9 @@ import { replaceFile } from "../../lib/plain-file.ts";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { formatJson, readJson } from "../../lib/json.ts";
+import { sandboxSettings } from "../../job/sandbox.ts";
+import { SBX_PROGRAM } from "../../job/sbx.ts";
+import { SKILL_DIR } from "../../job/state.ts";
 import { obj } from "../../lib/value.ts";
 import { type Harness, SKILLS_HOME, die } from "../core/env.ts";
 import { runAgent } from "./agent.ts";
@@ -25,7 +28,10 @@ export async function probeCli(harness: Harness, signal?: AbortSignal): Promise<
   if (seen[harness] === version) {
     return;
   }
-  const source = join(homedir(), SKILLS_HOME[harness], "alphonse", "SKILL.md");
+  const installed = join(homedir(), SKILLS_HOME[harness], "alphonse", "SKILL.md");
+  const { enabled, runner } = sandboxSettings();
+  const isHomeHidden = enabled && runner === SBX_PROGRAM;
+  const source = isHomeHidden ? join(SKILL_DIR, "SKILL.md") : installed;
   const want = existsSync(source)
     ? (readFileSync(source, "utf8")
         .split("\n")

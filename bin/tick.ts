@@ -3,6 +3,7 @@ import { BLOCKED } from "../src/tick/core/policy.ts";
 import { type Harness, die, isHarness } from "../src/tick/core/env.ts";
 import { harnessFor } from "../src/tick/install/harness.ts";
 import { cmdCheck, cmdInstall, cmdPrint } from "../src/tick/install/policy.ts";
+import { cmdSandbox } from "../src/tick/install/sandbox.ts";
 import { cmdSetup } from "../src/tick/install/setup.ts";
 import { cmdDoctor } from "../src/tick/install/doctor.ts";
 import { cmdAlias } from "../src/tick/install/shell-setup.ts";
@@ -21,13 +22,14 @@ const MAX_ONCE_FLAGS = 1;
 const DEFAULT_LOOP_SECONDS = 15;
 
 const USAGE =
-  "usage: tick <harness> [--dry-run] | setup [harness] | alias | stop | check|install|print|doctor [harness] | loop [harness] [seconds] [--once] | list";
+  "usage: tick <harness> [--dry-run] | setup [harness] | alias | stop | check|install|print|doctor|sandbox [harness] | loop [harness] [seconds] [--once] | list";
 
 const POLICY_COMMANDS: Record<string, (harness: Harness) => void> = {
   install: cmdInstall,
   check: cmdCheck,
   print: cmdPrint,
   doctor: (harness) => cmdDoctor(harness),
+  sandbox: (harness) => cmdSandbox(harness),
 };
 
 async function main(): Promise<void> {

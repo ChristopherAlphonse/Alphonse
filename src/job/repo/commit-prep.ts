@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentCommand } from "../sandbox.ts";
+import { type AgentCommand, stopSandbox } from "../sandbox.ts";
 
 const COMMIT_HOOK_TIMEOUT_MS = 300_000;
 const FAILURE_TAIL_CHARS = 400;
@@ -38,6 +38,9 @@ export function runBeforeCommit(command: AgentCommand, wt: string): string | nul
     stderr: "pipe",
     timeout: COMMIT_HOOK_TIMEOUT_MS,
   });
+  if (result.exitedDueToTimeout) {
+    stopSandbox(command);
+  }
   return result.exitCode === 0
     ? null
     : (result.stdout.toString() + result.stderr.toString()).trim().slice(-FAILURE_TAIL_CHARS);

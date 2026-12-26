@@ -6,7 +6,7 @@ import { killGroup, procStart } from "../../lib/compat.ts";
 import { formatJson } from "../../lib/json.ts";
 import { LockBusy, flock } from "../../lib/lock.ts";
 import { closeRun, openRun, type RunLabel } from "../../job/runs.ts";
-import { sandboxEngineCommand } from "../../job/sandbox.ts";
+import { sandboxEngineCommand, stopSandbox } from "../../job/sandbox.ts";
 import { ROOT, STATE, audit, now } from "../../job/state.ts";
 import type { Done } from "./types.ts";
 
@@ -101,6 +101,7 @@ async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Pro
     }
     return { code, out, err };
   } finally {
+    stopSandbox(command);
     rmSync(rec, { force: true });
   }
 }

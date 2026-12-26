@@ -44,6 +44,7 @@ Agents do the work. You approve the steps that matter.
 - Bun 1.4.5 or later.
 - One agent CLI: Claude Code (`claude`), OpenCode (`opencode`) or Kiro (`kiro-cli`).
 - The agent sandbox: `bun add -g @anthropic-ai/sandbox-runtime`. On Linux, also install `bubblewrap`, `socat` and `ripgrep`.
+- Optional, on an Apple silicon Mac: run agents in [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/), virtual machines that cannot see the rest of your computer. Run `brew trust docker/tap && brew install docker/tap/sbx && sbx login`, then `bin/tick sandbox claude` in your project.
 
 # Add-ons
 

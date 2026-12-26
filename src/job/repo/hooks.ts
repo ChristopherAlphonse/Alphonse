@@ -112,5 +112,6 @@ export function pushHook(
 /** Installs a worktree's packages, for a commit hook that needs them, as a sandboxed command. */
 export function hookDepsCommand(jid: string): AgentCommand {
   const argv = ["bun", "install", "--frozen-lockfile", "--ignore-scripts"];
-  return sandboxCommand("checks", argv, withoutHumanKey(), jid);
+  const env = { ...withoutHumanKey(), BUN_INSTALL_CACHE_DIR: join(sandboxTmp("checks"), "bun") };
+  return sandboxCommand("checks", argv, env, jid);
 }

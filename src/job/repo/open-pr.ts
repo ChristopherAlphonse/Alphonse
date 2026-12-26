@@ -13,6 +13,7 @@ import {
 } from "../state.ts";
 import { type Obj, isObj } from "../../lib/value.ts";
 import { hostGitArgs, hostGitEnv } from "../../lib/host-git.ts";
+import type { AgentCommand } from "../sandbox.ts";
 import { hookDepsMissing } from "./commit-prep.ts";
 import { commitHooks, hookDepsCommand, messageAfter, pushHook, withoutHumanKey } from "./hooks.ts";
 import { prContent } from "./pr-body.ts";
@@ -30,16 +31,18 @@ const HOST_OF_REMOTE = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?(?<host>[^/:]+)/i;
 export type PrState = "open" | "draft" | "merged" | "closed";
 export type Cli = "gh" | "glab";
 export type Ran = { code: number; stdout: string; stderr: string };
-export type Run = (argv: string[], cwd: string, stdin?: string) => Promise<Ran>;
+type Env = Record<string, string | undefined>;
+type Extra = { stdin?: string; env?: Env };
+export type Run = (argv: string[], cwd: string, extra?: Extra) => Promise<Ran>;
 type Found = { id: string; url: string; state: PrState };
 
 const tailOf = (text: string): string => text.trim().slice(-REASON_TAIL_CHARS);
 const failure = (ran: Ran): string => tailOf(`${ran.stdout}\n${ran.stderr}`);
 
-export const realRun: Run = async (argv, cwd, stdin) => {
+export const realRun: Run = async (argv, cwd, { stdin, env: given } = {}) => {
   const [program = "", ...args] = argv;
   const isHostProgram = program === "git" || FORGES.has(program);
-  const env = isHostProgram ? hostGitEnv(cwd) : withoutHumanKey();
+  const env = isHostProgram ? hostGitEnv(cwd) : (given ?? withoutHumanKey());
   const command = program === "git" ? [program, ...hostGitArgs(args, cwd, env)] : argv;
   const proc = Bun.spawn(command, {
     cwd,
@@ -169,7 +172,7 @@ async function createOrEdit(
       cli === "gh"
         ? ["gh", "pr", "edit", existing.id, "--title", title, "--body-file", "-"]
         : ["glab", "mr", "update", existing.id, "--title", title, "--description-file", "-"];
-    const done = await run(edit, cwd, body);
+    const done = await run(edit, cwd, { stdin: body });
     need(done.code === EXIT.ok, `could not update the PR/MR: ${failure(done)}`);
     return existing;
   }
@@ -203,12 +206,15 @@ async function createOrEdit(
           "--yes",
           "--push=false",
         ];
-  const done = await run(draft ? [...create, "--draft"] : create, cwd, body);
+  const done = await run(draft ? [...create, "--draft"] : create, cwd, { stdin: body });
   need(done.code === EXIT.ok, `could not create the PR/MR: ${failure(done)}`);
   const url = `${done.stdout}\n${done.stderr}`.match(URL_IN_OUTPUT)?.at(-1);
   need(url, `the PR/MR was created but no link came back: ${failure(done)}`);
   return { id: "", url, state: draft ? "draft" : "open" };
 }
+
+const runSandboxed = (run: Run, { argv, env }: AgentCommand, cwd: string): Promise<Ran> =>
+  run(argv, cwd, { env });
 
 type Push = { cwd: string; jid: string; branch: string; title: string; remoteUrl: string };
 
@@ -220,7 +226,7 @@ async function commitAndPush(
   need(dirty.code === EXIT.ok, `git status failed: ${failure(dirty)}`);
   if (dirty.stdout.trim()) {
     if (hookDepsMissing(cwd)) {
-      const installed = await run(hookDepsCommand(jid).argv, cwd);
+      const installed = await runSandboxed(run, hookDepsCommand(jid), cwd);
       need(
         installed.code === EXIT.ok,
         `the commit hook needs node_modules and bun install failed: ${failure(installed)}`,
@@ -230,7 +236,7 @@ async function commitAndPush(
     need(added.code === EXIT.ok, `git add failed: ${failure(added)}`);
     const hooks = commitHooks(cwd, jid, title);
     if (hooks) {
-      const checked = await run(hooks.command.argv, cwd);
+      const checked = await runSandboxed(run, hooks.command, cwd);
       need(checked.code === EXIT.ok, `a commit hook refused: ${failure(checked)}`);
     }
     const message = hooks ? messageAfter(hooks) : title;
@@ -239,7 +245,7 @@ async function commitAndPush(
   }
   const beforePush = pushHook(cwd, jid, branch, remoteUrl);
   if (beforePush) {
-    const checked = await run(beforePush.argv, cwd);
+    const checked = await runSandboxed(run, beforePush, cwd);
     need(checked.code === EXIT.ok, `the pre-push hook refused: ${failure(checked)}`);
   }
   const pushed = await run(["git", "push", "-u", "origin", branch], cwd);

@@ -227,3 +227,15 @@ test("git keeps using the project's repository when the link is swapped after th
   expect(got).toEqual({ head: "refs/heads/job" });
   expect(existsSync(at.marker)).toBe(false);
 });
+
+test("a hook's packages are installed with a cache the sandbox can write", () => {
+  const { root } = project();
+  const got = answer(
+    inRoot(
+      root,
+      `import { hookDepsCommand } from ${src("job/repo/hooks.ts")};
+       console.log(JSON.stringify(hookDepsCommand("j1").env.BUN_INSTALL_CACHE_DIR));`,
+    ),
+  );
+  expect(got).toBe(join(root, ".planning", "alphonse", "tmp", "checks", "bun"));
+});

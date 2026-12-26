@@ -1,7 +1,9 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { need } from "../lib/errors.ts";
 import { now } from "../lib/time.ts";
+import { IN_SBX_VARIABLE } from "./sbx.ts";
 import { STATE } from "./state.ts";
 
 export const DB_PATH = join(STATE, "alphonse.db");
@@ -15,6 +17,7 @@ export function db(): Database {
   if (opened) {
     return opened;
   }
+  need(!process.env[IN_SBX_VARIABLE], "the run history is not available inside the sandbox");
   mkdirSync(STATE, { recursive: true });
   const handle = new Database(DB_PATH, { create: true, strict: true });
   handle.run(`PRAGMA busy_timeout = ${BUSY_WAIT_MS}`);

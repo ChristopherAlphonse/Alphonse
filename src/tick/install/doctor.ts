@@ -8,6 +8,8 @@ import {
   sandboxSettings,
   sandboxTmp,
 } from "../../job/sandbox.ts";
+import { SBX_INSTALL, SBX_PROGRAM, sbxRecordPath } from "../../job/sbx.ts";
+import { planFor, realSbx, sbxProblems } from "./sandbox.ts";
 import { type Harness, ROOT, die } from "../core/env.ts";
 import { policyGaps } from "../core/gaps.ts";
 import { out } from "./fs-util.ts";
@@ -82,12 +84,28 @@ export interface SandboxState {
   missing: string[];
   started: boolean;
   blocked: boolean;
+  /** What a Docker sandbox lets through that it must not, or why it could not be checked. */
+  sbx?: string[];
 }
 
 const SANDBOX_OFF: SandboxState = { enabled: false, missing: [], started: false, blocked: false };
 
+function checkSbx(harness: Harness, probe: Probe, settings: SandboxSettings): SandboxState {
+  if (probe.which(SBX_PROGRAM) === null) {
+    return { ...SANDBOX_OFF, enabled: true, sbx: [`${SBX_PROGRAM} is not on PATH`] };
+  }
+  const plan = planFor(settings);
+  const profiles = [harness, "checks"] as const;
+  const sbx = profiles.flatMap((profile) =>
+    existsSync(sbxRecordPath(profile))
+      ? sbxProblems(profile, plan, realSbx)
+      : [`there is no Docker sandbox for ${profile}`],
+  );
+  return { ...SANDBOX_OFF, enabled: true, sbx };
+}
+
 /**
- * Looks for `srt` and, on Linux, the tools it needs, then runs one real sandboxed command that
+ * Checks a Docker sandbox from the inside when `sandbox.runner` is `sbx`. Otherwise looks for `srt` and, on Linux, the tools it needs, then runs one real sandboxed command that
  * writes the pass's own temp folder, which must work, and the project checkout, which must not.
  */
 export function checkSandbox(
@@ -97,6 +115,9 @@ export function checkSandbox(
 ): SandboxState {
   if (!settings.enabled) {
     return SANDBOX_OFF;
+  }
+  if (settings.runner === SBX_PROGRAM) {
+    return checkSbx(harness, probe, settings);
   }
   const needed = [SANDBOX_PROGRAM, ...(process.platform === "linux" ? LINUX_SANDBOX_TOOLS : [])];
   const missing = needed.filter((program) => probe.which(program) === null);
@@ -129,6 +150,15 @@ function sandboxFinding(state: SandboxState): Finding {
       ok: true,
       detail: "off: sandbox.enabled is false, so agents run with your own permissions",
       fix: "",
+    };
+  }
+  if (state.sbx) {
+    return {
+      name,
+      ok: state.sbx.length === 0,
+      detail:
+        state.sbx.join("; ") || "the Docker sandboxes cannot write the checkout or see your home",
+      fix: `run \`tick sandbox\`; to install Docker Sandboxes: ${SBX_INSTALL}`,
     };
   }
   if (state.missing.length) {

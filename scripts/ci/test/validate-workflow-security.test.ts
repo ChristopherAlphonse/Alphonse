@@ -87,7 +87,7 @@ jobs:
 test("a cancelling concurrency group must not be keyed by the label name", () => {
   const labeled = `on: pull_request
 concurrency:
-  group: ci-${'${{ github.event.pull_request.number }}-${{ github.event.label.name }}'}
+  group: ci-${"${{ github.event.pull_request.number }}-${{ github.event.label.name }}"}
   cancel-in-progress: true
 ${good.replace("on: push\n", "")}`;
   expect(validateText(labeled, "ci.yml")).toEqual([

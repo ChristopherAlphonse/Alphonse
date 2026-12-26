@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
-import { type Job, jobdir } from "../state.ts";
+import { type Job, audit, jobdir } from "../state.ts";
 import { fromBuildReview } from "./justify-build-review.ts";
+import { canSkipPolish } from "./polish-check.ts";
 import { fromShip } from "./justify-ship.ts";
 import {
   type Justify,
@@ -48,6 +49,11 @@ export function justify(job: Job, cur: string, to: string): string {
   }
   if (real === "build") {
     job.polished = false;
+  }
+  if (real === "polish" && canSkipPolish(job)) {
+    job.polished = true;
+    real = compOf(job).next["polish"] ?? "ready";
+    audit("polish-skip", job.id, `nothing to clean, on to ${real}`);
   }
   return real;
 }

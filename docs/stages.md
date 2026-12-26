@@ -14,6 +14,7 @@ stateDiagram-v2
     repair --> gate: job status READY
     repair --> build: REWORK (the work itself is missing)
     build_review --> polish: VERDICT PASS
+    build_review --> ship: VERDICT PASS, nothing to polish
     build_review --> build: CHANGES (a verified blocker)
     polish --> gate: job status DONE
     polish --> build: REWORK

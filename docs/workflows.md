@@ -31,6 +31,8 @@ A user opens a project in an agent CLI and types `/alphonse <request>` (Claude C
 
 **Optional catalog stages** (`nodes/catalog/`), added from the board chat: `architecture-review` (mid tier), `qa-review`, `test-review`, `amend` (a one-line plan change) and `commit-push`.
 
+**Polish is skipped when there is nothing to clean** (`src/job/logic/polish-check.ts`). The engine reads the lines the job added. A comment in source or tests, a number with no name in source, or a condition in source that joins three or more parts runs the agent. With none of those, and a worktree that is still exactly what the gate passed, the job moves to the stage after polish, and `audit.log` records `polish-skip`. The check reads text, not syntax, so it misses some cases, such as a number inside a template string.
+
 **Repair** (`src/job/logic/repair.ts`) is an engine stage like the gate: it is in no order, so it cannot be moved or removed. It uses build's `stage_skills` and user note unless it has its own. A failure counts as the same one when its check and first error lines match an earlier round's, ignoring paths and numbers. OpenCode's stage agents name no model, so on OpenCode a repeated failure runs on the same model.
 
 A stage that fails `max_rounds` times (default 6) parks the job as `needs-human`, and the user clicks **Unblock**.

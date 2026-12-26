@@ -66,7 +66,9 @@ function applyMove(jid: string, to: string): void {
       console.error(notSwitched);
     }
   }
-  console.log(`${jid}: ${cur} -> ${real}${real !== to ? " (round limit hit)" : ""}`);
+  console.log(
+    `${jid}: ${cur} -> ${real}${real === to ? "" : ` (${real === "needs-human" ? "round limit hit" : "nothing to polish"})`}`,
+  );
   if (waitingOnHuman(job)) {
     announceBoard();
   }

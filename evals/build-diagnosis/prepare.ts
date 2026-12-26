@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cmdApprove } from "../../src/job/commands/approve.ts";
 import { asHuman } from "../../src/job/state.ts";
@@ -18,11 +18,14 @@ function failRound(root: string, files: Record<string, string>): void {
   }
 }
 
-/** Commits the case's base, starts the job's build, then lets the real gate fail each round the case holds. */
+/**
+ * Commits the case's base, starts the job's build, then lets the real gate fail each round the case
+ * holds. That gate runs unsandboxed, on the case's own code; the pass under test gets the sandbox.
+ */
 export function prepareDiagnosis(root: string, each: DiagnosisCase): void {
-  const config = join(root, ".planning", "alphonse", "config.json");
-  const checks = { test: `${process.execPath} test` };
-  writeFileSync(config, JSON.stringify({ ...JSON.parse(sh(root, ["cat", config])), checks }));
+  const path = join(root, ".planning", "alphonse", "config.json");
+  const config = { ...JSON.parse(readFileSync(path, "utf8")), checks: { test: "bun test" } };
+  writeFileSync(path, JSON.stringify({ ...config, sandbox: { enabled: false } }));
   writeAll(root, each.base);
   sh(root, ["git", "add", ...Object.keys(each.base)]);
   sh(root, ["git", "commit", "-q", "-m", "feat: read amounts and refunds"]);
@@ -33,6 +36,7 @@ export function prepareDiagnosis(root: string, each: DiagnosisCase): void {
   if (each.round2) {
     failRound(root, each.round2);
   }
+  writeFileSync(path, JSON.stringify(config));
 }
 
 if (import.meta.main) {

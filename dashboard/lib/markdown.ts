@@ -74,7 +74,7 @@ function appendInline(text: string, parent: ParentNode): void {
       parent.append(anchor);
     } else if (linkUrl !== undefined) {
       const reference = createElement("a", "xref", linkText);
-      reference.dataset["href"] = linkUrl;
+      reference.dataset["link"] = linkUrl;
       parent.append(reference);
     } else {
       parent.append(linkText);

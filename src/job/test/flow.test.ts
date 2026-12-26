@@ -576,10 +576,11 @@ esac
   openPrJob("op-2", 2);
   expect((await post("/api/build/openpr", { id: "op-2" })).status).toBe(200);
   const requested = join(dir("op-2"), "openpr-requested.md");
-  for (let i = 0; i < 100 && !readFileSync(requested, "utf8").includes("bitbucket.org"); i++) {
+  const refusal = "cannot open a PR/MR: bitbucket.org is neither GitHub nor GitLab";
+  for (let i = 0; i < 100 && !readFileSync(requested, "utf8").includes(refusal); i++) {
     await Bun.sleep(100);
   }
-  expect(readFileSync(requested, "utf8")).toContain("bitbucket.org");
+  expect(readFileSync(requested, "utf8")).toContain(refusal);
   expect(job("queue").out).toMatch(/^openpr\top-2\t/m);
   rmSync(remote, { recursive: true, force: true });
 });

@@ -60,6 +60,27 @@ An OpenCode user whose model provider is not OpenCode's own adds the provider's 
 
 `tick doctor` checks that `srt` is on `PATH` (and, on Linux, `bwrap`, `socat` and `rg`), then runs one sandboxed command that writes the profile's temp folder, which must work, and the checkout, which must not. `src/job/test/sandbox.test.ts` runs a real pass and a real check the same way when `srt` is installed: a write to the checkout, a policy file, a git hook or the job hook folder, a read of a denied secret, and a write to the shared temp folder all fail, while the worktree and the private temp folder stay writable.
 
+## Ubuntu blocks the sandbox
+
+Ubuntu 24.04 and later restrict the user namespaces `bubblewrap` needs ([`srt` README](https://github.com/anthropics/sandbox-runtime)). If `tick doctor` says the sandbox cannot start and `sysctl kernel.apparmor_restrict_unprivileged_userns` returns `1`, allow them for `/usr/bin/bwrap` only, with the profile from [Claude Code's sandbox troubleshooting](https://code.claude.com/docs/en/sandbox-troubleshooting):
+
+```bash
+sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+EOF
+sudo systemctl reload apparmor
+```
+
+Then run `tick doctor` again. The restriction stays on for every program that does not start through `bwrap`. To undo it, run `sudo apparmor_parser -R /etc/apparmor.d/bwrap` and delete that file.
+
+Alphonse has not tested this profile with `srt`. If the sandbox still cannot start, use a virtual machine or a container that allows user namespaces, rather than turning the restriction off for the whole machine.
+
 ## Known limits
 
 - `git push -u` from inside the sandbox pushes, but cannot record the upstream, because `.git/config` is read-only. Git prints `could not write config file` and still exits 0.

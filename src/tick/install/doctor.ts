@@ -144,7 +144,7 @@ function sandboxFinding(state: SandboxState): Finding {
       name,
       ok: false,
       detail: "a sandboxed command could not write its own temp folder, so passes would fail",
-      fix: "run `srt --debug -- true` to see why the sandbox does not start on this machine",
+      fix: 'run `srt --debug -- true` to see why the sandbox does not start on this machine; on Ubuntu, see "Ubuntu blocks the sandbox" in docs/sandbox.md',
     };
   }
   return {

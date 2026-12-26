@@ -80,8 +80,10 @@ export function findSilenced(files: ChangedText[], isTest: (path: string) => boo
   });
 }
 
-/** What the job's change silences or leaves unfinished, one line each, minus files the approved spec names. */
-export function silencedProblems(job: Job, cwd: string): string[] {
+type JobChange = { files: ChangedText[]; isTest: (path: string) => boolean };
+
+/** The added and removed text of every source and test file a job changed, new files included. */
+export function changedText(job: Job, cwd: string): JobChange {
   const [source, tests] = sourceAndTests(job, cwd);
   const watched = new Set([...source, ...tests]);
   const base = baseOf(job);
@@ -91,9 +93,17 @@ export function silencedProblems(job: Job, cwd: string): string[] {
     added: [text],
     removed: [],
   }));
-  const changed = [...readChangedText(diffOf(cwd, base, tracked, BARE_PATCH)), ...newFiles];
+  return {
+    files: [...readChangedText(diffOf(cwd, base, tracked, BARE_PATCH)), ...newFiles],
+    isTest: (path) => tests.includes(path),
+  };
+}
+
+/** What the job's change silences or leaves unfinished, one line each, minus files the approved spec names. */
+export function silencedProblems(job: Job, cwd: string): string[] {
+  const { files, isTest } = changedText(job, cwd);
   const allowed = allowedBySpec(job);
-  return findSilenced(changed, (path) => tests.includes(path))
+  return findSilenced(files, isTest)
     .filter(({ path }) => !allowed(path))
     .map(({ label, path, text }) => `${label}: ${path}: ${text}`);
 }

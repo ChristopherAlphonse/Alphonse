@@ -23,6 +23,20 @@ An agent learns the shell policy from three places, the same on Claude Code, Ope
 2. **The project's own commands.** `projectCommandsPrompt` in `src/tick/core/policy.ts` adds the `allow`, `checks` and `coverage.command` entries of `config.json` to every stage prompt.
 3. **When a command is refused.** The message lists every refused part of the command at once, each with the allowed alternative from `bin/guard-lib/instead.ts`, then says to report BLOCKED when there is none.
 
+## Git in another folder
+
+Alphonse's agents start in the project root and work in a job's worktree. The guard lets them read git there with `git -C <dir>` and one of the commands in `bin/guard-lib/folder-git.ts` (`status`, `diff`, `log`, `show` and the like). It drops the `-C <dir>` and judges what is left by the rules for plain git, so a flag that is refused without `-C` is refused with it. Every other `git -C` is refused, whatever the rules say.
+
+`shellPolicy` in `src/tick/core/policy.ts` adds the matching allow rules for Claude Code, OpenCode and Kiro, because each CLI also checks its own permission rules. Those rules are globs and match more loosely than the guard, which has the last word.
+
+The other ways to reach the worktree were tried on Claude Code 2.1 with these allow rules in place:
+
+| Command                             | `claude -p` pass         | Subagent                                 |
+| ----------------------------------- | ------------------------ | ---------------------------------------- |
+| `git -C <dir> status`               | runs                     | runs                                     |
+| `cd <dir> && git status`            | refused by Claude Code   | refused by Claude Code                   |
+| `cd <dir>`, then `git status` alone | runs, the folder is kept | runs in the project root, the wrong repo |
+
 ## How the guard reads a redirect
 
 A redirect target and a `mkdir` folder are checked as writes. After a leading `cd <dir> &&` on a folder that exists, they resolve inside that folder. After any other `cd`, which may fail or run in a subshell, they must be allowed from both the starting folder and the new one. A `>` inside quotes is text, unless the command holds a backslash, a backtick, `$(`, `#`, a heredoc or a newline: quotes cannot be paired with certainty there, so every `>` counts as a redirect.

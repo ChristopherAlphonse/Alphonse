@@ -73,10 +73,10 @@ test("each area says where the agent may write", () => {
   expect(stagePrompt(stage, "code")).toContain("never git commit, git push, force-push, merge");
 });
 
-test("every stage is told to cd into the worktree in the same command as git", () => {
+test("every stage is told to read git in the worktree with git -C", () => {
   for (const sid of ["build", "commit-push", "review"]) {
     expect(stagePrompt({ sid, skill: "", brief: "" }, "code")).toContain(
-      "run git as `cd <worktree> && git ...` in one command",
+      "run `git -C <worktree> status`",
     );
   }
 });

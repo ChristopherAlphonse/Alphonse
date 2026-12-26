@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { insteadOf } from "../instead.ts";
 
 test("a refused command gets the allowed way to do the same thing", () => {
-  expect(insteadOf("git -C wt status")).toContain("cd <dir> && git <verb>");
+  expect(insteadOf("git -C wt add a.ts")).toContain("only read");
+  expect(insteadOf("git --no-pager log")).toContain("-C <dir>");
   expect(insteadOf("cp a b")).toContain("write tool");
   expect(insteadOf("/usr/bin/awk x f")).toContain("rg");
   expect(insteadOf("CI=1 bun test")).toContain("no wrapper");

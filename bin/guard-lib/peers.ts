@@ -1,8 +1,8 @@
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { block } from "./block.ts";
-import { alphonseRoot, readJob, realOrSame } from "./git.ts";
+import { alphonseRoot, readJobs, realOrSame } from "./git.ts";
 import { words } from "./shell.ts";
 
 export function realpathOfExistingPrefix(path: string): string {
@@ -36,24 +36,30 @@ const REMOTE_PREFIX = /^(?:origin|upstream)\//;
 const PEER_HELP =
   "Each job owns its own worktree and branch. Do not read, copy or merge another job's work: finish your own job, and if it depends on the other one, report BLOCKED with the reason so the user decides the order. Do not retry here or look for a bypass.";
 
+const treesByRoot = new Map<string, JobTree[]>();
+
 function jobTrees(cwd: string): JobTree[] {
   const root = alphonseRoot(cwd);
   if (!root) {
     return [];
   }
-  const dir = join(root, ".planning", "alphonse", "jobs");
-  let ids: string[];
+  const cached = treesByRoot.get(root);
+  if (cached) {
+    return cached;
+  }
+  let jobs: ReturnType<typeof readJobs>;
   try {
-    ids = readdirSync(dir);
+    jobs = readJobs(root);
   } catch {
     return [];
   }
-  return ids.flatMap((id) => {
-    const job = readJob(join(dir, id, "job.json"));
+  const trees = jobs.flatMap(({ id, job }) => {
     const worktree = typeof job["worktree"] === "string" ? realOrSame(job["worktree"]) : "";
     const branch = typeof job["branch"] === "string" ? job["branch"] : "";
     return worktree ? [{ id, worktree, branch }] : [];
   });
+  treesByRoot.set(root, trees);
+  return trees;
 }
 
 const isInside = (path: string, tree: string): boolean =>

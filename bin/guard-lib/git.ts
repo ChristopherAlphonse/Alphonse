@@ -87,7 +87,7 @@ export function alphonseRoot(cwd: string): string | null {
   return null;
 }
 
-export const readJob = (path: string): Json => {
+const readJob = (path: string): Json => {
   try {
     const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
     return isRecord(raw) ? raw : {};
@@ -96,14 +96,26 @@ export const readJob = (path: string): Json => {
   }
 };
 
-// A review of a build job's own branch is the user's to push.
+const jobsByRoot = new Map<string, { id: string; job: Json }[]>();
+
+export function readJobs(root: string) {
+  const cached = jobsByRoot.get(root);
+  if (cached) {
+    return cached;
+  }
+  const dir = join(root, ".planning", "alphonse", "jobs");
+  const jobs = readdirSync(dir).map((id) => ({ id, job: readJob(join(dir, id, "job.json")) }));
+  jobsByRoot.set(root, jobs);
+  return jobs;
+}
+
+
 function foreignReviews(cwd: string): ReviewJob[] {
   const root = alphonseRoot(cwd);
   if (!root) {
     return [];
   }
-  const dir = join(root, ".planning", "alphonse", "jobs");
-  const jobs = readdirSync(dir).map((id) => ({ id, job: readJob(join(dir, id, "job.json")) }));
+  const jobs = readJobs(root);
   const own = new Set(
     jobs.map(({ job }) => job["branch"]).filter((name) => typeof name === "string"),
   );

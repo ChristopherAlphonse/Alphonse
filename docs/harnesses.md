@@ -2,11 +2,11 @@
 
 Alphonse runs its agents through one of three harnesses. The project's `harness` in `.planning/alphonse/config.json` picks it. PATH is never read, and `tick` refuses a harness that differs from the config.
 
-| Harness    | Command a pass runs                                             | Policy files `tick setup` writes                                                                                                                                                                                                                                      |
-| ---------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude`   | `claude -p <prompt>`                                            | `.claude/settings.local.json` (merged; original kept as `.alphonse-backup`), `.claude/hooks/alphonse-guard.ts` and `.json`, `alphonse-status.ts`, `alphonse-managed.json`, `guard-lib/*.ts`, `.claude/agents/alphonse-<stage>.md` per stage and `alphonse-explore.md` |
-| `opencode` | `opencode run <prompt>`                                         | `opencode.jsonc`, `.opencode/guard/alphonse-guard.ts` and `.json`, `.opencode/guard/guard-lib/*.ts`, `.opencode/plugins/alphonse-guard.js`                                                                                                                            |
-| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse <prompt>` | `.kiro/agents/alphonse.json`, `alphonse-<stage>.json` per stage and `alphonse-explore.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, `.kiro/hooks/guard-lib/*.ts`                                                                                               |
+| Harness    | Command a pass runs                                                     | Policy files `tick setup` writes                                                                                                                                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude`   | `claude -p --agent alphonse-<stage> <prompt>`                           | `.claude/settings.local.json` (merged; original kept as `.alphonse-backup`), `.claude/hooks/alphonse-guard.ts` and `.json`, `alphonse-status.ts`, `alphonse-managed.json`, `guard-lib/*.ts`, `.claude/agents/alphonse-<stage>.md` per stage and `alphonse-explore.md` |
+| `opencode` | `opencode run --agent alphonse-<stage> <prompt>`                        | `opencode.jsonc`, `.opencode/guard/alphonse-guard.ts` and `.json`, `.opencode/guard/guard-lib/*.ts`, `.opencode/plugins/alphonse-guard.js`                                                                                                                            |
+| `kiro`     | `kiro-cli chat --v3 --no-interactive --agent alphonse-<stage> <prompt>` | `.kiro/agents/alphonse.json`, `alphonse-<stage>.json` per stage and `alphonse-explore.json`, `.kiro/hooks/alphonse-guard*.json` and `.ts`, `.kiro/hooks/guard-lib/*.ts`                                                                                               |
 
 The source of each generated file, the merge and backup rules, and the restore steps are in [Configuration reference](config-reference.md#policy-files). `.kiro/settings/cli.json` is not written by install: each Kiro pass writes it while auto-compact is on.
 
@@ -24,13 +24,13 @@ The source of each generated file, the merge and backup rules, and the restore s
 
 Five agents only read and write one report, so each has a most number of model turns: `explore`, `report` and `ship` 30, `scope` and `build-review` 40 (`src/tick/core/steps.ts`). It is a stop for an agent that runs away, not a target. Stages that write code or a whole review have none, because a cut-off loses their work; `pass_timeout` still ends one that hangs.
 
-| Harness    | The generated agent    | A `tick loop` pass                                                                                                                                                |
-| ---------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude`   | `maxTurns` frontmatter | `--max-turns`                                                                                                                                                     |
-| `opencode` | `steps`                | `steps` on the `build` agent, which `opencode run` uses, through `OPENCODE_CONFIG_CONTENT`. A project that sets another `default_agent` gets no limit in the loop |
-| `kiro`     | None                   | None: Kiro documents no step or turn limit, for an agent or for a run                                                                                             |
+| Harness    | The generated agent    | A `tick loop` pass                                                                                                                                                           |
+| ---------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude`   | `maxTurns` frontmatter | `--max-turns`                                                                                                                                                                |
+| `opencode` | `steps`                | The stage agent's own `steps`. The pass makes that agent `primary` through `OPENCODE_CONFIG_CONTENT`; elsewhere it stays a `subagent`, so it does not fill your agent picker |
+| `kiro`     | None                   | None: Kiro documents no step or turn limit, for an agent or for a run                                                                                                        |
 
-A `stage_command` of your own gets no Claude flag; add one to the command.
+A `stage_command` of your own gets no Claude flag; add one to the command. On OpenCode it gets the limit as `steps` on the `build` agent, which `opencode run` uses unless the project sets another `default_agent`.
 
 ## Project skills
 
@@ -48,18 +48,18 @@ A stage prompt opens with text that is the same for every job at that stage: the
 
 ## Memory
 
-| Harness    | What Alphonse does about persistent memory                                                                           |
-| ---------- | -------------------------------------------------------------------------------------------------------------------- |
-| `kiro`     | `tick doctor` reports `memory.mode`. Kiro refuses it per project, so only the user's global setting can turn it off. |
-| `claude`   | Not read or set by Alphonse. A pass relies on `CLAUDE.md`, the job files and the handoff.                            |
-| `opencode` | Not read or set by Alphonse. A pass relies on the job files and the handoff.                                         |
+| Harness    | What Alphonse does about persistent memory                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kiro`     | `tick doctor` reports `memory.mode`. Kiro refuses it per project, so only the user's global setting can turn it off. The handoff is a hook of the `alphonse` agent, so a loop pass, which runs as its stage agent, relies on the job files alone. |
+| `claude`   | Not read or set by Alphonse. A pass relies on `CLAUDE.md`, the job files and the handoff.                                                                                                                                                         |
+| `opencode` | Not read or set by Alphonse. A pass relies on the job files and the handoff.                                                                                                                                                                      |
 
 ## What the policy does
 
 The baseline shell rules (deny, ask, allow) live in `policy/`, one file per harness in its own format: `claude.json`, `opencode.policy.jsonc` and `kiro.json`. `tick` reads them when it installs the policy for a project.
 
 - A guard hook runs before every tool call and blocks what the policy forbids, even where the harness's own permission modes would let it through: force pushes, hook bypasses, writes to protected paths, reaching into another job's worktree or pulling in its branch (`bin/guard-lib/peers.ts`), and others. All three harnesses run the same guard files.
-- Each stage agent loses the tools its stage does not need: subagents, web fetch and web search.
+- Each stage agent loses the tools its stage does not need: web fetch, web search, and every subagent but the read-only `alphonse-explore` (`Agent(alphonse-explore)` on Claude Code, a `task` permission on OpenCode, `subagent/alphonse-explore` on Kiro).
 - Each stage names a model tier (`large`, `mid`, `small`) that maps to that harness's models. Claude Code uses opus, sonnet and haiku. See [Models and effort](models.md).
 - The Claude Code settings file is merged, not replaced: your own rules, hooks and keys stay, and the original is kept as `settings.local.json.alphonse-backup`. It is not committed.
 
@@ -116,6 +116,7 @@ Every agent Alphonse starts (stage passes, the startup probe, board chat, commen
 | Text, tool calls, tool results            | yes                                                                                                                                                                                                                                                      | yes                                                                                                                                                   | yes (ACP `agent_message_chunk`, `tool_call`, `tool_call_update`)                                              |
 | Workers (subagents)                       | from `task_started`, with status from `task_updated` and `task_notification`. Steps the stream leaves out are read from `$CLAUDE_CONFIG_DIR` (default `~/.claude`) `/projects/<cwd, non-alphanumerics as "-">/<session>/subagents/agent-<task_id>.jsonl` | listed by the child session id in the subagent tool's metadata. Its steps are not streamed (checked on opencode 2.4.5), so the worker shows no events | not separated: kiro streams no subagent id                                                                    |
 | Tokens (in, cache read, cache write, out) | the `result` event's `modelUsage`; while running, stream usage counted once per message. Per worker from its own messages                                                                                                                                | the sum of each `step_finish`; reasoning counts as out                                                                                                | not reported: kiro streams credits and context percent only. The run summary carries the credits as `credits` |
+| Cost                                      | the `result` event's `total_cost_usd`                                                                                                                                                                                                                    | the sum of each `step_finish` `cost`, main session only: a subagent's steps are not streamed                                                          | the credits, as above                                                                                         |
 | Board chat                                | stream-json                                                                                                                                                                                                                                              | plain text: one text event per line                                                                                                                   | stream-json                                                                                                   |
 
 A custom `stage_command` is recorded as plain text, one event per line. Kiro comment posting runs without `--output-format`, so it is recorded as plain text as well. A worker with no status event of its own ends as its run did.

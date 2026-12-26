@@ -1,49 +1,70 @@
 import { existsSync } from "node:fs";
 import { readJson } from "../../lib/json.ts";
 import { obj } from "../../lib/value.ts";
-import { CONFIG, type Harness } from "../core/env.ts";
+import { CONFIG, type Harness, SKILL } from "../core/env.ts";
 
-type Command = (prompt: string, steps?: number) => string[];
+/**
+ * How one pass runs. `agent` is the generated stage agent it runs as; without one the CLI uses its
+ * own default agent. `model` overrides that agent's model.
+ */
+export type PassOptions = { steps?: number | undefined; agent?: string; model?: string };
+
+type Command = (prompt: string, options: PassOptions) => string[];
+
+const flag = (name: string, value: string | number | undefined): string[] =>
+  value === undefined ? [] : [name, String(value)];
 
 // Only claude takes a step limit as a flag: opencode gets it through its config, kiro has none.
 const COMMANDS: Record<Harness, Command> = {
-  claude: (prompt, steps) => [
+  claude: (prompt, { steps, agent, model }) => [
     "claude",
     "-p",
     "--output-format",
     "stream-json",
     "--verbose",
-    ...(steps === undefined ? [] : ["--max-turns", String(steps)]),
+    ...flag("--max-turns", steps),
+    ...flag("--agent", agent),
+    ...flag("--model", model),
     prompt,
   ],
-  opencode: (prompt) => ["opencode", "run", "--format", "json", prompt],
+  opencode: (prompt, { agent, model }) => [
+    "opencode",
+    "run",
+    "--format",
+    "json",
+    ...flag("--agent", agent),
+    ...flag("--model", model),
+    prompt,
+  ],
   // stream-json implies --no-interactive. Since kiro-cli 3.12.1 a non-interactive run refuses
   // reads outside the workspace (skills live in ~/.kiro) whatever the agent's fs_read rules say.
-  kiro: (prompt) => [
+  kiro: (prompt, { agent = SKILL, model }) => [
     "kiro-cli",
     "chat",
     "--v3",
     "--output-format",
     "stream-json",
     "--trust-tools=read_file",
-    "--agent",
-    "alphonse",
+    ...flag("--agent", agent),
+    ...flag("--model", model),
     prompt,
   ],
 };
+
+/** Whether `stage_command` replaces the built-in command: a non-empty list of strings. */
+export const isCustomArgv = (custom: unknown): custom is string[] =>
+  Array.isArray(custom) && custom.length > 0 && custom.every((arg) => typeof arg === "string");
 
 export function stageArgv(
   custom: unknown,
   harness: Harness,
   prompt: string,
-  steps?: number,
+  options: PassOptions = {},
 ): string[] {
-  const isCustomArgv =
-    Array.isArray(custom) && custom.length && custom.every((arg) => typeof arg === "string");
-  if (isCustomArgv) {
+  if (isCustomArgv(custom)) {
     return custom.map((arg) => arg.replaceAll("{prompt}", prompt));
   }
-  return COMMANDS[harness](prompt, steps);
+  return COMMANDS[harness](prompt, options);
 }
 
 export function customStageCommand(): unknown {

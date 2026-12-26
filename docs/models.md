@@ -18,15 +18,21 @@ Each stage node in `nodes/*.json` and `nodes/catalog/*.json` names a model tier 
 
 ## Tick loop passes
 
-The tick loop starts each pass with the command from `stageArgv` in `src/tick/run/argv.ts`. None of these commands passes `--model` or `--effort`, so each pass runs the harness's own default model and effort, and the stage agent it starts then uses its tier model from the table above.
+The tick loop starts each pass as the stage's own agent, so the pass runs on the tier model from the table above and has the stage's skill in its system prompt (`runStagePass` in `src/tick/run/stage-pass.ts`). No command passes `--effort`, so effort is the harness's default.
 
-| Harness     | Pass command                                               | Model the pass itself runs on                                         |
-| ----------- | ---------------------------------------------------------- | --------------------------------------------------------------------- |
-| Claude Code | `claude -p --output-format stream-json --verbose <prompt>` | Claude Code's default                                                 |
-| OpenCode    | `opencode run --format json <prompt>`                      | OpenCode's default                                                    |
-| Kiro        | `kiro-cli chat --v3 ... --agent alphonse <prompt>`         | Kiro's default (`auto`); `.kiro/agents/alphonse.json` sets no `model` |
+| Harness     | Pass command                                                   | Model the pass runs on                                                                                                            |
+| ----------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code | `claude -p ... --agent alphonse-<stage> <prompt>`              | The stage's tier                                                                                                                  |
+| OpenCode    | `opencode run --format json --agent alphonse-<stage> <prompt>` | OpenCode's default: its models are `provider/model` IDs, so there is no tier to map                                               |
+| Kiro        | `kiro-cli chat --v3 ... --agent alphonse-<stage> <prompt>`     | The stage's tier. When `kiro-cli chat --list-models` lists models and the tier's is not one of them, the pass adds `--model auto` |
 
-A `stage_command` in `.planning/alphonse/config.json` replaces the pass command, and that is where you would add `--model` or `--effort` for every pass.
+These run as the CLI's default agent (`alphonse` on Kiro) on its default model:
+
+- The startup probe.
+- A stage that no board lists, because it has no generated agent. Its prompt carries the stage rules.
+- Every pass when `stage_command` is set in `.planning/alphonse/config.json`. The prompt carries the stage rules. Add `--agent`, `--model` or `--effort` to that command yourself if you want them.
+
+To see what each stage of a job cost, run `bin/job cost <id>`. It also names the model each stage ran on, except on OpenCode and Kiro, whose runs do not record one.
 
 ## Board chat
 
@@ -55,6 +61,6 @@ The extension starts Claude Code with `--model opus --fallback-model sonnet --ef
 
 ## Known gaps
 
-- **Kiro model IDs are hard-coded and may not exist on the account.** `KIRO_TIER` pins `claude-opus-5.5`, `claude-sonnet-5.5` and `claude-haiku-4.5`, the board chat defaults Kiro to `claude-haiku-5.5`, and the VS Code launcher pins `claude-opus-5.5`. Which models a Kiro account offers varies by plan and region. On 2026-12-18, `kiro-cli chat --list-models` on the maintainer's machine listed `auto`, `claude-sonnet-4.5` and `claude-haiku-4.5` among others, and none of the `5.5` IDs. A pinned model that isn't offered can fail the first prompt instead of falling back. Check with `kiro-cli chat --list-models` before relying on the `large` and `mid` tiers on Kiro.
+- **Kiro model IDs are hard-coded and may not exist on the account.** `KIRO_TIER` pins `claude-opus-5.5`, `claude-sonnet-5.5` and `claude-haiku-4.5`, the board chat defaults Kiro to `claude-haiku-5.5`, and the VS Code launcher pins `claude-opus-5.5`. Which models a Kiro account offers varies by plan and region. On 2026-12-18, `kiro-cli chat --list-models` on the maintainer's machine listed `auto`, `claude-sonnet-4.5` and `claude-haiku-4.5` among others, and none of the `5.5` IDs. A pinned model that isn't offered can fail the first prompt instead of falling back. The tick loop checks that list and falls back to `auto`; the board chat and the VS Code launcher do not.
 - **The small tier differs between stages and chat on Kiro.** Stage agents use `claude-haiku-4.5` and the board chat uses `claude-haiku-5.5`.
 - **OpenCode ignores tiers.** Every OpenCode stage runs on the same default model, so `spec` gets no stronger model there.

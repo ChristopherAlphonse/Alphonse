@@ -4,21 +4,19 @@ import { join } from "node:path";
 import { now } from "../lib/time.ts";
 import { STATE } from "./state.ts";
 
-const DB_FILE = "alphonse.db";
+export const DB_PATH = join(STATE, "alphonse.db");
 const BUSY_WAIT_MS = 5000;
 
 export type Session = { id: number; started: string; runs: number };
 
 let opened: Database | null = null;
-let openedAt = "";
 
-function db(): Database {
-  const path = join(STATE, DB_FILE);
-  if (opened && openedAt === path) {
+export function db(): Database {
+  if (opened) {
     return opened;
   }
   mkdirSync(STATE, { recursive: true });
-  const handle = new Database(path, { create: true, strict: true });
+  const handle = new Database(DB_PATH, { create: true, strict: true });
   handle.run(`PRAGMA busy_timeout = ${BUSY_WAIT_MS}`);
   handle.run("PRAGMA journal_mode = WAL");
   handle.run(
@@ -32,8 +30,21 @@ function db(): Database {
      )`,
   );
   handle.run("CREATE INDEX IF NOT EXISTS runs_session ON runs(session)");
+  handle.run(
+    `CREATE TABLE IF NOT EXISTS usage (
+       run TEXT PRIMARY KEY,
+       job TEXT NOT NULL,
+       stage TEXT NOT NULL,
+       model TEXT NOT NULL,
+       input INTEGER NOT NULL,
+       cached INTEGER NOT NULL,
+       output INTEGER NOT NULL,
+       credits REAL,
+       cost REAL
+     )`,
+  );
+  handle.run("CREATE INDEX IF NOT EXISTS usage_job ON usage(job)");
   opened = handle;
-  openedAt = path;
   return handle;
 }
 

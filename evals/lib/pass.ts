@@ -1,8 +1,7 @@
 import { HARNESSES } from "../../src/tick/core/env.ts";
 import { hintParts } from "../../src/job/logic/hint.ts";
 import { loadJob, saveJob } from "../../src/job/state.ts";
-import { runAgent } from "../../src/tick/run/agent.ts";
-import { stagePrompt } from "../../src/tick/run/prompt.ts";
+import { runStagePass } from "../../src/tick/run/stage-pass.ts";
 
 const [, , harnessArg = "", jobId = "", stage = ""] = process.argv;
 const harness = HARNESSES.find((each) => each === harnessArg);
@@ -15,9 +14,11 @@ if (!harness || !jobId || !stage) {
 const job = { ...loadJob(jobId), stage };
 saveJob(job);
 const hint = hintParts(job);
-const code = await runAgent(harness, stagePrompt(job.id, stage, hint.stage, hint.job), {
+const code = await runStagePass(harness, {
   source: "eval",
-  job: job.id,
+  id: job.id,
   stage,
+  hint: hint.stage,
+  jobHint: hint.job,
 });
 process.exit(code);

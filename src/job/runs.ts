@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { EXIT } from "../lib/errors.ts";
 import { now } from "../lib/time.ts";
 import { arr, obj, parseObj, txt, type Obj } from "../lib/value.ts";
@@ -20,6 +20,7 @@ import {
   recordRun,
   sessionRunIds,
 } from "./sessions.ts";
+import { saveUsage, savedUsage } from "./usage.ts";
 import { ROOT, STATE } from "./state.ts";
 
 /** @lintignore the runs test imports it inside a subprocess source string, which knip cannot see */
@@ -51,6 +52,8 @@ export type RunSummary = RunLabel & {
   model: string;
   tokens: Tokens | null;
   credits: number | null;
+  /** US dollars as the CLI itself reports them, or null when it reports none. */
+  cost: number | null;
   agents: Record<string, Agent>;
   compactions: number;
   toolMix: ToolMix;
@@ -61,6 +64,7 @@ const runIdOf = (name: string): string => name.replace(/\.jsonl$/, "");
 export function openRun(label: RunLabel, pid: number): string {
   mkdirSync(RUNS_DIR, { recursive: true });
   const old = readdirSync(RUNS_DIR).toSorted().slice(0, -KEEP_RUNS);
+  settleRuns(old);
   for (const name of old) {
     rmSync(join(RUNS_DIR, name), { force: true });
   }
@@ -74,8 +78,10 @@ export function openRun(label: RunLabel, pid: number): string {
   return path;
 }
 
+/** Ends a run's log with its exit code and saves what it used to its job's total. */
 export function closeRun(path: string, exit: number): void {
   appendFileSync(path, `\n${JSON.stringify({ alphonse: "end", exit, end: now() })}\n`);
+  settleRuns([basename(path)]);
 }
 
 const num = (value: unknown): number => (typeof value === "number" ? value : 0);
@@ -106,6 +112,7 @@ type Reader = {
   streamed: Tokens | null;
   reported: Tokens | null;
   credits: number | null;
+  cost: number | null;
   model: string;
   final: string;
   session: string;
@@ -258,6 +265,8 @@ function claudeReader(): ReadEvent {
           null,
         );
       }
+      const cost = event["total_cost_usd"];
+      reader.cost = typeof cost === "number" ? cost : reader.cost;
       reader.final = txt(event["result"]);
       if (event["is_error"]) {
         reader.events.push({
@@ -336,6 +345,8 @@ function opencodeReader(): ReadEvent {
         ),
       );
     } else if (event["type"] === "step_finish") {
+      const cost = part["cost"];
+      reader.cost = typeof cost === "number" ? (reader.cost ?? 0) + cost : reader.cost;
       const tokens = obj(part["tokens"]);
       const cache = obj(tokens["cache"]);
       countTokens(reader, agent, {
@@ -481,6 +492,7 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     streamed: null,
     reported: null,
     credits: null,
+    cost: null,
     model: "",
     final: "",
     session: "",
@@ -525,6 +537,7 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     model: reader.model,
     tokens: reader.reported ?? reader.streamed,
     credits: reader.credits,
+    cost: reader.cost,
     agents: reader.agents,
     compactions: toolMix.length - 1,
     toolMix,
@@ -562,6 +575,38 @@ function summaryOf(name: string): RunSummary | null {
   return summary;
 }
 
+const runFiles = (): string[] =>
+  existsSync(RUNS_DIR) ? readdirSync(RUNS_DIR).filter((name) => name.endsWith(".jsonl")) : [];
+
+/**
+ * Saves the usage of every ended job run among `names` that is not saved yet. A run whose loop died
+ * has no end line, so nothing saved it when it stopped; this picks it up later.
+ */
+export function settleRuns(names = runFiles()): void {
+  if (!names.length) {
+    return;
+  }
+  const saved = new Set(savedUsage().map((usage) => usage.run));
+  for (const name of names.filter((each) => !saved.has(runIdOf(each)))) {
+    const run = summaryOf(name);
+    if (!run?.job || run.live) {
+      continue;
+    }
+    const { input = 0, cacheRead = 0, cacheWrite = 0, output = 0 } = run.tokens ?? {};
+    saveUsage({
+      run: run.id,
+      job: run.job,
+      stage: run.stage || run.source,
+      model: run.model,
+      input: input + cacheWrite,
+      cached: cacheRead,
+      output,
+      credits: run.credits,
+      cost: run.cost,
+    });
+  }
+}
+
 /** The final message of this job's newest run, or empty when it has none. */
 export function lastRunText(job: string): string {
   if (!existsSync(RUNS_DIR)) {
@@ -589,6 +634,7 @@ export const earlierRunCount = (): number => earlierRunFiles().length;
 
 export function clearPreviousSessions(): number {
   const removed = earlierRunFiles();
+  settleRuns(removed);
   for (const name of removed) {
     rmSync(join(RUNS_DIR, name), { force: true });
     summaries.delete(name);

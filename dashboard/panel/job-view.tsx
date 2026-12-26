@@ -206,6 +206,8 @@ function FileRow({ fileName, open }: { fileName: string; open: boolean }) {
   );
 }
 
+const spentStat = (job: Job): [string, string][] => (job.spent ? [[job.spent, "spent"]] : []);
+
 export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) {
   const { definition } = boardView;
   const latest = job.activity?.at(-1);
@@ -233,7 +235,7 @@ export function JobView({ job, boardView }: { job: Job; boardView: BoardView }) 
         )}
         {job.canOpenPr && <OpenPr job={job} />}
         <div className="gap" />
-        <Stats pairs={definition.stats(job)} />
+        <Stats pairs={[...definition.stats(job), ...spentStat(job)]} />
       </Section>
       {job.needs && (
         <Section>

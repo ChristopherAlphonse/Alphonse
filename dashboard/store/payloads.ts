@@ -246,6 +246,7 @@ function parseJob(value: unknown): Job {
     prState: optionalString(raw["pr_state"], "job.pr_state"),
     postState: optionalString(raw["post_state"], "job.post_state"),
     reviewJob: optionalString(raw["review_job"], "job.review_job"),
+    spent: optionalString(raw["spent"], "job.spent"),
   };
   if (isAbsent(raw["needs"])) {
     return { ...fields, needs: null, needsHuman: false };

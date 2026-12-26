@@ -84,6 +84,16 @@ test("the brief sends wide searches to the read-only explore agent, in the part 
   expect(at("hand it to the alphonse-explore agent")).toBeLessThan(at("Stage build:"));
 });
 
+test("a pass that runs as its stage agent gets the job, not a second copy of the agent's rules", () => {
+  const prompt = stagePrompt("jb-1", "build", "do the build", " | fix lint", "agent");
+  expect(prompt).not.toContain(STAGE_RULES);
+  expect(prompt).not.toContain(stageRules("build"));
+  expect(prompt).toContain("Do not move the job");
+  expect(prompt).toContain("hand it to the alphonse-explore agent");
+  expect(prompt).toContain("Stage build: do the build For this job: fix lint");
+  expect(prompt.endsWith("Alphonse job jb-1.")).toBe(true);
+});
+
 test("the built-in stage prompts match the reviewed golden file", () => {
   expectGolden(GOLDEN_PROMPT_FILE, builtInPrompts());
 });

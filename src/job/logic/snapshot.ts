@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { BROKEN_SEAL_REASON } from "../../lib/time.ts";
 import type { Obj } from "../../lib/value.ts";
 import { CHECKS_FILE, type Job, jobdir, kv } from "../state.ts";
+import { savedUsage, spentText, totalUsage } from "../usage.ts";
 import { prLink } from "../repo/open-pr.ts";
 import { canOpenPr, needsYou, openPrPending, postState, waitingOnHuman } from "./human.ts";
 import { stallOf } from "./stall.ts";
@@ -69,5 +70,6 @@ export function snapshot(job: Job): Obj {
     can_post: postState(job) === "ready",
     post_state: postState(job),
     can_review: canReview(job),
+    spent: spentText(totalUsage(savedUsage(job.id))) || null,
   };
 }

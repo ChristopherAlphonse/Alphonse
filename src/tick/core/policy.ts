@@ -223,7 +223,7 @@ export function opencodeRules(): OpencodeRule[] {
   ];
 }
 
-export function kiroPermissions(writeOnly: string[] | null): Json {
+export function kiroPermissions(writeOnly: string[] | null, mayStart: string[] = []): Json {
   const pol = shellPolicy("kiro");
   const write: Obj = {
     capability: "fs_write",
@@ -234,6 +234,7 @@ export function kiroPermissions(writeOnly: string[] | null): Json {
     rules: [
       { capability: "fs_read", effect: "allow" },
       write,
+      ...(mayStart.length ? [{ capability: "subagent", effect: "allow", match: mayStart }] : []),
       { capability: "shell", effect: "allow", match: pol.allow },
       { capability: "shell", effect: "ask", match: pol.ask },
       { capability: "fs_write", effect: "deny", match: NO_WRITE },

@@ -1,14 +1,20 @@
 import { expect, test } from "bun:test";
 import { NO_WRITE, WRITE_AREAS } from "../../core/policy.ts";
-import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "../agents.ts";
+import { opencodeStageAgents, stageFiles } from "../agents.ts";
 import { STAMP } from "../stamp.ts";
 import { areaOf, pipelineStages } from "../stages.ts";
+
+const EXPLORE_TOOL = "subagent/alphonse-explore";
 
 type OpencodeAgent = {
   mode: string;
   description: string;
   tools: Record<string, boolean>;
-  permission: { edit: Record<string, string>; bash: Record<string, string> };
+  permission: {
+    edit: Record<string, string>;
+    bash: Record<string, string>;
+    task?: Record<string, string>;
+  };
 };
 const opencodeAgent = (sid: string): OpencodeAgent => {
   const agents: Record<string, OpencodeAgent> = JSON.parse(JSON.stringify(opencodeStageAgents()));
@@ -49,12 +55,16 @@ function kiroAgent(sid: string) {
   return JSON.parse(stageFiles("kiro")[`.kiro/agents/alphonse-${sid}.json`] ?? "{}");
 }
 
-test("a kiro stage agent is named, stamped, and cannot spawn sub-agents", () => {
+test("a kiro stage agent is named, stamped, and may start only the explore agent", () => {
   const agent = kiroAgent("build");
   expect(agent.name).toBe("alphonse-build");
   expect(agent.description).toMatch(STAMP);
-  expect(agent.tools).toEqual(KIRO_TOOLS.filter((tool) => tool !== "subagent"));
-  expect(KIRO_TOOLS).toContain("subagent");
+  expect(agent.tools).toEqual(["read", "write", "shell", "grep", "glob", EXPLORE_TOOL]);
+  expect(agent.permissions.rules).toContainEqual({
+    capability: "subagent",
+    effect: "allow",
+    match: ["alphonse-explore"],
+  });
 });
 
 test("a kiro stage agent runs the guard of its own write area and limits fs_write to it", () => {
@@ -85,6 +95,7 @@ test("a claude stage agent is markdown with front matter: name, stamped descript
   expect(lines).toContain("name: alphonse-build");
   expect(lines.some((line) => line.startsWith("description: ") && STAMP.test(line))).toBe(true);
   expect(lines.find((line) => line.startsWith("tools: "))).toContain("Bash, Read, Write, Edit");
+  expect(lines.find((line) => line.startsWith("tools: "))).toEndWith("Agent(alphonse-explore)");
   expect(text).toContain("You are the alphonse build stage agent.");
   expect(text.endsWith("\n")).toBe(true);
 });
@@ -119,8 +130,8 @@ test("opencode stage agents are subagents with web tools off and shell rules fro
   const build = opencodeAgent("build");
   expect(build.mode).toBe("subagent");
   expect(build.description).toMatch(STAMP);
+  expect(build.permission.task).toEqual({ "*": "deny", "alphonse-explore": "allow" });
   expect(build.tools).toEqual({
-    task: false,
     webfetch: false,
     websearch: false,
     codesearch: false,

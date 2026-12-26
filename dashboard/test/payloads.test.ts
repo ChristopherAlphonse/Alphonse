@@ -104,6 +104,12 @@ test("parseJobs maps snake_case wire fields and marks a job that needs a human",
   });
 });
 
+test("parseJobs keeps what a job spent, and nothing when no run reported any", () => {
+  const spentOf = (spent: string | null) => parseJobs([{ ...minimalJob, spent }])[0]?.spent;
+  expect(spentOf("$0.43")).toBe("$0.43");
+  expect(spentOf(null)).toBeUndefined();
+});
+
 test("parseJobs treats an unknown gate value as no gate", () => {
   expect(parseJobs([{ ...minimalJob, gate: "MAYBE" }])[0]?.gate).toBeUndefined();
 });

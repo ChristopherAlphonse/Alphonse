@@ -2,6 +2,7 @@ import { runMain, die, need } from "../src/lib/errors.ts";
 import { cmdBoard, cmdWatch } from "../src/job/commands/board.ts";
 import { cmdAct } from "../src/job/commands/approve.ts";
 import { cmdPrune, cmdRetire } from "../src/job/commands/cleanup.ts";
+import { cmdCost } from "../src/job/commands/cost.ts";
 import { cmdCreate } from "../src/job/commands/create.ts";
 import {
   cmdAdvance,
@@ -37,6 +38,7 @@ const COMMANDS: Record<string, Fn> = {
   pipeline: cmdPipeline,
   standing: cmdStanding,
   times: cmdTimes,
+  cost: cmdCost,
   handoff: cmdHandoff,
   act: cmdAct,
   brief: cmdBrief,
@@ -52,7 +54,7 @@ const COMMANDS: Record<string, Fn> = {
   repeats: cmdRepeats,
 };
 // These take a rest parameter and check the extra arguments themselves.
-const VARIADIC = new Set(["create", "pipeline", "standing", "status", "repeats"]);
+const VARIADIC = new Set(["create", "pipeline", "standing", "status", "repeats", "cost"]);
 const HUMAN_ONLY = new Set([
   "approve",
   "commit",

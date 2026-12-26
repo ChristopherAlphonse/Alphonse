@@ -13,7 +13,8 @@ const CLAUDE_MODELS = [
 ];
 let kiroModels: string[] | null = null;
 
-function kiroModelList(): string[] {
+/** The models this Kiro account offers, or an empty list when Kiro cannot say. */
+export function kiroModelList(): string[] {
   if (kiroModels) {
     return kiroModels;
   }

@@ -59,6 +59,7 @@ interface JobFields {
   prState?: string | undefined;
   postState?: string | undefined;
   reviewJob?: string | undefined;
+  spent?: string | undefined;
 }
 
 export interface WaitingJob extends JobFields {

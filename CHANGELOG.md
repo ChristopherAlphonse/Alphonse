@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.51.0
+
+- fix(security): clear code scanning alerts 29 and 30 (#223)
+- feat: add Bun version check and update CI pipeline (#221)
+- feat(jobs): implement caching for job reads and add tests (#220)
+- perf(tick): write each Claude pass's prompt cache for five minutes (#219)
+
 ## 1.50.0
 
 - feat(pipeline): skip polish when the change has nothing to clean (#218)

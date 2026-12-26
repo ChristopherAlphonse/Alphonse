@@ -1,4 +1,5 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { formatJson, readJson } from "../../lib/json.ts";
 import { obj, txt } from "../../lib/value.ts";
@@ -33,7 +34,7 @@ export function stallOf(job: Job): Stall | null {
 export function markStalled(jid: string, reason: string): void {
   const { stage } = loadJob(jid);
   const line = reason.replace(/\s+/g, " ").trim().slice(0, MAX_REASON_CHARS);
-  writeFileSync(stallPath(jid), formatJson({ sha: jobSha(jid), stage, reason: line, ts: now() }));
+  replaceFile(stallPath(jid), formatJson({ sha: jobSha(jid), stage, reason: line, ts: now() }));
   audit("stall", jid, `${stage}: ${line}`);
 }
 

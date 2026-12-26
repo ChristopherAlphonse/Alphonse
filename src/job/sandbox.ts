@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { replaceFile } from "../lib/plain-file.ts";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { git } from "../lib/git.ts";
@@ -424,7 +425,7 @@ export function sandboxCommand(
   const repos = repo && repo !== ROOT ? [ROOT, repo] : [ROOT];
   const path = sandboxSettingsPath(name, home);
   mkdirSync(join(STATE, "sandbox"), { recursive: true });
-  writeFileSync(
+  replaceFile(
     path,
     `${formatJson(srtSettings(name, settings, repos, home), { indent: JSON_INDENT })}\n`,
   );

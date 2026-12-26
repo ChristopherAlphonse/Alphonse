@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, readFileSync } from "node:fs";
+import { openPlain } from "../lib/plain-file.ts";
 import { join } from "node:path";
 import { EXIT, need } from "../lib/errors.ts";
 import { formatJson, writePrivate } from "../lib/json.ts";
@@ -120,7 +121,7 @@ export async function forwardAudit(): Promise<string> {
     return "";
   }
   const lockPath = join(STATE, "audit-forward.lock");
-  const fd = openSync(lockPath, "w");
+  const fd = openPlain(lockPath, "replace");
   try {
     flock(fd, lockPath, "fail-if-busy");
     return await forwardNew(command);

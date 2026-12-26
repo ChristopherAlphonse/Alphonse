@@ -1,14 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  closeSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-} from "node:fs";
+import { closeSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { openPlain } from "../../lib/plain-file.ts";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { ProcessGone, alive, commandOf, killGroup, pidAlive, terminate } from "../../lib/compat.ts";
@@ -148,7 +141,7 @@ async function startBoard(): Promise<BoardStart | null> {
 export async function cmdEnsure(): Promise<void> {
   mkdirSync(state, { recursive: true });
   const lockPath = join(state, "watch.lock");
-  const fd = openSync(lockPath, "w");
+  const fd = openPlain(lockPath, "replace");
   try {
     flock(fd, lockPath);
     const info = readWatch();

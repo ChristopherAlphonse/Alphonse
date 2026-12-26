@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { formatJson, readJson } from "../../lib/json.ts";
@@ -57,6 +58,6 @@ export async function probeCli(harness: Harness, signal?: AbortSignal): Promise<
       `${version}: a stage agent could not read ${source}, so stages cannot use their skills. If sandbox.deny_read in config.json covers it, take it out; otherwise its permission rules changed: fix them in src/tick/files/policy-files.ts, run \`tick install\`, then start the loop again.`,
     );
   }
-  writeFileSync(record, formatJson({ ...seen, [harness]: version }));
+  replaceFile(record, formatJson({ ...seen, [harness]: version }));
   log(harness, `probe ok: ${version}`);
 }

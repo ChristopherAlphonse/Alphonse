@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { dirname, join } from "node:path";
 import { need } from "../../lib/errors.ts";
 import { JSON_INDENT, formatJson } from "../../lib/json.ts";
@@ -38,7 +39,7 @@ const stateKey = (snapshot: State): string => formatJson(snapshot, { sortKeys: t
 function writePrivateText(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, text, { mode: PRIVATE_FILE_MODE });
+  replaceFile(tmp, text, PRIVATE_FILE_MODE);
   renameSync(tmp, path);
 }
 

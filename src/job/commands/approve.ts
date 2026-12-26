@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
 import { enforce } from "../logic/enforce.ts";
@@ -43,7 +44,7 @@ export function cmdAct(state: string): void {
       .toISOString()
       .replace(/\.\d{3}Z$/, "Z");
     mkdirSync(STATE, { recursive: true });
-    writeFileSync(ACT_FILE, `${until}\n`, { mode: OWNER_ONLY });
+    replaceFile(ACT_FILE, `${until}\n`, OWNER_ONLY);
   } else {
     rmSync(ACT_FILE, { force: true });
   }

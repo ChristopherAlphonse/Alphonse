@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { ROOT, STATE, audit } from "../../job/state.ts";
 import { ENGINES, enabledEngines } from "./registry.ts";
@@ -21,7 +22,7 @@ export async function postByAgent(jid: string): Promise<void> {
   const dir = join(STATE, "jobs", jid);
   const fail = (why: string): void => {
     audit("post-comments", jid, `left for a session: ${why}`);
-    writeFileSync(
+    replaceFile(
       join(dir, "post-requested.md"),
       `${readFileSync(join(dir, "post-requested.md"), "utf8")}${why}\n`,
     );

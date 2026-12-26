@@ -1,17 +1,11 @@
-import {
-  appendFileSync,
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  realpathSync,
-} from "node:fs";
+import { closeSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { appendToFile, openPlain } from "../../lib/plain-file.ts";
 import type { BoardStart } from "./lifecycle.ts";
 import { join } from "node:path";
 import { allJobs, audit, now, ROOT, SKILL_DIR, STATE } from "../../job/state.ts";
 import { EXIT } from "../../lib/errors.ts";
 import { formatJson } from "../../lib/json.ts";
+import { hostGitArgs, hostGitEnv } from "../../lib/host-git.ts";
 import { flock } from "../../lib/lock.ts";
 import { type Obj, arr, obj, parseObj, strs, txt } from "../../lib/value.ts";
 
@@ -62,12 +56,22 @@ async function exec(
   }
 }
 
+async function hostGit(args: string[], cwd: string, timeoutMs: number): Promise<Run | null> {
+  try {
+    const env = hostGitEnv(cwd);
+    return await exec(["git", ...hostGitArgs(args, cwd, env)], cwd, timeoutMs, env);
+  } catch (error) {
+    console.log(`board: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+}
+
 async function gitText(
   args: string[],
   cwd: string,
   timeoutMs = GIT_TEXT_TIMEOUT_MS,
 ): Promise<string | null> {
-  const result = await exec(["git", ...args], cwd, timeoutMs);
+  const result = await hostGit(args, cwd, timeoutMs);
   return result && result.code === EXIT.ok ? result.out.trim() : null;
 }
 
@@ -148,13 +152,13 @@ export async function runSync(
       version: await skillVersion(),
     };
     mkdirSync(STATE, { recursive: true });
-    appendFileSync(join(STATE, SYNC_LOG), `${formatJson(entry)}\n`);
+    appendToFile(join(STATE, SYNC_LOG), `${formatJson(entry)}\n`);
     audit("sync", "", `${ok ? "ok" : "failed"} exit ${code} at ${txt(entry["version"])}`);
     if (ok && boardStale()) {
       const boardState = join(ROOT, ".planning", "alphonse-board");
       mkdirSync(boardState, { recursive: true });
       const lockPath = join(boardState, "watch.lock");
-      const fd = openSync(lockPath, "w");
+      const fd = openPlain(lockPath, "replace");
       let started: BoardStart | null;
       try {
         flock(fd, lockPath);
@@ -336,8 +340,8 @@ export async function removeWorktree(path: string): Promise<Obj> {
     };
   } else {
     const missing = strs(row["flags"]).includes("missing");
-    const result = await exec(
-      ["git", ...(missing ? ["worktree", "prune"] : ["worktree", "remove", txt(row["path"])])],
+    const result = await hostGit(
+      missing ? ["worktree", "prune"] : ["worktree", "remove", txt(row["path"])],
       ROOT,
       WORKTREE_CMD_TIMEOUT_MS,
     );
@@ -347,7 +351,7 @@ export async function removeWorktree(path: string): Promise<Obj> {
   }
   Object.assign(entry, { ts: now(), path, branch: row ? row["branch"] : null });
   mkdirSync(STATE, { recursive: true });
-  appendFileSync(join(STATE, WORKTREE_LOG), `${formatJson(entry)}\n`);
+  appendToFile(join(STATE, WORKTREE_LOG), `${formatJson(entry)}\n`);
   audit("worktree-remove", "", `${entry["ok"] ? "ok" : "refused"}: ${path}`);
   worktreeCache = null;
   return entry;

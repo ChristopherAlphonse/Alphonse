@@ -3,9 +3,10 @@ name: Validate Setup
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -14,7 +15,7 @@ permissions:
 jobs:
   validate:
     name: Validate setup
-    if: contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory')
+    if: github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

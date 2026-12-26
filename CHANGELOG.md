@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.50.0
+
+- feat(pipeline): skip polish when the change has nothing to clean (#218)
+- feat(pipeline): repair a failed gate with only the failure and the diff (#217)
+- feat(sandbox): run agents and checks in Docker sandboxes (#215)
+
 ## 1.49.0
 
 - fix(policy): tell agents the shell rules up front and end false blocks (#212)

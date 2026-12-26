@@ -3,12 +3,13 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -17,7 +18,7 @@ defaults:
 
 jobs:
   verify:
-    if: contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory')
+    if: github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,7 +29,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: alphonse/package.json
-      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
       - name: Stub the sibling skills the tests look up
         run: bash scripts/ci/stub-skills.sh
       # Ubuntu blocks the sandbox twice: a sysctl limits user namespaces, and since 25.04 an AppArmor
@@ -41,6 +43,9 @@ jobs:
           if [ -f /etc/apparmor.d/bwrap-userns-restrict ]; then
             sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
           fi
-      - run: bun run check
-      - run: bun run check:mutation
-      - run: bun run check:audit
+      - name: Check (format, lint, types, tests)
+        run: bun run check
+      - name: Mutation checks
+        run: bun run check:mutation
+      - name: Dependency audit
+        run: bun run check:audit

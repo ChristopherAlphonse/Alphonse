@@ -4,7 +4,7 @@ Alphonse is checked by one command, `bun run check`, which runs formatting, lint
 
 ## The check pipeline
 
-`bun run check` runs, in order: the dashboard bundle freshness check, `oxfmt --check`, `oxlint`, type-aware `oxlint`, the `tsrs` type check, and `bun test src bin browser vscode dashboard`. `bun run ci:local` runs the same checks on Linux in Docker.
+`bun run check` runs, in order: the Bun version check, the dashboard bundle freshness check, `oxfmt --check`, `oxlint`, type-aware `oxlint`, the `tsrs` type check, and `bun test src bin browser vscode dashboard scripts/lint scripts/ci evals`. `bun run ci:local` runs the same checks on Linux in Docker.
 
 ## Tests
 
@@ -27,7 +27,7 @@ No comments unless they explain why; TSDoc on exports; named constants for every
 
 Recorded in this repository at the time of writing:
 
-`bun test src bin browser vscode dashboard`, Bun 1.4.4 on Linux, in a cloud container running as root:
+`bun test src bin browser vscode dashboard scripts/lint scripts/ci evals`, Bun 1.4.4 on Linux, in a cloud container running as root:
 
 ```text
 932 pass

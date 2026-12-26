@@ -38,6 +38,23 @@ export function validateText(text: string, name: string): string[] {
   if (/schedule:/.test(text) && !/concurrency:/.test(text)) {
     issues.push(`${name}: scheduled workflow has no concurrency group`);
   }
+  const isLabelGated = /contains\(github\.event\.pull_request\.labels\.\*\.name, 'factory'\)/.test(
+    text,
+  );
+  if (
+    text.includes("workflow_dispatch:") &&
+    isLabelGated &&
+    !text.includes("github.event_name == 'workflow_dispatch'")
+  ) {
+    issues.push(`${name}: workflow_dispatch is skipped by the factory label condition`);
+  }
+  const concurrencyGroup = /^\s*group:\s*(.+)$/m.exec(text)?.[1] ?? "";
+  if (
+    /cancel-in-progress:\s*true/.test(text) &&
+    concurrencyGroup.includes("github.event.label.name")
+  ) {
+    issues.push(`${name}: concurrency group must not include the label name`);
+  }
 
   return issues;
 }

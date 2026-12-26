@@ -3,9 +3,10 @@ name: Supply-Chain Watch
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -13,7 +14,7 @@ permissions:
 
 jobs:
   ioc-watch:
-    if: contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory')
+    if: github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory'))
     name: IOC watch
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -28,6 +29,14 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+
+      - name: Cache Bun install cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
 
       - name: Install dependencies without lifecycle scripts
         run: bun install --frozen-lockfile --ignore-scripts

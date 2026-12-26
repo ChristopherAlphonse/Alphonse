@@ -63,6 +63,38 @@ test("a missing timeout and an unguarded schedule are reported", () => {
   ).toEqual([]);
 });
 
+test("workflow_dispatch must not be skipped by the factory label condition", () => {
+  const gated = `on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+jobs:
+  build:
+    if: contains(github.event.pull_request.labels.*.name, 'factory')
+    timeout-minutes: 5
+    steps: []
+`;
+  expect(validateText(gated, "ci.yml")).toEqual([
+    "ci.yml: workflow_dispatch is skipped by the factory label condition",
+  ]);
+  const fixed = gated.replace(
+    "if: contains(github.event.pull_request.labels.*.name, 'factory')",
+    "if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'factory')",
+  );
+  expect(validateText(fixed, "ci.yml")).toEqual([]);
+});
+
+test("a cancelling concurrency group must not be keyed by the label name", () => {
+  const labeled = `on: pull_request
+concurrency:
+  group: ci-${"${{ github.event.pull_request.number }}-${{ github.event.label.name }}"}
+  cancel-in-progress: true
+${good.replace("on: push\n", "")}`;
+  expect(validateText(labeled, "ci.yml")).toEqual([
+    "ci.yml: concurrency group must not include the label name",
+  ]);
+});
+
 test("validate scans only yml and yaml files under .github/workflows", () => {
   const root = mkdtempSync(join(tmpdir(), "wfsec-"));
   expect(validate(root)).toEqual({ count: 0, issues: [] });

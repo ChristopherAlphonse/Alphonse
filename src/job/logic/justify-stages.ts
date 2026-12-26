@@ -3,12 +3,13 @@ import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
 import { makeWorktree } from "../repo/repo.ts";
 import { CHECKS_FILE, type Job, SPEC_FILE, addLesson, fileSha, kv } from "../state.ts";
+import { REPAIR_STAGE } from "./repair.ts";
 
 export type Justify = (job: Job, dir: string, roundDir: string, to: string) => string;
 
-export const bumpRound = (job: Job): string => {
+export const bumpRound = (job: Job, to = "build"): string => {
   job.round += 1;
-  return job.round > job.round_limit ? "needs-human" : "build";
+  return job.round > job.round_limit ? "needs-human" : to;
 };
 
 export const fromShape: Justify = (_job, dir, _roundDir, to) => {
@@ -53,11 +54,26 @@ export const fromBuild: Justify = (job, _dir, _roundDir, to) => {
 export const fromGate: Justify = (job, _dir, roundDir, to) => {
   const gate = kv(join(roundDir, CHECKS_FILE))["GATE"];
   need(gate, "run `job gate` first");
-  if (to === "build") {
-    need(gate === "FAIL", "gate passed, nothing to rebuild");
-    return bumpRound(job);
+  if (to === REPAIR_STAGE) {
+    need(gate === "FAIL", "gate passed, nothing to repair");
+    return bumpRound(job, REPAIR_STAGE);
   }
   need(gate === "PASS", "the gate has not passed");
+  return to;
+};
+
+export const fromRepair: Justify = (job, _dir, _roundDir, to) => {
+  const status = outcome(job, REPAIR_STAGE);
+  if (to === "gate") {
+    need(status === "READY", reportWith("READY"));
+    job.no_tests = job.outcome?.why || job.no_tests || "";
+  } else if (to === "build") {
+    need(status === "REWORK", reportWith("REWORK <why>"));
+    addLesson(job.id, `Round ${job.round}: repair sent it back`, [job.outcome?.why ?? ""]);
+  } else if (to === "needs-human") {
+    need(status === "BLOCKED", reportWith("BLOCKED <why>"));
+    job.note = job.outcome?.why || job.note;
+  }
   return to;
 };
 

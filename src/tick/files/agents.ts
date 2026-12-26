@@ -53,10 +53,17 @@ const CLAUDE_TIER: Record<string, string> = {
   small: "haiku",
 };
 /** Kiro's model for each tier. An account may not offer every one of them. */
-export const KIRO_TIER: Record<string, string> = {
+const KIRO_TIER: Record<string, string> = {
   large: "claude-opus-5.5",
   mid: "claude-sonnet-5.5",
   small: "claude-haiku-4.5",
+};
+
+/** Each CLI's model for a tier. OpenCode's agents name no model, so its passes cannot move to another tier. */
+export const TIER_MODELS: Record<Harness, Record<string, string>> = {
+  claude: CLAUDE_TIER,
+  opencode: {},
+  kiro: KIRO_TIER,
 };
 
 function kiroStageFiles(): Files {

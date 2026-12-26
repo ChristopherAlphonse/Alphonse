@@ -241,7 +241,7 @@ function show(): void {
   const state = readState(ROOT);
   console.log(orderText(state));
   console.log(
-    "the gate runs by itself after build and polish. These stay true: build after spec; polish after build; ship last. For reviews: scope, review, report stay; report last. The prove board has one stage, prove.",
+    "the gate runs by itself after build and polish, and repair runs by itself when the gate fails. These stay true: build after spec; polish after build; ship last. For reviews: scope, review, report stay; report last. The prove board has one stage, prove.",
   );
   console.log(
     `a stage can go after: ${WFS.map((wf) => `${wf}: ${validPlaces(state, wf).join(", ")}`).join("; ")}`,
@@ -312,7 +312,7 @@ function apply(): void {
     "the pipeline changed since this was proposed: discard it and propose again",
   );
   const comp = compileState(pending);
-  const parked = new Set(["gate", "ready", "rejected", "needs-human"]);
+  const parked = new Set(["gate", "repair", "ready", "rejected", "needs-human"]);
   const stuck = allJobs()
     .filter((job) => {
       const next = comp[workflowOf(job)]?.next ?? {};
@@ -320,7 +320,7 @@ function apply(): void {
       const parkedFromRemoved =
         job.stage === "needs-human" &&
         job.parked_from !== undefined &&
-        job.parked_from !== "gate" &&
+        !parked.has(job.parked_from) &&
         !(job.parked_from in next);
       return stageRemoved || parkedFromRemoved;
     })

@@ -22,7 +22,8 @@ const JSON_INDENT = 2;
 /** One eval: the fixture each case starts from, the stage it runs, and how its output is graded. */
 export type Eval<Case extends { id: string; control?: boolean }> = {
   name: string;
-  stage: string;
+  /** The stage to run. Leave it out to run the one `prepare` moved the job to. */
+  stage?: string;
   jobId: string;
   cases: Case[];
   /** Fills the empty git repo at `root`. `config.json` is already written. */
@@ -139,7 +140,7 @@ export function runEval<Case extends { id: string; control?: boolean }>(spec: Ev
       try {
         alphonse(root, "tick", ["install", cli]);
         const pass = Bun.spawnSync(
-          [process.execPath, join(import.meta.dir, "pass.ts"), cli, spec.jobId, spec.stage],
+          [process.execPath, join(import.meta.dir, "pass.ts"), cli, spec.jobId, spec.stage ?? ""],
           { cwd: root, env: env(root), stdout: "inherit", stderr: "inherit" },
         );
         const body = spec.artifact(root, each);

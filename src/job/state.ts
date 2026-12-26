@@ -28,6 +28,7 @@ export const EXTRA_REVIEWERS = new Set(["architecture", "security"]);
 export const SENSITIVE =
   /(^|\/)(auth|login|session|token|secret|crypt|permission|acl|rbac|oauth|jwt|password|\.env)[^/]*|(^|\/)(proxy|middleware)\.(ts|js)$/i;
 export const CHECKS_FILE = "checks.md";
+export const REPAIR_FILE = "repair.md";
 export const SPEC_FILE = "spec.md";
 export const POST_REQUEST_FILE = "post-requested.md";
 export const OPEN_PR_REQUEST_FILE = "openpr-requested.md";
@@ -88,6 +89,8 @@ export type Job = {
   review_job?: string;
   outcome?: { stage: string; status: string; why: string };
   no_tests?: string;
+  failures?: string[];
+  is_repeat_failure?: boolean;
   [extra: string]: unknown;
 };
 
@@ -233,7 +236,9 @@ export function dropGateLogs(jid: string): void {
   const dir = jobdir(jid);
   for (const round of readdirSync(dir).filter((name) => /^round-\d+$/.test(name))) {
     const roundDir = join(dir, round);
-    rmSync(join(roundDir, CHECKS_FILE), { force: true });
+    for (const name of [CHECKS_FILE, REPAIR_FILE]) {
+      rmSync(join(roundDir, name), { force: true });
+    }
     if (!readdirSync(roundDir).length) {
       rmSync(roundDir, { recursive: true });
     }

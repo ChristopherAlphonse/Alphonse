@@ -2,7 +2,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { BROKEN_SEAL_REASON } from "../../lib/time.ts";
 import type { Obj } from "../../lib/value.ts";
-import { CHECKS_FILE, type Job, jobdir, kv } from "../state.ts";
+import { CHECKS_FILE, REPAIR_FILE, type Job, jobdir, kv } from "../state.ts";
 import { savedUsage, spentText, totalUsage } from "../usage.ts";
 import { prLink } from "../repo/open-pr.ts";
 import { canOpenPr, needsYou, openPrPending, postState, waitingOnHuman } from "./human.ts";
@@ -10,7 +10,14 @@ import { stallOf } from "./stall.ts";
 import { shownProgress } from "./tasks.ts";
 import { stageSkill, workflowOf } from "./workflow.ts";
 
-const HIDDEN = new Set([CHECKS_FILE, "build.md", "polish.md", "commit.md", "commit-push.md"]);
+const HIDDEN = new Set([
+  CHECKS_FILE,
+  REPAIR_FILE,
+  "build.md",
+  "polish.md",
+  "commit.md",
+  "commit-push.md",
+]);
 
 export const jobFiles = (dir: string): string[] => {
   const out: string[] = [];

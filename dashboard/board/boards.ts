@@ -108,6 +108,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
         ...(job.stage === "gate" || job.gate
           ? [{ text: `gate ${job.gate || "pending"}`, cls: job.gate || "" }]
           : []),
+        ...(job.stage === "repair" ? [{ text: "repairing", cls: "FAIL" }] : []),
         ...(job.commit || job.tip
           ? [
               {

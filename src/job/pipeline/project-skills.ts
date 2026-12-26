@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { loadConfig } from "../../lib/config.ts";
 import { need } from "../../lib/errors.ts";
 import { isObj, strs } from "../../lib/value.ts";
-import { BASE_ORDER, SKILL_NAME, readState } from "./pipeline.ts";
+import { BASE_ORDER, ENGINE_STAGES, SKILL_NAME, readState } from "./pipeline.ts";
 
 /** Where a project's own skills are looked up, first match wins. The same list on every CLI. */
 const PROJECT_SKILL_FOLDERS = [
@@ -13,6 +13,7 @@ const PROJECT_SKILL_FOLDERS = [
   ".kiro/skills",
   ".agents/skills",
 ];
+const SAME_SKILLS_AS: Record<string, string> = { repair: "build" };
 const DESCRIPTION_CHARS = 160;
 const FRONT_MATTER = /^---\n(?<head>[\s\S]*?)\n---/;
 const DESCRIPTION = /^description:[ \t]*(?<first>.*)(?<rest>(?:\n[ \t]+.*)*)/m;
@@ -53,9 +54,14 @@ const findSkill = (root: string, name: string): string | undefined =>
       )
     : undefined;
 
-/** The skills `stage_skills` in config.json attaches to a stage, leaving out any that do not exist. */
+/**
+ * The skills `stage_skills` in config.json attaches to a stage, leaving out any that do not exist.
+ * Repair changes the same code as build, so it uses build's unless it has its own.
+ */
 export function projectSkills(root: string, sid: string): ProjectSkill[] {
-  return (stageSkills(root)[sid] ?? []).flatMap((name) => {
+  const skills = stageSkills(root);
+  const names = skills[sid] ?? skills[SAME_SKILLS_AS[sid] ?? ""] ?? [];
+  return names.flatMap((name) => {
     const path = findSkill(root, name);
     return path
       ? [{ name, path, description: skillDescription(readFileSync(join(root, path), "utf8")) }]
@@ -66,7 +72,9 @@ export function projectSkills(root: string, sid: string): ProjectSkill[] {
 /** Every `stage_skills` entry that names an unknown stage or a skill the project does not have. */
 export function projectSkillProblems(root: string): string[] {
   const { order } = readState(root);
-  const stages = new Set(Object.keys(BASE_ORDER).flatMap((wf) => strs(order[wf])));
+  const stages = new Set(
+    Object.keys(BASE_ORDER).flatMap((wf) => [...strs(order[wf]), ...(ENGINE_STAGES[wf] ?? [])]),
+  );
   return Object.entries(stageSkills(root)).flatMap(([sid, names]) => [
     ...(stages.has(sid) ? [] : [`stage_skills: ${sid} is not a stage in this project's pipeline`]),
     ...names

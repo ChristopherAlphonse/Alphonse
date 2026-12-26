@@ -133,10 +133,11 @@ test("jobPlace names the board and the column a job shows in, not its internal s
   ];
   const board = { ...definition, label: "Feature", stages, homeStage: "build" };
   state.viewsByBoardId.set("main", {
-    ...view([job("checking", "gate"), job("done", "ready")]),
+    ...view([job("checking", "gate"), job("fixing", "repair"), job("done", "ready")]),
     definition: board,
   });
   expect(jobPlace("checking")).toEqual({ board: "Feature", column: "Feature" });
+  expect(jobPlace("fixing")).toEqual({ board: "Feature", column: "Feature" });
   expect(jobPlace("done")).toEqual({ board: "Feature", column: "Ready" });
   expect(jobPlace("unknown")).toBeNull();
 });

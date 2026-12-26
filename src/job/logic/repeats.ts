@@ -9,7 +9,8 @@ const BLOCKED_STATUS = /^\S+ BLOCKED(?:: (?<why>.*))?$/;
 
 export type Repeat = { signature: string; count: number; jobs: string[]; last: string };
 
-const normalize = (text: string): string =>
+/** Drops what changes between two reports of the same failure: paths, numbers, case and spacing. */
+export const normalize = (text: string): string =>
   text
     .toLowerCase()
     .replace(/\S*[/\\]\S*/g, "<path>")

@@ -91,3 +91,12 @@ test("no model is named when kiro lists none, or on another CLI", () => {
   expect(modelOverride("claude", "spec", ["auto"])).toBeNull();
   expect(modelOverride("opencode", "spec", ["auto"])).toBeNull();
 });
+
+test("a pass moved to another tier names that tier's model, except on opencode, which has none", () => {
+  expect(modelOverride("claude", "repair", [], "mid")).toBe("sonnet");
+  expect(modelOverride("opencode", "repair", [], "mid")).toBeNull();
+  const raised = modelOverride("kiro", "repair", [], "mid") ?? "";
+  expect(raised).toContain("sonnet");
+  expect(modelOverride("kiro", "repair", ["auto", raised], "mid")).toBe(raised);
+  expect(modelOverride("kiro", "repair", ["auto"], "mid")).toBe("auto");
+});

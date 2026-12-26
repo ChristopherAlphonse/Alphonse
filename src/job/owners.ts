@@ -1,4 +1,5 @@
-import { closeSync, mkdirSync, openSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, renameSync } from "node:fs";
+import { openPlain, replaceFile } from "../lib/plain-file.ts";
 import { basename, join } from "node:path";
 import { alive, procStart } from "../lib/compat.ts";
 import { flock } from "../lib/lock.ts";
@@ -83,7 +84,7 @@ export function registerOwner(root: string): void {
   const dir = stateDir(root);
   mkdirSync(dir, { recursive: true });
   const lockPath = join(dir, "owners.lock");
-  const fd = openSync(lockPath, "w");
+  const fd = openPlain(lockPath, "replace");
   try {
     flock(fd, lockPath);
     const owners = [
@@ -93,7 +94,7 @@ export function registerOwner(root: string): void {
       owner,
     ];
     const tmp = join(dir, "owners.tmp");
-    writeFileSync(tmp, formatJson(owners));
+    replaceFile(tmp, formatJson(owners));
     renameSync(tmp, join(dir, "owners.json"));
   } finally {
     closeSync(fd);

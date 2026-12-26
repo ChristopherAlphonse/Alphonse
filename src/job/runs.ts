@@ -1,13 +1,5 @@
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { appendToFile, replaceFile } from "../lib/plain-file.ts";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { EXIT } from "../lib/errors.ts";
@@ -73,14 +65,14 @@ export function openRun(label: RunLabel, pid: number): string {
   const id = `${start.replaceAll(":", "-")}-${pid}`;
   const path = join(RUNS_DIR, `${id}.jsonl`);
   // cwd names the folder claude keeps subagent transcripts in.
-  writeFileSync(path, `${JSON.stringify({ alphonse: "run", ...label, pid, start, cwd: ROOT })}\n`);
+  replaceFile(path, `${JSON.stringify({ alphonse: "run", ...label, pid, start, cwd: ROOT })}\n`);
   recordRun(id, label.job ?? "");
   return path;
 }
 
 /** Ends a run's log with its exit code and saves what it used to its job's total. */
 export function closeRun(path: string, exit: number): void {
-  appendFileSync(path, `\n${JSON.stringify({ alphonse: "end", exit, end: now() })}\n`);
+  appendToFile(path, `\n${JSON.stringify({ alphonse: "end", exit, end: now() })}\n`);
   settleRuns([basename(path)]);
 }
 

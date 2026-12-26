@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { BROKEN_SEAL_REASON, auditSealBroken } from "../../lib/time.ts";
+import { gitLinkProblem } from "../../lib/host-git.ts";
 import { type Obj, txt } from "../../lib/value.ts";
 import { gitFiles, git } from "../repo/repo.ts";
 import { STATE, type Job, auditLines } from "../state.ts";
@@ -57,6 +58,10 @@ export function auditedState(jid: string, lines: Obj[] = auditLines()): Audited 
 }
 
 function worktreeProblems(job: CheckedJob, wt: string): string[] {
+  const tampered = gitLinkProblem(wt);
+  if (tampered) {
+    return [tampered];
+  }
   const probs: string[] = [];
   const want = job.branch ? `refs/heads/${job.branch}` : "";
   if (git(["symbolic-ref", "-q", "HEAD"], wt).stdout.trim() !== want) {

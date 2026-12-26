@@ -1,7 +1,9 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { EXIT, need } from "../../lib/errors.ts";
-import { commitTitle, hookDepsMissing, installHookDeps } from "../repo/commit-prep.ts";
+import { commitTitle, hookDepsMissing, runBeforeCommit } from "../repo/commit-prep.ts";
+import { commitHooks, hookDepsCommand, messageAfter } from "../repo/hooks.ts";
 import { enforce } from "../logic/enforce.ts";
 import { canOpenPr, postState } from "../logic/human.ts";
 import { type Opened, openPrRecorded } from "../repo/open-pr.ts";
@@ -36,6 +38,16 @@ import { humanOnly, serialized } from "./shared.ts";
 const COMMIT_ERROR_CHARS = 600;
 const FIRST_REPEAT_SUFFIX = 2;
 
+function messageAfterHooks(worktree: string, jid: string, title: string): string {
+  const hooks = commitHooks(worktree, jid, title);
+  if (!hooks) {
+    return title;
+  }
+  const refused = runBeforeCommit(hooks.command, worktree);
+  need(!refused, `a commit hook refused: ${refused}`);
+  return messageAfter(hooks);
+}
+
 export function cmdCommit(jid: string): void {
   serialized(() => {
     humanOnly();
@@ -50,7 +62,7 @@ export function cmdCommit(jid: string): void {
     const cwd = job.worktree;
     need(cwd, "no worktree");
     if (hookDepsMissing(cwd)) {
-      const failed = installHookDeps(cwd);
+      const failed = runBeforeCommit(hookDepsCommand(jid), cwd);
       need(!failed, `the commit hook needs node_modules and bun install failed: ${failed}`);
     }
     const checks = kv(join(dir, `round-${job.round}`, CHECKS_FILE));
@@ -62,7 +74,8 @@ export function cmdCommit(jid: string): void {
     const hits = protectedHits(cwd, baseOf(job));
     need(!hits.length, `protected paths touched: ${hits.join(", ")}`);
     need(git(["add", "-A"], cwd).code === EXIT.ok, "git add failed");
-    const res = git(["commit", "-m", title], cwd);
+    const message = messageAfterHooks(cwd, jid, title);
+    const res = git(["commit", "-m", message], cwd);
     need(
       res.code === EXIT.ok,
       `git commit refused: ${(res.stdout + res.stderr).trim().slice(-COMMIT_ERROR_CHARS)}`,
@@ -110,7 +123,7 @@ export function cmdPostComments(jid: string): void {
     humanOnly();
     const job = loadJob(jid);
     need(postState(job) === "ready", `${jid} has no unposted comments.md to post`);
-    writeFileSync(join(jobdir(jid), POST_REQUEST_FILE), `${now()}\n`);
+    replaceFile(join(jobdir(jid), POST_REQUEST_FILE), `${now()}\n`);
     audit("post-comments", jid, "requested");
   });
 }
@@ -120,7 +133,7 @@ export function cmdOpenPr(jid: string): void {
     humanOnly();
     const job = loadJob(jid);
     need(canOpenPr(job), `${jid} has no pr-body.md to open a PR/MR from`);
-    writeFileSync(join(jobdir(jid), OPEN_PR_REQUEST_FILE), `${now()}\n`);
+    replaceFile(join(jobdir(jid), OPEN_PR_REQUEST_FILE), `${now()}\n`);
     audit("open-pr", jid, "requested");
   });
 }

@@ -7,9 +7,9 @@ import {
   readFileSync,
   renameSync,
   statSync,
-  writeFileSync,
   writeSync,
 } from "node:fs";
+import { replaceFile } from "./plain-file.ts";
 import { join } from "node:path";
 import { formatJson } from "./json.ts";
 import { isObj } from "./value.ts";
@@ -56,7 +56,7 @@ function readSeal(stateDir: string): Seal | null {
 
 function writeSeal(stateDir: string, seal: Seal): void {
   const tmp = join(stateDir, `${SEAL_FILE}.${process.pid}.tmp`);
-  writeFileSync(tmp, JSON.stringify(seal), { mode: SEAL_MODE });
+  replaceFile(tmp, JSON.stringify(seal), SEAL_MODE);
   renameSync(tmp, join(stateDir, SEAL_FILE));
 }
 
@@ -106,7 +106,7 @@ export function audit(
   mkdirSync(stateDir, { recursive: true });
   const fd = openSync(
     join(stateDir, "audit.log"),
-    constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT,
+    constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW,
     AUDIT_LOG_MODE,
   );
   let report = false;
@@ -118,7 +118,7 @@ export function audit(
     }
     try {
       const { dev, ino, size } = fstatSync(fd);
-      report = keepSeal(stateDir, dev, ino, size);
+      report = !process.env["ALPHONSE_IN_SBX"] && keepSeal(stateDir, dev, ino, size);
     } catch {
       // the append is the record; a seal that cannot be written must not fail it
     }

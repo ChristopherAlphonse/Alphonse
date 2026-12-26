@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { type Job, STATE, TERMINAL, allJobs, standingRules } from "../state.ts";
 
@@ -63,7 +64,7 @@ export function cmdHandoff(): void {
   const text = buildHandoff();
   if (text) {
     mkdirSync(STATE, { recursive: true });
-    writeFileSync(join(STATE, "handoff.md"), text);
+    replaceFile(join(STATE, "handoff.md"), text);
     process.stdout.write(text);
   }
 }

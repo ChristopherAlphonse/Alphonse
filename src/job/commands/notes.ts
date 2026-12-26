@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { join, resolve } from "node:path";
 import { die, need } from "../../lib/errors.ts";
 import { transitions } from "../logic/workflow.ts";
@@ -128,7 +129,7 @@ export function cmdEdit(jid: string, name: string, oldText: string, newText: str
       resolve(path, ".."),
       `.edit-${process.pid}-${Math.random().toString(BASE36).slice(RANDOM_FRACTION_PREFIX.length)}`,
     );
-    writeFileSync(tmp, out);
+    replaceFile(tmp, out);
     renameSync(tmp, path);
     audit(
       "edit",
@@ -165,7 +166,7 @@ export function cmdStanding(...args: string[]): void {
       die("usage: standing | standing add <text> | standing rm <number>");
     }
     mkdirSync(STATE, { recursive: true });
-    writeFileSync(join(STATE, "standing.md"), rules.map((rule) => `- ${rule}\n`).join(""));
+    replaceFile(join(STATE, "standing.md"), rules.map((rule) => `- ${rule}\n`).join(""));
     audit(`standing-${op}`, "", text.slice(0, AUDIT_TEXT_CHARS));
     console.log(`standing rules now: ${rules.length}`);
   });

@@ -243,7 +243,7 @@ Every agent pass and every `checks` command runs under [Anthropic Sandbox Runtim
 
 - A new requirement: `srt`, and on Linux `bwrap`, `socat` and `ripgrep`.
 - Each CLI's service hosts and state folders must be listed and kept current.
-- Reads outside the credential stores stay open, so it isolates less than a container.
+- Reads outside the credential stores stay open, so it isolates less than a container. `sandbox.runner: "sbx"` closes that with a Docker virtual machine, for a separate sign-in and Linux checks.
 
 **Alternatives:** each CLI's own sandbox (they differ: Kiro's covers shell commands only, per [Kiro's docs](https://kiro.dev/docs/sandbox/)); a container or microVM for checks.
 

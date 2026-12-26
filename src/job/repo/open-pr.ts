@@ -1,4 +1,5 @@
-import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, rmSync } from "node:fs";
+import { appendToFile, replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { EXIT, die, need } from "../../lib/errors.ts";
 import {
@@ -11,7 +12,10 @@ import {
   repoOf,
 } from "../state.ts";
 import { type Obj, isObj } from "../../lib/value.ts";
+import { hostGitArgs, hostGitEnv } from "../../lib/host-git.ts";
+import type { AgentCommand } from "../sandbox.ts";
 import { hookDepsMissing } from "./commit-prep.ts";
+import { commitHooks, hookDepsCommand, messageAfter, pushHook, withoutHumanKey } from "./hooks.ts";
 import { prContent } from "./pr-body.ts";
 import { protectedHits } from "./repo.ts";
 
@@ -19,6 +23,7 @@ const GIT_TIMEOUT_MS = 300_000;
 const FORGE_TIMEOUT_MS = 60_000;
 const REASON_TAIL_CHARS = 600;
 const ORIGIN_PREFIX = "origin/";
+const FORGES: ReadonlySet<string> = new Set(["gh", "glab"]);
 const INTEGRATION_BRANCHES = new Set(["main", "master"]);
 const URL_IN_OUTPUT = /https?:\/\/\S+/g;
 const HOST_OF_REMOTE = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?(?<host>[^/:]+)/i;
@@ -26,22 +31,26 @@ const HOST_OF_REMOTE = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?(?<host>[^/:]+)/i;
 export type PrState = "open" | "draft" | "merged" | "closed";
 export type Cli = "gh" | "glab";
 export type Ran = { code: number; stdout: string; stderr: string };
-export type Run = (argv: string[], cwd: string, stdin?: string) => Promise<Ran>;
+type Env = Record<string, string | undefined>;
+type Extra = { stdin?: string; env?: Env };
+export type Run = (argv: string[], cwd: string, extra?: Extra) => Promise<Ran>;
 type Found = { id: string; url: string; state: PrState };
 
 const tailOf = (text: string): string => text.trim().slice(-REASON_TAIL_CHARS);
 const failure = (ran: Ran): string => tailOf(`${ran.stdout}\n${ran.stderr}`);
 
-export const realRun: Run = async (argv, cwd, stdin) => {
-  const env = { ...process.env };
-  delete env["ALPHONSE_HUMAN_KEY"];
-  const proc = Bun.spawn(argv, {
+export const realRun: Run = async (argv, cwd, { stdin, env: given } = {}) => {
+  const [program = "", ...args] = argv;
+  const isHostProgram = program === "git" || FORGES.has(program);
+  const env = isHostProgram ? hostGitEnv(cwd) : (given ?? withoutHumanKey());
+  const command = program === "git" ? [program, ...hostGitArgs(args, cwd, env)] : argv;
+  const proc = Bun.spawn(command, {
     cwd,
     env,
     stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
     stdout: "pipe",
     stderr: "pipe",
-    timeout: argv[0] === "git" || argv[0] === "bun" ? GIT_TIMEOUT_MS : FORGE_TIMEOUT_MS,
+    timeout: FORGES.has(program) ? FORGE_TIMEOUT_MS : GIT_TIMEOUT_MS,
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),
@@ -163,7 +172,7 @@ async function createOrEdit(
       cli === "gh"
         ? ["gh", "pr", "edit", existing.id, "--title", title, "--body-file", "-"]
         : ["glab", "mr", "update", existing.id, "--title", title, "--description-file", "-"];
-    const done = await run(edit, cwd, body);
+    const done = await run(edit, cwd, { stdin: body });
     need(done.code === EXIT.ok, `could not update the PR/MR: ${failure(done)}`);
     return existing;
   }
@@ -197,19 +206,27 @@ async function createOrEdit(
           "--yes",
           "--push=false",
         ];
-  const done = await run(draft ? [...create, "--draft"] : create, cwd, body);
+  const done = await run(draft ? [...create, "--draft"] : create, cwd, { stdin: body });
   need(done.code === EXIT.ok, `could not create the PR/MR: ${failure(done)}`);
   const url = `${done.stdout}\n${done.stderr}`.match(URL_IN_OUTPUT)?.at(-1);
   need(url, `the PR/MR was created but no link came back: ${failure(done)}`);
   return { id: "", url, state: draft ? "draft" : "open" };
 }
 
-async function commitAndPush(run: Run, cwd: string, branch: string, title: string): Promise<void> {
+const runSandboxed = (run: Run, { argv, env }: AgentCommand, cwd: string): Promise<Ran> =>
+  run(argv, cwd, { env });
+
+type Push = { cwd: string; jid: string; branch: string; title: string; remoteUrl: string };
+
+async function commitAndPush(
+  run: Run,
+  { cwd, jid, branch, title, remoteUrl }: Push,
+): Promise<void> {
   const dirty = await run(["git", "status", "--porcelain"], cwd);
   need(dirty.code === EXIT.ok, `git status failed: ${failure(dirty)}`);
   if (dirty.stdout.trim()) {
     if (hookDepsMissing(cwd)) {
-      const installed = await run(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], cwd);
+      const installed = await runSandboxed(run, hookDepsCommand(jid), cwd);
       need(
         installed.code === EXIT.ok,
         `the commit hook needs node_modules and bun install failed: ${failure(installed)}`,
@@ -217,8 +234,19 @@ async function commitAndPush(run: Run, cwd: string, branch: string, title: strin
     }
     const added = await run(["git", "add", "-A"], cwd);
     need(added.code === EXIT.ok, `git add failed: ${failure(added)}`);
-    const committed = await run(["git", "commit", "-m", title], cwd);
+    const hooks = commitHooks(cwd, jid, title);
+    if (hooks) {
+      const checked = await runSandboxed(run, hooks.command, cwd);
+      need(checked.code === EXIT.ok, `a commit hook refused: ${failure(checked)}`);
+    }
+    const message = hooks ? messageAfter(hooks) : title;
+    const committed = await run(["git", "commit", "-m", message], cwd);
     need(committed.code === EXIT.ok, `git commit refused: ${failure(committed)}`);
+  }
+  const beforePush = pushHook(cwd, jid, branch, remoteUrl);
+  if (beforePush) {
+    const checked = await runSandboxed(run, beforePush, cwd);
+    need(checked.code === EXIT.ok, `the pre-push hook refused: ${failure(checked)}`);
   }
   const pushed = await run(["git", "push", "-u", "origin", branch], cwd);
   need(pushed.code === EXIT.ok, `git push rejected: ${failure(pushed)}`);
@@ -231,7 +259,8 @@ export async function openPr(jid: string, run: Run = realRun): Promise<Opened> {
   need(!job.review, `${jid} is a review job`);
   const dir = jobdir(jid);
   const bodyFile = join(dir, "pr-body.md");
-  need(existsSync(bodyFile), "pr-body.md missing");
+  const isPlainFile = lstatSync(bodyFile, { throwIfNoEntry: false })?.isFile();
+  need(isPlainFile, "pr-body.md missing");
   const { title, body } = prContent(readFileSync(bodyFile, "utf8"));
   const branch = job.branch;
   need(branch, "the job has no branch");
@@ -244,7 +273,7 @@ export async function openPr(jid: string, run: Run = realRun): Promise<Opened> {
   need(branch !== base && !INTEGRATION_BRANCHES.has(branch), `${branch} is the default branch`);
   const hits = protectedHits(cwd, baseOf(job));
   need(!hits.length, `protected paths touched: ${hits.join(", ")}`);
-  await commitAndPush(run, cwd, branch, title);
+  await commitAndPush(run, { cwd, jid, branch, title, remoteUrl: remote.stdout.trim() });
   const head = await run(["git", "rev-parse", `refs/heads/${branch}`], repo);
   need(head.stdout.trim() !== baseOf(job), "nothing is committed on the job branch yet");
   const existing = await lookup(cli, run, cwd, branch);
@@ -253,7 +282,7 @@ export async function openPr(jid: string, run: Run = realRun): Promise<Opened> {
     : "";
   const draft = !/^GATE:\s*PASS\b/m.test(gate);
   const made = await createOrEdit(cli, run, cwd, { branch, base, title, body, draft, existing });
-  writeFileSync(join(dir, PR_URL_FILE), `${made.url}\n${made.state}\n`);
+  replaceFile(join(dir, PR_URL_FILE), `${made.url}\n${made.state}\n`);
   rmSync(join(dir, OPEN_PR_REQUEST_FILE), { force: true });
   audit("open-pr", jid, made.url);
   return { url: made.url, state: made.state };
@@ -275,7 +304,7 @@ export async function openPrRecorded(jid: string, run: Run = realRun): Promise<O
   } catch (error) {
     const why = tailOf(error instanceof Error ? error.message : String(error)).replace(/\s+/g, " ");
     audit("open-pr", jid, `left for a session: ${why}`);
-    appendFileSync(requestFile, `${why}\n`);
+    appendToFile(requestFile, `${why}\n`);
     return null;
   }
 }

@@ -1,4 +1,5 @@
-import { mkdirSync, openSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import { openPlain, replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { forwardAudit, startForwarding } from "../../job/audit-forward.ts";
 import { exitWhenOrphaned, registerOwner } from "../../job/owners.ts";
@@ -37,7 +38,7 @@ function claimLoopSlot(): void {
   const state = join(ROOT, ".planning", "alphonse");
   mkdirSync(state, { recursive: true });
   const lockPath = join(state, "tick-loop.lock");
-  const lock = openSync(lockPath, "w"); // held open for the lock
+  const lock = openPlain(lockPath, "replace"); // held open for the lock
   try {
     flock(lock, lockPath, "fail-if-busy");
   } catch (error) {
@@ -46,7 +47,7 @@ function claimLoopSlot(): void {
     }
     throw error;
   }
-  writeFileSync(
+  replaceFile(
     join(state, "tick-loop.pid"),
     formatJson({ pid: process.pid, start: procStart(process.pid) }),
   );

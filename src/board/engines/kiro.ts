@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { isObj, obj, txt } from "../../lib/value.ts";
 import { STATE } from "../../job/state.ts";
@@ -17,7 +18,7 @@ function loadSession(): string {
 function saveSession(session: string): void {
   mkdirSync(STATE, { recursive: true });
   if (session) {
-    writeFileSync(sessionFile(), `${session}\n`);
+    replaceFile(sessionFile(), `${session}\n`);
   } else {
     rmSync(sessionFile(), { force: true });
   }

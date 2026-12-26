@@ -1,19 +1,12 @@
 import { spawn } from "node:child_process";
-import {
-  appendFileSync,
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { closeSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { appendToFile, openPlain, replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { killGroup, procStart } from "../../lib/compat.ts";
 import { formatJson } from "../../lib/json.ts";
 import { LockBusy, flock } from "../../lib/lock.ts";
 import { closeRun, openRun, type RunLabel } from "../../job/runs.ts";
-import { sandboxEngineCommand } from "../../job/sandbox.ts";
+import { sandboxEngineCommand, stopSandbox } from "../../job/sandbox.ts";
 import { ROOT, STATE, audit, now } from "../../job/state.ts";
 import type { Done } from "./types.ts";
 
@@ -71,7 +64,7 @@ async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Pro
   const pid = child.pid ?? 0;
   const rec = join(run, `${process.pid}-${pid}.json`);
   const runPath = openRun(label, pid);
-  writeFileSync(
+  replaceFile(
     rec,
     formatJson({
       tick: process.pid,
@@ -86,7 +79,7 @@ async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Pro
     let err = "";
     child.stdout?.on("data", (chunk: Buffer) => {
       out += chunk.toString();
-      appendFileSync(runPath, chunk);
+      appendToFile(runPath, chunk);
     });
     child.stderr?.on("data", (chunk: Buffer) => (err += chunk.toString()));
     if (stdin !== null) {
@@ -104,10 +97,11 @@ async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Pro
     audit("agent", "", `${engine} pgid ${pid} exit ${code}`);
     const loginRefused = code && AUTH_FAILURE.test(`${out}\n${err}`);
     if (loginRefused) {
-      writeFileSync(block, `${engine} refused its login on ${now()}\n`);
+      replaceFile(block, `${engine} refused its login on ${now()}\n`);
     }
     return { code, out, err };
   } finally {
+    stopSandbox(command);
     rmSync(rec, { force: true });
   }
 }
@@ -126,7 +120,7 @@ export async function runAgent(
     throw new AuthBlocked(block);
   }
   const lockPath = join(run, "agent.lock");
-  const slot = openSync(lockPath, "w");
+  const slot = openPlain(lockPath, "replace");
   try {
     try {
       flock(slot, lockPath, "fail-if-busy");

@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { CONFIG_FILE, checkCommands } from "../../lib/config.ts";
 import { EXIT, need } from "../../lib/errors.ts";
@@ -9,7 +10,7 @@ import { oracleProblems } from "../logic/oracle.ts";
 import { silencedProblems } from "../logic/silenced.ts";
 import { transitions } from "../logic/workflow.ts";
 import { fingerprint, protectedHits } from "../repo/repo.ts";
-import { sandboxCommand } from "../sandbox.ts";
+import { sandboxCommand, stopSandbox } from "../sandbox.ts";
 import {
   CHECKS_FILE,
   type Job,
@@ -72,6 +73,7 @@ function runCheck(
     timeout: limit * MS_PER_SECOND,
   });
   if (result.exitedDueToTimeout) {
+    stopSandbox(command);
     return { ok: false, out: `timed out after ${limit}s` };
   }
   return {
@@ -212,7 +214,7 @@ export function cmdGate(jid: string): void {
     .filter(({ out }) => out)
     .map(({ name, out }) => `\n## ${name}\n\n${out}\n`)
     .join("");
-  writeFileSync(join(rd, CHECKS_FILE), `${head}${body}`);
+  replaceFile(join(rd, CHECKS_FILE), `${head}${body}`);
   if (!passed) {
     const items = failed.flatMap(({ why, lesson }) => [why, ...lesson.map((line) => `  ${line}`)]);
     addLesson(jid, `Round ${job.round}: gate failed after ${job.gate_for || "build"}`, items);

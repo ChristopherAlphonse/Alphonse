@@ -1,5 +1,6 @@
 import { dlopen, FFIType } from "bun:ffi";
-import { closeSync, mkdirSync, openSync } from "node:fs";
+import { closeSync, mkdirSync } from "node:fs";
+import { openPlain } from "./plain-file.ts";
 import { join } from "node:path";
 import { assertPosix } from "./compat.ts";
 
@@ -58,7 +59,7 @@ export function locked<Result>(
   }
   mkdirSync(stateDir, { recursive: true });
   const path = join(stateDir, "job.lock");
-  const fd = openSync(path, "w");
+  const fd = openPlain(path, "replace");
   try {
     flock(fd, path, mode);
     const previous = heldDir;

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { gitLinkProblem } from "../../lib/host-git.ts";
 import type { Obj } from "../../lib/value.ts";
 import { commitTitle } from "../repo/commit-prep.ts";
 import { branchHasCommit } from "../repo/repo.ts";
@@ -32,7 +33,9 @@ export function waitingOnHuman(job: Job): boolean {
     return existsSync(join(dir, SPEC_FILE)) && !specApproved(job);
   }
   if (stage === "ship") {
-    return Boolean(commitTitle(join(dir, "pr-body.md"))) && !job.commit && !branchHasCommit(job);
+    const hasTitle = Boolean(commitTitle(join(dir, "pr-body.md")));
+    const isLinkIntact = !gitLinkProblem(job.worktree ?? "");
+    return isLinkIntact && hasTitle && !job.commit && !branchHasCommit(job);
   }
   return false;
 }

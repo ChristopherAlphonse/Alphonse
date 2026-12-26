@@ -1,14 +1,6 @@
 import { createHash } from "node:crypto";
-import {
-  appendFileSync,
-  existsSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { appendToFile, replaceFile } from "../lib/plain-file.ts";
 import { basename, join, resolve } from "node:path";
 import { die, need } from "../lib/errors.ts";
 import { JSON_INDENT, formatJson } from "../lib/json.ts";
@@ -176,7 +168,7 @@ export function saveJob(job: Job): void {
     dir,
     `.${process.pid}.${Math.random().toString(RADIX_36).slice(RANDOM_FRACTION_PREFIX.length)}.tmp`,
   );
-  writeFileSync(tmp, formatJson(job, { indent: JSON_INDENT }));
+  replaceFile(tmp, formatJson(job, { indent: JSON_INDENT }));
   renameSync(tmp, join(dir, "job.json"));
 }
 
@@ -258,7 +250,7 @@ export function addLesson(jid: string, title: string, items: string[]): void {
       .filter((item) => item.trim())
       .map((item) => `- ${item}`)
       .join("\n") || "- (no detail)";
-  appendFileSync(lessonsPath, `${head}\n## ${title}\n\n${body}\n`);
+  appendToFile(lessonsPath, `${head}\n## ${title}\n\n${body}\n`);
 }
 
 /** Case-sensitive glob where `*` and `?` also match `/`, and `[!...]` negates a class. */

@@ -1,6 +1,7 @@
-import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { openPlain, replaceFile } from "../../lib/plain-file.ts";
 import { closeRun, openRun, runFinalText, type RunLabel } from "../../job/runs.ts";
-import { sandboxCommand } from "../../job/sandbox.ts";
+import { sandboxCommand, stopSandbox } from "../../job/sandbox.ts";
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
 import { killGroup, procStart, spawnDetached } from "../../lib/compat.ts";
@@ -113,11 +114,12 @@ export async function runAgent(
   }
   // One agent at a time per project; the board's chat takes the same slot. flock dies with its holder, so it cannot go stale.
   const lockPath = join(dir, "agent.lock");
-  const slot = openSync(lockPath, "w");
+  const slot = openPlain(lockPath, "replace");
   flock(slot, lockPath);
   const runPath = openRun({ ...label, harness }, process.pid);
-  const runOut = openSync(runPath, "a");
+  const runOut = openPlain(runPath, "append");
   try {
+    stopSandbox(command);
     // Its own process group, so a timeout also stops every agent the pass started.
     const child = spawnDetached([program, ...programArgs], {
       cwd: ROOT,
@@ -129,7 +131,7 @@ export async function runAgent(
       child.on("exit", (code, sig) => resolve(exitCodeOf(code, sig)));
     });
     // `job cleanup` reads this to stop an agent group whose tick died. Removed on any exit from this pass.
-    writeFileSync(
+    replaceFile(
       rec,
       formatJson({
         tick: process.pid,
@@ -146,6 +148,7 @@ export async function runAgent(
       process.stdout.write(`${runFinalText(runPath)}\n`);
       return result;
     } finally {
+      stopSandbox(command);
       rmSync(rec, { force: true });
     }
   } finally {

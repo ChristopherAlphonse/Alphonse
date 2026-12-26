@@ -6,7 +6,7 @@ Every claim names the file that backs it, and anything inferred from the code is
 
 ## Alphonse at a glance
 
-**What it does.** A developer asks for a feature, a code review or an acceptance check, and Alphonse breaks the work into fixed stages (shape, spec, build, gate, review, polish, ship). It runs each stage with a fresh agent in an isolated git worktree and moves the job forward only when a file or a command’s output proves the stage is done. A local web board shows every job, and the human makes the decisions that matter: approving the spec, committing, unblocking, posting review comments and merging.
+**What it does.** A developer asks for a feature, a code review or an acceptance check, and Alphonse breaks the work into fixed stages (shape, spec, build, gate, review, polish, ship, and repair when the gate fails). It runs each stage with a fresh agent in an isolated git worktree and moves the job forward only when a file or a command’s output proves the stage is done. A local web board shows every job, and the human makes the decisions that matter: approving the spec, committing, unblocking, posting review comments and merging.
 
 **Who it is for.** Teams and individual engineers who already use an agent CLI (Claude Code, OpenCode or Kiro) and want the agent’s output to arrive as reviewed, tested, committed branches with PR/MR bodies.
 

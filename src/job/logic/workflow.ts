@@ -2,6 +2,7 @@ import { need } from "../../lib/errors.ts";
 import { arr, txt } from "../../lib/value.ts";
 import { NODES, type Comp, compileState, pipeline, readState } from "../pipeline/pipeline.ts";
 import { type Job, ROOT } from "../state.ts";
+import { REPAIR_STAGE } from "./repair.ts";
 
 export const QUICK = ["spec", "build", "ship"]; // a quick build keeps the spec approval and the gate, and skips the rest
 
@@ -34,7 +35,7 @@ export function transitions(job: Job): Record<string, Set<string>> {
     return comp.transitions;
   }
   const after = comp.next[job.gate_for || "build"] || comp.next["build"] || "ready";
-  return { ...comp.transitions, gate: new Set([after, "build", "needs-human"]) };
+  return { ...comp.transitions, gate: new Set([after, REPAIR_STAGE, "needs-human"]) };
 }
 
 export function specForward(job: Job): string {

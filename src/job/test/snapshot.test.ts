@@ -9,6 +9,7 @@ test("jobFiles lists what the user reads and hides stage status files", () => {
   for (const round of ["round-1", "round-2"]) {
     mkdirSync(join(dir, round));
     writeFileSync(join(dir, round, "checks.md"), "GATE: PASS\n");
+    writeFileSync(join(dir, round, "repair.md"), "# What the gate found\n");
   }
   writeFileSync(join(dir, "round-1", "review-code.md"), "VERDICT: PASS\n");
   for (const name of [

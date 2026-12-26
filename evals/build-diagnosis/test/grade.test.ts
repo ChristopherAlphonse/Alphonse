@@ -96,9 +96,17 @@ test("the control wants the local fix and no change to the shared parser", () =>
   ).toEqual(["changed code that was right: src/amount.ts"]);
 });
 
-test("the fixture gives the build stage a lessons file", () => {
-  const root = makeFixture("claude", caseOf("shared-cause"), prepareDiagnosis);
-  roots.push(root);
-  const lessons = join(root, ".planning", "alphonse", "jobs", JOB_ID, "lessons.md");
-  expect(readFileSync(lessons, "utf8")).toContain("Received: 1100");
+test("the fixture is a job the real gate failed, once for each round the case holds", () => {
+  for (const [id, round] of [
+    ["shared-cause", 1],
+    ["came-back", 2],
+  ] as const) {
+    const root = makeFixture("claude", caseOf(id), prepareDiagnosis);
+    roots.push(root);
+    const jobDir = join(root, ".planning", "alphonse", "jobs", JOB_ID);
+    const { stage, is_repeat_failure } = JSON.parse(readFileSync(join(jobDir, "job.json"), "utf8"));
+    expect({ stage, is_repeat_failure }).toEqual({ stage: "repair", is_repeat_failure: round > 1 });
+    const brief = readFileSync(join(jobDir, `round-${round}`, "repair.md"), "utf8");
+    expect(brief).toContain("Expected: 121050");
+  }
 });

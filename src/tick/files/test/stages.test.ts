@@ -9,6 +9,7 @@ test("pipelineStages lists each stage once, in workflow order, and leaves out th
   const ids = pipelineStages().map((stage) => stage.sid);
   expect(new Set(ids).size).toBe(ids.length);
   expect(ids).not.toContain("gate");
+  expect(ids).toContain("repair");
   expect(ids.indexOf("spec")).toBeLessThan(ids.indexOf("build"));
   expect(ids.indexOf("build")).toBeLessThan(ids.indexOf("ship"));
 });
@@ -85,7 +86,7 @@ test("only commit-push may commit, push or open the PR or MR", () => {
   expect(prompt).toContain("only after pr-body.md is written");
   expect(prompt).toContain("`gh pr create --body-file`");
   expect(prompt).toContain("never force-push or merge");
-  for (const sid of ["build", "polish", "review", "ship"]) {
+  for (const sid of ["build", "repair", "polish", "review", "ship"]) {
     const other = stagePrompt({ sid, skill: "", brief: "" }, "code");
     expect(other).toContain("never git commit, git push, force-push, merge, or open a PR or MR");
     expect(other).toContain("only a commit-push stage may push");

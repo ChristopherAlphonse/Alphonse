@@ -69,26 +69,24 @@ export function currentView(): BoardView {
 }
 
 const STAGE_NEEDS_HUMAN = "needs-human";
-const STAGE_GATE = "gate";
+const BUILD_COLUMN_STAGES = ["gate", "repair"];
 const STAGE_REJECTED = "rejected";
 const STAGE_BUILD = "build";
 const STAGE_READY = "ready";
 
 /**
  * The stage column a job is drawn in. Internal stages that have no column of their own map to
- * the one the user sees: a parked job to where it came from, gate to build, rejected to ready.
+ * the one the user sees: a parked job to where it came from, gate and repair to build, rejected to ready.
  */
 export function columnIdFor(boardView: BoardView, job: Job): string {
-  if (job.stage === STAGE_NEEDS_HUMAN) {
-    return job.parkedFrom ?? boardView.definition.homeStage;
-  }
-  if (job.stage === STAGE_GATE) {
+  const stage =
+    job.stage === STAGE_NEEDS_HUMAN
+      ? (job.parkedFrom ?? boardView.definition.homeStage)
+      : job.stage;
+  if (BUILD_COLUMN_STAGES.includes(stage)) {
     return STAGE_BUILD;
   }
-  if (job.stage === STAGE_REJECTED) {
-    return STAGE_READY;
-  }
-  return job.stage;
+  return stage === STAGE_REJECTED ? STAGE_READY : stage;
 }
 
 /**

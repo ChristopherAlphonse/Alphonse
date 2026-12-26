@@ -125,3 +125,13 @@ test("the skill reaches the stage agent on every CLI and the loop brief, and cha
 test("a project without stage_skills gets no extra prompt text", () => {
   expect(stagePrompt("fx-1", "build", "x")).not.toContain("Project skills");
 });
+
+test("repair follows the build stage's skills until it is given its own", () => {
+  const skills = { ".claude/skills/api": API, ".claude/skills/fix": API };
+  const shared = project({ build: ["api"] }, skills);
+  expect(projectSkills(shared, "repair").map(({ name }) => name)).toEqual(["api"]);
+  expect(projectSkillProblems(shared)).toEqual([]);
+  const own = project({ build: ["api"], repair: ["fix"] }, skills);
+  expect(projectSkills(own, "repair").map(({ name }) => name)).toEqual(["fix"]);
+  expect(projectSkillProblems(own)).toEqual([]);
+});

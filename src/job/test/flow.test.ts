@@ -132,7 +132,7 @@ test("a quick job goes spec, build, gate, ship, ready, with approval and commit 
   expect(readdirSync(dir("fl-1")).filter((name) => name.startsWith("round-"))).toEqual([]);
 });
 
-test("a failing gate blocks ship and sends the job back to build", async () => {
+test("a failing gate blocks ship and sends the job to repair", async () => {
   expect(job("create", "fl-2", "Fails", "--quick").code).toBe(0);
   writeFileSync(join(dir("fl-2"), "spec.md"), "STATUS: READY\n\nspec\n");
   await post("/api/build/approve", { id: "fl-2" });
@@ -149,7 +149,7 @@ test("a failing gate blocks ship and sends the job back to build", async () => {
       "GATE: FAIL",
     ),
   ).toBe(true);
-  expect(stage("fl-2")).toBe("build"); // the gate sent it back by itself
+  expect(stage("fl-2")).toBe("repair");
   expect(job("advance", "fl-2", "gate").code).not.toBe(0); // last round's READY does not carry over
   expect(job("advance", "fl-2", "ship").code).not.toBe(0); // a failed gate does not pass the job on
 });
@@ -174,7 +174,7 @@ test("the gate stores check output through rtk, so a run of repeats shrinks to o
   const gate = await gateWith("fl-3", loud);
   expect(gate.out).toContain("GATE: FAIL");
   expect(gate.checks).toContain("Compiling [x100]\nboom");
-  expect(stage("fl-3")).toBe("build");
+  expect(stage("fl-3")).toBe("repair");
 });
 
 test("the gate itself moves a passing job on, without an advance call", async () => {
@@ -210,7 +210,7 @@ test("the gate fails a job that rewrites or skips an existing test", async () =>
   expect(gate.checks).toContain("TESTS-KEPT: FAIL");
   expect(gate.checks).toContain("removed or changed lines in existing tests: keep.test.ts");
   expect(gate.checks).toContain("skip or only markers added: keep.test.ts");
-  expect(stage("or-1")).toBe("build");
+  expect(stage("or-1")).toBe("repair");
   expect(readFileSync(join(dir("or-1"), "lessons.md"), "utf8")).toContain(
     "removed or changed lines in existing tests: keep.test.ts",
   );
@@ -240,7 +240,7 @@ test("the gate fails a job that silences a check, and the lesson names the file 
   const gate = await gateSilencing("ck-1", "spec");
   expect(gate.out).toContain("GATE: FAIL");
   expect(gate.checks).toContain("CHECKS-KEPT: FAIL");
-  expect(stage("ck-1")).toBe("build");
+  expect(stage("ck-1")).toBe("repair");
   const lessons = readFileSync(join(dir("ck-1"), "lessons.md"), "utf8");
   expect(lessons).toContain("silenced check: a.ts: // @ts-ignore");
   expect(lessons).toContain("error swallowed by an empty handler: fresh.ts: catch {}");

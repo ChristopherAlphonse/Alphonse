@@ -6,7 +6,6 @@ import { JOB_ID, prepareDiagnosis } from "./prepare.ts";
 
 runEval({
   name: "build-diagnosis",
-  stage: "build",
   jobId: JOB_ID,
   cases: DIAGNOSIS_CASES,
   prepare: prepareDiagnosis,

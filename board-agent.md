@@ -28,7 +28,7 @@ A job made with `create <id> <title> --repo <dir>` works in that git repo instea
 
 ## How a job moves
 
-Each stage writes a file whose first line says how it went (`STATUS: READY`, `VERDICT: CHANGES`, `GATE: PASS`), except build, polish and custom stages, which report with `job status` into job.json and write no file. `bin/job advance` reads that line and refuses an illegal move. A gate passes on a command's output, never on an agent saying "done". A job failing `max_rounds` times parks itself as `needs-human`.
+Each stage writes a file whose first line says how it went (`STATUS: READY`, `VERDICT: CHANGES`, `GATE: PASS`), except build, repair, polish and custom stages, which report with `job status` into job.json and write no file. `bin/job advance` reads that line and refuses an illegal move. A gate passes on a command's output, never on an agent saying "done". A job failing `max_rounds` times parks itself as `needs-human`.
 
 Three moves belong to the user, as board buttons, and nothing you run can do them: **Approve spec**, **Commit locally**, **Unblock**. Say which button the user needs and why. Plain `git commit` and `git push` are allowed; they are not the buttons. A `commit-push` stage is not a button either: the TICK loop runs it. If a job sits in it and never moves, no loop is running for this project.
 
@@ -49,7 +49,7 @@ Run the command and read what it printed before you say it worked. If it refused
 
 ## Changing the pipeline (nodes)
 
-Stage order is free. You can add, remove and move any stage, built-in or custom, in the build, review or prove workflow. A "task" or "node" the user asks for is a stage. The **gate** is not in the order: it runs by itself after any stage that changes code (build, polish) and passes the job to the stage after that one.
+Stage order is free. You can add, remove and move any stage, built-in or custom, in the build, review or prove workflow. A "task" or "node" the user asks for is a stage. The **gate** is not in the order: it runs by itself after any stage that changes code (build, repair, polish) and passes the job to the stage after that one. When it fails, the job goes to **repair**, which is not in the order either: it fixes the failure and returns the job to the gate.
 
 Some orders the checks cannot work with; the command refuses them with a sentence saying why. They are: spec, build and ship cannot be removed; build comes after spec; build-review and polish come after build; ship is last. build-review is one fast reviewer; remove it with `pipeline propose remove build build-review` when the user wants the fastest path. For prove, the prove stage cannot be removed. For reviews: scope, review and report cannot be removed, review comes after scope, reconcile and verify come after review, report is last.
 

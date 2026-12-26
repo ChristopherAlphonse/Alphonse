@@ -31,7 +31,7 @@ This page describes each part of the codebase in turn: what it is responsible fo
 2. Runs each named check with `/bin/sh -c` in the job’s worktree, with `ALPHONSE_HUMAN_KEY` removed from the environment and a timeout (default 30 minutes).
 3. Adds `tests-touched` (source changed but no test changed fails, unless the build stage gave a reason), `tests-kept` (the oracle check), `checks-kept` (no new suppression comment, empty error handler or “not implemented” stub, unless the approved spec names the file) and optional `coverage`. `checks-kept` reads changed source and tests; it does not see a rule turned off in a config file such as `.oxlintrc.json` or `tsconfig.json`.
 4. Computes the **tree fingerprint**: `git read-tree HEAD`, `git add -A` and `git write-tree` into a scratch index, so the user’s real index is never touched (`fingerprint` in `repo.ts`). A later commit must match this tree.
-5. Writes `GATE: PASS|FAIL`, `TREE: <sha>` and `REASON:`, appends failures to `lessons.md` for the next round, and audits the result.
+5. Writes `GATE: PASS|FAIL`, `TREE: <sha>` and `REASON:`, appends failures to `lessons.md` for the next round, writes `round-N/repair.md` for the repair stage, and audits the result.
 
 ## Tick loop (`bin/tick`, `src/tick/`)
 

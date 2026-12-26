@@ -7,12 +7,14 @@ import { sourceAndTests } from "../logic/changes.ts";
 import { enforce } from "../logic/enforce.ts";
 import { justify } from "../logic/justify.ts";
 import { oracleProblems } from "../logic/oracle.ts";
+import { REPAIR_STAGE, recordFailure, repairBrief } from "../logic/repair.ts";
 import { silencedProblems } from "../logic/silenced.ts";
 import { transitions } from "../logic/workflow.ts";
 import { fingerprint, protectedHits } from "../repo/repo.ts";
 import { sandboxCommand, stopSandbox } from "../sandbox.ts";
 import {
   CHECKS_FILE,
+  REPAIR_FILE,
   type Job,
   STATE,
   addLesson,
@@ -217,6 +219,10 @@ export function cmdGate(jid: string): void {
   replaceFile(join(rd, CHECKS_FILE), `${head}${body}`);
   if (!passed) {
     const items = failed.flatMap(({ why, lesson }) => [why, ...lesson.map((line) => `  ${line}`)]);
+    if (job.stage === "gate") {
+      recordFailure(job, failed);
+      replaceFile(join(rd, REPAIR_FILE), repairBrief(job, cwd, failed));
+    }
     addLesson(jid, `Round ${job.round}: gate failed after ${job.gate_for || "build"}`, items);
   }
   audit("gate", jid, verdict + (reason ? ` (${reason})` : ""));
@@ -228,8 +234,8 @@ export function cmdGate(jid: string): void {
 
 function moveAfterGate(job: Job, passed: boolean): void {
   const legal = [...(transitions(job)["gate"] ?? [])];
-  const forward = legal.find((stage) => stage !== "build" && stage !== "needs-human");
-  const to = passed ? forward : "build";
+  const forward = legal.find((stage) => stage !== REPAIR_STAGE && stage !== "needs-human");
+  const to = passed ? forward : REPAIR_STAGE;
   if (!to || !legal.includes(to)) {
     return;
   }

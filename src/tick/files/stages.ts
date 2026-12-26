@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   BASE_ORDER,
+  ENGINE_STAGES,
   NODES,
   SKILLS_DIR,
   STAGE_RULES,
@@ -57,7 +58,7 @@ export function pipelineStages(): Stage[] {
   const custom = new Map(st.stages.filter(isObj).map((stage) => [text(stage["id"]), stage]));
   const out = new Map<string, Omit<Stage, "sid">>();
   for (const wf of Object.keys(BASE_ORDER)) {
-    for (const sid of strs(st.order[wf])) {
+    for (const sid of [...strs(st.order[wf]), ...(ENGINE_STAGES[wf] ?? [])]) {
       if (sid === "gate" || out.has(sid)) {
         continue;
       }

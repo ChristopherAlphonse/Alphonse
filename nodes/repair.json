@@ -1,0 +1,9 @@
+{
+  "id": "repair",
+  "workflow": "build",
+  "skill": "",
+  "model": ["small"],
+  "writes": "code",
+  "hint": "fix what the gate found and nothing else, in the job's worktree, starting from the repair.md this message names: it holds the failing checks, their logs and the job's change so far -> no file: report with `job status` (READY, REWORK <why> when the work itself is missing or wrong and needs the whole build again, or BLOCKED <why>)",
+  "on_demand": "The change is already built: do not redo it, extend it or tidy it. Open spec.md only when you need to know what the code should do. Existing tests are the oracle: add tests, never delete, edit or skip one unless spec.md names it, and put back any existing test the gate says was changed. Never add a suppression comment, an empty catch or a \"not implemented\" stub: the gate fails on them unless spec.md names the file. To delete a tracked file run `git rm <path>`, one named file per call. If a policy block refuses a command, put the refused command in the BLOCKED reason word for word. Finish with `{job} status <id> READY [why no test fits]`, `{job} status <id> REWORK <what is missing>` or `{job} status <id> BLOCKED <why>`."
+}

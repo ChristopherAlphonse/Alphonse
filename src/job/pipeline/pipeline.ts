@@ -13,9 +13,12 @@ export const BASE_ORDER: Record<string, string[]> = {
   review: ["scope", "review", "reconcile", "verify", "report"],
   prove: ["prove"],
 };
+/** Stages the engine runs when they are needed. No pipeline order lists them, so none can move or drop one. */
+export const ENGINE_STAGES: Record<string, string[]> = { build: ["repair"] };
 const WORKFLOWS = Object.keys(BASE_ORDER);
 const BUILTIN_IDS = new Set([
   ...Object.values(BASE_ORDER).flat(),
+  ...Object.values(ENGINE_STAGES).flat(),
   "gate",
   "ready",
   "rejected",
@@ -80,7 +83,8 @@ function nodeProblems(node: Json, stem: string): string[] {
   if (id !== stem) {
     errs.push(`id '${id}' does not match the file name`);
   }
-  if (!wf || !(wf in BASE_ORDER) || !BASE_ORDER[wf]?.includes(stem)) {
+  const known = [...(BASE_ORDER[wf ?? ""] ?? []), ...(ENGINE_STAGES[wf ?? ""] ?? [])];
+  if (!known.includes(stem)) {
     errs.push(`${stem} is not a ${wf} stage`);
   }
   if (!WRITES.includes(writes ?? "")) {
@@ -123,7 +127,7 @@ function catalogProblems(node: Json, stem: string): string[] {
     errs.push("workflow must be build, review or prove");
   }
   if (writes !== "notes") {
-    errs.push("writes must be notes: only build and polish change code");
+    errs.push("writes must be notes: only build, repair and polish change code");
   }
   if (!(label && label.length <= MAX_LABEL) || !hint || hint.length > MAX_BRIEF) {
     errs.push(`label must be 1 to ${MAX_LABEL} characters and hint 1 to ${MAX_BRIEF}`);
@@ -163,8 +167,8 @@ function loadDir(
 
 function loadNodes(): Record<string, Obj> {
   const nodes = loadDir(NODES_DIR, nodeProblems);
-  const missing = Object.values(BASE_ORDER)
-    .flat()
+  const missing = [BASE_ORDER, ENGINE_STAGES]
+    .flatMap((stages) => Object.values(stages).flat())
     .filter((sid) => !(sid in nodes));
   need(
     !missing.length,
@@ -366,7 +370,7 @@ export const pipelineBytes = (root: string): Buffer => {
   }
 };
 
-const GATE_HINT = "job gate <id>: it passes the job on, or sends it back to build";
+const GATE_HINT = "job gate <id>: it passes the job on, or sends it to repair";
 export const NODES = loadNodes();
 
 export const STAGE_RULES = readFileSync(join(NODES_DIR, "rules.md"), "utf8").trim();
@@ -394,7 +398,10 @@ export { BUILTIN_IDS };
 
 const stageHints = (wf: string): Record<string, string> => {
   const out = Object.fromEntries(
-    (BASE_ORDER[wf] ?? []).map((sid) => [sid, txt(NODES[sid]?.["hint"] ?? "")]),
+    [...(BASE_ORDER[wf] ?? []), ...(ENGINE_STAGES[wf] ?? [])].map((sid) => [
+      sid,
+      txt(NODES[sid]?.["hint"] ?? ""),
+    ]),
   );
   return wf === "build" ? { ...out, gate: GATE_HINT } : out;
 };
@@ -452,6 +459,8 @@ export function compileState(state: State): Record<string, Comp> {
     }
     if (wf === "build") {
       hints["gate"] = hintsBase["gate"] ?? "";
+      hints["repair"] = hintsBase["repair"] ?? "";
+      transitions["repair"] = new Set(["gate", "build", "needs-human"]);
     }
     out[wf] = { transitions, hints, custom: mine, order: [...seq, "ready"], next };
   }

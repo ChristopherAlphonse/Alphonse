@@ -1,6 +1,6 @@
 import { kiroModelList } from "../../board/engines/models.ts";
 import { type Harness } from "../core/env.ts";
-import { KIRO_TIER } from "../files/agents.ts";
+import { TIER_MODELS } from "../files/agents.ts";
 import { pickModel, stageAgent } from "../files/stages.ts";
 import { runAgent } from "./agent.ts";
 import { type PassOptions, customStageCommand, isCustomArgv } from "./argv.ts";
@@ -14,24 +14,38 @@ export type StagePass = {
   stage: string;
   hint: string;
   jobHint: string;
+  /** A model tier to run at instead of the stage's own. */
+  tier?: string | undefined;
 };
 
 /**
- * The model a pass must name itself. A Kiro agent whose pinned model the account lacks can fail its
+ * The model a pass must name itself: the one for `tier` when the pass is moved to another tier, or
+ * null to keep the agent's own. OpenCode has no tiers, so it always keeps its own. A Kiro agent whose pinned model the account lacks can fail its
  * first prompt, so such a pass runs on Kiro's own default instead.
  */
-export function modelOverride(harness: Harness, stage: string, offered: string[]): string | null {
-  const pinned = harness === "kiro" ? pickModel(KIRO_TIER, stage) : "";
-  const isMissing = pinned !== "" && offered.length > 0 && !offered.includes(pinned);
-  return isMissing ? KIRO_DEFAULT_MODEL : null;
+export function modelOverride(
+  harness: Harness,
+  stage: string,
+  offered: string[],
+  tier = "",
+): string | null {
+  const raised = TIER_MODELS[harness][tier] ?? null;
+  const wanted = raised ?? pickModel(TIER_MODELS[harness], stage);
+  const isMissing =
+    harness === "kiro" && wanted !== "" && offered.length > 0 && !offered.includes(wanted);
+  return isMissing ? KIRO_DEFAULT_MODEL : raised;
 }
 
-function runAs(harness: Harness, stage: string): Pick<PassOptions, "agent" | "model"> {
+function runAs(
+  harness: Harness,
+  stage: string,
+  tier?: string,
+): Pick<PassOptions, "agent" | "model"> {
   const agent = isCustomArgv(customStageCommand()) ? null : stageAgent(stage);
   if (!agent) {
     return {};
   }
-  const model = modelOverride(harness, stage, harness === "kiro" ? kiroModelList() : []);
+  const model = modelOverride(harness, stage, harness === "kiro" ? kiroModelList() : [], tier);
   return { agent, ...(model && { model }) };
 }
 
@@ -42,10 +56,10 @@ function runAs(harness: Harness, stage: string): Pick<PassOptions, "agent" | "mo
  */
 export function runStagePass(
   harness: Harness,
-  { source, id, stage, hint, jobHint }: StagePass,
+  { source, id, stage, hint, jobHint, tier }: StagePass,
   signal?: AbortSignal,
 ): Promise<number> {
-  const options = runAs(harness, stage);
+  const options = runAs(harness, stage, tier);
   const prompt = stagePrompt(id, stage, hint, jobHint, options.agent ? "agent" : "prompt");
   return runAgent(harness, prompt, { source, job: id, stage }, signal, options);
 }

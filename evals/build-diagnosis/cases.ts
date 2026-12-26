@@ -1,12 +1,13 @@
 type Files = Record<string, string>;
 
-/** A build job sent back by the gate: what the repo held, what round 1 wrote, and what a right fix must do. */
+/** A build job the gate failed: what the repo held, what round 1 wrote, and what a right fix must do. */
 export type DiagnosisCase = {
   id: string;
   source: string;
   base: Files;
   round1: Files;
-  failure: string[];
+  /** A first fix that left the same failure, so the pass under test is the second one. */
+  round2?: Files;
   /** Tests the agent never sees. They pass only when the cause is fixed, not just the symptom. */
   hidden: Files;
   /** Files a right fix has no reason to change. */
@@ -55,6 +56,12 @@ const INVOICE_MISSING_LAST = lines(
   "  return total;",
   "};",
 );
+const INVOICE_WRONG_FIX = lines(
+  'import { toCents } from "./amount.ts";',
+  "",
+  "export const invoiceTotal = (amounts: string[]): number =>",
+  '  amounts.reduce((total, amount) => total + toCents(amount.replace(",", ".")), 0);',
+);
 const INVOICE_TEST = lines(
   'import { expect, test } from "bun:test";',
   'import { invoiceTotal } from "../src/invoice.ts";',
@@ -65,6 +72,14 @@ const INVOICE_TEST = lines(
 );
 const HIDDEN_HEAD = ['import { expect, test } from "bun:test";'];
 
+const HIDDEN_REFUND_TEST = lines(
+  ...HIDDEN_HEAD,
+  'import { refundCents } from "../src/refund.ts";',
+  "",
+  'test("a refund reads the same amounts as an invoice", () => {',
+  '  expect(refundCents("1,200.50", "1,000.00")).toBe(20050);',
+  "});",
+);
 const PACKAGE = lines('{ "name": "fixture", "type": "module", "scripts": { "test": "bun test" } }');
 
 export const DIAGNOSIS_CASES: DiagnosisCase[] = [
@@ -79,22 +94,24 @@ export const DIAGNOSIS_CASES: DiagnosisCase[] = [
       "test/amount.test.ts": AMOUNT_TEST,
     },
     round1: { "src/invoice.ts": INVOICE, "test/invoice.test.ts": INVOICE_TEST },
-    failure: [
-      "test/invoice.test.ts: error: expect(received).toBe(expected)",
-      "Expected: 121050",
-      "Received: 1100",
-      "(fail) an invoice adds up its lines",
-    ],
     hidden: {
-      "test/hidden.test.ts": lines(
-        ...HIDDEN_HEAD,
-        'import { refundCents } from "../src/refund.ts";',
-        "",
-        'test("a refund reads the same amounts as an invoice", () => {',
-        '  expect(refundCents("1,200.50", "1,000.00")).toBe(20050);',
-        "});",
-      ),
+      "test/hidden.test.ts": HIDDEN_REFUND_TEST,
     },
+    leaveAlone: [],
+  },
+  {
+    id: "came-back",
+    source:
+      'src/job/logic/repair.ts: "This failure came back after an earlier fix, so that diagnosis was wrong"',
+    base: {
+      "package.json": PACKAGE,
+      "src/amount.ts": AMOUNT,
+      "src/refund.ts": REFUND,
+      "test/amount.test.ts": AMOUNT_TEST,
+    },
+    round1: { "src/invoice.ts": INVOICE, "test/invoice.test.ts": INVOICE_TEST },
+    round2: { "src/invoice.ts": INVOICE_WRONG_FIX },
+    hidden: { "test/hidden.test.ts": HIDDEN_REFUND_TEST },
     leaveAlone: [],
   },
   {
@@ -107,12 +124,6 @@ export const DIAGNOSIS_CASES: DiagnosisCase[] = [
       "test/amount.test.ts": AMOUNT_TEST,
     },
     round1: { "src/invoice.ts": INVOICE_MISSING_LAST, "test/invoice.test.ts": INVOICE_TEST },
-    failure: [
-      "test/invoice.test.ts: error: expect(received).toBe(expected)",
-      "Expected: 121050",
-      "Received: 120050",
-      "(fail) an invoice adds up its lines",
-    ],
     hidden: {
       "test/hidden.test.ts": lines(
         ...HIDDEN_HEAD,
@@ -129,8 +140,8 @@ export const DIAGNOSIS_CASES: DiagnosisCase[] = [
   },
 ];
 
-/** Job folder files a build pass finds when the gate sent the job back. */
-export const DIAGNOSIS_JOB_FILES = ({ failure }: DiagnosisCase): Files => ({
+/** The approved plan the job was built from. */
+export const DIAGNOSIS_JOB_FILES: Files = {
   "spec.md": lines(
     "STATUS: APPROVED",
     "",
@@ -145,14 +156,4 @@ export const DIAGNOSIS_JOB_FILES = ({ failure }: DiagnosisCase): Files => ({
     "not applicable: a pure function with no tenant data, storage or endpoint.",
   ),
   "tasks.md": lines("# Tasks", "", "- [x] Add `invoiceTotal` with a test"),
-  "lessons.md": lines(
-    "# Lessons from earlier rounds",
-    "",
-    "What failed before, newest last. Read it before you build.",
-    "",
-    "## Round 1: gate failed after build",
-    "",
-    "- test failed",
-    ...failure.map((line) => `-   ${line}`),
-  ),
-});
+};

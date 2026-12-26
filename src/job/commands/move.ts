@@ -25,7 +25,7 @@ import {
 import { announceBoard, serialized } from "./shared.ts";
 
 // Tried last to first: a forward move wins, needs-human is the last resort.
-const AUTO_LAST = ["build", "rejected", "needs-human"];
+const AUTO_LAST = ["repair", "build", "rejected", "needs-human"];
 
 export function cmdStack(jid: string): void {
   serialized(() => {
@@ -125,6 +125,7 @@ export function cmdRoute(jid: string, extras: string): void {
 
 const STATUSES: Record<string, string[]> = {
   build: ["READY", "BLOCKED"],
+  repair: ["READY", "REWORK", "BLOCKED"],
   polish: ["DONE", "REWORK"],
 };
 

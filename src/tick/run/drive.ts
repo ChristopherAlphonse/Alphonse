@@ -1,4 +1,5 @@
 import { waitingOnHuman } from "../../job/logic/human.ts";
+import { repairTier } from "../../job/logic/repair.ts";
 import { jobSha, markStalled, stallOf } from "../../job/logic/stall.ts";
 import { taskCounts } from "../../job/logic/tasks.ts";
 import { lastRunText } from "../../job/runs.ts";
@@ -46,10 +47,10 @@ function runGate(id: string): Pass {
 
 async function runStage(harness: Harness, row: string[], signal: AbortSignal): Promise<Pass> {
   const [, id = "", stage = "", hint = "", jobHint = ""] = row;
-  const isReported = loadJob(id).outcome?.stage === stage;
-  const code = isReported
-    ? 0
-    : await runStagePass(harness, { source: "stage", id, stage, hint, jobHint }, signal);
+  const job = loadJob(id);
+  const isReported = job.outcome?.stage === stage;
+  const pass = { source: "stage", id, stage, hint, jobHint, tier: repairTier(job) };
+  const code = isReported ? 0 : await runStagePass(harness, pass, signal);
   const moved = jobCommand("advance", id, "auto");
   const refusal = moved.err.trim().slice(-HELD_ERROR_CHARS);
   const outcome = moved.code === 0 ? moved.out.trim() : `held (${refusal})`;

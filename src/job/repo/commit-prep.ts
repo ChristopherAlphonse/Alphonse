@@ -4,8 +4,14 @@ import { join } from "node:path";
 const COMMIT_HOOK_TIMEOUT_MS = 300_000;
 const FAILURE_TAIL_CHARS = 400;
 
-export const titleIn = (text: string): string =>
-  /^Title:[ \t]*(?<title>\S.*)$/m.exec(text)?.groups?.["title"]?.trim() ?? "";
+const TITLE_LINE = /^Title:[ \t]*(?<title>\S.*)$/m;
+const WHOLLY_IN_BACKTICKS = /^`(?<inner>[^`]+)`$/;
+
+/** The text of the first `Title:` line, or "" when there is none. Backticks around the whole title are dropped, because agents add them and they would show in the commit and the PR. */
+export function titleIn(text: string): string {
+  const title = TITLE_LINE.exec(text)?.groups?.["title"]?.trim() ?? "";
+  return WHOLLY_IN_BACKTICKS.exec(title)?.groups?.["inner"]?.trim() ?? title;
+}
 
 export function commitTitle(prBody: string): string {
   return existsSync(prBody) ? titleIn(readFileSync(prBody, "utf8")) : "";

@@ -69,7 +69,6 @@ function cdTarget(segment: string, cwd: string): string | null {
   return isResolvable ? resolve(cwd, target.replace(/^~(?=\/|$)/, homedir())) : null;
 }
 
-// Only a leading `cd DIR &&` is sure to move every later command; any other `cd` may run in a subshell or fail.
 function certainCwd(command: string, firstSegment: string, startCwd: string): string {
   const target = LEADING_CD.test(command) ? cdTarget(firstSegment, startCwd) : null;
   return target && existsSync(target) ? target : startCwd;
@@ -104,7 +103,6 @@ function checkShell(rules: Rules, startCwd: string, command: string) {
   }
   checkRules(rules, command, segments);
   const visible = canTrackQuotes(text) ? maskQuotedRedirects : (raw: string) => raw;
-  // Splitting cuts a target at `$(` or a backtick, so those are looked for in the whole command.
   for (const target of redirectTargets(visible(text))) {
     checkResolvable(target);
   }

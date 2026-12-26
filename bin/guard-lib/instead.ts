@@ -1,8 +1,9 @@
 import { basename } from "node:path";
+import { FOLDER_READS } from "./folder-git.ts";
 import { words } from "./shell.ts";
 
-const GIT_GLOBAL_OPTION =
-  "put no option between git and the verb: use `cd <dir> && git <verb>` in one command";
+const GIT_GLOBAL_OPTION = "put no option but `-C <dir>` between git and the verb";
+const FOLDER_GIT = `in another folder git may only read: \`git -C <dir>\` takes ${FOLDER_READS.join(", ")}`;
 const STAY_ON_BRANCH =
   "stay on the branch you are on: a job already has its own worktree and branch";
 const EDIT_TOOL = "use your file edit or write tool";
@@ -13,7 +14,7 @@ const NO_INSTALL =
   "use what is already installed; `bun install --frozen-lockfile` is the only install allowed";
 
 const INSTEAD: Record<string, string> = {
-  "git -C": GIT_GLOBAL_OPTION,
+  "git -C": FOLDER_GIT,
   "git -c": GIT_GLOBAL_OPTION,
   "git --no-pager": GIT_GLOBAL_OPTION,
   "git commit":

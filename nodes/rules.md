@@ -20,9 +20,9 @@ Never put real customer names, emails, tokens or production identifiers in job f
 
 Shell rules. A guard checks every command against an allow list before it runs, and a refused command is a wasted turn, so write it in an allowed form the first time:
 
-- Runs: reading (`ls`, `cat`, `head`, `tail`, `rg`, `find`, `wc`, `jq`, `diff`, `sed -n '1,20p' <file>`), `test -f <file>`, `mkdir -p <dir>`, reading git (`git status`, `git diff`, `git log`, `git show`, `git blame`, `git merge-base`), `git add`, `git rm <file>`, and the project's own test, lint, typecheck and format commands.
-- Join commands with `&&`, `||`, `;` or `|`; every part must be allowed. Work in another folder with `cd <dir> && <command>` in one call.
-- Refused, so do not try: `git -C <dir> status` or any other option before the git verb, `git switch`, `git checkout`, `git stash`, `git restore`, `git reset`, `git merge`, `git config user.name`; `cp`, `mv`, `rm`, `touch`, `tee`, `sed -i`, `awk`; `xargs`, `find . -exec`, `timeout 60 <command>`, `CI=1 <command>`; loops, `if`, `python3 -c`, `node -e`, `bash -c`, `curl`; installing packages.
+- Runs: reading (`ls`, `cat`, `head`, `tail`, `rg`, `find`, `wc`, `jq`, `diff`, `sed -n '1,20p' <file>`), `test -f <file>`, `mkdir -p <dir>`, reading git (`git status`, `git diff`, `git log`, `git show`, `git blame`, `git merge-base`, and in another folder `git -C <dir> status`, `git -C <dir> diff`, `git -C <dir> log`, `git -C <dir> show`), `git add`, `git rm <file>`, and the project's own test, lint, typecheck and format commands.
+- Join commands with `&&`, `||`, `;` or `|`; every part must be allowed. Work in another folder with `cd <dir> && <command>` in one call, but read git there with `git -C <dir>`.
+- Refused, so do not try: `git --no-pager log` or any option but `-C` before the git verb, `git -C <dir> add <file>` or any other git write with `-C`, `git switch`, `git checkout`, `git stash`, `git restore`, `git reset`, `git merge`, `git config user.name`; `cp`, `mv`, `rm`, `touch`, `tee`, `sed -i`, `awk`; `xargs`, `find . -exec`, `timeout 60 <command>`, `CI=1 <command>`; loops, `if`, `python3 -c`, `node -e`, `bash -c`, `curl`; installing packages.
 - Create, change and copy files with your edit and write tools, never through the shell.
 - When a command is refused, take the alternative the message names. If it names none and the work cannot go on, report BLOCKED with that command. Never look for a way around the guard.
 

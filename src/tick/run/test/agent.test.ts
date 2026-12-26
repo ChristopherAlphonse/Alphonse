@@ -126,6 +126,24 @@ test("auto_compact: false sets no compaction variable", () => {
   expect(auditText(root)).toContain("auto-compact off: no compaction setting applied");
 });
 
+const readCacheTtl = {
+  stage_command: sh('printf %s "${CLAUDE_CODE_PROMPT_CACHE_TTL-unset}" > ttl.txt'),
+};
+const cacheTtl = (root: string) => readFileSync(join(root, "ttl.txt"), "utf8");
+
+test("a claude pass writes its prompt cache for five minutes; the other CLIs get no such variable", () => {
+  expect(cacheTtl(agent(readCacheTtl).root)).toBe("5m");
+  expect(cacheTtl(agent(readCacheTtl, "opencode").root)).toBe("unset");
+  expect(cacheTtl(agent(readCacheTtl, "kiro").root)).toBe("unset");
+});
+
+test("a cache lifetime you set yourself reaches the pass unchanged", () => {
+  const { root } = agent(readCacheTtl, "claude", "b", undefined, {
+    CLAUDE_CODE_PROMPT_CACHE_TTL: "1h",
+  });
+  expect(cacheTtl(root)).toBe("1h");
+});
+
 test("a threshold tick inherited from its own shell never reaches the pass", () => {
   const inherited = { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "92" };
   const read = 'printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt';

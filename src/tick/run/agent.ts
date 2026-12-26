@@ -11,6 +11,7 @@ import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
 import { stepLimit } from "../core/steps.ts";
 import { applyCompaction, opencodePassConfig, passEnv } from "./compaction.ts";
+import { withPassCache } from "./prompt-cache.ts";
 import { type PassOptions, customStageCommand, stageArgv } from "./argv.ts";
 import { STATE, log } from "./state.ts";
 import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
@@ -102,7 +103,8 @@ export async function runAgent(
   log(harness, "start");
   const { applied, note } = applyCompaction(harness);
   log(harness, note);
-  const env = passEnv(process.env, applied, opencodePassConfig(harness, stage, runAs.agent));
+  const inherited = withPassCache(harness, process.env);
+  const env = passEnv(inherited, applied, opencodePassConfig(harness, stage, runAs.agent));
   const command = sandboxCommand(harness, cliArgv, env, label.job);
   const [program = "", ...programArgs] = command.argv;
   const dir = join(STATE, "run");

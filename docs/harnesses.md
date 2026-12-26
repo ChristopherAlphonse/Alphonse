@@ -20,6 +20,16 @@ The source of each generated file, the merge and backup rules, and the restore s
 | `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only)                                                                                                                                              |
 | `opencode` | `compaction.buffer` in the pass's `OPENCODE_CONFIG_CONTENT`: the share of the window to keep free, so `compact_at` 50 is `"50%"` and 65 is `"35%"`. A config you already pass in that variable is kept, with these keys merged over it |
 
+## Prompt cache lifetime
+
+A pass works without a break and then ends, so it gains nothing from a cache that outlives a five-minute pause. `src/tick/run/prompt-cache.ts` sets the lifetime for each pass.
+
+| Harness    | What a pass uses                                                                                                                                                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `claude`   | `CLAUDE_CODE_PROMPT_CACHE_TTL=5m`. On a Claude subscription, Claude Code [otherwise uses one hour](https://code.claude.com/docs/en/prompt-caching#which-ttl-each-request-gets), which costs 2 times the input price to write instead of 1.25 times. A value you set yourself is kept |
+| `opencode` | Nothing set: OpenCode sends no lifetime unless you configure one, and Anthropic's own default is [five minutes](https://opencode.ai/docs/models/#cache-lifetime)                                                                                                                     |
+| `kiro`     | Nothing set: we know of no Kiro setting for it                                                                                                                                                                                                                                       |
+
 ## Step limits
 
 Five agents only read and write one report, so each has a most number of model turns: `explore`, `report` and `ship` 30, `scope` and `build-review` 40 (`src/tick/core/steps.ts`). It is a stop for an agent that runs away, not a target. Stages that write code or a whole review have none, because a cut-off loses their work; `pass_timeout` still ends one that hangs.

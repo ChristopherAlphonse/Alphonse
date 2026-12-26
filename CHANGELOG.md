@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.49.0
+
+- fix(policy): tell agents the shell rules up front and end false blocks (#212)
+- feat: run loop passes as their stage agent and total each job cost (#213)
+
 ## 1.48.2
 
 - fix: hold stalled jobs under Needs you and drop changes.diff (#210)

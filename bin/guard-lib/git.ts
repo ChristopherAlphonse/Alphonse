@@ -109,7 +109,6 @@ export function readJobs(root: string) {
   return jobs;
 }
 
-
 function foreignReviews(cwd: string): ReviewJob[] {
   const root = alphonseRoot(cwd);
   if (!root) {

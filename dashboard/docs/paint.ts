@@ -25,7 +25,7 @@ function linkHeadings(article: HTMLElement): OutlineItem[] {
 
 function linkReferences(article: HTMLElement, doc: string, known: readonly string[]): void {
   for (const reference of article.querySelectorAll<HTMLAnchorElement>("a.xref")) {
-    const target = resolveDocLink(reference.dataset["href"] ?? "", doc, known);
+    const target = resolveDocLink(reference.dataset["link"] ?? "", doc, known);
     if (target) {
       reference.href = formatRoute({ ...NO_ROUTE, ...target });
       reference.dataset["doc"] = target.doc;

@@ -84,10 +84,14 @@ function inheritedOpencodeConfig(text: string | undefined): Obj {
 }
 
 /**
- * OpenCode's step limit for a loop pass. `opencode run` works as its default agent, not as the
- * generated stage agent, so the stage's limit goes on that agent for this one pass.
+ * What OpenCode's config needs for one loop pass. The generated stage agents are subagents, so they
+ * stay out of the user's agent picker; the one this pass runs as becomes a primary agent, and has
+ * its own step limit. A pass with no `agent` runs as OpenCode's default agent, which gets the limit.
  */
-export function opencodeStepConfig(harness: Harness, stage: string): Obj {
+export function opencodePassConfig(harness: Harness, stage: string, agent?: string): Obj {
+  if (harness === "opencode" && agent) {
+    return { agents: { [agent]: { mode: "primary" } } };
+  }
   const steps = stepLimit(stage);
   return harness === "opencode" && steps !== undefined
     ? { agents: { [OPENCODE_DEFAULT_AGENT]: { steps } } }
@@ -101,10 +105,10 @@ export function opencodeStepConfig(harness: Harness, stage: string): Obj {
 export function passEnv(
   inherited: NodeJS.ProcessEnv,
   applied: CompactionApplied | null,
-  stepConfig: Obj = {},
+  passConfig: Obj = {},
 ): NodeJS.ProcessEnv {
   const { [CLAUDE_COMPACT_ENV]: _inheritedThreshold, ...rest } = inherited;
-  const opencodeConfig = merge(applied?.opencode ?? {}, stepConfig);
+  const opencodeConfig = merge(applied?.opencode ?? {}, passConfig);
   const isOpencodeTouched = Object.keys(opencodeConfig).length > 0;
   return {
     ...rest,

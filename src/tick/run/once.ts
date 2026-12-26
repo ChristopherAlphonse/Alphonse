@@ -1,6 +1,6 @@
 import { EXIT } from "../../lib/errors.ts";
 import { formatJson } from "../../lib/json.ts";
-import { type Harness } from "../core/env.ts";
+import { type Harness, SKILL } from "../core/env.ts";
 import { assertPolicyReady } from "../install/policy.ts";
 import { customStageCommand, stageArgv } from "./argv.ts";
 import { driveRows } from "./drive.ts";
@@ -9,7 +9,8 @@ import { Interrupted } from "./timing.ts";
 export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
   assertPolicyReady(harness);
   if (dry) {
-    process.stdout.write(`${formatJson(stageArgv(customStageCommand(), harness, "<brief>"))}\n`);
+    const argv = stageArgv(customStageCommand(), harness, "<brief>", { agent: `${SKILL}-<stage>` });
+    process.stdout.write(`${formatJson(argv)}\n`);
     return;
   }
   const ctl = new AbortController();

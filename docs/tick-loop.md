@@ -66,15 +66,17 @@ Each stage pass starts the harness CLI once, with a prompt built for that job an
 
 Each harness runs with its own non-interactive flags (`src/tick/run/argv.ts`).
 
-| Harness    | Command                                                                                            |
-| ---------- | -------------------------------------------------------------------------------------------------- |
-| `claude`   | `claude -p --output-format stream-json --verbose <prompt>`                                         |
-| `opencode` | `opencode run --format json <prompt>`                                                              |
-| `kiro`     | `kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse <prompt>` |
+| Harness    | Command                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------- |
+| `claude`   | `claude -p --output-format stream-json --verbose --agent alphonse-<stage> <prompt>`                        |
+| `opencode` | `opencode run --format json --agent alphonse-<stage> <prompt>`                                             |
+| `kiro`     | `kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse-<stage> <prompt>` |
+
+The pass runs as the stage's generated agent, so it gets that agent's [model](models.md#tick-loop-passes), skill text and write scope. The prompt then holds only the job's part, because the agent already has the stage's rules.
 
 Kiro needs `--trust-tools=read_file` because, since `kiro-cli` 3.12.1, a non-interactive run refuses reads outside the workspace, and the skills live in `~/.kiro`.
 
-To run a different command, set `stage_command` in `config.json` to an array of strings. Alphonse replaces `{prompt}` in each string with the prompt. Run `bin/tick <harness> --dry-run` to print the command a pass would run, with `<brief>` in place of the prompt.
+To run a different command, set `stage_command` in `config.json` to an array of strings. Alphonse replaces `{prompt}` in each string with the prompt. Such a pass runs as whatever agent your command names, so its prompt carries the stage rules. Run `bin/tick <harness> --dry-run` to print the command a pass would run, with `<brief>` in place of the prompt.
 
 ### Timeouts and stopping a pass
 

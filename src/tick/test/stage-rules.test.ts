@@ -9,7 +9,7 @@ import { opencodeStageAgents, stageFiles } from ".././files/agents.ts";
 import { guardRules } from ".././files/guard.ts";
 import { WRITE_AREAS } from "../core/policy.ts";
 import { stagePrompt } from ".././run/prompt.ts";
-import { makeRoot, removeRoot, tick, writeConfig } from "./fixture.ts";
+import { answer, inRoot, makeRoot, removeRoot, src, tick, writeConfig } from "./fixture.ts";
 
 // Rules that moved out of SKILL.md into stage prompts. Dropping one from nodes/ fails here, not silently in a job.
 const MOVED: [string, string][] = [
@@ -95,6 +95,22 @@ test("the build agent's progress command passes the guard on every CLI", () => {
       stdin: new TextEncoder().encode(JSON.stringify(event)),
     });
     expect(`${harness} ${run.exitCode} ${run.stderr.toString()}`).toBe(`${harness} 0 `);
+  }
+});
+
+test("a loop pass gets the project's commands from its agent, or from its prompt when it has none", () => {
+  const root = makeRoot();
+  writeConfig(root, { harness: "claude", checks: "make ci" });
+  try {
+    const run = inRoot(
+      root,
+      `import { stagePrompt } from ${src("tick/run/prompt.ts")};
+       const has = (rules) => stagePrompt("fx-1", "build", "x", "", rules).includes("This project also allows");
+       console.log(JSON.stringify([has("prompt"), has("agent")]));`,
+    );
+    expect(answer(run)).toEqual([true, false]);
+  } finally {
+    removeRoot(root);
   }
 });
 

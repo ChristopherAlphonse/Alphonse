@@ -31,6 +31,23 @@ test("each harness has its own command with the brief as the last argument", () 
   ]);
 });
 
+test("a stage pass names its agent on every CLI, and a model only when one is given", () => {
+  for (const harness of ["claude", "opencode", "kiro"] as const) {
+    const named = stageArgv(undefined, harness, "B", { agent: "alphonse-spec" });
+    expect(named.slice(-3)).toEqual(["--agent", "alphonse-spec", "B"]);
+    expect(named.filter((arg) => arg === "--agent")).toHaveLength(1);
+    const pinned = stageArgv(undefined, harness, "B", { agent: "alphonse-spec", model: "m" });
+    expect(pinned.slice(-3)).toEqual(["--model", "m", "B"]);
+  }
+});
+
+test("a custom command gets no agent or model added", () => {
+  expect(stageArgv(["mycli", "{prompt}"], "claude", "x", { agent: "a", model: "m" })).toEqual([
+    "mycli",
+    "x",
+  ]);
+});
+
 test("the brief is passed as it is, with spaces, quotes and newlines intact", () => {
   const brief = `line one\nline "two" $HOME 'three'`;
   expect(stageArgv(undefined, "claude", brief).at(-1)).toBe(brief);

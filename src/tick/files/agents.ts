@@ -16,7 +16,10 @@ import {
 } from "./stages.ts";
 
 export const KIRO_TOOLS = ["read", "write", "shell", "grep", "glob", "subagent"];
-const STAGE_TOOLS = KIRO_TOOLS.filter((tool) => tool !== "subagent"); // only the orchestrator spawns agents
+const KIRO_STAGE_TOOLS = [
+  ...KIRO_TOOLS.filter((tool) => tool !== "subagent"),
+  `subagent/${EXPLORE_AGENT}`,
+];
 const CLAUDE_TOOLS = [
   "Bash",
   "Read",
@@ -27,8 +30,10 @@ const CLAUDE_TOOLS = [
   "NotebookEdit",
   "TodoWrite",
   "Skill",
+  `Agent(${EXPLORE_AGENT})`,
 ];
-const OPENCODE_DROPPED = ["task", "webfetch", "websearch", "codesearch"];
+const OPENCODE_WEB_TOOLS = ["webfetch", "websearch", "codesearch"];
+const OPENCODE_SPAWN = { "*": "deny", [EXPLORE_AGENT]: "allow" };
 const EXPLORE = "explore";
 const EXPLORE_TIER = "small";
 const EXPLORE_DESCRIPTION =
@@ -41,13 +46,14 @@ const EXPLORE_PROMPT = [
 ].join(" ");
 const CLAUDE_EXPLORE_TOOLS = ["Read", "Grep", "Glob"];
 const KIRO_EXPLORE_TOOLS = ["read", "grep", "glob"];
-const OPENCODE_EXPLORE_DROPPED = [...OPENCODE_DROPPED, "bash", "edit", "write", "patch"];
+const OPENCODE_EXPLORE_DROPPED = ["task", ...OPENCODE_WEB_TOOLS, "bash", "edit", "write", "patch"];
 const CLAUDE_TIER: Record<string, string> = {
   large: "opus",
   mid: "sonnet",
   small: "haiku",
 };
-const KIRO_TIER: Record<string, string> = {
+/** Kiro's model for each tier. An account may not offer every one of them. */
+export const KIRO_TIER: Record<string, string> = {
   large: "claude-opus-5.5",
   mid: "claude-sonnet-5.5",
   small: "claude-haiku-4.5",
@@ -67,7 +73,7 @@ function kiroStageFiles(): Files {
       description: `Alphonse ${sid} stage agent. ${mark}`,
       prompt: stagePrompt(stage, area),
       model: pickModel(KIRO_TIER, sid),
-      tools: STAGE_TOOLS,
+      tools: KIRO_STAGE_TOOLS,
       resources: [],
       hooks: {
         preToolUse: [
@@ -77,7 +83,7 @@ function kiroStageFiles(): Files {
           },
         ],
       },
-      permissions: kiroPermissions(WRITE_AREAS[area] ?? null),
+      permissions: kiroPermissions(WRITE_AREAS[area] ?? null, [EXPLORE_AGENT]),
     };
     files[`.kiro/agents/${SKILL}-${sid}.json`] = `${formatJson(agent, { indent: JSON_INDENT })}\n`;
   }
@@ -162,8 +168,8 @@ export function opencodeStageAgents(): Obj {
       description: `Alphonse ${sid} stage agent. ${mark}`,
       mode: "subagent",
       prompt: stagePrompt(stage, area),
-      tools: Object.fromEntries(OPENCODE_DROPPED.map((tool) => [tool, false])),
-      permission: { edit, bash: shell },
+      tools: Object.fromEntries(OPENCODE_WEB_TOOLS.map((tool) => [tool, false])),
+      permission: { edit, bash: shell, task: OPENCODE_SPAWN },
       ...opencodeSteps(sid),
     };
   }

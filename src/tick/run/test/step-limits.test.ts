@@ -4,7 +4,7 @@ import { pipelineStages } from "../../files/stages.ts";
 import { obj } from "../../../lib/value.ts";
 import { stepLimit } from "../../core/steps.ts";
 import { stageArgv } from "../argv.ts";
-import { opencodeStepConfig, passEnv } from "../compaction.ts";
+import { opencodePassConfig, passEnv } from "../compaction.ts";
 
 const LIMITED = ["build-review", "explore", "report", "scope", "ship"];
 const sids = [...pipelineStages().map(({ sid }) => sid), "explore"];
@@ -32,15 +32,25 @@ test("kiro has no step setting, so its agents carry none", () => {
   }
 });
 
-test("a loop pass is limited too: a flag on claude, config for the default agent on opencode", () => {
+test("a loop pass is limited too: a flag on claude, the stage agent's own steps on opencode", () => {
   const limit = stepLimit("ship") ?? 0;
   expect(limit).toBeGreaterThan(0);
-  const claude = stageArgv(undefined, "claude", "go", limit);
+  const claude = stageArgv(undefined, "claude", "go", { steps: limit });
   expect(claude.slice(-3)).toEqual(["--max-turns", String(limit), "go"]);
   expect(stageArgv(undefined, "claude", "go")).not.toContain("--max-turns");
-  expect(opencodeStepConfig("opencode", "ship")).toEqual({ agents: { build: { steps: limit } } });
-  expect(opencodeStepConfig("opencode", "build")).toEqual({});
-  expect(opencodeStepConfig("claude", "ship")).toEqual({});
+  expect(opencodePassConfig("opencode", "ship", "alphonse-ship")).toEqual({
+    agents: { "alphonse-ship": { mode: "primary" } },
+  });
+  expect(obj(opencodeStageAgents()["alphonse-ship"])["steps"]).toBe(limit);
+});
+
+test("a pass with no stage agent puts the limit on opencode's default agent, and sets nothing elsewhere", () => {
+  expect(opencodePassConfig("opencode", "ship")).toEqual({
+    agents: { build: { steps: stepLimit("ship") ?? 0 } },
+  });
+  expect(opencodePassConfig("opencode", "build")).toEqual({});
+  expect(opencodePassConfig("claude", "ship")).toEqual({});
+  expect(opencodePassConfig("claude", "ship", "alphonse-ship")).toEqual({});
 });
 
 test("OpenCode config the user already passes is kept, with Alphonse's keys merged over it", () => {

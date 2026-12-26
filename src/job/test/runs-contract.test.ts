@@ -7,6 +7,7 @@ type Run = {
   model: string;
   tokens: Tokens | null;
   credits: number | null;
+  cost: number | null;
   agents: Record<string, { label: string; status: string }>;
   compactions: number;
   toolMix: Record<string, number>[];
@@ -28,6 +29,7 @@ const REF = "call_1";
 const SUBAGENT_LABEL = "Check the tests";
 const KIRO_CREDITS = 0.25;
 const CREDIT_PRECISION = 5;
+const RUN_COST = 0.5;
 const TOOL_PAIR = 2;
 
 const claudeAssistant = (id: string, content: object[], parent: string | null = null) => ({
@@ -180,6 +182,30 @@ const BEHAVIOURS: Behaviour[] = [
     },
     holds: (run) => expect(run.credits).toBeCloseTo(KIRO_CREDITS, CREDIT_PRECISION),
     absent: (run) => expect(run.credits).toBeNull(),
+  },
+  {
+    name: "the cost in dollars is the CLI's own figure",
+    clis: {
+      claude: {
+        stream: [
+          { type: "result", result: "started a subagent", total_cost_usd: 0.2 },
+          { type: "result", result: "done", total_cost_usd: RUN_COST },
+        ],
+      },
+      opencode: {
+        stream: [0.2, 0.3].map((cost) => ({
+          type: "step_finish",
+          sessionID: "ses_main",
+          part: { cost, tokens: {} },
+        })),
+      },
+      kiro: {
+        unsupported: "kiro reports credits, not dollars",
+        stream: [{ type: "metadata", data: { meteringUsage: [{ value: 0.1, unit: "credit" }] } }],
+      },
+    },
+    holds: (run) => expect(run.cost).toBeCloseTo(RUN_COST, CREDIT_PRECISION),
+    absent: (run) => expect(run.cost).toBeNull(),
   },
   {
     name: "the model is named",

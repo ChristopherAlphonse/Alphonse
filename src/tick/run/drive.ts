@@ -4,10 +4,10 @@ import { taskCounts } from "../../job/logic/tasks.ts";
 import { lastRunText } from "../../job/runs.ts";
 import { allJobs, loadJob } from "../../job/state.ts";
 import { type Harness } from "../core/env.ts";
-import { EXIT_TIMED_OUT, runAgent } from "./agent.ts";
+import { EXIT_TIMED_OUT } from "./agent.ts";
 import { jobCommand, queueRows } from "./jobs.ts";
 import { probeCli } from "./probe.ts";
-import { stagePrompt } from "./prompt.ts";
+import { runStagePass } from "./stage-pass.ts";
 import { Interrupted } from "./timing.ts";
 
 const STALL_LIMIT = 2;
@@ -49,12 +49,7 @@ async function runStage(harness: Harness, row: string[], signal: AbortSignal): P
   const isReported = loadJob(id).outcome?.stage === stage;
   const code = isReported
     ? 0
-    : await runAgent(
-        harness,
-        stagePrompt(id, stage, hint, jobHint),
-        { source: "stage", job: id, stage },
-        signal,
-      );
+    : await runStagePass(harness, { source: "stage", id, stage, hint, jobHint }, signal);
   const moved = jobCommand("advance", id, "auto");
   const refusal = moved.err.trim().slice(-HELD_ERROR_CHARS);
   const outcome = moved.code === 0 ? moved.out.trim() : `held (${refusal})`;

@@ -235,3 +235,65 @@ test("git rm deletes named files only", () => {
     expect(check(command)).toBe(2);
   }
 });
+
+const folderRules = join(dir, "folder-rules.json");
+mkdirSync(join(dir, "wt"));
+mkdirSync(join(dir, "locked"));
+writeFileSync(
+  folderRules,
+  JSON.stringify({
+    deny: ["curl *"],
+    ask: [],
+    allow: ["cd *", "echo *", "rg *", "mkdir *", "ls *"],
+    no_write: ["**/locked/**"],
+    write_only: [`${dir}/wt/**`],
+  }),
+);
+const inFolders = (command: string) => {
+  const result = Bun.spawnSync(["bun", guard, folderRules], {
+    cwd: dir,
+    stdin: new TextEncoder().encode(
+      JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: dir }),
+    ),
+  });
+  return { isAllowed: result.exitCode === 0, reason: result.stderr.toString() };
+};
+
+test("a redirect after a leading cd is checked in that folder", () => {
+  expect(inFolders("cd wt && echo x > out.txt").isAllowed).toBe(true);
+  expect(inFolders("cd locked && echo x > a").reason).toContain("/locked/a");
+  expect(inFolders("echo x > out.txt").isAllowed).toBe(false);
+});
+
+test("a cd that may not move the shell never widens where a redirect may write", () => {
+  for (const command of [
+    "(cd wt); echo x > out.txt",
+    "cd wt | echo x > out.txt",
+    "cd wt; echo x > out.txt",
+    "cd missing && echo x; echo x > out.txt",
+    "cd wt && cd .. && echo x > out.txt",
+  ]) {
+    expect(inFolders(command).isAllowed, command).toBe(false);
+  }
+});
+
+test("a > inside quotes is text, unless the quotes cannot be trusted", () => {
+  expect(inFolders(`rg "a > b" wt`).isAllowed).toBe(true);
+  expect(inFolders(`echo "a" > ".env"`).isAllowed).toBe(false);
+  expect(inFolders(`echo "$(echo "a" > .env)"`).isAllowed).toBe(false);
+  expect(inFolders("echo a # don't\necho x > .env # '").isAllowed).toBe(false);
+});
+
+test("mkdir is held to the same folders as a write", () => {
+  expect(inFolders("mkdir -p wt/src/new").isAllowed).toBe(true);
+  expect(inFolders("mkdir -p src").isAllowed).toBe(false);
+  expect(inFolders("mkdir wt/$NAME").reason).toContain("cannot resolve");
+});
+
+test("one refusal names every refused part, with its alternative", () => {
+  const { reason } = inFolders("cp a b && ls && curl x | awk y");
+  expect(reason).toContain("`cp a b` is not on the allow list (use your file edit or write tool)");
+  expect(reason).toContain("`curl x` is denied");
+  expect(reason).toContain("`awk y` is not on the allow list");
+  expect(reason).not.toContain("`ls`");
+});

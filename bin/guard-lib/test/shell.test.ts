@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { splitCommands, words } from "../shell.ts";
+import { canTrackQuotes, maskQuotedRedirects, splitCommands, words } from "../shell.ts";
 import { blockReason } from "./blocks.ts";
 
 test("splitCommands: splits on every operator and trims", () => {
@@ -74,4 +74,22 @@ test("words: an unclosed quote or trailing backslash falls back to plain whitesp
 
 test("words: empty input gives no words", () => {
   expect(words("   ")).toEqual([]);
+});
+
+test("maskQuotedRedirects: hides > inside quotes and keeps a real redirect", () => {
+  expect(maskQuotedRedirects(`rg "a > b" 'c > d'`)).toBe(`rg "a _ b" 'c _ d'`);
+  expect(maskQuotedRedirects(`echo "it's" > x 'b'`)).toBe(`echo "it's" > x 'b'`);
+});
+
+test("canTrackQuotes: false wherever a stray quote could hide a redirect", () => {
+  expect(canTrackQuotes(`rg "a > b" src`)).toBe(true);
+  for (const command of [
+    "echo a # don't\necho x > .env # '",
+    `echo "$(echo "a" > .env)"`,
+    "echo `x`",
+    "cat <<EOF",
+    String.raw`echo \" > .env \"`,
+  ]) {
+    expect(canTrackQuotes(command)).toBe(false);
+  }
 });

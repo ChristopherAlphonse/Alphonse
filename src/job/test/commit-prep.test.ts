@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commitTitle, hookDepsMissing } from "../repo/commit-prep.ts";
+import { commitTitle, hookDepsMissing, titleIn } from "../repo/commit-prep.ts";
 
 test("the commit message is the Title line of pr-body.md", () => {
   const dir = mkdtempSync(join(tmpdir(), "alphonse-title-"));
@@ -22,6 +22,13 @@ function worktree(files: string[]): string {
   }
   return dir;
 }
+
+test("backticks around the whole title are dropped, and backticks inside it are kept", () => {
+  expect(titleIn("Title: `feat: add a limit`\n")).toBe("feat: add a limit");
+  expect(titleIn("Title: `fetch` and `retry`\n")).toBe("`fetch` and `retry`");
+  expect(titleIn("Title: fix: keep `limit`\n")).toBe("fix: keep `limit`");
+  expect(titleIn("Title: ``\n")).toBe("``");
+});
 
 test("deps are missing when the hook and lockfile exist but commitlint does not", () => {
   expect(hookDepsMissing(worktree([".githooks/commit-msg", "bun.lock"]))).toBe(true);

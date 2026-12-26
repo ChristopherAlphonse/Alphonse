@@ -1,15 +1,16 @@
 #!/usr/bin/env bun
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { block } from "./guard-lib/block.ts";
 import { checkFlags } from "./guard-lib/flags.ts";
 import { anyMatch, shellGlob } from "./guard-lib/glob.ts";
 import { checkPush } from "./guard-lib/git.ts";
+import { insteadOf } from "./guard-lib/instead.ts";
 import { checkWrite, checkWrites } from "./guard-lib/paths.ts";
 import { checkPeers } from "./guard-lib/peers.ts";
 import { isRecord, parseRules, rulesFor, type Rules } from "./guard-lib/rules.ts";
-import { splitCommands, words } from "./guard-lib/shell.ts";
+import { canTrackQuotes, maskQuotedRedirects, splitCommands, words } from "./guard-lib/shell.ts";
 
 const SHELL_TOOLS = new Set(["execute_bash", "Bash", "bash", "shell", "Monitor"]);
 const POWERSHELL_TOOLS = new Set(["PowerShell", "execute_pwsh"]);
@@ -29,43 +30,94 @@ const WRITE_TOOLS = new Set([
 ]);
 const FD_DUP = /\d*>&\d+-?/g; // `2>&1` is not a second command
 const UNCHECKED_REDIRECT_TARGETS = ["/dev/null", "&1", "&2"];
+const LEADING_CD = /^\s*cd\s+[^;&|\n]+&&/;
 const REDIRECT = />>?\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g;
 
+function refusalOf(rules: Rules, text: string): string | null {
+  if (anyMatch(rules.deny, text, shellGlob)) {
+    return `\`${text}\` is denied`;
+  }
+  if (anyMatch(rules.ask, text, shellGlob)) {
+    return `\`${text}\` needs a human`;
+  }
+  return null;
+}
+
+function checkRules(rules: Rules, command: string, segments: string[]) {
+  const refused = [...new Set(segments)].flatMap((segment) => {
+    const isAllowed = anyMatch(rules.allow, segment, shellGlob);
+    const why =
+      refusalOf(rules, segment) ?? (isAllowed ? null : `\`${segment}\` is not on the allow list`);
+    if (!why) {
+      return [];
+    }
+    const instead = insteadOf(segment);
+    return [instead ? `${why} (${instead})` : why];
+  });
+  const wholeCommand = refusalOf(rules, command.trim());
+  if (refused.length) {
+    block(refused.join("; "));
+  }
+  if (wholeCommand) {
+    block(wholeCommand);
+  }
+}
+
+function cdTarget(segment: string, cwd: string): string | null {
+  const [verb, target, ...rest] = words(segment);
+  const isResolvable = verb === "cd" && target && !rest.length && !target.includes("$");
+  return isResolvable ? resolve(cwd, target.replace(/^~(?=\/|$)/, homedir())) : null;
+}
+
+function certainCwd(command: string, firstSegment: string, startCwd: string): string {
+  const target = LEADING_CD.test(command) ? cdTarget(firstSegment, startCwd) : null;
+  return target && existsSync(target) ? target : startCwd;
+}
+
+function redirectTargets(text: string): string[] {
+  return [...text.matchAll(REDIRECT)].map(([, target = ""]) =>
+    target.replace(/^["']+|["']+$/g, ""),
+  );
+}
+
+function writtenPaths(segment: string, redirectText: string): string[] {
+  const [verb, ...args] = words(segment);
+  const folders = verb === "mkdir" ? args.filter((arg) => !arg.startsWith("-")) : [];
+  return [...redirectTargets(redirectText), ...folders].filter(
+    (target) => !UNCHECKED_REDIRECT_TARGETS.includes(target),
+  );
+}
+
+function checkResolvable(target: string) {
+  if (/[$`]/.test(target)) {
+    block(`a write to ${target}, which the guard cannot resolve`);
+  }
+}
+
 function checkShell(rules: Rules, startCwd: string, command: string) {
-  let cwd = startCwd;
-  const segments = splitCommands(command.replace(FD_DUP, ""));
-  if (!segments.length) {
+  const text = command.replace(FD_DUP, "");
+  const segments = splitCommands(text);
+  const [firstSegment] = segments;
+  if (firstSegment === undefined) {
     block("an empty command");
   }
-  for (const text of [command.trim(), ...segments]) {
-    if (anyMatch(rules.deny, text, shellGlob)) {
-      block(`\`${text}\` is denied`);
-    }
-    if (anyMatch(rules.ask, text, shellGlob)) {
-      block(`\`${text}\` needs a human`);
-    }
+  checkRules(rules, command, segments);
+  const visible = canTrackQuotes(text) ? maskQuotedRedirects : (raw: string) => raw;
+  for (const target of redirectTargets(visible(text))) {
+    checkResolvable(target);
   }
+  const base = certainCwd(command, firstSegment, startCwd);
+  let cwd = startCwd;
   for (const segment of segments) {
-    const [verb, target, ...rest] = words(segment);
-    const isResolvableCd = verb === "cd" && target && !rest.length && !target.includes("$");
-    if (isResolvableCd) {
-      cwd = resolve(cwd, target.replace(/^~(?=\/|$)/, homedir()));
-    }
+    cwd = cdTarget(segment, cwd) ?? cwd;
     checkPush(segment, cwd);
     checkPeers(segment, cwd);
     checkFlags(segment);
-    if (!anyMatch(rules.allow, segment, shellGlob)) {
-      block(`\`${segment}\` is not on the allow list`);
-    }
-  }
-  for (const match of command.matchAll(REDIRECT)) {
-    const [, redirectTarget = ""] = match;
-    const target = redirectTarget.replace(/^["']+|["']+$/g, "");
-    if (target.includes("$")) {
-      block(`a redirect to ${target}, which the guard cannot resolve`);
-    }
-    if (!UNCHECKED_REDIRECT_TARGETS.includes(target)) {
-      checkWrite(rules, startCwd, target);
+    for (const target of writtenPaths(segment, visible(segment))) {
+      checkResolvable(target);
+      for (const folder of new Set([base, cwd])) {
+        checkWrite(rules, folder, target);
+      }
     }
   }
 }

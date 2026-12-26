@@ -15,6 +15,18 @@
 | Per-stage write scope   | `agent_writes` in the rules file, chosen by the event's `agent_type` | one rules file per write area                    |
 | Other hooks             | `SessionStart` runs `tick setup claude`                              | none                                             |
 
+## What an agent is told
+
+An agent learns the shell policy from three places, the same on Claude Code, OpenCode and Kiro:
+
+1. **Before it starts.** `nodes/rules.md` has a "Shell rules" section with what runs, what is refused and what to do instead. It is in every stage prompt. `src/tick/test/shell-rules.test.ts` runs each command it names through the guard on all three CLIs, so the text and the policy cannot drift apart.
+2. **The project's own commands.** `projectCommandsPrompt` in `src/tick/core/policy.ts` adds the `allow`, `checks` and `coverage.command` entries of `config.json` to every stage prompt.
+3. **When a command is refused.** The message lists every refused part of the command at once, each with the allowed alternative from `bin/guard-lib/instead.ts`, then says to report BLOCKED when there is none.
+
+## How the guard reads a redirect
+
+A redirect target and a `mkdir` folder are checked as writes. After a leading `cd <dir> &&` on a folder that exists, they resolve inside that folder. After any other `cd`, which may fail or run in a subshell, they must be allowed from both the starting folder and the new one. A `>` inside quotes is text, unless the command holds a backslash, a backtick, `$(`, `#`, a heredoc or a newline: quotes cannot be paired with certainty there, so every `>` counts as a redirect.
+
 ## Claude Code facts the guard depends on
 
 From Claude Code's [hooks reference](https://code.claude.com/docs/en/hooks). Versions are Claude Code versions.

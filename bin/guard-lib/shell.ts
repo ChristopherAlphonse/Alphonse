@@ -55,6 +55,16 @@ export function splitCommands(command: string): string[] {
   return parts.map((part) => part.trim()).filter(Boolean);
 }
 
+const QUOTE_TRACKING_IS_UNSAFE = /[\\`#\n]|\$\(|<</;
+const QUOTED = /"[^"]*"|'[^']*'/g;
+
+/** Whether quotes in this command can be paired by a plain scan. When false, count every `>` as a redirect. */
+export const canTrackQuotes = (command: string): boolean => !QUOTE_TRACKING_IS_UNSAFE.test(command);
+
+/** Blanks each `>` inside quotes, so `rg "a > b"` is not read as a write. Needs {@link canTrackQuotes}. */
+export const maskQuotedRedirects = (command: string): string =>
+  command.replace(QUOTED, (quoted) => quoted.replaceAll(">", "_"));
+
 function readDoubleQuoted(source: string, start: number): [string, number] {
   let text = "";
   let index = start;

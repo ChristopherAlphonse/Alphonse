@@ -132,7 +132,7 @@ function checksKept(job: Job, cwd: string): Result {
     CHECKS_KEPT,
     "checks were silenced or work left unfinished",
     [...problems.slice(0, SILENCED_SHOWN), ...(hidden > 0 ? [`and ${hidden} more`] : [])],
-    "Fix the code the check points at, handle the error, or finish the stub. If it must stay, name each path in spec.md and have the user approve the spec again.",
+    "Fix the code the check points at, handle the error, or finish the stub. Edit changed check settings back to what they were, and empty a new settings file. If it must stay, name each path in spec.md and have the user approve the spec again.",
   );
 }
 

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { FOLDER_READS } from "../../../bin/guard-lib/folder-git.ts";
 import { Refused } from "../../lib/errors.ts";
 import { readJson, stripJsonc } from "../../lib/json.ts";
 import { type Json, type Obj, arr, isObj, obj, strs, uniq, txt } from "../../lib/value.ts";
@@ -21,7 +22,11 @@ const GIT_WRITES = [
   "config",
   "fast-import",
 ];
-const GIT_GLOBALS = ["-c", "-C", "--git-dir", "--work-tree", "--namespace"];
+const GIT_GLOBALS = ["-c", "--git-dir", "--work-tree", "--namespace"];
+const FOLDER_READ_RULES = FOLDER_READS.flatMap((read) => [
+  `git -C * ${read}`,
+  `git -C * ${read} *`,
+]);
 export const BLOCKED: string[][] = [
   ...GIT_WRITES.map((verb) => ["git", verb]),
   ...GIT_GLOBALS.map((flag) => ["git", flag]),
@@ -198,7 +203,7 @@ export function shellPolicy(harness: Harness): Rules {
   ];
   const deny = uniq([...base.deny, ...stricter]);
   const ask = uniq(base.ask);
-  const allow = [...base.allow, ...SKILL_COMMANDS, ...projectAllow()].filter(
+  const allow = [...base.allow, ...FOLDER_READ_RULES, ...SKILL_COMMANDS, ...projectAllow()].filter(
     (rule) => !shadowed(rule, [...deny, ...ask]),
   );
   return { deny, ask, allow: uniq(allow) };

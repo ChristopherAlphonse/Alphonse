@@ -1,12 +1,15 @@
 import { expect, test } from "bun:test";
+import { FOLDER_READS } from "../../../bin/guard-lib/folder-git.ts";
 import { HARNESSES } from "../core/env.ts";
 import { shellPolicy } from "../core/policy.ts";
 
 for (const harness of HARNESSES) {
-  test(`${harness}: git rm of a named path is allowed, git -C rm is not`, () => {
+  test(`${harness}: git rm of a named path is allowed, git -C only reads`, () => {
     const { deny, ask, allow } = shellPolicy(harness);
     expect(allow).toContain("git rm *");
     expect([...deny, ...ask].some((rule) => rule.startsWith("git rm"))).toBe(false);
-    expect(deny).toContain("git -C *");
+    expect(allow.filter((rule) => rule.startsWith("git -C "))).toEqual(
+      FOLDER_READS.flatMap((read) => [`git -C * ${read}`, `git -C * ${read} *`]),
+    );
   });
 }

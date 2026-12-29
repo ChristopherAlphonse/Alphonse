@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { block } from "./guard-lib/block.ts";
 import { checkFlags } from "./guard-lib/flags.ts";
+import { FOLDER_RULE, isFolderGit, plainFolderRead } from "./guard-lib/folder-git.ts";
 import { anyMatch, shellGlob } from "./guard-lib/glob.ts";
 import { checkPush } from "./guard-lib/git.ts";
 import { insteadOf } from "./guard-lib/instead.ts";
@@ -33,21 +34,34 @@ const UNCHECKED_REDIRECT_TARGETS = ["/dev/null", "&1", "&2"];
 const LEADING_CD = /^\s*cd\s+[^;&|\n]+&&/;
 const REDIRECT = />>?\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g;
 
-function refusalOf(rules: Rules, text: string): string | null {
-  if (anyMatch(rules.deny, text, shellGlob)) {
-    return `\`${text}\` is denied`;
+const aboutPlainCommands = (patterns: string[]) =>
+  patterns.filter((pattern) => !pattern.startsWith(FOLDER_RULE));
+
+function refusalOf(rules: Rules, text: string, shown = text): string | null {
+  if (anyMatch(aboutPlainCommands(rules.deny), text, shellGlob)) {
+    return `\`${shown}\` is denied`;
   }
-  if (anyMatch(rules.ask, text, shellGlob)) {
-    return `\`${text}\` needs a human`;
+  if (anyMatch(aboutPlainCommands(rules.ask), text, shellGlob)) {
+    return `\`${shown}\` needs a human`;
   }
   return null;
 }
 
+function segmentRefusal(rules: Rules, segment: string): string | null {
+  const plain = isFolderGit(segment) ? plainFolderRead(segment) : segment;
+  if (plain === null) {
+    return `\`${segment}\` is denied`;
+  }
+  const isAllowed = anyMatch(rules.allow, plain, shellGlob);
+  return (
+    refusalOf(rules, plain, segment) ??
+    (isAllowed ? null : `\`${segment}\` is not on the allow list`)
+  );
+}
+
 function checkRules(rules: Rules, command: string, segments: string[]) {
   const refused = [...new Set(segments)].flatMap((segment) => {
-    const isAllowed = anyMatch(rules.allow, segment, shellGlob);
-    const why =
-      refusalOf(rules, segment) ?? (isAllowed ? null : `\`${segment}\` is not on the allow list`);
+    const why = segmentRefusal(rules, segment);
     if (!why) {
       return [];
     }
@@ -112,7 +126,7 @@ function checkShell(rules: Rules, startCwd: string, command: string) {
     cwd = cdTarget(segment, cwd) ?? cwd;
     checkPush(segment, cwd);
     checkPeers(segment, cwd);
-    checkFlags(segment);
+    checkFlags(plainFolderRead(segment) ?? segment);
     for (const target of writtenPaths(segment, visible(segment))) {
       checkResolvable(target);
       for (const folder of new Set([base, cwd])) {

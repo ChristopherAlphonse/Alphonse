@@ -7,6 +7,9 @@
 .nodes.cols4 {
   grid-template-columns: repeat(4, 250px);
 }
+.nodes.cols5 {
+  grid-template-columns: repeat(5, 250px);
+}
 .nodes.compact {
   gap: var(--s6);
 }

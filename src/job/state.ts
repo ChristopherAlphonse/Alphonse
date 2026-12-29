@@ -94,6 +94,10 @@ export type Job = {
   [extra: string]: unknown;
 };
 
+/** The `review.mode` of a security audit: a read-only job pinned to one commit, with no diff. */
+export const AUDIT_MODE = "audit";
+export const isAudit = (job: Pick<Job, "review">): boolean => job.review?.mode === AUDIT_MODE;
+
 const isText = (value: unknown): value is string => typeof value === "string";
 const isTextOrNull = (value: unknown): value is string | null => value === null || isText(value);
 const isTextList = (value: unknown): value is string[] =>

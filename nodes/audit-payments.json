@@ -1,0 +1,9 @@
+{
+  "id": "audit-payments",
+  "workflow": "security",
+  "skill": "security-review",
+  "model": ["mid"],
+  "writes": "notes",
+  "hint": "hunt for payment, webhook, financial-integrity and race-condition flaws, and nothing else -> audit-payments.md (STATUS: DONE), a lane file: coverage for payments and race-conditions, then findings numbered PAY-1, PAY-2",
+  "on_demand": "Read threat-map.md in the job folder, then {skills}/security-review/references/payments.md, before you open any code. Never call a payment provider. Never edit code. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
+}

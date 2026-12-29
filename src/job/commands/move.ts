@@ -1,4 +1,5 @@
 import { Refused, die, need } from "../../lib/errors.ts";
+import { auditProblems } from "../logic/audit-check.ts";
 import { enforce } from "../logic/enforce.ts";
 import { waitingOnHuman } from "../logic/human.ts";
 import { justify } from "../logic/justify.ts";
@@ -17,6 +18,7 @@ import {
   TERMINAL,
   audit,
   dropGateLogs,
+  isAudit,
   loadJob,
   now,
   repoOf,
@@ -142,6 +144,15 @@ export function cmdStatus(jid: string, status: string, ...why: string[]): void {
     saveJob(job);
     audit("status", jid, `${job.stage} ${status}${job.outcome.why ? `: ${job.outcome.why}` : ""}`);
   });
+}
+
+/** Lists everything that would stop a security audit leaving its stage, so its agent can fix the file first. */
+export function cmdAuditCheck(jid: string): void {
+  const job = loadJob(jid);
+  need(isAudit(job), `${jid} is not a security audit`);
+  const problems = auditProblems(job);
+  need(!problems.length, `${job.stage} is not ready:\n${problems.join("\n")}`);
+  console.log(`ok: ${job.stage} may move on`);
 }
 
 export function cmdProgress(jid: string, done: string, total: string): void {

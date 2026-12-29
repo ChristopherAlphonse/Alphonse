@@ -28,6 +28,7 @@ Create the job:
 | Review                  | `--review <base> <head>` (fetch both refs first) |
 | Investigate             | `--investigate`                                  |
 | Prove                   | `--prove`                                        |
+| Security audit          | `--security [ref]` (whole project, default HEAD) |
 
 Pass the user's notes on with `JOB brief <id> <stage> <text>`.
 Hand the stages to the loop (start it every time, in the target project root), then stop:

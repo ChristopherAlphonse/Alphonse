@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { replaceFile } from "../lib/plain-file.ts";
 import { homedir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { git } from "../lib/git.ts";
 import { EXIT, die, need } from "../lib/errors.ts";
 import { JSON_INDENT, formatJson } from "../lib/json.ts";
@@ -111,9 +111,11 @@ export const SECRET_PATHS = [
   "~/.git-credentials",
 ];
 
+const GIT_USER_CONFIGS = ["~/.gitconfig", "~/.config/git/config"];
+const GIT_INCLUDE_KEYS = String.raw`^include(if\..*)?\.path$`;
+
 const REVIEW_TOOL_READS = [
-  "~/.gitconfig",
-  "~/.config/git/config",
+  ...GIT_USER_CONFIGS,
   "~/.config/git/ignore",
   "~/.local/bin",
   "~/.bun",
@@ -242,6 +244,37 @@ function originUrl(repo: string): string {
   return result.code === EXIT.ok ? result.stdout : "";
 }
 
+const isFile = (path: string): boolean =>
+  statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+
+function includesOf(configFile: string): string[] {
+  const listed = git(
+    ["config", "--file", configFile, "-z", "--get-regexp", GIT_INCLUDE_KEYS],
+    ROOT,
+  );
+  return listed.stdout
+    .split("\0")
+    .filter(Boolean)
+    .map((entry) => entry.slice(entry.indexOf("\n") + 1))
+    .map((path) => resolve(dirname(configFile), expandHome(path)));
+}
+
+/**
+ * The files the user's git config includes, and the files those include. Git stops with an error
+ * when it cannot read one, even one whose `includeIf` condition does not match, so a review that
+ * hides the home folder must still show them.
+ */
+export function gitConfigIncludes(configs: string[] = GIT_USER_CONFIGS.map(absolute)): string[] {
+  const seen = new Set(configs);
+  for (const configFile of seen) {
+    const included = isFile(configFile) ? includesOf(configFile) : [];
+    for (const path of included.filter(isFile)) {
+      seen.add(path);
+    }
+  }
+  return [...seen].filter((path) => !configs.includes(path));
+}
+
 type JobScope = { repo: string | null; worktree: string | null; isReview: boolean };
 
 const NO_JOB: JobScope = { repo: null, worktree: null, isReview: false };
@@ -305,6 +338,11 @@ export function readableAround(path: string, writable: string[]): string[] {
   return readdirSync(path).flatMap((name) => readableAround(join(path, name), writable));
 }
 
+// macOS checks a rule by path, so a readable folder leaves the writable ones inside it alone, and
+// a folder split into its entries cannot be listed or used as a working directory.
+const reopen = (path: string, writable: string[]): string[] =>
+  process.platform === "linux" ? readableAround(path, writable) : [path];
+
 const CHECKS_SANDBOX: HarnessSandbox = {
   domains: [],
   writes: [],
@@ -361,7 +399,13 @@ export function srtSettings(
     ...settings.allow_write.map(absolute),
   ]);
   const reopened = reviewReads
-    ? [ROOT, ...repos, SKILL_DIR, ...[...reviewReads, ...REVIEW_TOOL_READS].map(absolute)]
+    ? [
+        ROOT,
+        ...repos,
+        SKILL_DIR,
+        ...[...reviewReads, ...REVIEW_TOOL_READS].map(absolute),
+        ...gitConfigIncludes(),
+      ]
     : [];
   const secrets = [...SECRET_PATHS, ...settings.deny_read].map(absolute);
   const denyRead = [...hiddenHome, ...secrets];
@@ -380,9 +424,7 @@ export function srtSettings(
     filesystem: {
       denyRead: uniq(denyRead).map(literal),
       allowRead: uniq([
-        ...reopened
-          .flatMap((path) => readableAround(path, allowWrite))
-          .filter((path) => !isSecret(path)),
+        ...reopened.flatMap((path) => reopen(path, allowWrite)).filter((path) => !isSecret(path)),
         ...settings.allow_read.map(absolute),
       ]),
       allowWrite,

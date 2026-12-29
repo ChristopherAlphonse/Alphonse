@@ -1,0 +1,9 @@
+{
+  "id": "audit-input",
+  "workflow": "security",
+  "skill": "security-review",
+  "model": ["mid"],
+  "writes": "notes",
+  "hint": "hunt for flaws in how untrusted input and cross-site requests are handled, and nothing else -> audit-input.md (STATUS: DONE), a lane file: coverage for input-trust, injection, xss, csrf and cors, then findings numbered INPUT-1, INPUT-2",
+  "on_demand": "Read threat-map.md in the job folder, then {skills}/security-review/references/input.md, before you open any code. Never edit code. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
+}

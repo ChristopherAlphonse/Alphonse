@@ -3,6 +3,7 @@ import type { BoardDefinition, Job, Stage } from "@/store/types.ts";
 const BUILD_COLUMNS = 4;
 const REVIEW_COLUMNS = 3;
 const PROVE_COLUMNS = 2;
+const SECURITY_COLUMNS = 5;
 const SHORT_SHA_LENGTH = 7;
 
 const BUILD_STAGES: Stage[] = [
@@ -65,6 +66,35 @@ const REVIEW_STAGES: Stage[] = [
   },
   { id: "ready", label: "Ready", blurb: "Report written. Nothing was posted." },
 ];
+
+const SECURITY_STAGES: Stage[] = [
+  { id: "threat-map", label: "Threat map", blurb: "Map who can reach what, and how." },
+  { id: "audit-access", label: "Access", blurb: "Ownership, roles and private data." },
+  { id: "audit-payments", label: "Payments", blurb: "Money, webhooks and race conditions." },
+  { id: "audit-input", label: "Input", blurb: "Injection, XSS, CSRF and CORS." },
+  {
+    id: "audit-infra",
+    label: "Infrastructure",
+    blurb: "Limits, dependencies, caches and exhaustion.",
+  },
+  { id: "audit-ai-files", label: "AI and files", blurb: "Prompt injection and uploads." },
+  { id: "disprove", label: "Disprove", blurb: "A second agent tries to break every finding." },
+  { id: "remediate", label: "Fix plan", blurb: "Order the fixes, each with its test." },
+  { id: "audit-report", label: "Report", blurb: "Findings, coverage and what was not seen." },
+  { id: "ready", label: "Ready", blurb: "Report written. Nothing was edited." },
+];
+
+function findingBits(job: Job): { text: string; cls?: string }[][] {
+  const { FINDINGS: findings, BLOCKERS: blockers } = job.report;
+  if (findings === undefined) {
+    return [];
+  }
+  const blocking =
+    blockers === undefined
+      ? []
+      : [{ text: `${blockers} blockers`, cls: Number(blockers) ? "FAIL" : "PASS" }];
+  return [[{ text: `${findings} findings` }, ...blocking]];
+}
 
 function reviewVerdictChips(job: Job): { text: string; cls?: string }[] {
   return Object.entries(job.reviews).map(([reviewerName, verdict]) => ({
@@ -142,21 +172,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     },
     humanActionPath,
     statusBits: (job) => [
-      ...(job.report.FINDINGS !== undefined
-        ? [
-            [
-              { text: `${job.report.FINDINGS} findings` },
-              ...(job.report.BLOCKERS !== undefined
-                ? [
-                    {
-                      text: `${job.report.BLOCKERS} blockers`,
-                      cls: Number(job.report.BLOCKERS) ? "FAIL" : "PASS",
-                    },
-                  ]
-                : []),
-            ],
-          ]
-        : []),
+      ...findingBits(job),
       ...(Object.values(job.reviews).some(Boolean) || job.stage === "review"
         ? [reviewVerdictChips(job)]
         : []),
@@ -177,5 +193,29 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     humanActionPath,
     statusBits: (job) =>
       job.report.STATUS ? [[{ text: `UAT ${job.report.STATUS}`, cls: job.report.STATUS }]] : [],
+  },
+  security: {
+    blurb: "Audit a whole project for exploitable flaws. Never edits code.",
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6z"/></svg>',
+    stages: SECURITY_STAGES,
+    lane: "Security audits",
+    columns: SECURITY_COLUMNS,
+    homeStage: "threat-map",
+    doneLabel: "Audited",
+    intro:
+      "Reads one fixed commit. Nothing is edited, committed, pushed or posted. Start each fix as its own Feature job.",
+    kind: "Security audit",
+    stats: (job) => [
+      [job.report.FINDINGS ?? "-", "confirmed"],
+      [job.report.BLOCKERS ?? "-", "critical or high"],
+      [job.report.POTENTIAL ?? "-", "to check"],
+    ],
+    place: (job) =>
+      job.review ? `commit ${job.review.head.slice(0, SHORT_SHA_LENGTH)}` : job.worktree,
+    humanActionPath,
+    statusBits: (job) => [
+      ...findingBits(job),
+      ...(job.report.ASSESSMENT ? [[{ text: job.report.ASSESSMENT.toLowerCase() }]] : []),
+    ],
   },
 };

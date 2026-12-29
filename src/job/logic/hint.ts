@@ -6,10 +6,12 @@ import {
   type Job,
   LESSONS_FILE,
   SENSITIVE,
+  isAudit,
   jobdir,
   stackMap,
   standingRules,
 } from "../state.ts";
+import { lanesOf, uncoveredCategories } from "./audit-check.ts";
 import { REPAIR_STAGE, repairPath } from "./repair.ts";
 import { compOf, transitions } from "./workflow.ts";
 
@@ -76,6 +78,22 @@ function reviewersHint(job: Job): string {
   return ` | write every one of: ${files}${target}`;
 }
 
+function auditHint(job: Job): string {
+  if (!isAudit(job)) {
+    return "";
+  }
+  const skipped = uncoveredCategories(job);
+  return [
+    ` | audited commit ${job.review?.head}, checked out at ${job.worktree}: read the code there, not in the main checkout`,
+    `; lane files of this job: ${lanesOf(job)
+      .map((lane) => `${lane}.md`)
+      .join(", ")}`,
+    skipped.length
+      ? `; no lane covers ${skipped.join(", ")}, so the report calls them not-reviewed`
+      : "",
+  ].join("");
+}
+
 function lessonsHint(job: Job): string {
   if (job.stage === "build" && existsSync(join(jobdir(job.id), LESSONS_FILE))) {
     return ` | ${LESSONS_FILE} in the job folder lists what failed in earlier rounds: read it before you start. ${DIAGNOSE}`;
@@ -127,6 +145,7 @@ export function hintParts(job: Job): HintParts {
       stackHint(job) +
       securityHint(job) +
       reviewersHint(job) +
+      auditHint(job) +
       lessonsHint(job) +
       repairHint(job) +
       reReviewHint(job) +

@@ -15,7 +15,7 @@ export type RequestOptions = { method?: string; body?: string; timeoutMs?: numbe
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const PROGRESS_LENGTH = 2;
-const REPORT_FIELDS: ReportField[] = ["FINDINGS", "BLOCKERS", "STATUS"];
+const REPORT_FIELDS: ReportField[] = ["FINDINGS", "BLOCKERS", "STATUS", "POTENTIAL", "ASSESSMENT"];
 
 type UnknownRecord = Record<string, unknown>;
 

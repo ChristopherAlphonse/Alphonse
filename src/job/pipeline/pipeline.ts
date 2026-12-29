@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { Refused, need } from "../../lib/errors.ts";
 import { type Json, type Obj, arr, isArr, isObj, obj, txt } from "../../lib/value.ts";
+import { AUDIT_LANES } from "../logic/audit-format.ts";
 
 const SKILL_ROOT = resolve(import.meta.dir, "..", "..", "..");
 const NODES_DIR = join(SKILL_ROOT, "nodes");
@@ -12,6 +13,17 @@ export const BASE_ORDER: Record<string, string[]> = {
   build: ["shape", "spec", "build", "build-review", "polish", "ship"],
   review: ["scope", "review", "reconcile", "verify", "report"],
   prove: ["prove"],
+  security: [
+    "threat-map",
+    "audit-access",
+    "audit-payments",
+    "audit-input",
+    "audit-infra",
+    "audit-ai-files",
+    "disprove",
+    "remediate",
+    "audit-report",
+  ],
 };
 /** Stages the engine runs when they are needed. No pipeline order lists them, so none can move or drop one. */
 export const ENGINE_STAGES: Record<string, string[]> = { build: ["repair"] };
@@ -32,12 +44,17 @@ const WHY_REQUIRED: Record<string, string> = {
   review: "it is the review",
   report: "it is the result",
   prove: "it is the check",
+  "threat-map": "every audit lane starts from it",
+  disprove: "no finding is reported until a second agent has tried to disprove it",
+  "audit-report": "it is the result",
 };
 const REQUIRED: Record<string, string[]> = {
   build: ["spec", "build", "ship"],
   review: ["scope", "review", "report"],
   prove: ["prove"],
+  security: ["threat-map", "disprove", "audit-report"],
 };
+const WORKFLOW_ERROR = `workflow must be one of ${WORKFLOWS.join(", ")}`;
 const STAGE_ID = /^[a-z][a-z0-9-]{1,23}$/;
 export const SKILL_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const MAX_CUSTOM = 12;
@@ -124,7 +141,7 @@ function catalogProblems(node: Json, stem: string): string[] {
     errs.push(`id '${id}' must match the file name and not be a built-in stage`);
   }
   if (!wf || !(wf in BASE_ORDER)) {
-    errs.push("workflow must be build, review or prove");
+    errs.push(WORKFLOW_ERROR);
   }
   if (writes !== "notes") {
     errs.push("writes must be notes: only build, repair and polish change code");
@@ -223,7 +240,7 @@ function checkCustom(stages: Json): string[] {
     }
     seen.add(String(stageId));
     if (!wf || !(wf in BASE_ORDER)) {
-      errs.push(`${stageId}: workflow must be build, review or prove`);
+      errs.push(`${stageId}: ${WORKFLOW_ERROR}`);
     }
     if (!label || label.length > MAX_LABEL) {
       errs.push(`${stageId}: label must be 1 to ${MAX_LABEL} characters`);
@@ -298,6 +315,19 @@ function orderProblems(wf: string, order: Json | undefined, customIds: Set<strin
     before("review", "verify", "verify has to come after review");
     if (ids.includes("report") && ids.at(-1) !== "report") {
       errs.push("report has to be the last stage");
+    }
+  } else if (wf === "security") {
+    const lanes = ids.filter((stage) => stage in AUDIT_LANES);
+    if (!lanes.length) {
+      errs.push("a security audit needs at least one audit lane");
+    }
+    for (const lane of lanes) {
+      before("threat-map", lane, `${lane} has to come after threat-map`);
+      before(lane, "disprove", `disprove has to come after ${lane}: it checks its findings`);
+    }
+    before("disprove", "remediate", "remediate has to come after disprove");
+    if (ids.includes("audit-report") && ids.at(-1) !== "audit-report") {
+      errs.push("audit-report has to be the last stage");
     }
   }
   return errs;

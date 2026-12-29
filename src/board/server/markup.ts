@@ -10,6 +10,7 @@ const GLYPH: Record<string, [string, string]> = {
   build: ["#7aa7ff", '<path d="M12 5l7 4-7 4-7-4zM5 13l7 4 7-4"/>'],
   review: ["#6fd7a8", '<circle cx="11" cy="11" r="4.5"/><path d="M14.5 14.5L19 19"/>'],
   prove: ["#e6a8ff", '<path d="M5 12.5l4.5 4.5L19 7.5"/>'],
+  security: ["#ff9b8a", '<path d="M12 4l7 3v5c0 4-3 7-7 8-4-1-7-4-7-8V7z"/>'],
 };
 const BADGE = '<circle cx="19" cy="5" r="4" fill="#f0c36b" stroke="#161616" stroke-width="1.2"/>';
 

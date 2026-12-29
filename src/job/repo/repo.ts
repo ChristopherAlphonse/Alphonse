@@ -14,6 +14,7 @@ import { EXIT, need } from "../../lib/errors.ts";
 import { git, gitFiles } from "../../lib/git.ts";
 import {
   ARCHIVE,
+  AUDIT_MODE,
   type Job,
   ROOT,
   STATE,
@@ -22,6 +23,7 @@ import {
   audit,
   baseOf,
   config,
+  isAudit,
   jobdir,
   pathMatches,
   repoOf,
@@ -45,21 +47,29 @@ export function resolveRepo(path: string): string {
   return realpathSync(repo);
 }
 
+function commitOf(ref: string, repo: string): string {
+  need(ref && !ref.startsWith("-"), `bad ref '${ref}'`);
+  const result = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], repo);
+  need(result.code === EXIT.ok, `unknown ref ${ref}`);
+  return result.stdout.trim();
+}
+
+/**
+ * Pins a security audit to the commit `ref` names now. The refs stay empty: the guard refuses pushes
+ * to a branch a review names, and an audit must not stop work on the branch it read.
+ */
+export function resolveAudit(ref: string, repo = ROOT): Job["review"] & object {
+  const head = commitOf(ref, repo);
+  return { mode: AUDIT_MODE, base_ref: "", head_ref: "", base: head, head };
+}
+
 export function resolveReview(
   baseRef: string,
   headRef: string,
   repo = ROOT,
 ): Job["review"] & object {
-  for (const ref of [baseRef, headRef]) {
-    need(ref && !ref.startsWith("-"), `bad ref '${ref}'`);
-  }
-  const rev = (ref: string): string => {
-    const result = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], repo);
-    need(result.code === EXIT.ok, `unknown ref ${ref}`);
-    return result.stdout.trim();
-  };
-  const head = rev(headRef);
-  const base = rev(baseRef);
+  const base = commitOf(baseRef, repo);
+  const head = commitOf(headRef, repo);
   const mb = git(["merge-base", base, head], repo);
   need(mb.code === EXIT.ok, "the refs share no history");
   const mergeBase = mb.stdout.trim();
@@ -84,6 +94,9 @@ export function reviewFiles(job: Job): string[] {
   const review = job.review;
   if (!review || investigating(job)) {
     return [];
+  }
+  if (isAudit(job)) {
+    return gitFiles(["ls-tree", "-r", "--name-only", "-z", review.head], repoOf(job));
   }
   return gitFiles(["diff", "--name-only", "-z", review.base, review.head], repoOf(job));
 }

@@ -42,22 +42,22 @@ The browser tab title shows the project name and `(N)` when N jobs need you.
 
 ## Boards sidebar and settings
 
-| Control                                                  | What it does                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------- |
-| Board rows: **Feature**, **Code review**, **Acceptance** | Switch the active board. The badge counts jobs that need you. |
-| Drag a board row onto another row                        | Reorders the board list. Saved in your browser.               |
-| Drag a board row onto the canvas                         | Opens that board.                                             |
-| **Settings**                                             | Opens the Settings popover.                                   |
+| Control                                                                      | What it does                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Board rows: **Feature**, **Code review**, **Acceptance**, **Security audit** | Switch the active board. The badge counts jobs that need you. |
+| Drag a board row onto another row                                            | Reorders the board list. Saved in your browser.               |
+| Drag a board row onto the canvas                                             | Opens that board.                                             |
+| **Settings**                                                                 | Opens the Settings popover.                                   |
 
 The Settings popover has one setting: **Light** or **Dark** theme. It applies at once and is saved in your browser.
 
 ## Board bar
 
-| Control                                          | What it does                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Board name                                       | Shows the board label. Its tooltip is the board's one-line description.                                                                                                                                                                                                                                               |
-| Filter tabs **Pipeline** / **Needs you** (count) | Show all jobs, or only jobs that need you. For the finished filter the label is **Ready to land** on Feature, **Reported** on Code review and **Proved** on Acceptance. The filter is kept in the address (`?show=needs` or `?show=done`). A tab with no jobs is greyed out. Left and Right arrows move between tabs. |
-| **Archive N finished**                           | Shown when finished jobs exist. Moves finished jobs to `.planning/alphonse/archive`, releases their worktrees and keeps their branches. You cannot unarchive from the board.                                                                                                                                          |
+| Control                                          | What it does                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Board name                                       | Shows the board label. Its tooltip is the board's one-line description.                                                                                                                                                                                                                                                                              |
+| Filter tabs **Pipeline** / **Needs you** (count) | Show all jobs, or only jobs that need you. For the finished filter the label is **Ready to land** on Feature, **Reported** on Code review, **Proved** on Acceptance and **Audited** on Security audit. The filter is kept in the address (`?show=needs` or `?show=done`). A tab with no jobs is greyed out. Left and Right arrows move between tabs. |
+| **Archive N finished**                           | Shown when finished jobs exist. Moves finished jobs to `.planning/alphonse/archive`, releases their worktrees and keeps their branches. You cannot unarchive from the board.                                                                                                                                                                         |
 
 ## Canvas
 

@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
-import { type Job, jobdir, kv } from "../state.ts";
+import { type Job, isAudit, jobdir, kv } from "../state.ts";
+import { needAuditEvidence } from "./audit-check.ts";
 import { fromCustom } from "./justify.ts";
 import { compOf } from "./workflow.ts";
 
@@ -45,6 +46,8 @@ export function justifyReview(job: Job, cur: string, to: string): string {
     need(kv(join(dir, "blocked.md"))["STATUS"] === "BLOCKED", "blocked.md needs STATUS: BLOCKED");
   } else if (cur === "scope" && to === "rejected") {
     need(existsSync(join(dir, "rejection.md")), "rejection.md missing");
+  } else if (isAudit(job)) {
+    needAuditEvidence(job);
   } else {
     CHECKS[cur]?.(job, dir, roundDir);
   }

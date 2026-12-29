@@ -84,6 +84,7 @@ test("GET API routes need a trusted request", async () => {
     { id: "build", label: "Feature" },
     { id: "review", label: "Code review" },
     { id: "prove", label: "Acceptance" },
+    { id: "security", label: "Security audit" },
   ]);
 });
 

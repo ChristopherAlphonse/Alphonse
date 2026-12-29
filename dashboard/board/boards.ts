@@ -72,9 +72,17 @@ const SECURITY_STAGES: Stage[] = [
     blurb: "Limits, dependencies, caches and exhaustion.",
   },
   { id: "audit-ai-files", label: "AI and files", blurb: "Prompt injection and uploads." },
+  { id: "audit-logic", label: "Logic", blurb: "Business rules, limits and calculations." },
+  { id: "follow-up", label: "Follow up", blurb: "Settle everything the lanes left open." },
   { id: "disprove", label: "Disprove", blurb: "A second agent tries to break every finding." },
+  {
+    id: "investigate",
+    label: "Investigate",
+    blurb: "Settle every potential risk, or ask you the missing fact.",
+  },
+  { id: "attack-test", label: "Attack test", blurb: "Run the attack behind each finding." },
   { id: "remediate", label: "Fix plan", blurb: "Order the fixes, each with its test." },
-  { id: "audit-report", label: "Report", blurb: "Findings, coverage and what was not seen." },
+  { id: "audit-report", label: "Report", blurb: "Findings, coverage and the order to fix them." },
   { id: "ready", label: "Ready", blurb: "Report written. Nothing was edited." },
 ];
 
@@ -186,7 +194,7 @@ export const BOARD_DEFINITIONS: Record<string, Omit<BoardDefinition, "id" | "lab
     stats: (job) => [
       [job.report.FINDINGS ?? "-", "confirmed"],
       [job.report.BLOCKERS ?? "-", "critical or high"],
-      [job.report.POTENTIAL ?? "-", "to check"],
+      [job.report.REPRODUCED ?? "-", "reproduced"],
     ],
     place: (job) =>
       job.review ? `commit ${job.review.head.slice(0, SHORT_SHA_LENGTH)}` : job.worktree,

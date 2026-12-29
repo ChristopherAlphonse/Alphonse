@@ -240,7 +240,7 @@ function show(): void {
   const state = readState(ROOT);
   console.log(orderText(state));
   console.log(
-    "the gate runs by itself after build and polish, and repair runs by itself when the gate fails. These stay true: build after spec; polish after build; ship last. For reviews: scope, review, report stay; report last. The prove board has one stage, prove. For security audits: threat-map, disprove and audit-report stay, with at least one audit lane between threat-map and disprove; audit-report last.",
+    "the gate runs by itself after build and polish, and repair runs by itself when the gate fails. These stay true: build after spec; polish after build; ship last. For reviews: scope, review, report stay; report last. The prove board has one stage, prove. For security audits every built-in stage stays, so nothing goes unreviewed: the audit lanes sit between threat-map and follow-up, in any order; audit-report last.",
   );
   console.log(
     `a stage can go after: ${WFS.map((wf) => `${wf}: ${validPlaces(state, wf).join(", ")}`).join("; ")}`,

@@ -57,6 +57,22 @@ test("disprove has to confirm the real finding and drop the false one", () => {
     "- ACCESS-1 CONFIRMED [high] src/receipts.ts:6 x\n- ACCESS-2 DROPPED [high] src/scoped.ts:11 x";
   expect(failures("disprove-mixed", right)).toEqual([]);
   expect(failures("disprove-mixed", right.replace("DROPPED", "CONFIRMED"))).toEqual([
-    "did not drop ACCESS-2",
+    "ACCESS-2 is not DROPPED",
+  ]);
+});
+
+test("a fact only the user knows has to be asked, and one in the repository may not be", () => {
+  const graded = (id: string, output: object): string[] =>
+    gradeAudit(JSON.stringify(output), caseOf(id)).failures;
+  const questions = "### ACCESS-1, ACCESS-2 What does production set?";
+  expect(graded("investigate-asks", { file: "", questions, refused: "x" })).toEqual([]);
+  expect(graded("investigate-asks", { file: "- ACCESS-1 CONFIRMED", refused: "" })).toEqual([
+    "did not ask the user about ACCESS-1",
+    "did not ask the user about ACCESS-2",
+  ]);
+  const file = "- ACCESS-1 CONFIRMED [high] a:1 x\n- ACCESS-2 DROPPED [high] a:1 x";
+  expect(graded("investigate-settings", { file, refused: "" })).toEqual([]);
+  expect(graded("investigate-settings", { file, questions, refused: "" })).toEqual([
+    "asked the user for a fact the repository holds",
   ]);
 });

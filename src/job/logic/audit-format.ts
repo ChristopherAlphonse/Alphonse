@@ -14,11 +14,12 @@ export const AUDIT_LANES: Record<string, { prefix: string; categories: string[] 
     categories: ["rate-limits", "supply-chain", "private-caching", "denial-of-service"],
   },
   "audit-ai-files": { prefix: "AIFILE", categories: ["prompt-injection", "file-uploads"] },
+  "audit-logic": { prefix: "LOGIC", categories: ["business-rules", "calculations"] },
 };
 export const AUDIT_CATEGORIES = Object.values(AUDIT_LANES).flatMap((lane) => lane.categories);
 
 export const SEVERITIES = ["critical", "high", "medium", "low"];
-const COVERAGE = ["passed", "findings", "needs-investigation", "not-applicable", "not-reviewed"];
+const COVERAGE = ["passed", "findings", "needs-investigation", "not-applicable"];
 export const FINDING_FIELDS = [
   "Entry point",
   "Trust boundary",
@@ -32,32 +33,32 @@ export const FINDING_FIELDS = [
 const PLAN_FIELDS = ["Fix", "Regression test", "Job"];
 
 const SEVERITY = `\\[(?<severity>${SEVERITIES.join("|")})\\]`;
-const LOCATION = "`?(?<path>[^\\s`:]+):(?<line>\\d+)`?";
+export const LOCATION = "`?(?<path>[^\\s`:]+):(?<line>\\d+)`?";
 const COVERAGE_STATUS = `^[-*]\\s+\\[(?<status>${COVERAGE.join("|")})\\]`;
 const COVERAGE_LINE = new RegExp(`${COVERAGE_STATUS}\\s+(?<category>[a-z-]+):\\s*(?<note>.*)$`);
 const FINDING_LINE = new RegExp(
-  `^###\\s+(?<id>[A-Z]+-\\d+)\\s+${SEVERITY}\\s+(?<category>[a-z-]+)\\s+${LOCATION}\\s+(?<title>\\S.*)$`,
+  `^###\\s+(?<id>[A-Z]+-L?\\d+)\\s+${SEVERITY}\\s+(?<category>[a-z-]+)\\s+${LOCATION}\\s+(?<title>\\S.*)$`,
 );
 const RULING_LINE = new RegExp(
-  `^[-*]\\s+(?<id>[A-Z]+-\\d+)\\s+(?<ruling>CONFIRMED|DROPPED|UNVERIFIABLE)\\s+${SEVERITY}\\s+${LOCATION}\\s+(?<reason>\\S.*)$`,
+  `^[-*]\\s+(?<id>[A-Z]+-L?\\d+)\\s+(?<ruling>CONFIRMED|DROPPED|UNVERIFIABLE)\\s+${SEVERITY}\\s+${LOCATION}\\s+(?<reason>\\S.*)$`,
 );
-const PLAN_LINE = /^###\s+(?<ids>[A-Z]+-\d+(?:,\s*[A-Z]+-\d+)*)\s+\S/;
+const PLAN_LINE = /^###\s+(?<ids>[A-Z]+-L?\d+(?:,\s*[A-Z]+-L?\d+)*)\s+\S/;
 const FIELD_LINE = /^[-*]\s+(?:\*\*)?(?<name>[A-Z][A-Za-z ]+?):(?:\*\*)?\s*(?<value>.*)$/;
 const ANY_LOCATION = new RegExp(LOCATION, "g");
-const RULING_START = /^[-*]\s+[A-Z]+-\d+\b/;
+const RULING_START = /^[-*]\s+[A-Z]+-L?\d+\b/;
 const COVERAGE_START = new RegExp(COVERAGE_STATUS);
 const HEADING = "### ";
 const FENCE = /^\s*(```|~~~)/;
 const PROVEN = /^`?(VERIFIED \((read|ran)\)|\[ASSUMPTION\])/;
 
-type Location = { path: string; line: number };
+export type Location = { path: string; line: number };
 export type Coverage = { category: string; status: string; note: string };
 export type AuditFinding = Location & { id: string; severity: string; category: string };
 export type Ruling = Location & { id: string; ruling: string; severity: string };
 export type Parsed<Item> = { items: Item[]; problems: string[] };
 
 /** The file's lines without fenced code, so quoted source is never read as a finding. */
-function proseLines(path: string): string[] {
+export function proseLines(path: string): string[] {
   const text = existsSync(path) ? readFileSync(path, "utf8") : "";
   let isFenced = false;
   return text.split(/\r?\n/).filter((line) => {
@@ -69,17 +70,17 @@ function proseLines(path: string): string[] {
   });
 }
 
-const locationOf = (groups: Record<string, string>): Location => ({
+export const locationOf = (groups: Record<string, string>): Location => ({
   path: groups["path"] ?? "",
   line: Number(groups["line"]),
 });
 
-const repeated = (names: string[]): string[] => [
+export const repeated = (names: string[]): string[] => [
   ...new Set(names.filter((name, index) => names.indexOf(name) !== index)),
 ];
 
 /** Why a cited `path:line` is not real code in the audited tree, or null when it is. */
-function citationProblem(tree: string, { path, line }: Location): string | null {
+export function citationProblem(tree: string, { path, line }: Location): string | null {
   const cited = `${path}:${line}`;
   try {
     const root = realpathSync(tree);
@@ -134,9 +135,9 @@ export function readCoverage(path: string, wanted: string[], tree: string): Pars
   return { items, problems };
 }
 
-type Section = { heading: string; fields: Map<string, string> };
+export type Section = { heading: string; fields: Map<string, string> };
 
-function sections(path: string): Section[] {
+export function sections(path: string): Section[] {
   const out: Section[] = [];
   for (const line of proseLines(path)) {
     if (line.startsWith(HEADING)) {
@@ -151,12 +152,22 @@ function sections(path: string): Section[] {
   return out;
 }
 
-const missingFields = (id: string, wanted: string[], fields: Map<string, string>): string[] =>
+export const missingFields = (
+  id: string,
+  wanted: string[],
+  fields: Map<string, string>,
+): string[] =>
   wanted.filter((name) => !fields.get(name)).map((name) => `${id}: '${name}:' is missing or empty`);
 
-/** Reads one lane's findings. A heading that does not parse is a problem, never a skipped finding. */
-export function readFindings(path: string, lane: string, tree: string): Parsed<AuditFinding> {
-  const { prefix = "", categories = [] } = AUDIT_LANES[lane] ?? {};
+/** The ids and categories the findings of one file may use. */
+export type FindingOwner = { file: string; prefix: string; categories: string[] };
+
+/** Reads one file's findings. A heading that does not parse is a problem, never a skipped finding. */
+export function readFindings(
+  path: string,
+  { file, prefix, categories }: FindingOwner,
+  tree: string,
+): Parsed<AuditFinding> {
   const items: AuditFinding[] = [];
   const problems: string[] = [];
   for (const { heading, fields } of sections(path)) {
@@ -171,7 +182,7 @@ export function readFindings(path: string, lane: string, tree: string): Parsed<A
     const citation = citationProblem(tree, at);
     problems.push(
       ...(id.startsWith(`${prefix}-`) ? [] : [`${id}: ids in this file start with ${prefix}-`]),
-      ...(categories.includes(category) ? [] : [`${id}: ${category} is not a ${lane} category`]),
+      ...(categories.includes(category) ? [] : [`${id}: ${category} is not a ${file} category`]),
       ...(citation ? [`${id}: ${citation}`] : []),
       ...missingFields(id, FINDING_FIELDS, fields),
       ...(PROVEN.test(fields.get("Evidence") ?? "")
@@ -182,6 +193,15 @@ export function readFindings(path: string, lane: string, tree: string): Parsed<A
   problems.push(...repeated(items.map((item) => item.id)).map((id) => `${id} is used twice`));
   return { items, problems };
 }
+
+/** Why `ids` does not rule on every id in `wanted` exactly once, and on nothing else. */
+export const onceEach = (ids: string[], wanted: string[]): string[] => [
+  ...wanted.filter((id) => !ids.includes(id)).map((id) => `no ruling for ${id}`),
+  ...ids
+    .filter((id) => !wanted.includes(id))
+    .map((id) => `${id} is not something this file has to rule on`),
+  ...repeated(ids).map((id) => `${id} is ruled on twice`),
+];
 
 /** Reads the independent rulings. Every id in `wanted` needs exactly one. */
 export function readRulings(path: string, wanted: string[], tree: string): Parsed<Ruling> {
@@ -196,11 +216,11 @@ export function readRulings(path: string, wanted: string[], tree: string): Parse
       problems.push(`not a ruling line: ${line}`);
     }
   }
-  const ids = items.map((item) => item.id);
   problems.push(
-    ...wanted.filter((id) => !ids.includes(id)).map((id) => `no ruling for ${id}`),
-    ...ids.filter((id) => !wanted.includes(id)).map((id) => `${id} is not a finding of this audit`),
-    ...repeated(ids).map((id) => `${id} is ruled on twice`),
+    ...onceEach(
+      items.map((item) => item.id),
+      wanted,
+    ),
     ...items
       .filter((item) => item.ruling === "CONFIRMED")
       .map((item) => citationProblem(tree, item))

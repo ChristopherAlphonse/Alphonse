@@ -1,10 +1,23 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { jobCli, makeRoot, removeRoot, writeConfig } from "../../tick/test/fixture.ts";
+import {
+  answer,
+  inRoot,
+  jobCli,
+  makeRoot,
+  removeRoot,
+  src,
+  writeConfig,
+} from "../../tick/test/fixture.ts";
+import { asHuman } from "../commands/test/fixture.ts";
+import { BASE_ORDER } from "../pipeline/pipeline.ts";
 import { AUDIT_CATEGORIES, AUDIT_LANES, FINDING_FIELDS } from "../logic/audit-format.ts";
 
 const SOURCE = "src/invoices.ts";
+const ROUTE = "src/api/route.ts";
+const ENTRY = `- [entry] ${ROUTE} -> audit-access: no guard found`;
+const READ = `- [read] ${ROUTE}:1 returns nothing private`;
 let root = "";
 
 const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: root });
@@ -27,15 +40,16 @@ const ACCESS_FINDING = `ACCESS-1 [high] access-control ${SOURCE}:2 Any user read
 const accessLane = (...found: string[]): string[] => [
   "STATUS: DONE",
   "",
+  READ,
   covered("access-control", "findings"),
   covered("data-exposure"),
   ...found,
 ];
 
-function start(id: string): void {
+function start(id: string, ...map: string[]): void {
   expect(jobCli(root, ["create", id, "Audit the app", "--security"]).err).toBe("");
-  write(id, "threat-map.md", "STATUS: READY");
-  expect(advance(id).code).toBe(0);
+  write(id, "threat-map.md", "STATUS: READY", "", ENTRY, ...map);
+  expect(advance(id).err).toBe("");
 }
 
 function passOtherLanes(id: string): void {
@@ -47,23 +61,51 @@ function passOtherLanes(id: string): void {
   }
 }
 
-function reachReport(id: string, ruling: string): void {
+function reachFollowUp(id: string, ...access: string[]): void {
   start(id);
-  write(id, "audit-access.md", ...accessLane(...finding(ACCESS_FINDING)));
+  write(id, "audit-access.md", ...access);
   expect(advance(id).err).toBe("");
   passOtherLanes(id);
-  write(id, "verified.md", "STATUS: READY", "", `- ACCESS-1 ${ruling} ${SOURCE}:2 traced`);
+  expect(saved(id).stage).toBe("follow-up");
+}
+
+function reachInvestigate(id: string, ...rulings: string[]): void {
+  reachFollowUp(id, ...accessLane(...finding(ACCESS_FINDING)));
+  write(id, "follow-up.md", "STATUS: DONE");
   expect(advance(id).err).toBe("");
-  const plan = ruling.startsWith("CONFIRMED")
-    ? ["### ACCESS-1 Scope the lookup", "- Fix: a", "- Regression test: b", "- Job: c"]
-    : [];
-  write(id, "remediation.md", "STATUS: READY", "", ...plan);
+  write(id, "verified.md", "STATUS: READY", "", ...rulings);
+  expect(advance(id).err).toBe("");
+  expect(saved(id).stage).toBe("investigate");
+}
+
+const ATTACK_TEST = "scratch/attack-test/access-1.test.ts";
+const PLAN = ["### ACCESS-1 Scope the lookup", "- Fix: a", "- Regression test: b", "- Job: c"];
+
+function attack(id: string, ...results: string[]): void {
+  mkdirSync(join(jobDir(id), "scratch", "attack-test"), { recursive: true });
+  write(id, ATTACK_TEST, "expect(stolen).toBe(true);");
+  write(id, "attacks.md", "STATUS: DONE", "", ...results);
+}
+
+function reachReport(id: string, ruling: string, result = ""): void {
+  reachInvestigate(id, `- ACCESS-1 ${ruling} ${SOURCE}:2 traced`);
+  write(id, "investigated.md", "STATUS: READY");
+  expect(advance(id).err).toBe("");
+  attack(id, ...(result ? [`- ACCESS-1 ${result}`] : []));
+  expect(advance(id).err).toBe("");
+  const isPlanned = ruling.startsWith("CONFIRMED") && !result.startsWith("REFUTED");
+  write(id, "remediation.md", "STATUS: READY", "", ...(isPlanned ? PLAN : []));
   expect(advance(id).err).toBe("");
 }
 
-type Counts = { high?: number; potential?: number; assessment?: string; access?: string };
+type Counts = { high?: number; reproduced?: number; assessment?: string; access?: string };
 function report(id: string, counts: Counts = {}): void {
-  const { high = 0, potential = 0, assessment = "NEEDS REMEDIATION", access = "findings" } = counts;
+  const {
+    high = 0,
+    reproduced = 0,
+    assessment = "NEEDS REMEDIATION",
+    access = "findings",
+  } = counts;
   write(
     id,
     "report.md",
@@ -74,7 +116,7 @@ function report(id: string, counts: Counts = {}): void {
     `HIGH: ${high}`,
     "MEDIUM: 0",
     "LOW: 0",
-    `POTENTIAL: ${potential}`,
+    `REPRODUCED: ${reproduced}`,
     `ASSESSMENT: ${assessment}`,
     "",
     ...AUDIT_CATEGORIES.map((name) => covered(name, name === "access-control" ? access : "passed")),
@@ -85,19 +127,27 @@ beforeAll(() => {
   root = makeRoot({ git: true });
   writeConfig(root, { harness: "claude" });
   mkdirSync(join(root, "src"));
+  mkdirSync(join(root, "src", "api"));
   writeFileSync(join(root, SOURCE), "export const one = 1;\nexport const two = 2;\n");
+  writeFileSync(join(root, ROUTE), "export const GET = () => new Response();\n");
   git("add", "src");
   git("commit", "-qm", "init");
 });
 afterAll(() => removeRoot(root));
 
 test("an audit goes from threat map to report, pinned to one commit, and leaves no worktree", () => {
-  reachReport("ok-1", "CONFIRMED [high]");
+  reachReport(
+    "ok-1",
+    "CONFIRMED [high]",
+    `REPRODUCED ${ATTACK_TEST}:1 tenant B's invoice came back`,
+  );
   const { review, worktree } = saved("ok-1");
   expect(review).toMatchObject({ mode: "audit", head_ref: "" });
   expect(review.head).toBe(git("rev-parse", "HEAD").stdout.toString().trim());
   expect(worktree).toContain(".worktrees/ok-1");
   report("ok-1", { high: 1 });
+  expect(check("ok-1").err).toContain("report.md needs REPRODUCED: 1");
+  report("ok-1", { high: 1, reproduced: 1 });
   expect(check("ok-1").out).toContain("ok: audit-report may move on");
   expect(advance("ok-1").code).toBe(0);
   expect(saved("ok-1")).toMatchObject({ stage: "ready", worktree: null });
@@ -112,12 +162,24 @@ test("a lane file is refused until every category and every finding holds up", (
     expect(advance("lane-1").code).toBe(1);
     return result.err;
   };
-  expect(refusal("STATUS: DONE", "", covered("access-control"))).toContain("data-exposure");
+  expect(refusal("STATUS: DONE", "", READ, covered("access-control"))).toContain("data-exposure");
   expect(
-    refusal("STATUS: DONE", "", "- [passed] access-control: looks fine", covered("data-exposure")),
+    refusal(
+      "STATUS: DONE",
+      "",
+      READ,
+      "- [passed] access-control: looks fine",
+      covered("data-exposure"),
+    ),
   ).toContain("passed needs the path:line");
   expect(
-    refusal("STATUS: DONE", "", covered("access-control").replace(":1", ":99"), covered("cors")),
+    refusal(
+      "STATUS: DONE",
+      "",
+      READ,
+      covered("access-control").replace(":1", ":99"),
+      covered("cors"),
+    ),
   ).toContain("past the end of the file");
   expect(refusal(...accessLane())).toContain("says findings but lists none");
   expect(refusal(...accessLane(...finding(ACCESS_FINDING, "Impact")))).toContain("'Impact:'");
@@ -141,41 +203,159 @@ test("quoted source in a fence is never read as a finding", () => {
 });
 
 test("every finding needs one independent ruling, and only real ones", () => {
-  start("rule-1");
-  write("rule-1", "audit-access.md", ...accessLane(...finding(ACCESS_FINDING)));
-  advance("rule-1");
-  passOtherLanes("rule-1");
+  reachFollowUp("rule-1", ...accessLane(...finding(ACCESS_FINDING)));
+  write("rule-1", "follow-up.md", "STATUS: DONE");
+  expect(advance("rule-1").err).toBe("");
   write("rule-1", "verified.md", "STATUS: READY", "");
   expect(check("rule-1").err).toContain("no ruling for ACCESS-1");
   const ruling = `- ACCESS-1 CONFIRMED [high] ${SOURCE}:2 traced`;
   write("rule-1", "verified.md", "STATUS: READY", "", ruling, ruling.replace("1 C", "9 C"));
-  expect(check("rule-1").err).toContain("ACCESS-9 is not a finding of this audit");
+  expect(check("rule-1").err).toContain("ACCESS-9 is not something this file has to rule on");
   write("rule-1", "verified.md", "STATUS: READY", "", ruling);
   expect(advance("rule-1").code).toBe(0);
-  write("rule-1", "remediation.md", "STATUS: READY");
-  expect(check("rule-1").err).toContain("no fix planned for ACCESS-1");
 });
 
-test("a report cannot understate a confirmed finding", () => {
-  reachReport("rep-1", "CONFIRMED [high]");
+test("a report cannot understate a confirmed finding, or leave anything open", () => {
+  reachReport("rep-1", "CONFIRMED [high]", `NOT-RUNNABLE ${SOURCE}:2 needs the real bucket`);
   report("rep-1", { high: 0 });
   expect(check("rep-1").err).toContain("report.md needs FINDINGS: 1");
   report("rep-1", { high: 1, assessment: "PASSED REVIEWED CONTROLS" });
   expect(check("rep-1").err).toContain("a confirmed critical or high finding means");
   report("rep-1", { high: 1, access: "passed" });
   expect(check("rep-1").err).toContain("the evidence says findings");
+  report("rep-1", { high: 1 });
+  expect(check("rep-1").code).toBe(0);
+  const path = join(jobDir("rep-1"), "report.md");
+  const done = readFileSync(path, "utf8");
+  const headings = [
+    "## Potential risks",
+    "## Not reviewed",
+    "## Still to check",
+    "## Open questions",
+    "## Leads noticed but not ruled on",
+  ];
+  for (const heading of headings) {
+    writeFileSync(path, `${done}\n${heading}\n`);
+    expect(check("rep-1").err).toContain(
+      `may leave nothing open, settle it or remove it: ${heading}`,
+    );
+  }
+  writeFileSync(path, done.replace("[passed] csrf", "[not-reviewed] csrf"));
+  expect(check("rep-1").err).toContain("csrf");
 });
 
-test("an unverifiable finding keeps its category open, and a dropped one may pass", () => {
-  reachReport("open-1", "UNVERIFIABLE [high]");
-  report("open-1", { potential: 1, access: "passed", assessment: "PASSED REVIEWED CONTROLS" });
-  expect(check("open-1").err).toContain("the evidence says needs-investigation");
-  report("open-1", {
-    potential: 1,
-    access: "needs-investigation",
-    assessment: "PASSED REVIEWED CONTROLS",
-  });
-  expect(check("open-1").err).toContain("no category left open");
+test("the threat map lists every file that takes input, and its lanes read each one", () => {
+  expect(jobCli(root, ["create", "map-1", "Audit", "--security"]).err).toBe("");
+  write("map-1", "threat-map.md", "STATUS: READY");
+  expect(check("map-1").err).toContain(`${ROUTE} takes input and has no [entry] line`);
+  write("map-1", "threat-map.md", "STATUS: READY", ENTRY.replace("audit-access", "audit-gone"));
+  expect(check("map-1").err).toContain("audit-gone is not a lane of this audit");
+  write("map-1", "threat-map.md", "STATUS: READY", ENTRY, "## Unknown", "- is the CDN on?");
+  expect(check("map-1").err).toContain("nobody would settle this");
+  write("map-1", "threat-map.md", "STATUS: READY", ENTRY);
+  expect(advance("map-1").err).toBe("");
+  const lane = accessLane(...finding(ACCESS_FINDING));
+  write("map-1", "audit-access.md", ...lane.filter((line) => line !== READ));
+  expect(check("map-1").err).toContain(`${ROUTE} is yours and has no [read] line`);
+});
+
+test("a lane cannot leave a loose note, and every lead has to be settled", () => {
+  start("lead-1", "- [lead] MAP-L1 cors src/invoices.ts:1 is the CDN on?");
+  const lead = `- [lead] ACCESS-L1 calculations ${SOURCE}:2 is the total rounded twice?`;
+  const lane = accessLane(...finding(ACCESS_FINDING));
+  write("lead-1", "audit-access.md", ...lane, "## Notes", "- the total looks odd");
+  expect(check("lead-1").err).toContain("nobody would settle this");
+  const open = lane.map((line) => line.replace("[passed]", "[needs-investigation]"));
+  write("lead-1", "audit-access.md", ...open, lead);
+  expect(check("lead-1").err).toContain(
+    "data-exposure is needs-investigation, so it needs a [lead]",
+  );
+  write("lead-1", "audit-access.md", ...lane, "## Leads", lead);
+  expect(advance("lead-1").err).toBe("");
+  passOtherLanes("lead-1");
+  const followUp = (...lines: string[]) =>
+    write("lead-1", "follow-up.md", "STATUS: DONE", "", ...lines);
+  const closed = `- MAP-L1 CLOSED ${SOURCE}:1 no route sets CORS`;
+  followUp(closed);
+  expect(check("lead-1").err).toContain("no ruling for ACCESS-L1");
+  followUp(closed, "- ACCESS-L1 FINDING FOLLOW-1");
+  expect(check("lead-1").err).toContain("FOLLOW-1 is not a finding of this audit");
+  followUp(closed, `- ACCESS-L1 CLOSED ${SOURCE}:99 fine`);
+  expect(check("lead-1").err).toContain("past the end of the file");
+  const total = finding(`FOLLOW-1 [low] calculations ${SOURCE}:2 The total is rounded twice`);
+  followUp(closed, "- ACCESS-L1 FINDING FOLLOW-1", ...total, "## Notes");
+  expect(check("lead-1").err).toContain("may leave nothing open");
+  followUp(closed, "- ACCESS-L1 FINDING FOLLOW-1", ...total);
+  expect(advance("lead-1").err).toBe("");
+  write("lead-1", "verified.md", "STATUS: READY", `- ACCESS-1 DROPPED [high] ${SOURCE}:2 x`);
+  expect(check("lead-1").err).toContain("no ruling for FOLLOW-1");
+});
+
+test("a potential risk ends as confirmed or dropped, and a new lead gets a full finding", () => {
+  const lead = `- [lead] RULE-L1 csrf ${SOURCE}:1 no token check on this path`;
+  reachInvestigate("risk-1", `- ACCESS-1 UNVERIFIABLE [high] ${SOURCE}:2 needs a setting`, lead);
+  const settle = (...lines: string[]) =>
+    write("risk-1", "investigated.md", "STATUS: READY", "", ...lines);
+  const risk = `- ACCESS-1 CONFIRMED [high] ${SOURCE}:2 unsafe when the setting is off`;
+  const dropped = `- RULE-L1 DROPPED [low] ${SOURCE}:1 the framework checks it`;
+  settle(risk);
+  expect(check("risk-1").err).toContain("no ruling for RULE-L1");
+  settle(risk.replace("CONFIRMED", "UNVERIFIABLE"), dropped);
+  expect(check("risk-1").err).toContain("ACCESS-1 must end as CONFIRMED or DROPPED");
+  settle(risk, dropped.replace(":1 ", ":99 "));
+  expect(check("risk-1").err).toContain("past the end of the file");
+  settle(risk, dropped, "## Potential risks");
+  expect(check("risk-1").err).toContain("may leave nothing open");
+  settle(risk, dropped.replace("DROPPED", "CONFIRMED"));
+  expect(check("risk-1").err).toContain("RULE-L1 is a new confirmed finding");
+  settle(
+    risk,
+    dropped.replace("DROPPED", "CONFIRMED"),
+    ...finding(`RULE-L1 [low] csrf ${SOURCE}:1 No token check`),
+  );
+  expect(advance("risk-1").err).toBe("");
+  attack("risk-1", `- ACCESS-1 REPRODUCED ${ATTACK_TEST}:1 it leaked`);
+  expect(check("risk-1").err).toContain("no ruling for RULE-L1");
+});
+
+test("an audit asks the user once, and a blank answer then counts as unsafe", () => {
+  reachInvestigate("ask-1", `- ACCESS-1 UNVERIFIABLE [high] ${SOURCE}:2 needs a setting`);
+  const question = ["### ACCESS-1 Is the bucket public?", "- Where to look: the bucket page"];
+  write("ask-1", "questions.md", ...question, "- Unsafe if: yes", "- Answer:");
+  write("ask-1", "investigated.md", "STATUS: READY", `- ACCESS-1 CONFIRMED [high] ${SOURCE}:2 x`);
+  expect(check("ask-1").err).toContain("the user has not answered yet");
+  write("ask-1", "blocked.md", "STATUS: BLOCKED", "one question");
+  expect(advance("ask-1").err).toBe("");
+  expect(saved("ask-1").stage).toBe("needs-human");
+  const shown = inRoot(
+    root,
+    `import { needsYou } from ${src("job/logic/human.ts")};
+     import { loadJob } from ${src("job/state.ts")};
+     console.log(JSON.stringify(needsYou(loadJob("ask-1"))));`,
+  );
+  expect(answer(shown)).toMatchObject({ action: "Continue the audit", files: "questions.md" });
+  expect(asHuman(root, `cmdUnblock("ask-1");`).err).toBe("");
+  expect(saved("ask-1").stage).toBe("investigate");
+  expect(advance("ask-1").err).toBe("");
+  expect(saved("ask-1").stage).toBe("attack-test");
+});
+
+test("an attack cites the test that ran, and a refuted finding leaves the report", () => {
+  reachInvestigate("run-1", `- ACCESS-1 CONFIRMED [high] ${SOURCE}:2 traced`);
+  write("run-1", "investigated.md", "STATUS: READY");
+  expect(advance("run-1").err).toBe("");
+  attack("run-1");
+  expect(check("run-1").err).toContain("no ruling for ACCESS-1");
+  attack("run-1", "- ACCESS-1 REPRODUCED scratch/gone.test.ts:1 it leaked");
+  expect(check("run-1").err).toContain("cite the test you ran");
+  attack("run-1", `- ACCESS-1 REFUTED ${ATTACK_TEST}:1 it was refused`);
+  expect(check("run-1").err).toContain("the path:line of the control that stopped the attack");
+  reachReport("run-2", "CONFIRMED [high]", `REFUTED ${ATTACK_TEST}:1 stopped by ${SOURCE}:1`);
+  report("run-2", { access: "passed", assessment: "PASSED REVIEWED CONTROLS" });
+  expect(advance("run-2").err).toBe("");
+});
+
+test("a dropped finding lets its category pass", () => {
   reachReport("drop-1", "DROPPED [high]");
   report("drop-1", { access: "passed", assessment: "PASSED REVIEWED CONTROLS" });
   expect(advance("drop-1").code).toBe(0);
@@ -196,32 +376,17 @@ test("a bad ref is refused and leaves no job, and audit-check is only for audits
   expect(check("pv-1").err).toContain("pv-1 is not a security audit");
 });
 
-test("a pipeline without a lane reports its categories as not-reviewed, and needs one lane", () => {
+test("no audit stage can be removed, and a saved order without one gets it back", () => {
   const pipeline = join(root, ".planning", "alphonse", "pipeline.json");
-  const order = (...lanes: string[]) =>
-    writeFileSync(
-      pipeline,
-      JSON.stringify({
-        order: { security: ["threat-map", ...lanes, "disprove", "audit-report"] },
-        stages: [],
-      }),
-    );
-  order();
-  expect(jobCli(root, ["pipeline", "check"]).err).toContain("at least one audit lane");
-  order("audit-access");
-  start("one-1");
-  write(
-    "one-1",
-    "audit-access.md",
-    "STATUS: DONE",
-    "",
-    covered("access-control"),
-    covered("data-exposure"),
-  );
-  advance("one-1");
-  write("one-1", "verified.md", "STATUS: READY");
-  expect(advance("one-1").err).toBe("");
-  report("one-1", { access: "passed", assessment: "READY FOR MORE TESTING" });
-  expect(check("one-1").err).toContain("payments is passed in the report");
-  expect(check("one-1").err).toContain("the evidence says not-reviewed");
+  const removed = jobCli(root, ["pipeline", "propose", "remove", "security", "audit-payments"]);
+  expect(removed.err).toContain("audit-payments cannot be removed");
+  const order = {
+    security: ["threat-map", "audit-ai-files", "audit-access", "disprove", "audit-report"],
+  };
+  writeFileSync(pipeline, JSON.stringify({ order, stages: [] }));
+  expect(jobCli(root, ["pipeline", "check"]).err).toBe("");
+  const shown = jobCli(root, ["pipeline", "show"]).out;
+  const stages = /^security: (?<stages>.*)$/m.exec(shown)?.groups?.["stages"]?.split(" > ") ?? [];
+  expect(stages.toSorted()).toEqual([...(BASE_ORDER["security"] ?? []), "ready"].toSorted());
+  expect(stages.indexOf("follow-up")).toBeGreaterThan(stages.indexOf("audit-access"));
 });

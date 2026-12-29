@@ -8,7 +8,7 @@
 - Replays: an event id is recorded with a unique constraint, in the same transaction as its effect.
 - Events that arrive late or out of order do not move a subscription backwards.
 - Price, amount, currency, discount, tax and quantity come from the server. A price id from the client is checked against an allowed list.
-- Negative, zero, fractional and very large quantities. Money held as floating point. Rounding that differs between the total and its lines.
+- Negative, zero, fractional and very large quantities. Money held as floating point.
 - The provider's customer id is tied to the signed-in account, and never taken from the request.
 - Plan limits are enforced on the server, from stored state, not from a client flag or a redirect back from checkout.
 - Refund, cancel, credit and upgrade each check who is asking.

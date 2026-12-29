@@ -1,6 +1,6 @@
 export type GateVerdict = "PASS" | "FAIL";
 export type ReviewVerdict = "PASS" | "CHANGES";
-export type ReportField = "FINDINGS" | "BLOCKERS" | "POTENTIAL" | "ASSESSMENT";
+export type ReportField = "FINDINGS" | "BLOCKERS" | "REPRODUCED" | "ASSESSMENT";
 
 export interface Needs {
   action: string;

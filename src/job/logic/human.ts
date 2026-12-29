@@ -13,6 +13,7 @@ import {
   fileSha,
   jobdir,
 } from "../state.ts";
+import { INVESTIGATE_STAGE, QUESTIONS_FILE } from "./audit-settle.ts";
 import { stallOf } from "./stall.ts";
 
 export const specApproved = (job: Job): boolean => {
@@ -66,6 +67,16 @@ const COMMIT_LOCALLY: Obj = {
   todo: "Read pr-body.md, then commit.",
 };
 
+const ANSWER_QUESTIONS: Obj = {
+  action: "Continue the audit",
+  files: QUESTIONS_FILE,
+  why: "The audit needs facts that are not in the code, such as a production setting.",
+  todo: "Fill in the Answer lines in questions.md, save, then continue. A blank answer counts as unsafe and gets a planned fix.",
+};
+
+const hasQuestions = (job: Job): boolean =>
+  job.parked_from === INVESTIGATE_STAGE && existsSync(join(jobdir(job.id), QUESTIONS_FILE));
+
 function tryAgain(job: Job): Obj | null {
   const stall = stallOf(job);
   return (
@@ -87,6 +98,10 @@ export function needsYou(job: Job): Obj | null {
   }
   if (job.stage === "ship") {
     return { ...COMMIT_LOCALLY };
+  }
+  // A note means the engine parked the job for its own reason, which matters more than the questions.
+  if (hasQuestions(job) && !job.note) {
+    return { ...ANSWER_QUESTIONS };
   }
   return {
     action: "Unblock",

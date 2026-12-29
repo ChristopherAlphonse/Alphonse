@@ -34,7 +34,7 @@ A stage you add from the catalog after `build` can also return the job to `build
 
 A prove job has one stage: `prove` ends at `ready` when `uat.md` says `STATUS: PASS`, and at `failed` when it says `STATUS: FAIL`.
 
-A security audit has its own route and edits no code: `threat-map`, the review lanes, `disprove`, `remediate`, `audit-report`, then ready. The engine refuses a move when a file cites code that is not in the audited commit, skips a category, or leaves a finding without a ruling. See [Workflows](workflows.md).
+A security audit has its own route and edits no code: `threat-map`, the review lanes, `follow-up`, `disprove`, `investigate`, `attack-test`, `remediate`, `audit-report`, then ready. The engine refuses a move when a file cites code that is not in the audited commit, skips a category or an entry point, or leaves a finding or a lead without a ruling. `investigate` may stop once to ask you for facts that are not in the code. See [Workflows](workflows.md).
 
 Each stage agent gets its compact skill text from `skills/` straight in its prompt, so Alphonse needs no other installed skill. `bin/tick setup` merges the harness policy into `.claude/settings.local.json`.
 

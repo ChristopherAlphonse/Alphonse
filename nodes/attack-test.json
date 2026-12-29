@@ -1,0 +1,9 @@
+{
+  "id": "attack-test",
+  "workflow": "security",
+  "skill": "security-review",
+  "model": ["mid"],
+  "writes": "notes",
+  "hint": "run the attack for every finding still CONFIRMED after investigated.md -> attacks.md (STATUS: DONE), one line each: `- <id> REPRODUCED|REFUTED scratch/attack-test/<file>:<line> result`, or `- <id> NOT-RUNNABLE path:line what is missing`",
+  "on_demand": "Prove each finding by running it. Write a test per finding under the job folder's scratch/attack-test/ that imports the audited code from the worktree, sets up two fabricated tenants or users, performs the attack and asserts the harm; run it with the project's own test runner. Replace the database, queue, mailer and payment provider with an in-memory or fake version, and keep the control under test real: a test that fakes the check it is about proves nothing. REPRODUCED means the harm happened in the run: quote the assertion or the output line. REFUTED means the attack ran against the real control and was stopped: the reason names that control's path:line. A test that fails to start proves neither. NOT-RUNNABLE is only for a finding whose harm cannot happen on this machine, such as a cloud setting or a missing dependency: cite the finding's line and name what you tried and what was missing. Never contact a live service, use a real credential or read customer data, and never install a package. Never edit code. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
+}

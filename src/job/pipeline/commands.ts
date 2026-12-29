@@ -18,7 +18,7 @@ import {
   readState,
 } from "./pipeline.ts";
 import { projectSkillProblems } from "./project-skills.ts";
-import { ROOT, STATE, allJobs, audit, isHuman } from "../state.ts";
+import { ROOT, STATE, TERMINAL, allJobs, audit, isHuman } from "../state.ts";
 
 const ADD_ARGS = 3;
 const REMOVE_ARGS = 2;
@@ -311,7 +311,7 @@ function apply(): void {
     "the pipeline changed since this was proposed: discard it and propose again",
   );
   const comp = compileState(pending);
-  const parked = new Set(["gate", "repair", "ready", "rejected", "needs-human"]);
+  const parked = new Set(["gate", "repair", ...TERMINAL, "needs-human"]);
   const stuck = allJobs()
     .filter((job) => {
       const next = comp[workflowOf(job)]?.next ?? {};

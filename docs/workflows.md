@@ -31,6 +31,8 @@ A user opens a project in an agent CLI and types `/alphonse <request>` (Claude C
 
 **Optional catalog stages** (`nodes/catalog/`), added from the board chat: `architecture-review` (mid tier), `qa-review`, `test-review`, `amend` (a one-line plan change) and `commit-push`.
 
+**An optional stage placed after `build` can send the work back.** It runs `job status <id> REWORK <path:line what is wrong>`, for a verified blocker or major finding only, and the engine refuses a reason that cites no `path:line`. The finding goes into `lessons.md`, the job returns to `build`, and it passes the gate and polish again. Each return uses a round, so an endless loop parks the job. A stage placed before `build` cannot do this, because it would skip the spec approval, and optional stages in the other workflows cannot either: those are read-only.
+
 **Polish is skipped when there is nothing to clean** (`src/job/logic/polish-check.ts`). The engine reads the lines the job added. A comment in source or tests, a number with no name in source, or a condition in source that joins three or more parts runs the agent. With none of those, and a worktree that is still exactly what the gate passed, the job moves to the stage after polish, and `audit.log` records `polish-skip`. The check reads text, not syntax, so it misses some cases, such as a number inside a template string.
 
 **Repair** (`src/job/logic/repair.ts`) is an engine stage like the gate: it is in no order, so it cannot be moved or removed. It uses build's `stage_skills` and user note unless it has its own. A failure counts as the same one when its check and first error lines match an earlier round's, ignoring paths and numbers. OpenCode's stage agents name no model, so on OpenCode a repeated failure runs on the same model.
@@ -44,7 +46,7 @@ A stage that fails `max_rounds` times (default 6) parks the job as `needs-human`
 **Order:** `scope → review → reconcile → verify → report → ready`.
 
 - `scope` maps the diff and its boundaries.
-- `review` runs the `code`, `qa` and `test` reviewer roles, plus `architecture` and `security` when routed. Security runs only when the diff touches auth, input parsing or secrets.
+- `review` runs the `code`, `qa`, `test` and `security` reviewer roles, plus `architecture` when routed. Security runs on every diff: a short list of questions (`skills/security-review/references/diff.md`), and a deep trace from input to sink when the diff touches a sensitive path such as auth, sessions or secrets. An investigate job has no diff, so it has no security role.
 - `reconcile` merges the reviewers’ findings and holds the enterprise checklist once.
 - `verify` re-checks findings against the code.
 - `report` writes `report.md` and `comments.md`.
@@ -57,7 +59,7 @@ Reviewers apply the [review standard](review-standard.md): a finding needs evide
 
 ## Prove
 
-**Purpose.** Run finished work for real and record `STATUS: PASS` or `FAIL` in `uat.md`. One stage, read-only. It has no board: start it with `job create <id> <title> --prove` and read `uat.md` in the job folder.
+**Purpose.** Run finished work for real and record `STATUS: PASS` or `FAIL` in `uat.md`. One stage, read-only. It has no board: start it with `job create <id> <title> --prove` and read `uat.md` in the job folder. `PASS` ends the job at `ready` and `FAIL` ends it at `failed`, so a failed check never counts as ready. A check that cannot run writes `blocked.md`, and the job waits for you.
 
 **Why.** Unit tests prove code paths. Acceptance proves the feature works as a user would use it. Keeping it separate means it can be run on work Alphonse did not build.
 

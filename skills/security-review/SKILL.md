@@ -41,6 +41,10 @@ Rate the impact and how easily it is reached, never the category.
 | `medium`   | Limited disclosure, no limit on a sensitive operation, CSRF or XSS with real but contained impact, exhaustion that affects availability.                |
 | `low`      | Exposure of non-sensitive information, or a weakness with a named trigger and a small, concrete consequence.                                            |
 
+## Security pass in a code review
+
+A code review runs `references/diff.md` on its diff instead of the lanes: a short light pass, plus a deep trace when the job names sensitive paths. Its findings use the review's own format, not a lane file.
+
 ## Lane file
 
 A lane file rules on every category the lane owns. `job audit-check <id>` reads it and refuses what it cannot parse, so keep the forms exact.

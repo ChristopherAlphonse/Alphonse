@@ -1,11 +1,12 @@
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
-import { type Job, audit, jobdir } from "../state.ts";
+import { type Job, addLesson, audit, jobdir } from "../state.ts";
 import { fromBuildReview } from "./justify-build-review.ts";
 import { canSkipPolish } from "./polish-check.ts";
 import { fromShip } from "./justify-ship.ts";
 import {
   type Justify,
+  bumpRound,
   fromBuild,
   fromGate,
   fromPolish,
@@ -14,6 +15,7 @@ import {
   fromSpec,
   outcome,
 } from "./justify-stages.ts";
+import { canSendBack } from "../pipeline/pipeline.ts";
 import { compOf } from "./workflow.ts";
 
 const JUSTIFY_FROM: Record<string, Justify> = {
@@ -32,6 +34,10 @@ export function fromCustom(job: Job, cur: string, to: string): string {
   if (to === "needs-human") {
     need(status === "BLOCKED", "run `job status <id> BLOCKED <why>` first");
     job.note = job.outcome?.why || job.note;
+  } else if (to === "build" && canSendBack(compOf(job).order, cur)) {
+    need(status === "REWORK", "run `job status <id> REWORK <path:line what is wrong>` first");
+    addLesson(job.id, `Round ${job.round}: ${cur} sent it back`, [job.outcome?.why ?? ""]);
+    return bumpRound(job);
   } else {
     need(status === "READY", "run `job status <id> READY` first");
   }

@@ -10,7 +10,7 @@ A board of jobs. Each job moves through fixed stages, one fresh agent per stage,
 - **Code review** (review jobs): scope, review, reconcile, verify, report, ready. Turns a branch into a verified report and paste-ready comments. Read-only.
 - **Security audit** (security jobs): threat-map, five audit lanes (audit-access, audit-payments, audit-input, audit-infra, audit-ai-files), disprove, remediate, audit-report, ready. Looks for exploitable flaws in the whole project at one commit, started with `--security`. Each lane writes `<lane>.md`; `disprove` rules on every finding in `verified.md`; `remediation.md` plans the fixes; `report.md` holds the counts, the coverage of 15 categories and the assessment. Read-only: a fix is a separate Feature job. It never says an application is secure, and neither do you.
 
-A prove job (`--prove`, stages prove and ready) runs a finished task for real and writes `uat.md` (`STATUS: PASS` or `FAIL`). It has no board: it is started and read from the command line, so never tell the user to select one here.
+A prove job (`--prove`) runs a finished task for real and writes `uat.md`: `STATUS: PASS` ends it at ready, `STATUS: FAIL` ends it at failed. It has no board: it is started and read from the command line, so never tell the user to select one here.
 
 A review job made with `--investigate` has no diff: its scope is a question about the project (e.g. "how good is the contrast of our themes?"), and reviewers read the project itself.
 
@@ -82,7 +82,7 @@ Moving or adding a stage never loses another. Apply is refused while a job sits 
 
 Worked examples:
 
-User: "add a code review node after build": the build already has one, `build-review`, right after the gate. If it was removed, say so and offer to put it back. For a second opinion on one area, add `qa-review` or `architecture-review`.
+User: "add a code review node after build": the build already has one, `build-review`, right after the gate. If it was removed, say so and offer to put it back. For a second opinion on one area, add `qa-review` or `architecture-review`. Placed after build, it can send the work back to build for a verified blocker or major finding.
 
 User: "commit and push after polish" becomes `pipeline propose add build commit-push polish`.
 

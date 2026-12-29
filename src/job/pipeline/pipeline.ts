@@ -33,6 +33,7 @@ const BUILTIN_IDS = new Set([
   ...Object.values(ENGINE_STAGES).flat(),
   "gate",
   "ready",
+  "failed",
   "rejected",
   "needs-human",
 ]);
@@ -444,9 +445,15 @@ export type Comp = {
   next: Record<string, string>;
 };
 
-const customHint = (custom: Obj): string => {
+/** Whether a custom stage at this place in the order may send the job back to build. One before build may not: that would skip the spec approval. */
+export const canSendBack = (order: string[], stage: string): boolean =>
+  order.includes("build") && order.indexOf(stage) > order.indexOf("build");
+
+const REWORK_HINT = `, or \`${JOB_BIN} status <id> REWORK <path:line what is wrong>\` to send the work back to build, only for a blocker or major finding you verified by reading or running the code (a verdict to block or to request tests is REWORK, not BLOCKED; lesser findings are READY)`;
+
+const customHint = (custom: Obj, sendsBack: boolean): string => {
   const skill = custom["skill"] ? `${txt(custom["skill"])} -> ` : "";
-  return `${custom["brief"] ? `${txt(custom["brief"])}: ` : ""}${skill}no file: \`${JOB_BIN} status <id> READY\`, or \`${JOB_BIN} status <id> BLOCKED <why>\` if you cannot go on`;
+  return `${custom["brief"] ? `${txt(custom["brief"])}: ` : ""}${skill}no file: \`${JOB_BIN} status <id> READY\`${sendsBack ? REWORK_HINT : ""}, or \`${JOB_BIN} status <id> BLOCKED <why>\` if you cannot go on`;
 };
 
 export function compileState(state: State): Record<string, Comp> {
@@ -465,8 +472,9 @@ export function compileState(state: State): Record<string, Comp> {
       const following = next[stage] ?? "ready";
       const custom = customs.get(stage);
       if (custom) {
-        transitions[stage] = new Set([following, "needs-human"]);
-        hints[stage] = customHint(custom);
+        const sendsBack = canSendBack(seq, stage);
+        transitions[stage] = new Set([following, ...(sendsBack ? ["build"] : []), "needs-human"]);
+        hints[stage] = customHint(custom, sendsBack);
         mine[stage] = custom;
         continue;
       }
@@ -476,6 +484,7 @@ export function compileState(state: State): Record<string, Comp> {
           following,
           "needs-human",
           ...(stage === "scope" ? ["rejected"] : []),
+          ...(stage === "prove" ? ["failed"] : []),
         ]);
       } else {
         const fixed: Record<string, string[]> = {

@@ -9,6 +9,7 @@ Write or run an eval when a change touches what an agent sees: `nodes/*.json` hi
 | [ship-title](ship-title/)           | Whether the ship stage writes a `pr-body.md` that Alphonse accepts, with a title in the history's form and no attribution lines. |
 | [build-diagnosis](build-diagnosis/) | Whether a build the gate sent back fixes the cause of the failure, keeps the existing tests and adds one that proves the fix.    |
 | [security-audit](security-audit/)   | Whether an audit stage finds a planted flaw, leaves safe look-alikes alone, and writes a file the engine accepts.                |
+| [security-diff](security-diff/)     | Whether the security pass of a code review blocks a planted flaw in an ordinary file, and passes a safe look-alike.              |
 
 ## Run an eval
 

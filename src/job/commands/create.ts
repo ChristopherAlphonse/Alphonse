@@ -11,7 +11,7 @@ import {
   resolveReview,
   reviewFiles,
 } from "../repo/repo.ts";
-import { BASE_REVIEWERS, type Job, ROOT, audit, config, jobdir, now, saveJob } from "../state.ts";
+import { type Job, ROOT, audit, baseReviewers, config, jobdir, now, saveJob } from "../state.ts";
 import { announceBoard, serialized } from "./shared.ts";
 
 const REVIEW_OPTS = ["--review", "BASE", "HEAD"].length;
@@ -83,7 +83,7 @@ function newJob(jid: string, title: string, repo: string | null, prove: boolean)
     stage: firstStage(pipeline(ROOT)[prove ? "prove" : "build"]?.order, "shape"),
     round: 0,
     round_limit: config().max_rounds,
-    reviewers: [...BASE_REVIEWERS],
+    reviewers: baseReviewers({}),
     polished: false,
     approvals: {},
     progress: [0, 0],
@@ -102,6 +102,7 @@ function newJob(jid: string, title: string, repo: string | null, prove: boolean)
 function attachReview(job: Job, review: NonNullable<Job["review"]>, dir: string): void {
   job.round = 1;
   job.review = review;
+  job.reviewers = baseReviewers(job);
   job.stage = firstStage(compOf(job).order, "scope");
   try {
     job.stack = detectStackFiles(reviewFiles(job));

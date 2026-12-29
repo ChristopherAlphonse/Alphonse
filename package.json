@@ -28,6 +28,7 @@
     "knip": "knip",
     "eval:build-diagnosis": "bun evals/build-diagnosis/run.ts",
     "eval:security-audit": "bun evals/security-audit/run.ts",
+    "eval:security-diff": "bun evals/security-diff/run.ts",
     "eval:ship-title": "bun evals/ship-title/run.ts",
     "eval:ship-title:regrade": "bun evals/ship-title/regrade.ts"
   },

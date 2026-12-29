@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.52.0
+
+- chore(deps): bump @types/bun from 1.4.5 to 1.5.0 (#228)
+- chore(deps): bump oxlint from 1.98.0 to 1.99.0 (#226)
+- chore(deps): bump oxfmt from 0.83.0 to 0.84.0 (#227)
+- chore(deps): bump knip from 6.56.0 to 6.58.0 (#229)
+- chore(deps): bump actions/cache from 4.2.3 to 6.1.0 in the actions group (#225)
+- feat: read worktree git with git -C and guard check configs (#224)
+- Feat/security audit board (#230)
+
 ## 1.51.0
 
 - fix(security): clear code scanning alerts 29 and 30 (#223)

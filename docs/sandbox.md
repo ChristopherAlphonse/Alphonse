@@ -138,4 +138,5 @@ Alphonse has not tested this profile with `srt`. If the sandbox still cannot sta
 - `git push -u` from inside the sandbox pushes, but cannot record the upstream, because `.git/config` is read-only. Git prints `could not write config file` and still exits 0.
 - An `ssh` remote cannot push from inside the sandbox: `~/.ssh` is unreadable and only HTTP and SOCKS traffic leaves through the proxy. Use an `https` remote with your forge CLI's credential helper.
 - Alphonse has not found where Kiro keeps its sign-in database, so it may lie outside `~/.kiro`. If the probe fails on Kiro with the sandbox on and Kiro reports a folder it cannot write, add that folder to `sandbox.allow_write`.
+- OpenCode 2.5.1 on macOS fails in the sandbox with `Standalone server exited before reporting readiness`: its private server needs a local port. `sandbox.allow_local_binding` lets it start, with the exposure described under [The rules](#the-rules), but its `write` tool then still refused the job folder in our runs.
 - Outside reviews, reads stay open by default apart from the credential stores above. A read-only secret elsewhere in your home folder needs `sandbox.deny_read`.

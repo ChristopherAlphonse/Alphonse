@@ -4,8 +4,8 @@ import type { Job } from "../store/types.ts";
 
 const job: Job = {
   id: "cart",
-  title: "Prove the cart total",
-  stage: "prove",
+  title: "Fix the cart total",
+  stage: "build",
   reviewers: [],
   stack: ["typescript-strict-style"],
   stageSkill: "",
@@ -33,10 +33,6 @@ test("the button of a stalled job runs its stage again on every board", () => {
     expect(board.humanActionPath({ ...job, canRetry: true })).toBe("retry");
     expect(board.humanActionPath(job)).toBe("unblock");
   }
-});
-
-test("an acceptance job shows no branch line instead of repeating its title", () => {
-  expect(BOARD_DEFINITIONS["prove"]?.place(job)).toBeNull();
 });
 
 test("the security board shows the audited commit, its counts and the assessment", () => {

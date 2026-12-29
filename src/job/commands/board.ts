@@ -76,7 +76,7 @@ export function askSystem(
       : "Approve spec, Commit locally and Unblock are buttons the user clicks: say which one. ") +
     (act ? BOT_PERSONA : "") +
     (act
-      ? `ACT MODE: the user chose Act. When they ask for work and no job exists, start one yourself with \`${me} create <id> <title>\` (a build job; add --quick for a small, clear change), \`${me} create <id> <title> --investigate\` for a read-only look into a question with no diff, \`${me} create <id> <title> --security\` for a read-only security audit of the whole project, or \`${me} create <id> <title> --prove\` to check that a finished task works for real. Use only those forms, pick a short lowercase id, then tell them to select it on the board. ` +
+      ? `ACT MODE: the user chose Act. When they ask for work and no job exists, start one yourself with \`${me} create <id> <title>\` (a build job; add --quick for a small, clear change), \`${me} create <id> <title> --investigate\` for a read-only look into a question with no diff, or \`${me} create <id> <title> --security\` for a read-only security audit of the whole project. Use only those forms, pick a short lowercase id, then tell them to select it on the board. ` +
         "A pipeline change you propose is applied for them the moment you finish, so propose exactly what they asked and nothing else, and do not tell them to click Apply. " +
         "A request to add a workflow, task, node, step or stage is a request to run `pipeline propose add` with the closest node from the catalog that `pipeline show` lists. Do it without asking first. If no node fits, say so and list the nodes you can add; never invent one. "
       : "CHAT MODE: a pipeline change you propose waits for the user's Apply click on the board. ") +

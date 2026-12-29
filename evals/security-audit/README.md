@@ -21,3 +21,13 @@ bun run eval:security-audit --out ../eval-runs/security --cli claude
 ```
 
 The input, infrastructure and AI lanes, `threat-map`, `remediate` and `audit-report` have no case yet.
+
+## Results
+
+| CLI                 | Date       | Result                                                                                                                                                             |
+| ------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Claude Code 2.1.358 | 2026-12-29 | 15 of 15 samples pass, 3 per case.                                                                                                                                 |
+| OpenCode 2.5.1      | 2026-12-29 | Not measured. Its private server needs a local port, which the sandbox refuses, and its `write` tool then refuses the job folder. `ship-title` fails the same way. |
+| Kiro 3.10.2         | 2026-12-29 | Not measured. The CLI was not signed in.                                                                                                                           |
+
+An earlier run failed `webhook-once` in one of its three samples: it reported a lost credit that nobody was shown to be able to trigger. The skill now sends such a point to a `## Notes` section.

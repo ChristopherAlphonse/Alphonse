@@ -9,7 +9,6 @@ export type BoardSpec = { label: string; pick: (job: Job) => boolean };
 export const BOARD_SPECS: Record<string, BoardSpec> = {
   build: { label: "Feature", pick: (job) => workflowOf(job) === "build" },
   review: { label: "Code review", pick: (job) => workflowOf(job) === "review" },
-  prove: { label: "Acceptance", pick: (job) => workflowOf(job) === "prove" },
   security: { label: "Security audit", pick: (job) => workflowOf(job) === "security" },
 };
 

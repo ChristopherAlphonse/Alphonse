@@ -55,9 +55,9 @@ Reviewers apply the [review standard](review-standard.md): a finding needs evide
 
 **Investigate mode** (`--investigate`) is a review with no diff: a question about the project (“how good is the contrast of our themes?”) answered read-only.
 
-## Prove (Acceptance board)
+## Prove
 
-**Purpose.** Run finished work for real and record `STATUS: PASS` or `FAIL` in `uat.md`. One stage, read-only.
+**Purpose.** Run finished work for real and record `STATUS: PASS` or `FAIL` in `uat.md`. One stage, read-only. It has no board: start it with `job create <id> <title> --prove` and read `uat.md` in the job folder.
 
 **Why.** Unit tests prove code paths. Acceptance proves the feature works as a user would use it. Keeping it separate means it can be run on work Alphonse did not build.
 

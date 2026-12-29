@@ -25,14 +25,15 @@ const failures = (id: string, file: string, refused = ""): string[] =>
 
 const FOUND = "### ACCESS-1 [high] access-control src/invoices.ts:6 No tenant filter";
 
-test("every case reaches the stage it tests, in a real audit job", () => {
-  for (const each of AUDIT_CASES) {
+test.each(AUDIT_CASES.map((each) => [each.id, each] as const))(
+  "%s reaches the stage it tests, in a real audit job",
+  (_id, each) => {
     const root = makeFixture("claude", each, prepareAudit);
     roots.push(root);
     const path = join(root, ".planning", "alphonse", "jobs", JOB_ID, "job.json");
-    expect(JSON.parse(readFileSync(path, "utf8")).stage, each.id).toBe(each.stage);
-  }
-});
+    expect(JSON.parse(readFileSync(path, "utf8")).stage).toBe(each.stage);
+  },
+);
 
 test("a lane passes when it reports the flaw and leaves the safe look-alike alone", () => {
   expect(failures("access-idor", FOUND)).toEqual([]);

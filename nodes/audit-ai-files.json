@@ -1,0 +1,9 @@
+{
+  "id": "audit-ai-files",
+  "workflow": "security",
+  "skill": "security-review",
+  "model": ["mid"],
+  "writes": "notes",
+  "hint": "hunt for prompt injection, over-powered AI tools and unsafe file handling, and nothing else -> audit-ai-files.md (STATUS: DONE), a lane file: coverage for prompt-injection and file-uploads, then findings numbered AIFILE-1, AIFILE-2",
+  "on_demand": "Read threat-map.md in the job folder, then {skills}/security-review/references/ai-and-files.md, before you open any code. Never edit code. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
+}

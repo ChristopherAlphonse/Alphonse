@@ -43,7 +43,7 @@ Each tick runs these steps in order (`src/tick/run/drive.ts` `driveRows`).
 | -------- | ------------------------------------------------------------ | ----------------------------------------------- |
 | `openpr` | You clicked **Open PR/MR** and the board couldn’t finish it. | Skips it. Your orchestrator session handles it. |
 | `post`   | You clicked **Post comments**.                               | Skips it. Your orchestrator session posts once. |
-| `done`   | The job is `ready` or `rejected`.                            | Nothing.                                        |
+| `done`   | The job is `ready`, `failed` or `rejected`.                  | Nothing.                                        |
 | `hold`   | The job waits on you: approval, commit, unblock or stalled.  | Nothing until you act on the board.             |
 | `run`    | The job can move, and fewer than `concurrency` jobs run.     | Runs its stage or its gate.                     |
 | `wait`   | The job could move, but `concurrency` jobs already run.      | Nothing this tick.                              |

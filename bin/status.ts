@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-const TERMINAL = new Set(["ready", "rejected"]); // mirrors bin/job
+const TERMINAL = new Set(["ready", "failed", "rejected"]); // mirrors bin/job
 const HUMAN = new Set(["needs-human"]);
 const SHOWN = 2;
 const PERCENT = 100;
@@ -93,6 +93,9 @@ export function summary(jobs: Job[]): string {
   }
   if (count("needs-human")) {
     parts.push(`${count("needs-human")} need you`);
+  }
+  if (count("failed")) {
+    parts.push(`${count("failed")} failed`);
   }
   if (count("ready")) {
     parts.push(`${count("ready")} ready`);

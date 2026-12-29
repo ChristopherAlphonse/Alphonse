@@ -1,0 +1,9 @@
+{
+  "id": "audit-infra",
+  "workflow": "security",
+  "skill": "security-review",
+  "model": ["mid"],
+  "writes": "notes",
+  "hint": "hunt for missing limits, supply chain risk, shared private caches and resource exhaustion, and nothing else -> audit-infra.md (STATUS: DONE), a lane file: coverage for rate-limits, supply-chain, private-caching and denial-of-service, then findings numbered INFRA-1, INFRA-2",
+  "on_demand": "Read threat-map.md in the job folder, then {skills}/security-review/references/infrastructure.md, before you open any code. Never install or update a package, and never load-test anything. Never edit code. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
+}

@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
+import { EXIT } from "../../src/lib/errors.ts";
 import { HARNESSES, type Harness } from "../../src/tick/core/env.ts";
 import { type Graded, type Row, caseFails, summarize } from "./summary.ts";
 
@@ -146,7 +147,7 @@ export function runEval<Case extends { id: string; control?: boolean }>(spec: Ev
         const body = spec.artifact(root, each);
         keep(root, join(out, each.id, String(sample)), spec.artifactFile, body);
         const verdict = spec.grade(body, each);
-        rows.push({ case: each.id, sample, cli, exit: pass.exitCode, verdict, body });
+        rows.push({ case: each.id, sample, cli, exit: pass.exitCode ?? EXIT.fail, verdict, body });
         console.log(
           `${each.id} #${sample}: ${verdict.pass ? "pass" : `fail: ${verdict.failures.join("; ")}`}`,
         );

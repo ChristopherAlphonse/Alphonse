@@ -28,3 +28,7 @@ test("the human key is not passed to git", () => {
   });
   expect(out.stdout.trim()).toBe("");
 });
+
+test("a killed git throws instead of reading as an exit code", () => {
+  expect(() => git(["-c", "alias.k=!kill -9 $PPID", "k"], repo)).toThrow(/was killed by SIGKILL/);
+});

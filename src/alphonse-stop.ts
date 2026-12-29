@@ -48,7 +48,7 @@ if (arg === "--all" && !extra.length) {
         env,
         stdout: "inherit",
         stderr: "inherit",
-      }).exitCode,
+      }).exitCode ?? EXIT.fail,
   );
   process.exit(Math.max(...codes));
 }

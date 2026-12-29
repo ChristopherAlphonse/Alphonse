@@ -137,7 +137,7 @@ function runInside(name: string, argv: string[]): number {
     ],
     { stdio: ["inherit", "inherit", "inherit"] },
   );
-  return inside.exitCode;
+  return inside.exitCode ?? 1;
 }
 
 if (command === "ls") {

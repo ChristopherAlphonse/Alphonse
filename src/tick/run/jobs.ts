@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { EXIT } from "../../lib/errors.ts";
 import { POLICY_DIR, ROOT, die } from "../core/env.ts";
 
 const QUEUE_ERROR_CHARS = 200;
@@ -10,7 +11,11 @@ export function jobCommand(...args: string[]): { code: number; out: string; err:
     cwd: ROOT,
     env: jobEnv,
   });
-  return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };
+  return {
+    code: result.exitCode ?? EXIT.fail,
+    out: result.stdout.toString(),
+    err: result.stderr.toString(),
+  };
 }
 
 export function queueRows(): string[][] {

@@ -1,9 +1,11 @@
 import { Refused, die, need } from "../../lib/errors.ts";
+import { auditProblems } from "../logic/audit-check.ts";
 import { enforce } from "../logic/enforce.ts";
 import { waitingOnHuman } from "../logic/human.ts";
 import { justify } from "../logic/justify.ts";
 import { justifyReview } from "../logic/justify-review.ts";
 import { compOf, transitions, workflowOf } from "../logic/workflow.ts";
+import { canSendBack } from "../pipeline/pipeline.ts";
 import {
   buildFiles,
   detectStackFiles,
@@ -12,11 +14,13 @@ import {
   switchToJobBranch,
 } from "../repo/repo.ts";
 import {
-  BASE_REVIEWERS,
   EXTRA_REVIEWERS,
+  type Job,
   TERMINAL,
   audit,
+  baseReviewers,
   dropGateLogs,
+  isAudit,
   loadJob,
   now,
   repoOf,
@@ -44,7 +48,9 @@ function applyMove(jid: string, to: string): void {
   need(transitions(job)[cur]?.has(to), `${cur} -> ${to} is not a legal move`);
   const real = workflowOf(job) === "build" ? justify(job, cur, to) : justifyReview(job, cur, to);
   if (real === "needs-human") {
-    job.parked_from = cur;
+    // Unblock resumes a custom stage where it parked, but work it sent back still has to be rebuilt.
+    const isSentBack = to === "build" && cur in compOf(job).custom;
+    job.parked_from = isSentBack ? to : cur;
   }
   job.stage = real;
   delete job.outcome;
@@ -118,7 +124,7 @@ export function cmdRoute(jid: string, extras: string): void {
         .map((name) => `'${name}'`)
         .join(", ")}]`,
     );
-    job.reviewers = [...BASE_REVIEWERS, ...names.sort()];
+    job.reviewers = [...new Set([...baseReviewers(job), ...names.sort()])];
     saveJob(job);
     audit("route", jid, job.reviewers.join(","));
     console.log(job.reviewers.join(","));
@@ -131,17 +137,41 @@ const STATUSES: Record<string, string[]> = {
   polish: ["DONE", "REWORK"],
 };
 
+const CITED_LINE = /[^\s`:]+:\d+/;
+
+function allowedStatuses(job: Job): string[] {
+  const { custom, order } = compOf(job);
+  if (!(job.stage in custom)) {
+    return STATUSES[job.stage] ?? [];
+  }
+  return canSendBack(order, job.stage) ? ["READY", "REWORK", "BLOCKED"] : ["READY", "BLOCKED"];
+}
+
 export function cmdStatus(jid: string, status: string, ...why: string[]): void {
   serialized(() => {
     const job = loadJob(jid);
-    const allowed =
-      STATUSES[job.stage] ?? (job.stage in compOf(job).custom ? ["READY", "BLOCKED"] : []);
+    const allowed = allowedStatuses(job);
+    const reason = why.join(" ").trim();
     need(allowed.length, `${job.stage} reports its outcome in its own file, not with job status`);
     need(allowed.includes(status), `${job.stage} takes ${allowed.join(" or ")}`);
-    job.outcome = { stage: job.stage, status, why: why.join(" ").trim() };
+    const needsCitation = status === "REWORK" && job.stage in compOf(job).custom;
+    need(
+      !needsCitation || CITED_LINE.test(reason),
+      "REWORK needs the finding's path:line and what is wrong, such as `REWORK src/cart.ts:42 the total skips tax`. With no verified blocker or major finding, report READY",
+    );
+    job.outcome = { stage: job.stage, status, why: reason };
     saveJob(job);
     audit("status", jid, `${job.stage} ${status}${job.outcome.why ? `: ${job.outcome.why}` : ""}`);
   });
+}
+
+/** Lists everything that would stop a security audit leaving its stage, so its agent can fix the file first. */
+export function cmdAuditCheck(jid: string): void {
+  const job = loadJob(jid);
+  need(isAudit(job), `${jid} is not a security audit`);
+  const problems = auditProblems(job);
+  need(!problems.length, `${job.stage} is not ready:\n${problems.join("\n")}`);
+  console.log(`ok: ${job.stage} may move on`);
 }
 
 export function cmdProgress(jid: string, done: string, total: string): void {

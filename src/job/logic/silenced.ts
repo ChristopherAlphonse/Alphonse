@@ -1,5 +1,6 @@
 import { type Job, baseOf } from "../state.ts";
 import { sourceAndTests } from "./changes.ts";
+import { checkConfigChanges } from "./check-config.ts";
 import {
   BARE_PATCH,
   type ChangedText,
@@ -99,11 +100,19 @@ export function changedText(job: Job, cwd: string): JobChange {
   };
 }
 
-/** What the job's change silences or leaves unfinished, one line each, minus files the approved spec names. */
+/**
+ * What the job's change silences or leaves unfinished and which check settings it changes, one line
+ * each, minus files the approved spec names.
+ */
 export function silencedProblems(job: Job, cwd: string): string[] {
   const { files, isTest } = changedText(job, cwd);
   const allowed = allowedBySpec(job);
-  return findSilenced(files, isTest)
-    .filter(({ path }) => !allowed(path))
-    .map(({ label, path, text }) => `${label}: ${path}: ${text}`);
+  return [
+    ...checkConfigChanges(job, cwd)
+      .filter((path) => !allowed(path))
+      .map((path) => `check settings changed: ${path}`),
+    ...findSilenced(files, isTest)
+      .filter(({ path }) => !allowed(path))
+      .map(({ label, path, text }) => `${label}: ${path}: ${text}`),
+  ];
 }

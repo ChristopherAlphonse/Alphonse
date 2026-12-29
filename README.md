@@ -85,11 +85,14 @@ The reply starts with a link to your board. Open the link in a browser. The firs
 
 # Modes
 
-| Mode               | Ask                                | What you get                                                             |
-| ------------------ | ---------------------------------- | ------------------------------------------------------------------------ |
-| Build (Feature)    | `<feature idea>`                   | The idea taken to a reviewed, committed local branch, with a PR body.    |
-| Code review        | `review <branch>` or `review A..B` | Verified findings and comments ready to paste. Read-only.                |
-| Prove (Acceptance) | `prove <what to check>`            | The finished work run for real, and Pass or Fail in `uat.md`. Read-only. |
+| Mode            | Ask                                              | What you get                                                                                                                           |
+| --------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Build (Feature) | `<feature idea>`                                 | The idea taken to a reviewed, committed local branch, with a PR body.                                                                  |
+| Code review     | `review <branch>` or `review A..B`               | Verified findings and comments ready to paste. Read-only.                                                                              |
+| Prove           | `prove <what to check>`                          | The finished work run for real, and Pass or Fail in `uat.md`. Read-only.                                                               |
+| Security audit  | `security audit` or `security audit of <branch>` | The whole project checked for exploitable flaws at one commit: verified findings, coverage of 15 categories and a fix plan. Read-only. |
+
+A security audit changes nothing. Start each fix it plans as its own Build job. It reports what it reviewed and what it could not, and never claims an application is secure.
 
 A review can also answer a question about the project, with no branch, such as "how good is the contrast of our themes?".
 

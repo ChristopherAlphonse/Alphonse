@@ -23,8 +23,9 @@ const JOBS = join(STATE, "jobs");
 export const ARCHIVE = join(STATE, "archive");
 export const SKILL_DIR = resolve(import.meta.dir, "..", "..");
 
-export const BASE_REVIEWERS = ["code", "qa", "test"];
-export const EXTRA_REVIEWERS = new Set(["architecture", "security"]);
+const BASE_REVIEWERS = ["code", "qa", "test"];
+export const SECURITY_REVIEWER = "security";
+export const EXTRA_REVIEWERS = new Set(["architecture", SECURITY_REVIEWER]);
 export const SENSITIVE =
   /(^|\/)(auth|login|session|token|secret|crypt|permission|acl|rbac|oauth|jwt|password|\.env)[^/]*|(^|\/)(proxy|middleware)\.(ts|js)$/i;
 export const CHECKS_FILE = "checks.md";
@@ -36,7 +37,7 @@ export const PR_URL_FILE = "pr-url.md";
 export const LESSONS_FILE = "lessons.md";
 export const BUILD_REVIEW_FILE = "build-review.md";
 export const HUMAN_STAGES = new Set(["needs-human"]);
-export const TERMINAL = new Set(["ready", "rejected"]);
+export const TERMINAL = new Set(["ready", "failed", "rejected"]);
 export const HASH_FILE = "human.sha256";
 export const CHAT_HASH_FILE = "chat.sha256";
 export const TEST_PATHS = [
@@ -93,6 +94,16 @@ export type Job = {
   is_repeat_failure?: boolean;
   [extra: string]: unknown;
 };
+
+/** The `review.mode` of a security audit: a read-only job pinned to one commit, with no diff. */
+export const AUDIT_MODE = "audit";
+export const isAudit = (job: Pick<Job, "review">): boolean => job.review?.mode === AUDIT_MODE;
+
+/** The reviewers a job always has. A review of a diff adds security, whatever files the diff touches. */
+export function baseReviewers({ review }: Pick<Job, "review">): string[] {
+  const hasDiff = review && review.mode !== "investigate" && review.mode !== AUDIT_MODE;
+  return hasDiff ? [...BASE_REVIEWERS, SECURITY_REVIEWER] : [...BASE_REVIEWERS];
+}
 
 const isText = (value: unknown): value is string => typeof value === "string";
 const isTextOrNull = (value: unknown): value is string | null => value === null || isText(value);

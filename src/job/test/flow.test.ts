@@ -252,6 +252,32 @@ test("files named in the approved spec may silence a check", async () => {
   expect(gate.out).toContain("GATE: PASS");
 });
 
+const gateLooseConfig = async (id: string, spec: string) => {
+  expect(job("create", id, "Config", "--quick").code).toBe(0);
+  writeFileSync(join(dir(id), "spec.md"), `STATUS: READY\n\n${spec}\n`);
+  await post("/api/build/approve", { id });
+  expect(job("status", id, "READY", "no test fits").code).toBe(0);
+  const worktree = join(root, ".worktrees", id);
+  writeFileSync(join(worktree, "tsconfig.json"), '{ "compilerOptions": { "strict": false } }\n');
+  writeFileSync(join(worktree, ".eslintrc.json"), "{}\n");
+  expect(job("advance", id, "gate").code).toBe(0);
+  const gatedRound = round(id);
+  job("gate", id);
+  return readFileSync(join(dir(id), `round-${gatedRound}`, "checks.md"), "utf8");
+};
+
+test("the gate fails a job that changes the project's type config, unless the approved spec names it", async () => {
+  writeFileSync(join(root, "tsconfig.json"), '{ "compilerOptions": { "strict": true } }\n');
+  git(root, "add", "tsconfig.json");
+  git(root, "commit", "-qm", "tsconfig");
+  const refused = await gateLooseConfig("cc-1", "spec");
+  expect(refused).toContain("CHECKS-KEPT: FAIL");
+  expect(refused).toContain("check settings changed: tsconfig.json");
+  expect(refused).not.toContain(".eslintrc.json");
+  const approved = await gateLooseConfig("cc-2", "tsconfig.json turns strict off.");
+  expect(approved).toContain("CHECKS-KEPT: PASS");
+});
+
 test("advance auto refuses with the reason when no move is justified", () => {
   expect(job("create", "au-1", "Auto", "--quick").code).toBe(0);
   const r = job("advance", "au-1", "auto");

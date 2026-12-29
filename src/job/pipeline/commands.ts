@@ -18,7 +18,7 @@ import {
   readState,
 } from "./pipeline.ts";
 import { projectSkillProblems } from "./project-skills.ts";
-import { ROOT, STATE, allJobs, audit, isHuman } from "../state.ts";
+import { ROOT, STATE, TERMINAL, allJobs, audit, isHuman } from "../state.ts";
 
 const ADD_ARGS = 3;
 const REMOVE_ARGS = 2;
@@ -28,9 +28,8 @@ const AUDIT_DETAIL_CHARS = 200;
 const AUDIT_APPLY_CHARS = 300;
 
 const PROPOSAL_FILE = join(STATE, "pipeline-proposal.json");
-const PROPOSE_USAGE =
-  "usage: pipeline propose add WORKFLOW NODE AFTER | remove WORKFLOW ID | move WORKFLOW ID AFTER (WORKFLOW is build, review or prove, NODE is a node from the catalog, AFTER is a stage id or start)";
 const WFS = Object.keys(BASE_ORDER);
+const PROPOSE_USAGE = `usage: pipeline propose add WORKFLOW NODE AFTER | remove WORKFLOW ID | move WORKFLOW ID AFTER (WORKFLOW is one of ${WFS.join(", ")}, NODE is a node from the catalog, AFTER is a stage id or start)`;
 const order = (state: State, wf: string): string[] => arr(state.order[wf]).map(String);
 
 const copyState = (snapshot: State): State => structuredClone(snapshot);
@@ -83,7 +82,7 @@ function insertStage(state: State, wf: string, stage: Obj, after: string): State
 }
 
 function opAdd(state: State, wf = "", cid = "", after = ""): State {
-  need(WFS.includes(wf), "workflow must be build, review or prove");
+  need(WFS.includes(wf), `workflow must be one of ${WFS.join(", ")}`);
   need(!BUILTIN_IDS.has(cid), `${cid} is a built-in stage name`);
   const cat = loadCatalog();
   const catalogNode = cat[cid];
@@ -241,7 +240,7 @@ function show(): void {
   const state = readState(ROOT);
   console.log(orderText(state));
   console.log(
-    "the gate runs by itself after build and polish, and repair runs by itself when the gate fails. These stay true: build after spec; polish after build; ship last. For reviews: scope, review, report stay; report last. The prove board has one stage, prove.",
+    "the gate runs by itself after build and polish, and repair runs by itself when the gate fails. These stay true: build after spec; polish after build; ship last. For reviews: scope, review, report stay; report last. The prove board has one stage, prove. For security audits: threat-map, disprove and audit-report stay, with at least one audit lane between threat-map and disprove; audit-report last.",
   );
   console.log(
     `a stage can go after: ${WFS.map((wf) => `${wf}: ${validPlaces(state, wf).join(", ")}`).join("; ")}`,
@@ -312,7 +311,7 @@ function apply(): void {
     "the pipeline changed since this was proposed: discard it and propose again",
   );
   const comp = compileState(pending);
-  const parked = new Set(["gate", "repair", "ready", "rejected", "needs-human"]);
+  const parked = new Set(["gate", "repair", ...TERMINAL, "needs-human"]);
   const stuck = allJobs()
     .filter((job) => {
       const next = comp[workflowOf(job)]?.next ?? {};

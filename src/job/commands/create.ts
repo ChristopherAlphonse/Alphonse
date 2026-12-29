@@ -6,11 +6,12 @@ import {
   detectStackFiles,
   makeWorktree,
   prepareTicketBranch,
+  resolveAudit,
   resolveRepo,
   resolveReview,
   reviewFiles,
 } from "../repo/repo.ts";
-import { BASE_REVIEWERS, type Job, ROOT, audit, config, jobdir, now, saveJob } from "../state.ts";
+import { type Job, ROOT, audit, baseReviewers, config, jobdir, now, saveJob } from "../state.ts";
 import { announceBoard, serialized } from "./shared.ts";
 
 const REVIEW_OPTS = ["--review", "BASE", "HEAD"].length;
@@ -21,12 +22,13 @@ const ROUTE_FLAGS = new Map<string, "quick" | "full">([
 ]);
 
 const CREATE_USAGE =
-  "usage: create <id> <title> [--repo DIR] [--quick | --full | --review BASE HEAD | --investigate | --prove]";
+  "usage: create <id> <title> [--repo DIR] [--quick | --full | --review BASE HEAD | --investigate | --prove | --security [REF]]";
 
 type CreateKind =
   | { kind: "build"; route: "quick" | "lean" | "full" }
   | { kind: "prove" }
   | { kind: "investigate" }
+  | { kind: "security"; ref: string }
   | { kind: "review"; base: string; head: string };
 
 interface CreateArgs {
@@ -64,6 +66,11 @@ function parseCreateArgs(given: string[]): CreateArgs {
   if (onlyOpt === "--prove") {
     return { repo, plan: { kind: "prove" } };
   }
+  const [securityFlag, ref = "HEAD", ...extra] = opts;
+  if (securityFlag === "--security") {
+    need(!extra.length, CREATE_USAGE);
+    return { repo, plan: { kind: "security", ref } };
+  }
   const [reviewFlag, base = "", head = ""] = opts;
   need(opts.length === REVIEW_OPTS && reviewFlag === "--review", CREATE_USAGE);
   return { repo, plan: { kind: "review", base, head } };
@@ -76,7 +83,7 @@ function newJob(jid: string, title: string, repo: string | null, prove: boolean)
     stage: firstStage(pipeline(ROOT)[prove ? "prove" : "build"]?.order, "shape"),
     round: 0,
     round_limit: config().max_rounds,
-    reviewers: [...BASE_REVIEWERS],
+    reviewers: baseReviewers({}),
     polished: false,
     approvals: {},
     progress: [0, 0],
@@ -93,9 +100,10 @@ function newJob(jid: string, title: string, repo: string | null, prove: boolean)
 }
 
 function attachReview(job: Job, review: NonNullable<Job["review"]>, dir: string): void {
-  job.stage = firstStage(pipeline(ROOT)["review"]?.order, "scope");
   job.round = 1;
   job.review = review;
+  job.reviewers = baseReviewers(job);
+  job.stage = firstStage(compOf(job).order, "scope");
   try {
     job.stack = detectStackFiles(reviewFiles(job));
     if (review.mode !== "investigate") {
@@ -111,6 +119,9 @@ function reviewOf(plan: CreateKind, repo: string | null): Job["review"] | null {
   if (plan.kind === "investigate") {
     return { mode: "investigate", base_ref: "", head_ref: "", base: "", head: "" };
   }
+  if (plan.kind === "security") {
+    return resolveAudit(plan.ref, repo ?? ROOT);
+  }
   return plan.kind === "review" ? resolveReview(plan.base, plan.head, repo ?? ROOT) : null;
 }
 
@@ -120,6 +131,8 @@ function auditCreate(plan: CreateKind, job: Job): void {
     audit("create-prove", job.id, job.title);
   } else if (plan.kind === "investigate") {
     audit("create-review", job.id, "investigation");
+  } else if (plan.kind === "security") {
+    audit("create-security", job.id, review?.head ?? "");
   } else if (review) {
     audit("create-review", job.id, `${review.base_ref}..${review.head_ref}`);
   } else {

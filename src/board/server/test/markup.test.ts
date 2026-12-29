@@ -4,7 +4,7 @@ import { favicon } from "../markup.ts";
 const BADGE = 'cx="19" cy="5"';
 
 test("favicon gives each board its own colour", () => {
-  const colours = ["alphonse", "build", "review", "prove"].map(
+  const colours = ["alphonse", "build", "review", "security"].map(
     (board) => /stroke="(#[0-9a-f]{6})"/.exec(favicon(board))?.[1],
   );
   expect(colours.every(Boolean)).toBe(true);

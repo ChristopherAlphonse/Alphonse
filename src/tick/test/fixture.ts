@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EXIT } from "../../lib/errors.ts";
 
 export const SRC = join(import.meta.dir, "..", "..");
 const TICK_BIN = join(SRC, "..", "bin", "tick.ts");
@@ -8,8 +9,8 @@ const JOB_BIN = join(SRC, "..", "bin", "job.ts");
 
 export type Result = { code: number; out: string; err: string };
 
-const result = (run: { exitCode: number; stdout: Buffer; stderr: Buffer }): Result => ({
-  code: run.exitCode,
+const result = (run: { exitCode: number | null; stdout: Buffer; stderr: Buffer }): Result => ({
+  code: run.exitCode ?? EXIT.fail,
   out: run.stdout.toString(),
   err: run.stderr.toString(),
 });

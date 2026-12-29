@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EXIT } from "../../../lib/errors.ts";
 
 const SRC = join(import.meta.dir, "..", "..", "..");
 const JOB_BIN = join(SRC, "..", "bin", "job.ts");
@@ -30,8 +31,8 @@ const env = (root: string, extra: Record<string, string>) => ({
   ...extra,
 });
 
-const result = (run: { exitCode: number; stdout: Buffer; stderr: Buffer }): Result => ({
-  code: run.exitCode,
+const result = (run: { exitCode: number | null; stdout: Buffer; stderr: Buffer }): Result => ({
+  code: run.exitCode ?? EXIT.fail,
   out: run.stdout.toString(),
   err: run.stderr.toString(),
 });

@@ -8,6 +8,7 @@ import {
   sandboxSettings,
   sandboxTmp,
 } from "../../job/sandbox.ts";
+import { EXIT } from "../../lib/errors.ts";
 import { SBX_INSTALL, SBX_PROGRAM, sbxRecordPath } from "../../job/sbx.ts";
 import { planFor, realSbx, sbxProblems } from "./sandbox.ts";
 import { type Harness, ROOT, die } from "../core/env.ts";
@@ -42,7 +43,7 @@ export const realProbe: Probe = {
       stderr: "pipe",
     });
     return {
-      code: done.exitCode,
+      code: done.exitCode ?? EXIT.fail,
       out: `${done.stdout.toString()}${done.stderr.toString()}`.trim(),
     };
   },

@@ -36,7 +36,11 @@ export const realSbx: SbxRunner = (args) => {
     stdout: "pipe",
     stderr: "pipe",
   });
-  return { code: done.exitCode, out: done.stdout.toString(), err: done.stderr.toString() };
+  return {
+    code: done.exitCode ?? EXIT.fail,
+    out: done.stdout.toString(),
+    err: done.stderr.toString(),
+  };
 };
 
 const CHECKS = "checks";

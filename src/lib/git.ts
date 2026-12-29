@@ -10,7 +10,7 @@ const STDERR_TAIL_CHARS = 200;
 /**
  * Runs one local git command and returns its output. No hook runs: see {@link hostGitEnv}.
  *
- * @throws {Refused} when it takes over two minutes, or when the folder's git link was tampered with.
+ * @throws {Refused} when it takes over two minutes, when it is killed, or when the folder's git link was tampered with.
  */
 export function git(
   args: readonly string[],
@@ -29,6 +29,10 @@ export function git(
   if (result.exitedDueToTimeout) {
     const [subcommand] = args;
     die(`git ${subcommand} timed out after ${GIT_TIMEOUT_MS / MS_PER_SECOND}s`);
+  }
+  if (result.exitCode === null) {
+    const [subcommand] = args;
+    die(`git ${subcommand} was killed by ${result.signalCode ?? "a signal"}`);
   }
   return {
     code: result.exitCode,

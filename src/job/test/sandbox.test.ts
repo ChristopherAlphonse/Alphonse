@@ -391,3 +391,70 @@ test.if(realSandbox)("a real review reads the project but nothing else in the ho
   expect(existsSync(join(root, "escaped"))).toBe(false);
   expect(readFileSync(join(root, "README.md"), "utf8")).toBe("PROJECT-FILE");
 });
+
+function homeWithSplitGitConfig(): string {
+  const home = makeRoot();
+  roots.push(home);
+  mkdirSync(join(home, ".ssh"));
+  mkdirSync(join(home, "git"));
+  writeFileSync(
+    join(home, ".gitconfig"),
+    [
+      '[includeIf "hasconfig:remote.*.url:https://example.invalid/**"]\n\tpath = ~/git/work',
+      "[include]\n\tpath = .ssh/git\n\tpath = missing",
+    ].join("\n"),
+  );
+  writeFileSync(join(home, "git", "work"), "[include]\n\tpath = nested\n");
+  writeFileSync(join(home, "git", "nested"), "[user]\n\tname = Nested\n");
+  writeFileSync(join(home, ".ssh", "git"), "");
+  return home;
+}
+
+test("a review can read the files the git config includes, but no credential store", () => {
+  const home = homeWithSplitGitConfig();
+  const readable = run(
+    project(),
+    `return sandbox.srtSettings("claude", sandbox.sandboxSettings(), undefined, "hidden").filesystem.allowRead;`,
+    { HOME: home },
+  );
+  expect(readable).toContain(join(home, "git", "work"));
+  expect(readable).toContain(join(home, "git", "nested"));
+  expect(readable).not.toContain(join(home, "missing"));
+  expect(readable).not.toContain(join(home, ".ssh", "git"));
+});
+
+test.if(realSandbox)("a real review runs git and reads its worktree and job files", () => {
+  const home = makeRoot();
+  roots.push(home);
+  const root = join(home, "code", "app");
+  mkdirSync(root, { recursive: true });
+  writeConfig(root, { harness: "claude", sandbox: {} });
+  withJob(root, "review-1", REVIEW_JOB);
+  writeFileSync(
+    join(home, ".gitconfig"),
+    '[includeIf "hasconfig:remote.*.url:https://example.invalid/**"]\n\tpath = work\n',
+  );
+  writeFileSync(join(home, "work"), "[user]\n\tname = Work\n");
+  mkdirSync(join(root, ".worktrees", "review-1"), { recursive: true });
+  writeFileSync(join(root, ".worktrees", "review-1", "code"), "WORKTREE-FILE");
+  writeFileSync(join(root, ".planning", "alphonse", "notes"), "JOB-FILE");
+  const script = [
+    "git rev-parse --abbrev-ref HEAD",
+    "cat .worktrees/review-1/code",
+    "cat .planning/alphonse/notes",
+    "ls -a",
+    "ls ~",
+  ].join("; ");
+  const { seen, stderr } = run(
+    root,
+    `const c = sandbox.sandboxCommand("claude", ["sh", "-c", ${JSON.stringify(script)}], process.env, "review-1");
+     const ran = Bun.spawnSync(c.argv, { cwd: ${JSON.stringify(root)}, env: c.env });
+     return { seen: ran.stdout.toString(), stderr: ran.stderr.toString() };`,
+    { HOME: home },
+  );
+  expect(seen, stderr).toContain("main\n");
+  expect(seen, stderr).toContain("WORKTREE-FILE");
+  expect(seen, stderr).toContain("JOB-FILE");
+  expect(seen, stderr).toContain(".git\n");
+  expect(seen).not.toContain("code\n");
+});

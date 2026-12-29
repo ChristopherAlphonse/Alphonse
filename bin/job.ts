@@ -6,6 +6,7 @@ import { cmdCost } from "../src/job/commands/cost.ts";
 import { cmdCreate } from "../src/job/commands/create.ts";
 import {
   cmdAdvance,
+  cmdAuditCheck,
   cmdProgress,
   cmdRoute,
   cmdStack,
@@ -32,6 +33,7 @@ const COMMANDS: Record<string, Fn> = {
   route: cmdRoute,
   progress: cmdProgress,
   status: cmdStatus,
+  "audit-check": cmdAuditCheck,
   note: cmdNote,
   queue: cmdQueue,
   serve: cmdWatch,

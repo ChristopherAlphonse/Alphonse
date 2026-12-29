@@ -1,17 +1,20 @@
 import { need } from "../../lib/errors.ts";
 import { arr, txt } from "../../lib/value.ts";
 import { NODES, type Comp, compileState, pipeline, readState } from "../pipeline/pipeline.ts";
-import { type Job, ROOT } from "../state.ts";
+import { type Job, ROOT, isAudit } from "../state.ts";
 import { REPAIR_STAGE } from "./repair.ts";
 
 export const QUICK = ["spec", "build", "ship"]; // a quick build keeps the spec approval and the gate, and skips the rest
 
 export const workflowOf = (job: Job): string => {
   if (job.review) {
-    return "review";
+    return isAudit(job) ? "security" : "review";
   }
   return job.prove ? "prove" : "build";
 };
+
+/** Workflows whose jobs never change code, so their board chat may not either. */
+export const READ_ONLY_REVIEWS = new Set(["review", "security"]);
 
 export function compOf(job: Job): Comp {
   const route = job.route;

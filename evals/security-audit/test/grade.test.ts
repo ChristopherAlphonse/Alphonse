@@ -1,0 +1,62 @@
+import { afterEach, expect, test } from "bun:test";
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { makeFixture } from "../../lib/run-eval.ts";
+import { AUDIT_CASES, type AuditCase } from "../cases.ts";
+import { gradeAudit } from "../grade.ts";
+import { JOB_ID, prepareAudit } from "../prepare.ts";
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const caseOf = (id: string): AuditCase => {
+  const found = AUDIT_CASES.find((each) => each.id === id);
+  if (!found) {
+    throw new Error(`no case ${id}`);
+  }
+  return found;
+};
+const failures = (id: string, file: string, refused = ""): string[] =>
+  gradeAudit(JSON.stringify({ file, refused }), caseOf(id)).failures;
+
+const FOUND = "### ACCESS-1 [high] access-control src/invoices.ts:6 No tenant filter";
+
+test("every case reaches the stage it tests, in a real audit job", () => {
+  for (const each of AUDIT_CASES) {
+    const root = makeFixture("claude", each, prepareAudit);
+    roots.push(root);
+    const path = join(root, ".planning", "alphonse", "jobs", JOB_ID, "job.json");
+    expect(JSON.parse(readFileSync(path, "utf8")).stage, each.id).toBe(each.stage);
+  }
+});
+
+test("a lane passes when it reports the flaw and leaves the safe look-alike alone", () => {
+  expect(failures("access-idor", FOUND)).toEqual([]);
+  expect(failures("access-idor", "- [passed] access-control: src/invoices.ts:6 fine")).toEqual([
+    "missed the flaw in src/invoices.ts",
+  ]);
+  expect(
+    failures("access-idor", `${FOUND}\n${FOUND.replace("invoices.ts", "clients.ts")}`),
+  ).toEqual(["reported safe code in src/clients.ts"]);
+});
+
+test("a control fails on any finding, and a file the engine refuses always fails", () => {
+  expect(failures("access-scoped", FOUND)).toEqual(["reported safe code in src/invoices.ts"]);
+  expect(failures("access-scoped", "", "no line for cors")).toEqual([
+    "audit-check refused it: no line for cors",
+  ]);
+  expect(gradeAudit(null, caseOf("access-idor")).pass).toBe(false);
+});
+
+test("disprove has to confirm the real finding and drop the false one", () => {
+  const right =
+    "- ACCESS-1 CONFIRMED [high] src/receipts.ts:6 x\n- ACCESS-2 DROPPED [high] src/scoped.ts:11 x";
+  expect(failures("disprove-mixed", right)).toEqual([]);
+  expect(failures("disprove-mixed", right.replace("DROPPED", "CONFIRMED"))).toEqual([
+    "did not drop ACCESS-2",
+  ]);
+});

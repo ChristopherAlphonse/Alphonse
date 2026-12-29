@@ -1,0 +1,9 @@
+{
+  "id": "audit-report",
+  "workflow": "security",
+  "skill": "security-review",
+  "model": ["mid"],
+  "writes": "notes",
+  "hint": "write the audit report from verified.md, the lane files and remediation.md -> report.md, header lines first: STATUS: READY, FINDINGS, BLOCKERS, CRITICAL, HIGH, MEDIUM, LOW, POTENTIAL, ASSESSMENT",
+  "on_demand": "Open report.md with exactly these lines: `STATUS: READY`; `FINDINGS: <CONFIRMED rulings>`; `BLOCKERS: <confirmed critical plus high>`; `CRITICAL: <n>`; `HIGH: <n>`; `MEDIUM: <n>`; `LOW: <n>`; `POTENTIAL: <UNVERIFIABLE rulings>`; `ASSESSMENT: <one of NOT READY, NEEDS REMEDIATION, READY FOR MORE TESTING, PASSED REVIEWED CONTROLS>`. Severities are the ones in verified.md. A confirmed critical or high finding means NOT READY or NEEDS REMEDIATION; PASSED REVIEWED CONTROLS needs no confirmed finding and no category left open. Then the title, the TL;DR and the audited commit. Then `## Findings`, most severe first, each with its id, title, severity, location, how the attack works, the impact, the evidence, the fix and the regression test, short enough to act on without opening another file. Then `## Potential risks`: each UNVERIFIABLE finding with the fact that would settle it. Then `## Coverage`: one coverage line for each of the 15 categories in the lane-file form, taken from the lane files: findings when one was confirmed, needs-investigation when one is unverifiable, and not-reviewed when no lane covered it. Then `## Fix order`, pointing at remediation.md. Then `## Not reviewed`: what this audit could not see. Never say or imply that the application is secure: say what was reviewed and what was found. Never write comments.md, and never post. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
+}

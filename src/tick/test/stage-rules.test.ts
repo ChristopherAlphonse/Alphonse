@@ -33,6 +33,13 @@ const MOVED: [string, string][] = [
   ["report", "BLOCKERS: <n>"],
   ["report", "comments.md"],
   ["prove", "blocked.md"],
+  ["audit-access", "references/access.md"],
+  ["audit-payments", "references/payments.md"],
+  ["audit-input", "references/input.md"],
+  ["audit-infra", "references/infrastructure.md"],
+  ["audit-ai-files", "references/ai-and-files.md"],
+  ["disprove", "add no findings of your own"],
+  ["audit-report", "audit-check"],
 ];
 const SHARED = ["Tenant isolation", "not applicable: <reason>", "fabricated tenant fixtures"];
 

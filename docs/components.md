@@ -89,7 +89,7 @@ A Bun script run as a `PreToolUse` hook (Claude Code, Kiro) or through a plugin 
 
 ## Stage definitions (`nodes/`, `skills/`)
 
-Each stage is a JSON node with `id`, `workflow`, `skill`, `model`, `writes`, a one-line `hint` and `on_demand` rules. `nodes/rules.md` is the shared rulebook for every stage: the enterprise checklist, the file format (status header, title, a TL;DR in one to three sentences), the no-real-customer-data rule, and the code-quality rules. `skills/` holds compact skill texts that are inlined into prompts, so Alphonse needs no other installed skill.
+Each stage is a JSON node with `id`, `workflow`, `skill`, `model`, `writes`, a one-line `hint` and `on_demand` rules. `nodes/rules.md` is the shared rulebook for every stage: the enterprise checklist, the file format (status header, title, a TL;DR in one to three sentences), the no-real-customer-data rule, and the code-quality rules. `skills/` holds compact skill texts that are inlined into prompts, so Alphonse needs no other installed skill. A skill may keep longer material in `references/`, which a stage reads only when its node names the file: `security-review` has one per audit lane.
 
 ## Browser skill (`browser/`)
 

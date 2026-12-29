@@ -36,16 +36,18 @@ The refused writes are the files that would run code later, outside the sandbox:
 
 A review runs code from a branch you may not trust, so a review job gets a tighter sandbox: the home folder cannot be read, apart from the paths below. `src/job/sandbox.ts` holds the lists, and `sandbox.confine_reviews: false` turns this off.
 
-| Still readable           | Paths                                                                                                                                                                                     |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The project and Alphonse | The project root, the job's repository, the Alphonse checkout                                                                                                                             |
-| Claude Code              | `~/.claude`, `~/.claude.json`, `~/.local/share/claude`, `~/Library/Keychains`                                                                                                             |
-| OpenCode                 | `~/.config/opencode`, `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.cache/opencode`, `~/.opencode`                                                                            |
-| Git and toolchains       | `~/.gitconfig`, `~/.config/git/config` and `ignore`, `~/.local/bin`, `~/.bun`, `~/.nvm`, `~/.volta`, `~/.deno`, `~/.asdf`, `~/.local/share/mise`, `~/.pyenv`, `~/.cargo/bin`, `~/.rustup` |
+| Still readable           | Paths                                                                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The project and Alphonse | The project root, the job's repository, the Alphonse checkout                                                                                                                                                              |
+| Claude Code              | `~/.claude`, `~/.claude.json`, `~/.local/share/claude`, `~/Library/Keychains`                                                                                                                                              |
+| OpenCode                 | `~/.config/opencode`, `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.cache/opencode`, `~/.opencode`                                                                                                             |
+| Git and toolchains       | `~/.gitconfig`, `~/.config/git/config` and `ignore`, the files those configs include, `~/.local/bin`, `~/.bun`, `~/.nvm`, `~/.volta`, `~/.deno`, `~/.asdf`, `~/.local/share/mise`, `~/.pyenv`, `~/.cargo/bin`, `~/.rustup` |
 
 **Kiro is not covered.** Alphonse has not found where Kiro keeps its sign-in database, so hiding the home folder could sign Kiro out. A Kiro review keeps the ordinary read rules above.
 
-A file or folder added at the top of the project while a review pass runs is not visible to that pass. On Linux, a write next to those top-level entries goes to a temporary folder and is lost when the pass ends.
+Git stops with an error when it cannot read an included config file, even one whose `includeIf` condition does not match. So a review can read those files too, and a token kept in one of them is visible to it. Keep tokens in a credential helper, or name the file in `sandbox.deny_read`: git then fails in reviews.
+
+On Linux, a file or folder added at the top of the project while a review pass runs is not visible to that pass, and a write next to those top-level entries goes to a temporary folder and is lost when the pass ends.
 
 If a review needs another folder in your home, such as a package cache, add it to `sandbox.allow_read`. The credential stores and `sandbox.deny_read` stay unreadable inside a readable folder.
 
@@ -136,4 +138,5 @@ Alphonse has not tested this profile with `srt`. If the sandbox still cannot sta
 - `git push -u` from inside the sandbox pushes, but cannot record the upstream, because `.git/config` is read-only. Git prints `could not write config file` and still exits 0.
 - An `ssh` remote cannot push from inside the sandbox: `~/.ssh` is unreadable and only HTTP and SOCKS traffic leaves through the proxy. Use an `https` remote with your forge CLI's credential helper.
 - Alphonse has not found where Kiro keeps its sign-in database, so it may lie outside `~/.kiro`. If the probe fails on Kiro with the sandbox on and Kiro reports a folder it cannot write, add that folder to `sandbox.allow_write`.
+- OpenCode 2.5.1 on macOS fails in the sandbox with `Standalone server exited before reporting readiness`: its private server needs a local port. `sandbox.allow_local_binding` lets it start, with the exposure described under [The rules](#the-rules), but its `write` tool then still refused the job folder in our runs.
 - Outside reviews, reads stay open by default apart from the credential stores above. A read-only secret elsewhere in your home folder needs `sandbox.deny_read`.

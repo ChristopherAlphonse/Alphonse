@@ -11,6 +11,7 @@ const AUDIT_STAGE: Record<string, string> = {
   create: "shape",
   "create-review": "scope",
   "create-prove": "prove",
+  "create-security": "threat-map",
   violation: "needs-human",
   retire: "rejected",
 };

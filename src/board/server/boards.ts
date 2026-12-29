@@ -1,14 +1,15 @@
 import { statSync } from "node:fs";
 import { resolve, sep } from "node:path";
+import { workflowOf } from "../../job/logic/workflow.ts";
 import { jobdir, loadJob, type Job } from "../../job/state.ts";
 import { own } from "./util.ts";
 
 export type BoardSpec = { label: string; pick: (job: Job) => boolean };
 
 export const BOARD_SPECS: Record<string, BoardSpec> = {
-  build: { label: "Feature", pick: (job) => !job.review && !job.prove },
-  review: { label: "Code review", pick: (job) => Boolean(job.review) },
-  prove: { label: "Acceptance", pick: (job) => Boolean(job.prove) },
+  build: { label: "Feature", pick: (job) => workflowOf(job) === "build" },
+  review: { label: "Code review", pick: (job) => workflowOf(job) === "review" },
+  security: { label: "Security audit", pick: (job) => workflowOf(job) === "security" },
 };
 
 const BOARD_ROUTE = /^\/api\/(?<board>[a-z]+)\/(?<kind>[a-z]+)$/;

@@ -1,0 +1,9 @@
+{
+  "id": "follow-up",
+  "workflow": "security",
+  "skill": "security-review",
+  "model": ["mid"],
+  "writes": "notes",
+  "hint": "settle every [lead] in threat-map.md and the lane files -> follow-up.md (STATUS: DONE): one closing line per lead, `- <lead id> FINDING <finding id>` or `- <lead id> CLOSED path:line reason`, then new findings numbered FOLLOW-1, FOLLOW-2",
+  "on_demand": "You are the last stage that looks for flaws, so nothing you leave out comes back. For each lead, open the code it names, follow it to the end, and read whatever settles it: every caller, the library's own source when it is installed, the config, the migrations, the workflow files and the git history. CLOSED means you read what makes it harmless: cite that line. FINDING means it is a flaw: name an existing finding that already covers it, or write a new one in the lane-file form, in any category. When the code is unsafe unless some outside setting is right, such as a production secret, a dashboard option or bucket access, that is a FINDING with Evidence `[ASSUMPTION]` and the exact setting, never CLOSED. A product decision with no attacker is CLOSED at the line it concerns: say who decides. Anything else you notice on the way is a finding or nothing: this file holds no leads and no Notes section. Never edit code. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
+}

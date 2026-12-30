@@ -38,7 +38,13 @@ const MOVED: [string, string][] = [
   ["audit-input", "references/input.md"],
   ["audit-infra", "references/infrastructure.md"],
   ["audit-ai-files", "references/ai-and-files.md"],
+  ["audit-logic", "references/logic.md"],
+  ["threat-map", "[entry] <path> -> <lane>"],
+  ["follow-up", "CLOSED means you read what makes it harmless"],
   ["disprove", "add no findings of your own"],
+  ["investigate", "There is no third ruling"],
+  ["investigate", "never ask a second time"],
+  ["attack-test", "Never contact a live service"],
   ["audit-report", "audit-check"],
 ];
 const SHARED = ["Tenant isolation", "not applicable: <reason>", "fabricated tenant fixtures"];

@@ -40,7 +40,7 @@ test("the security board shows the audited commit, its counts and the assessment
     ...job,
     stage: "ready",
     review: { base: "", head: "0123456789abcdef", baseRef: "", headRef: "" },
-    report: { FINDINGS: "3", BLOCKERS: "1", POTENTIAL: "2", ASSESSMENT: "NEEDS REMEDIATION" },
+    report: { FINDINGS: "3", BLOCKERS: "1", REPRODUCED: "2", ASSESSMENT: "NEEDS REMEDIATION" },
   };
   const board = BOARD_DEFINITIONS["security"];
   expect(board?.place(audited)).toBe("commit 0123456");

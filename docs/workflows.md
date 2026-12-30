@@ -1,8 +1,8 @@
 # Workflows and why each exists
 
-Alphonse has four workflows, each shown as a board: Build takes an idea to a committed branch, Code review turns a diff into verified findings, Prove runs finished work for real, and Security audit checks a whole project for exploitable flaws. This page lists each workflow’s stages, why each stage exists, the board chat, and the decisions that only a human can make.
+Alphonse has four workflows. Three have their own board (Build, Code review and Security audit); Prove runs from the command line. Build takes an idea to a committed branch, Code review turns a diff into verified findings, Prove runs finished work for real, and Security audit checks a whole project for exploitable flaws. This page lists each workflow’s stages, why each stage exists, the board chat, and the decisions that only a human can make.
 
-A user opens a project in an agent CLI and types `/alphonse <request>` (Claude Code, Kiro) or `@alphonse <request>` (OpenCode). The first call sets the project up and returns a board link. There are four workflows, each a board.
+A user opens a project in an agent CLI and types `/alphonse <request>` (Claude Code, Kiro) or `@alphonse <request>` (OpenCode). The first call sets the project up and returns a board link. There are four workflows, and each one except Prove has a board.
 
 ## Build (Feature board)
 
@@ -67,7 +67,7 @@ Reviewers apply the [review standard](review-standard.md): a finding needs evide
 
 **Purpose.** Find flaws an attacker could use in a whole project, prove them, and plan the fixes. **Read-only**: it reads one commit (`--security [ref]`, `HEAD` by default) in a detached worktree, and an edit to a tracked file parks the job, as in a review.
 
-**Order:** `threat-map → audit-access → audit-payments → audit-input → audit-infra → audit-ai-files → disprove → remediate → audit-report → ready`.
+**Order:** `threat-map → audit-access → audit-payments → audit-input → audit-infra → audit-ai-files → audit-logic → follow-up → disprove → investigate → attack-test → remediate → audit-report → ready`.
 
 | Stage            | What it does                                                                            | Model tier |
 | ---------------- | --------------------------------------------------------------------------------------- | ---------- |
@@ -77,25 +77,37 @@ Reviewers apply the [review standard](review-standard.md): a finding needs evide
 | `audit-input`    | Input trust, injection, XSS, CSRF and CORS.                                             | mid        |
 | `audit-infra`    | Rate limits, supply chain, private caching and denial of service.                       | mid        |
 | `audit-ai-files` | Prompt injection and file uploads.                                                      | mid        |
+| `audit-logic`    | Business rules, limits, status changes and calculations.                                | mid        |
+| `follow-up`      | Settles every lead of the map and the lanes: a finding, or closed at a `path:line`.     | mid        |
 | `disprove`       | A fresh agent tries to disprove every finding: `CONFIRMED`, `DROPPED`, `UNVERIFIABLE`.  | **large**  |
+| `investigate`    | Settles every `UNVERIFIABLE` ruling and new lead. May ask the user once.                | **large**  |
+| `attack-test`    | Runs the attack behind each confirmed finding against a local copy with fake data.      | mid        |
 | `remediate`      | Orders the fixes, each with a regression test and a Feature job title. Changes nothing. | mid        |
 | `audit-report`   | Writes the counts, findings, coverage and assessment.                                   | mid        |
 
-**Why it is shaped this way.** One agent asked to check 15 categories skims most of them. Each lane is a fresh agent that loads one reference file from `skills/security-review/references/`. Finding and checking are separate agents, because an agent defends what it wrote. Fixing is a separate Feature job, so it gets the spec approval, the gate and the test requirement.
+**Why it is shaped this way.** One agent asked to check 17 categories skims most of them. Each lane is a fresh agent that loads one reference file from `skills/security-review/references/`. Finding and checking are separate agents, because an agent defends what it wrote. Fixing is a separate Feature job, so it gets the spec approval, the gate and the test requirement.
 
 **What the engine refuses** (`src/job/logic/audit-check.ts`, `audit-format.ts`). An agent's claim is not enough to leave a stage:
 
+- `threat-map.md` must list every file that takes input. The engine finds those of common frameworks itself (`audit-entries.ts`), and each lane needs a `[read]` line for every entry point the map gave it.
 - A lane must rule on each of its categories once. `passed` must cite a `path:line` that exists in the audited commit.
 - A finding must cite a real line and fill in all eight fields. A heading that does not parse is refused, never skipped.
+- Text under a heading such as Notes, Unknown or Not reviewed must be a `[lead]` line, and a later stage must settle every lead.
 - `verified.md` must hold exactly one ruling per finding, and none for a finding that does not exist.
+- `investigated.md` must end every `UNVERIFIABLE` finding and every lead from `disprove` as `CONFIRMED` or `DROPPED`.
+- `attacks.md` must hold one result per confirmed finding, and cite the test that was run. A `REFUTED` finding leaves the report.
 - `remediation.md` must plan every confirmed finding once.
-- The counts and coverage in `report.md` must match the rulings. A confirmed critical or high finding rules out the two better assessments, and `PASSED REVIEWED CONTROLS` needs every category settled.
+- The counts and coverage in `report.md` must match the rulings. A confirmed critical or high finding rules out the two better assessments, and `PASSED REVIEWED CONTROLS` needs no confirmed finding. No category may be open, and the report may hold no section of open items.
 
 These checks prove that a cited line exists and that the files agree. They cannot prove that an agent understood the line, which is what `disprove` is for.
 
 `job audit-check <id>` prints every problem at once. Each stage agent runs it before it finishes, because the loop holds a job after two refused passes.
 
-**Removing a lane.** A project with no payments can drop `audit-payments`. The report must then call its categories `not-reviewed`.
+**Questions for the user.** Some facts are not in the code, such as a dashboard setting. `investigate` writes them in `questions.md` and the job waits. Fill in the `Answer` lines on the board and click **Continue the audit**. It asks once: a blank answer counts as the unsafe case, so the finding is confirmed and gets a fix.
+
+**Every stage stays.** No built-in audit stage can be removed, because its categories would go unreviewed. A project with no payments keeps `audit-payments`, which reports `not-applicable`. A `pipeline.json` saved before a stage existed, or without a lane, gets the missing stages back when it is read.
+
+**What this does not prove.** Every entry point, category and lead gets an answer, but an agent can still miss a flaw in code it read, and an entry point of an unusual framework is only listed if `threat-map` finds it. A `NOT-RUNNABLE` attack means the finding rests on reading, and the report says so.
 
 **CLIs.** The stages, checks and files are the same on Claude Code, Kiro and OpenCode. OpenCode's stage agents name no model, so there every stage, `disprove` included, runs on the one model the user chose.
 

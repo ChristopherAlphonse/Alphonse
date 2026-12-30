@@ -20,7 +20,11 @@ export const BASE_ORDER: Record<string, string[]> = {
     "audit-input",
     "audit-infra",
     "audit-ai-files",
+    "audit-logic",
+    "follow-up",
     "disprove",
+    "investigate",
+    "attack-test",
     "remediate",
     "audit-report",
   ],
@@ -46,14 +50,24 @@ const WHY_REQUIRED: Record<string, string> = {
   report: "it is the result",
   prove: "it is the check",
   "threat-map": "every audit lane starts from it",
+  ...Object.fromEntries(
+    Object.keys(AUDIT_LANES).map((lane) => [
+      lane,
+      "without it part of the audit is never reviewed",
+    ]),
+  ),
+  "follow-up": "it settles what the lanes left open",
   disprove: "no finding is reported until a second agent has tried to disprove it",
+  investigate: "it settles what nobody could verify",
+  "attack-test": "it runs the attacks the audit only read about",
+  remediate: "every confirmed finding needs a planned fix",
   "audit-report": "it is the result",
 };
 const REQUIRED: Record<string, string[]> = {
   build: ["spec", "build", "ship"],
   review: ["scope", "review", "report"],
   prove: ["prove"],
-  security: ["threat-map", "disprove", "audit-report"],
+  security: BASE_ORDER["security"] ?? [],
 };
 const WORKFLOW_ERROR = `workflow must be one of ${WORKFLOWS.join(", ")}`;
 const STAGE_ID = /^[a-z][a-z0-9-]{1,23}$/;
@@ -318,15 +332,14 @@ function orderProblems(wf: string, order: Json | undefined, customIds: Set<strin
       errs.push("report has to be the last stage");
     }
   } else if (wf === "security") {
-    const lanes = ids.filter((stage) => stage in AUDIT_LANES);
-    if (!lanes.length) {
-      errs.push("a security audit needs at least one audit lane");
-    }
-    for (const lane of lanes) {
+    for (const lane of ids.filter((stage) => stage in AUDIT_LANES)) {
       before("threat-map", lane, `${lane} has to come after threat-map`);
-      before(lane, "disprove", `disprove has to come after ${lane}: it checks its findings`);
+      before(lane, "follow-up", `follow-up has to come after ${lane}: it settles its leads`);
     }
-    before("disprove", "remediate", "remediate has to come after disprove");
+    before("follow-up", "disprove", "disprove has to come after follow-up: it checks its findings");
+    before("disprove", "investigate", "investigate has to come after disprove");
+    before("investigate", "attack-test", "attack-test has to come after investigate");
+    before("attack-test", "remediate", "remediate has to come after attack-test");
     if (ids.includes("audit-report") && ids.at(-1) !== "audit-report") {
       errs.push("audit-report has to be the last stage");
     }
@@ -359,6 +372,22 @@ export function checkState(state: State): string[] {
   return errs;
 }
 
+/** A saved audit order with the built-in stages it lacks, each put back after every stage it follows by default. */
+function withAuditStages(order: Json | undefined): Json {
+  if (!Array.isArray(order)) {
+    return order ?? [];
+  }
+  const builtIn = BASE_ORDER["security"] ?? [];
+  const full = [...order];
+  for (const [index, stage] of builtIn.entries()) {
+    if (!full.includes(stage)) {
+      const earlier = builtIn.slice(0, index).map((before) => full.indexOf(before));
+      full.splice(Math.max(-1, ...earlier) + 1, 0, stage);
+    }
+  }
+  return full;
+}
+
 export function readState(root: string): State {
   const file = pipelineFile(root);
   let text: string;
@@ -383,6 +412,7 @@ export function readState(root: string): State {
     state.order = Object.fromEntries(
       WORKFLOWS.map((wf) => [wf, given[wf] ?? state.order[wf] ?? []]),
     );
+    state.order["security"] = withAuditStages(state.order["security"]);
     const build = state.order["build"];
     if (Array.isArray(build)) {
       state.order["build"] = build.filter((stage) => stage !== "review" && stage !== "prove");

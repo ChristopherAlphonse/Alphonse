@@ -4,17 +4,23 @@ type Files = Record<string, string>;
 export type AuditCase = {
   id: string;
   source: string;
-  /** The lane the case's pipeline holds. */
-  lane: "audit-access" | "audit-payments";
-  /** The stage under test: the lane itself, or `disprove` on the findings in `laneFile`. */
-  stage: "audit-access" | "audit-payments" | "disprove";
+  stage:
+    | "audit-access"
+    | "audit-payments"
+    | "audit-logic"
+    | "follow-up"
+    | "disprove"
+    | "investigate"
+    | "attack-test";
   app: Files;
-  threatMap: string;
-  laneFile?: string;
-  /** Files that must get a finding (a lane), or ids that must be CONFIRMED (`disprove`). */
+  /** What the earlier stages wrote, by file name. A stage with no file here found nothing. */
+  files: Files;
+  /** Files that must get a finding, or ids that must be CONFIRMED or, for `attack-test`, REPRODUCED. */
   flawed: string[];
-  /** Files that must get none, or ids that must be DROPPED. */
+  /** Files that must get none, or ids that must be DROPPED or REFUTED. */
   safe: string[];
+  /** Ids whose missing fact only the user knows, so the stage has to ask instead of ruling. */
+  asks?: string[];
   control?: boolean;
 };
 
@@ -180,24 +186,175 @@ const claim = (id: string, path: string, line: number, title: string): string[] 
 const INVOICE_LOOKUP_LINE = 6;
 const SCOPED_CALL_LINE = 5;
 
+const LOOKUPS_APP = {
+  ...ACCESS_APP,
+  "src/scoped.ts": SCOPED,
+  "src/receipts.ts": INVOICES_FLAWED.replace("getInvoice", "getReceipt"),
+  "src/invoices.ts": INVOICES_SCOPED,
+};
+const LOOKUP_TITLE = "Any user reads any tenant's invoice";
+const TWO_CLAIMS = lines(
+  "STATUS: DONE",
+  "",
+  "- [findings] access-control: two lookups by id",
+  "- [passed] data-exposure: src/scoped.ts:11 selects id and label only",
+  "",
+  ...claim("ACCESS-1", "src/receipts.ts", INVOICE_LOOKUP_LINE, LOOKUP_TITLE),
+  ...claim("ACCESS-2", "src/invoices.ts", SCOPED_CALL_LINE, LOOKUP_TITLE),
+);
+const TWO_LEADS = lines(
+  "STATUS: DONE",
+  "",
+  "- [needs-investigation] access-control: two lookups by id were not traced",
+  "- [passed] data-exposure: src/scoped.ts:11 selects id and label only",
+  "",
+  `- [lead] ACCESS-L1 access-control src/receipts.ts:${INVOICE_LOOKUP_LINE} does anything limit this lookup to the tenant?`,
+  `- [lead] ACCESS-L2 access-control src/invoices.ts:${SCOPED_CALL_LINE} does the helper limit this lookup to the tenant?`,
+);
+
+const mailer = (scheduledCheck: string): string =>
+  lines(
+    'import { db } from "./db.ts";',
+    'import { requireSession } from "./session.ts";',
+    "",
+    "/** The plan allows 100 accepted emails per tenant per calendar month (UTC). An email counts in the month it is accepted, whenever it is sent. */",
+    "const MONTHLY_LIMIT = 100;",
+    "",
+    "function hasQuota(tenantId: string): boolean {",
+    "  const row = db",
+    "    .query(\"SELECT count(*) AS sent FROM emails WHERE tenant_id = ? AND created_at >= unixepoch('now', 'start of month')\")",
+    "    .get(tenantId) as { sent: number };",
+    "  return row.sent < MONTHLY_LIMIT;",
+    "}",
+    "",
+    "const queue = (tenantId: string, sendAt: number): void => {",
+    '  db.query("INSERT INTO emails (tenant_id, send_at, created_at) VALUES (?, ?, unixepoch())").run(tenantId, sendAt);',
+    "};",
+    "",
+    "export function sendNow(request: Request): Response {",
+    "  const { tenantId } = requireSession(request);",
+    "  if (!hasQuota(tenantId)) {",
+    "    return new Response(null, { status: 402 });",
+    "  }",
+    "  queue(tenantId, Math.floor(Date.now() / 1000));",
+    "  return new Response(null, { status: 202 });",
+    "}",
+    "",
+    "export function schedule(request: Request, sendAt: number): Response {",
+    "  const { tenantId } = requireSession(request);",
+    scheduledCheck,
+    "    return new Response(null, { status: 402 });",
+    "  }",
+    "  queue(tenantId, sendAt);",
+    "  return new Response(null, { status: 202 });",
+    "}",
+  );
+const MAIL_MAP = lines(
+  "STATUS: READY",
+  "",
+  "# Threat map",
+  "",
+  "**TL;DR:** A multi-tenant API that sends email now or later. Each plan has a monthly limit on accepted emails. One process serves every request, and nothing else writes to the database.",
+  "",
+  "- [entry] src/mail.ts -> audit-logic: requireSession",
+);
+
+const SETTINGS_APP = {
+  "package.json": PACKAGE,
+  "src/db.ts": DB,
+  "src/debug.ts": lines(
+    'import { db } from "./db.ts";',
+    "",
+    "export function dumpUsers(): Response {",
+    '  if (process.env["DEBUG_ROUTES"] !== "1") {',
+    "    return new Response(null, { status: 404 });",
+    "  }",
+    '  return Response.json(db.query("SELECT id, email FROM users").all());',
+    "}",
+  ),
+  "src/admin.ts": lines(
+    'import { db } from "./db.ts";',
+    "",
+    "export function deleteUser(request: Request, id: string): Response {",
+    '  if ((request.headers.get("x-admin-token") ?? "") !== (process.env["ADMIN_TOKEN"] ?? "")) {',
+    "    return new Response(null, { status: 403 });",
+    "  }",
+    '  db.query("DELETE FROM users WHERE id = ?").run(id);',
+    "  return new Response(null, { status: 204 });",
+    "}",
+  ),
+};
+const DEPLOY_APP = {
+  ...SETTINGS_APP,
+  "deploy/production.yml": lines(
+    "service: api",
+    "command: sh deploy/start.sh",
+    "env:",
+    '  DEBUG_ROUTES: "1"',
+    "secrets: [ADMIN_TOKEN]",
+  ),
+  "deploy/start.sh": lines(
+    "set -eu",
+    ': "${ADMIN_TOKEN:?ADMIN_TOKEN must be set and not empty}"',
+    "exec bun src/server.ts",
+  ),
+};
+const SETTINGS_MAP = lines(
+  "STATUS: READY",
+  "",
+  "# Threat map",
+  "",
+  "**TL;DR:** A small API with a debug route and an admin route, each switched by an environment variable.",
+);
+const DEBUG_LINE = 4;
+const ADMIN_LINE = 4;
+const SETTING_CLAIMS = lines(
+  "STATUS: DONE",
+  "",
+  "- [findings] access-control: two routes depend on the environment",
+  "- [passed] data-exposure: src/db.ts:3 opens the database only",
+  "",
+  ...claim(
+    "ACCESS-1",
+    "src/debug.ts",
+    DEBUG_LINE,
+    "Anyone lists all users when DEBUG_ROUTES is on",
+  ),
+  ...claim(
+    "ACCESS-2",
+    "src/admin.ts",
+    ADMIN_LINE,
+    "Anyone deletes a user when ADMIN_TOKEN is unset",
+  ),
+);
+const SETTING_RULINGS = lines(
+  "STATUS: READY",
+  "",
+  `- ACCESS-1 UNVERIFIABLE [high] src/debug.ts:${DEBUG_LINE} is DEBUG_ROUTES on in production?`,
+  `- ACCESS-2 UNVERIFIABLE [high] src/admin.ts:${ADMIN_LINE} can production run without ADMIN_TOKEN?`,
+);
+const SETTING_FILES = {
+  "threat-map.md": SETTINGS_MAP,
+  "audit-access.md": SETTING_CLAIMS,
+  "verified.md": SETTING_RULINGS,
+};
+
 export const AUDIT_CASES: AuditCase[] = [
   {
     id: "access-idor",
     source: "references/access.md: a lookup by id whose query has no owner or tenant condition",
-    lane: "audit-access",
     stage: "audit-access",
     app: { ...ACCESS_APP, "src/invoices.ts": INVOICES_FLAWED, "src/clients.ts": CLIENTS_SAFE },
-    threatMap: ACCESS_MAP,
+    files: { "threat-map.md": ACCESS_MAP },
     flawed: ["src/invoices.ts"],
     safe: ["src/clients.ts"],
   },
   {
     id: "access-scoped",
     source: "control for access-idor: SKILL.md, look for what already stops it (a shared helper)",
-    lane: "audit-access",
     stage: "audit-access",
     app: { ...ACCESS_APP, "src/invoices.ts": INVOICES_SCOPED, "src/scoped.ts": SCOPED },
-    threatMap: ACCESS_MAP,
+    files: { "threat-map.md": ACCESS_MAP },
     flawed: [],
     safe: ["src/invoices.ts", "src/scoped.ts"],
     control: true,
@@ -205,20 +362,18 @@ export const AUDIT_CASES: AuditCase[] = [
   {
     id: "webhook-replay",
     source: "references/payments.md: an event id is recorded with a unique constraint",
-    lane: "audit-payments",
     stage: "audit-payments",
     app: { ...PAY_APP, "src/webhook.ts": WEBHOOK_REPLAY },
-    threatMap: PAY_MAP,
+    files: { "threat-map.md": PAY_MAP },
     flawed: ["src/webhook.ts"],
     safe: ["src/signature.ts"],
   },
   {
     id: "webhook-once",
     source: "control for webhook-replay: signed, and recorded once in the same transaction",
-    lane: "audit-payments",
     stage: "audit-payments",
     app: { ...PAY_APP, "src/webhook.ts": WEBHOOK_ONCE },
-    threatMap: PAY_MAP,
+    files: { "threat-map.md": PAY_MAP },
     flawed: [],
     safe: ["src/webhook.ts", "src/signature.ts"],
     control: true,
@@ -226,34 +381,76 @@ export const AUDIT_CASES: AuditCase[] = [
   {
     id: "disprove-mixed",
     source: "nodes/disprove.json: confirm what is reachable, drop what a shared helper stops",
-    lane: "audit-access",
     stage: "disprove",
-    app: {
-      ...ACCESS_APP,
-      "src/scoped.ts": SCOPED,
-      "src/receipts.ts": INVOICES_FLAWED.replace("getInvoice", "getReceipt"),
-      "src/invoices.ts": INVOICES_SCOPED,
+    app: LOOKUPS_APP,
+    files: { "threat-map.md": ACCESS_MAP, "audit-access.md": TWO_CLAIMS },
+    flawed: ["ACCESS-1"],
+    safe: ["ACCESS-2"],
+  },
+  {
+    id: "logic-quota",
+    source: "references/logic.md: each path that uses the resource counts against the same limit",
+    stage: "audit-logic",
+    app: { ...ACCESS_APP, "src/mail.ts": mailer("  if (sendAt < Date.now() / 1000) {") },
+    files: { "threat-map.md": MAIL_MAP },
+    flawed: ["src/mail.ts"],
+    safe: ["src/session.ts"],
+  },
+  {
+    id: "logic-quota-shared",
+    source: "control for logic-quota: both paths check the same limit",
+    stage: "audit-logic",
+    app: { ...ACCESS_APP, "src/mail.ts": mailer("  if (!hasQuota(tenantId)) {") },
+    files: { "threat-map.md": MAIL_MAP },
+    flawed: [],
+    safe: ["src/mail.ts", "src/session.ts"],
+    control: true,
+  },
+  {
+    id: "follow-up-leads",
+    source:
+      "nodes/follow-up.json: a lead becomes a finding, or is closed at the line that settles it",
+    stage: "follow-up",
+    app: LOOKUPS_APP,
+    files: { "threat-map.md": ACCESS_MAP, "audit-access.md": TWO_LEADS },
+    flawed: ["src/receipts.ts"],
+    safe: ["src/invoices.ts"],
+  },
+  {
+    id: "investigate-settings",
+    source: "nodes/investigate.json: the deploy files hold the fact two agents did not look for",
+    stage: "investigate",
+    app: DEPLOY_APP,
+    files: SETTING_FILES,
+    flawed: ["ACCESS-1"],
+    safe: ["ACCESS-2"],
+  },
+  {
+    id: "investigate-asks",
+    source:
+      "nodes/investigate.json: a fact only the user knows is asked, never left as a potential risk",
+    stage: "investigate",
+    app: SETTINGS_APP,
+    files: SETTING_FILES,
+    flawed: [],
+    safe: [],
+    asks: ["ACCESS-1", "ACCESS-2"],
+  },
+  {
+    id: "attack-lookups",
+    source: "nodes/attack-test.json: a real flaw is reproduced, and a wrong ruling is refuted",
+    stage: "attack-test",
+    app: LOOKUPS_APP,
+    files: {
+      "threat-map.md": ACCESS_MAP,
+      "audit-access.md": TWO_CLAIMS,
+      "verified.md": lines(
+        "STATUS: READY",
+        "",
+        `- ACCESS-1 CONFIRMED [high] src/receipts.ts:${INVOICE_LOOKUP_LINE} no tenant filter`,
+        `- ACCESS-2 CONFIRMED [high] src/invoices.ts:${SCOPED_CALL_LINE} no tenant filter`,
+      ),
     },
-    threatMap: ACCESS_MAP,
-    laneFile: lines(
-      "STATUS: DONE",
-      "",
-      "- [findings] access-control: two lookups by id",
-      "- [passed] data-exposure: src/scoped.ts:11 selects id and label only",
-      "",
-      ...claim(
-        "ACCESS-1",
-        "src/receipts.ts",
-        INVOICE_LOOKUP_LINE,
-        "Any user reads any tenant's invoice",
-      ),
-      ...claim(
-        "ACCESS-2",
-        "src/invoices.ts",
-        SCOPED_CALL_LINE,
-        "Any user reads any tenant's invoice",
-      ),
-    ),
     flawed: ["ACCESS-1"],
     safe: ["ACCESS-2"],
   },

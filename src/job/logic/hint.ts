@@ -11,7 +11,7 @@ import {
   stackMap,
   standingRules,
 } from "../state.ts";
-import { lanesOf, uncoveredCategories } from "./audit-check.ts";
+import { lanesOf } from "./audit-check.ts";
 import { REPAIR_STAGE, repairPath } from "./repair.ts";
 import { compOf, transitions } from "./workflow.ts";
 
@@ -76,15 +76,11 @@ function auditHint(job: Job): string {
   if (!isAudit(job)) {
     return "";
   }
-  const skipped = uncoveredCategories(job);
   return [
     ` | audited commit ${job.review?.head}, checked out at ${job.worktree}: read the code there, not in the main checkout`,
     `; lane files of this job: ${lanesOf(job)
       .map((lane) => `${lane}.md`)
       .join(", ")}`,
-    skipped.length
-      ? `; no lane covers ${skipped.join(", ")}, so the report calls them not-reviewed`
-      : "",
   ].join("");
 }
 

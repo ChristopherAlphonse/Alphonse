@@ -21,7 +21,7 @@
 - Packages from a git URL, a tarball or an unscoped internal name that a public package could take.
 - Names one letter away from a popular package.
 - CI actions pinned to a moving tag, workflows that run untrusted pull request code with secrets, tokens with more access than needed.
-- An advisory counts only when the vulnerable function is reachable. Name the call. If you cannot reach the advisory data, say so and use `needs-investigation`.
+- An advisory counts only when the vulnerable function is reachable. Name the call. If you cannot reach the advisory data, use `needs-investigation` and a lead that names the lockfile.
 
 ## `private-caching`
 

@@ -61,6 +61,21 @@ test("agents may create branches and rebase, but not switch, merge, checkout or 
   }
 });
 
+test("the installed hook approves a git read in another folder, which has no allow rule", () => {
+  const rules: string[] = settings.permissions.allow;
+  expect(rules.filter((rule) => rule.startsWith("Bash(git -C"))).toEqual([]);
+  const read = hook("Bash", { command: "git -C wt status --short" });
+  expect(read.exitCode).toBe(0);
+  expect(JSON.parse(read.stdout.toString()).hookSpecificOutput).toMatchObject({
+    hookEventName: "PreToolUse",
+    permissionDecision: "allow",
+  });
+  expect(hook("Bash", { command: "git status" }).stdout.toString()).toBe("");
+  const withOption = hook("Bash", { command: "git -C wt -c core.fsmonitor=x status" });
+  expect(withOption.exitCode).toBe(2);
+  expect(withOption.stdout.toString()).toBe("");
+});
+
 test("the installed hook blocks when it times out and refuses PowerShell", () => {
   const [entry] = settings.hooks.PreToolUse;
   expect(entry.hooks[0].onFailure).toBe("block");

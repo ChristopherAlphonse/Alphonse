@@ -5,6 +5,7 @@ export type Rules = {
   no_write: string[];
   write_only: string[];
   agent_writes?: Record<string, string[]>;
+  approves_folder_reads?: boolean;
 };
 export type Args = Record<string, unknown>;
 
@@ -20,15 +21,24 @@ export function parseRules(raw: unknown): Rules {
   if (isRecord(raw)) {
     const { deny, ask, allow, no_write: noWrite, write_only: writeOnly } = raw;
     const agentWrites = raw["agent_writes"] ?? {};
+    const approvesFolderReads = raw["approves_folder_reads"] ?? false;
     const hasEveryList =
       isStrings(deny) &&
       isStrings(ask) &&
       isStrings(allow) &&
       isStrings(noWrite) &&
       isStrings(writeOnly) &&
-      isAgentWrites(agentWrites);
+      isAgentWrites(agentWrites) &&
+      typeof approvesFolderReads === "boolean";
     if (hasEveryList) {
-      const rules = { deny, ask, allow, no_write: noWrite, write_only: writeOnly };
+      const rules = {
+        deny,
+        ask,
+        allow,
+        no_write: noWrite,
+        write_only: writeOnly,
+        ...(approvesFolderReads ? { approves_folder_reads: approvesFolderReads } : {}),
+      };
       return raw["agent_writes"] === undefined ? rules : { ...rules, agent_writes: agentWrites };
     }
   }

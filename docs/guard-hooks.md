@@ -27,9 +27,17 @@ An agent learns the shell policy from three places, the same on Claude Code, Ope
 
 Alphonse's agents start in the project root and work in a job's worktree. The guard lets them read git there with `git -C <dir>` and one of the commands in `bin/guard-lib/folder-git.ts` (`status`, `diff`, `log`, `show` and the like). It drops the `-C <dir>` and judges what is left by the rules for plain git, so a flag that is refused without `-C` is refused with it. Every other `git -C` is refused, whatever the rules say.
 
-`shellPolicy` in `src/tick/core/policy.ts` adds the matching allow rules for Claude Code, OpenCode and Kiro, because each CLI also checks its own permission rules. Those rules are globs and match more loosely than the guard, which has the last word.
+Each CLI also checks its own permission rules, so the read must pass there too:
 
-The other ways to reach the worktree were tried on Claude Code 2.1 with these allow rules in place:
+| CLI         | What lets the read through                                                                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code | The guard hook answers `permissionDecision: "allow"` (`bin/guard-lib/approve.ts`), switched on by `approves_folder_reads` in the rules file. There is no allow rule. |
+| OpenCode    | `git -C * <read>` allow rules from `shellPolicy` in `src/tick/core/policy.ts`. Its plugin can refuse a call but not approve one.                                     |
+| Kiro        | The same allow rules. A hook approval has not been tried there.                                                                                                      |
+
+The allow rules are globs and match more loosely than the guard, which has the last word. Claude Code warns about them at startup, because the `*` also matches options such as `-c core.fsmonitor=<script>`. The hook leaves the decision to Claude Code when the command also holds a `cd`, a `mkdir`, an expansion or a redirect to a file.
+
+The ways to reach the worktree, tried on Claude Code 2.1:
 
 | Command                             | `claude -p` pass         | Subagent                                 |
 | ----------------------------------- | ------------------------ | ---------------------------------------- |

@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
+import { folderReadApproval } from "./guard-lib/approve.ts";
 import { block } from "./guard-lib/block.ts";
 import { checkFlags } from "./guard-lib/flags.ts";
 import { FOLDER_RULE, isFolderGit, plainFolderRead } from "./guard-lib/folder-git.ts";
@@ -133,6 +134,10 @@ function checkShell(rules: Rules, startCwd: string, command: string) {
         checkWrite(rules, folder, target);
       }
     }
+  }
+  const approval = rules.approves_folder_reads ? folderReadApproval(command, segments) : null;
+  if (approval) {
+    console.log(approval);
   }
 }
 

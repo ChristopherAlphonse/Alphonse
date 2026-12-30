@@ -51,3 +51,9 @@ test("an agent named in agent_writes gets its own write areas, any other keeps t
   }
   expect(() => parseRules({ ...valid, agent_writes: { a: "x" } })).toThrow("bad rules");
 });
+
+test("approves_folder_reads is off unless the rules file turns it on", () => {
+  expect(parseRules({ ...valid, approves_folder_reads: true }).approves_folder_reads).toBe(true);
+  expect(parseRules({ ...valid, approves_folder_reads: false })).toEqual(valid);
+  expect(() => parseRules({ ...valid, approves_folder_reads: "yes" })).toThrow("bad rules");
+});

@@ -27,6 +27,12 @@ const FOLDER_READ_RULES = FOLDER_READS.flatMap((read) => [
   `git -C * ${read}`,
   `git -C * ${read} *`,
 ]);
+// Claude Code matches these loosely enough to pass `git -C x -c core.fsmonitor=<script> status`, so its guard hook approves the reads instead.
+const HARNESS_ALLOW: Record<Harness, string[]> = {
+  claude: [],
+  opencode: FOLDER_READ_RULES,
+  kiro: FOLDER_READ_RULES,
+};
 export const BLOCKED: string[][] = [
   ...GIT_WRITES.map((verb) => ["git", verb]),
   ...GIT_GLOBALS.map((flag) => ["git", flag]),
@@ -203,9 +209,12 @@ export function shellPolicy(harness: Harness): Rules {
   ];
   const deny = uniq([...base.deny, ...stricter]);
   const ask = uniq(base.ask);
-  const allow = [...base.allow, ...FOLDER_READ_RULES, ...SKILL_COMMANDS, ...projectAllow()].filter(
-    (rule) => !shadowed(rule, [...deny, ...ask]),
-  );
+  const allow = [
+    ...base.allow,
+    ...HARNESS_ALLOW[harness],
+    ...SKILL_COMMANDS,
+    ...projectAllow(),
+  ].filter((rule) => !shadowed(rule, [...deny, ...ask]));
   return { deny, ask, allow: uniq(allow) };
 }
 

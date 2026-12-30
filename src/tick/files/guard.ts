@@ -30,7 +30,7 @@ export function guardRules(harness: Harness, writeOnly: string[] | null): string
     ...shellPolicy(harness),
     no_write: NO_WRITE,
     write_only: writeOnly ?? [],
-    ...(harness === "claude" ? { agent_writes: agentWrites() } : {}),
+    ...(harness === "claude" ? { agent_writes: agentWrites(), approves_folder_reads: true } : {}),
   };
   return `${formatJson(rules, { indent: JSON_INDENT })}\n`;
 }

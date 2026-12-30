@@ -9,7 +9,13 @@ for (const harness of HARNESSES) {
     expect(allow).toContain("git rm *");
     expect([...deny, ...ask].some((rule) => rule.startsWith("git rm"))).toBe(false);
     expect(allow.filter((rule) => rule.startsWith("git -C "))).toEqual(
-      FOLDER_READS.flatMap((read) => [`git -C * ${read}`, `git -C * ${read} *`]),
+      harness === "claude"
+        ? []
+        : FOLDER_READS.flatMap((read) => [`git -C * ${read}`, `git -C * ${read} *`]),
     );
   });
 }
+
+test("no Claude Code allow rule has a * before the git subcommand, which it warns about at startup", () => {
+  expect(shellPolicy("claude").allow.filter((rule) => /^git (-\S+ )*\*./.test(rule))).toEqual([]);
+});

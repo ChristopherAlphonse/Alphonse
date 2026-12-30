@@ -1,5 +1,5 @@
 import type { Graded } from "../lib/summary.ts";
-import type { AuditCase } from "./cases.ts";
+import type { AuditCase } from "./fixture.ts";
 
 /** What one audit pass left: its file, its questions for the user, and what `job audit-check` refused. */
 export type AuditOutput = { file: string; questions?: string; refused: string };

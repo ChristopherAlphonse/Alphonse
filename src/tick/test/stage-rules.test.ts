@@ -39,6 +39,7 @@ const MOVED: [string, string][] = [
   ["audit-infra", "references/infrastructure.md"],
   ["audit-ai-files", "references/ai-and-files.md"],
   ["audit-logic", "references/logic.md"],
+  ["audit-hardening", "references/hardening.md"],
   ["threat-map", "[entry] <path> -> <lane>"],
   ["follow-up", "CLOSED means you read what makes it harmless"],
   ["disprove", "add no findings of your own"],
@@ -46,6 +47,7 @@ const MOVED: [string, string][] = [
   ["investigate", "never ask a second time"],
   ["attack-test", "Never contact a live service"],
   ["audit-report", "audit-check"],
+  ["audit-report", "## OWASP Top 10 2025"],
 ];
 const SHARED = ["Tenant isolation", "not applicable: <reason>", "fabricated tenant fixtures"];
 

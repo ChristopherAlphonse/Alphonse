@@ -21,6 +21,7 @@ export const BASE_ORDER: Record<string, string[]> = {
     "audit-infra",
     "audit-ai-files",
     "audit-logic",
+    "audit-hardening",
     "follow-up",
     "disprove",
     "investigate",

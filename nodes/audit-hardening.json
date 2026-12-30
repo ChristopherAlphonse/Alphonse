@@ -1,0 +1,9 @@
+{
+  "id": "audit-hardening",
+  "workflow": "security",
+  "skill": "security-review",
+  "model": ["mid"],
+  "writes": "notes",
+  "hint": "hunt for weak cryptography, unsafe settings, unverified code and data, failures that let an action through and attacks nobody would see, and nothing else -> audit-hardening.md (STATUS: DONE), a lane file: coverage for cryptography, misconfiguration, integrity, error-handling and logging-alerting, then findings numbered HARDEN-1, HARDEN-2",
+  "on_demand": "Read threat-map.md in the job folder, then {skills}/security-review/references/hardening.md, before you open any code. Never edit code. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
+}

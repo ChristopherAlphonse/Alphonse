@@ -18,6 +18,7 @@ import {
   readFindings,
   readRulings,
 } from "./audit-format.ts";
+import { owaspProblems } from "./audit-owasp.ts";
 import { type Lead, closingProblems, openItemProblems, readLeads } from "./audit-leads.ts";
 import {
   type Attack,
@@ -228,22 +229,32 @@ function confirmedOf(job: Job): Ruling[] {
 }
 
 /** The coverage a report may give a category, from what its lane read and what survived checking. */
-function allowedCoverage(lane: Coverage | undefined, hasConfirmed: boolean): string[] {
+function allowedCoverage(lane: Coverage, hasConfirmed: boolean): string[] {
   if (hasConfirmed) {
     return ["findings"];
   }
-  const isSettled = lane?.status === "passed" || lane?.status === "not-applicable";
+  const isSettled = lane.status === "passed" || lane.status === "not-applicable";
   return isSettled ? [lane.status] : ["passed", "not-applicable"];
+}
+
+/** The full text of every finding that survived checking, whichever stage wrote it. */
+function confirmedFindings(job: Job, confirmed: Ruling[]): AuditFinding[] {
+  const ids = confirmed.map((ruling) => ruling.id);
+  return [...claimedFindings(job), ...confirmedLeads(job).items].filter((finding) =>
+    ids.includes(finding.id),
+  );
 }
 
 function coverageMismatches(job: Job, coverage: Coverage[], confirmed: Ruling[]): string[] {
   const claimed = lanesOf(job).flatMap((lane) => readLane(job, lane).coverage);
-  const ids = confirmed.map((ruling) => ruling.id);
-  const flawed = [...claimedFindings(job), ...confirmedLeads(job).items]
-    .filter((finding) => ids.includes(finding.id))
-    .map((finding) => finding.category);
+  const flawed = confirmedFindings(job, confirmed).map((finding) => finding.category);
   return coverage.flatMap(({ category, status }) => {
     const lane = claimed.find((item) => item.category === category);
+    if (!lane) {
+      return [
+        `no lane ruled on ${category}: this audit started before Alphonse checked it, so start a new one`,
+      ];
+    }
     const allowed = allowedCoverage(lane, flawed.includes(category));
     return allowed.includes(status)
       ? []
@@ -291,6 +302,11 @@ function reportProblems(job: Job): string[] {
     ...assessmentProblems(kv(path)["ASSESSMENT"] ?? "", confirmed),
     ...coverage.problems,
     ...coverageMismatches(job, coverage.items, confirmed),
+    ...owaspProblems(
+      path,
+      { confirmed: confirmedFindings(job, confirmed), coverage: coverage.items },
+      treeOf(job),
+    ),
     ...openProblems(job, AUDIT_REPORT_FILE),
   ];
 }

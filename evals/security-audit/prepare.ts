@@ -4,7 +4,7 @@ import { AUDIT_LANES } from "../../src/job/logic/audit-format.ts";
 import { QUESTIONS_FILE } from "../../src/job/logic/audit-settle.ts";
 import { BASE_ORDER } from "../../src/job/pipeline/pipeline.ts";
 import { alphonse, sh, writeAll } from "../lib/run-eval.ts";
-import type { AuditCase } from "./cases.ts";
+import type { AuditCase } from "./fixture.ts";
 import type { AuditOutput } from "./grade.ts";
 
 export const JOB_ID = "fx-audit";
@@ -21,7 +21,7 @@ const quietLane = (lane: string): string =>
     "",
   ].join("\n");
 
-const READY_FILES = new Set(["verified.md", "investigated.md"]);
+const READY_FILES = new Set(["verified.md", "investigated.md", "remediation.md"]);
 const quietFile = (stage: string, file: string): string =>
   stage in AUDIT_LANES ? quietLane(stage) : `STATUS: ${READY_FILES.has(file) ? "READY" : "DONE"}\n`;
 
@@ -29,6 +29,8 @@ const OUTPUT: Record<string, string> = {
   disprove: "verified.md",
   investigate: "investigated.md",
   "attack-test": "attacks.md",
+  remediate: "remediation.md",
+  "audit-report": "report.md",
 };
 const outputOf = (stage: string): string => OUTPUT[stage] ?? `${stage}.md`;
 

@@ -3,7 +3,10 @@ import { join, sep } from "node:path";
 
 /** The security categories each audit lane must rule on. A category belongs to exactly one lane. */
 export const AUDIT_LANES: Record<string, { prefix: string; categories: string[] }> = {
-  "audit-access": { prefix: "ACCESS", categories: ["access-control", "data-exposure"] },
+  "audit-access": {
+    prefix: "ACCESS",
+    categories: ["access-control", "authentication", "data-exposure"],
+  },
   "audit-payments": { prefix: "PAY", categories: ["payments", "race-conditions"] },
   "audit-input": {
     prefix: "INPUT",
@@ -15,6 +18,16 @@ export const AUDIT_LANES: Record<string, { prefix: string; categories: string[] 
   },
   "audit-ai-files": { prefix: "AIFILE", categories: ["prompt-injection", "file-uploads"] },
   "audit-logic": { prefix: "LOGIC", categories: ["business-rules", "calculations"] },
+  "audit-hardening": {
+    prefix: "HARDEN",
+    categories: [
+      "cryptography",
+      "misconfiguration",
+      "integrity",
+      "error-handling",
+      "logging-alerting",
+    ],
+  },
 };
 export const AUDIT_CATEGORIES = Object.values(AUDIT_LANES).flatMap((lane) => lane.categories);
 
@@ -27,6 +40,7 @@ export const FINDING_FIELDS = [
   "Attacker",
   "Impact",
   "Evidence",
+  "CWE",
   "Fix",
   "Regression test",
 ];
@@ -34,7 +48,7 @@ const PLAN_FIELDS = ["Fix", "Regression test", "Job"];
 
 const SEVERITY = `\\[(?<severity>${SEVERITIES.join("|")})\\]`;
 export const LOCATION = "`?(?<path>[^\\s`:]+):(?<line>\\d+)`?";
-const COVERAGE_STATUS = `^[-*]\\s+\\[(?<status>${COVERAGE.join("|")})\\]`;
+export const COVERAGE_STATUS = `^[-*]\\s+\\[(?<status>${COVERAGE.join("|")})\\]`;
 const COVERAGE_LINE = new RegExp(`${COVERAGE_STATUS}\\s+(?<category>[a-z-]+):\\s*(?<note>.*)$`);
 const FINDING_LINE = new RegExp(
   `^###\\s+(?<id>[A-Z]+-L?\\d+)\\s+${SEVERITY}\\s+(?<category>[a-z-]+)\\s+${LOCATION}\\s+(?<title>\\S.*)$`,
@@ -46,14 +60,21 @@ const PLAN_LINE = /^###\s+(?<ids>[A-Z]+-L?\d+(?:,\s*[A-Z]+-L?\d+)*)\s+\S/;
 const FIELD_LINE = /^[-*]\s+(?:\*\*)?(?<name>[A-Z][A-Za-z ]+?):(?:\*\*)?\s*(?<value>.*)$/;
 const ANY_LOCATION = new RegExp(LOCATION, "g");
 const RULING_START = /^[-*]\s+[A-Z]+-L?\d+\b/;
-const COVERAGE_START = new RegExp(COVERAGE_STATUS);
+export const OWASP_ID = "A\\d{2}:2025";
+const COVERAGE_START = new RegExp(`${COVERAGE_STATUS}(?!\\s+${OWASP_ID}\\b)`);
 const HEADING = "### ";
 const FENCE = /^\s*(```|~~~)/;
+const CWE_ID = /^CWE-\d+\b/;
 const PROVEN = /^`?(VERIFIED \((read|ran)\)|\[ASSUMPTION\])/;
 
 export type Location = { path: string; line: number };
 export type Coverage = { category: string; status: string; note: string };
-export type AuditFinding = Location & { id: string; severity: string; category: string };
+export type AuditFinding = Location & {
+  id: string;
+  severity: string;
+  category: string;
+  cwe: string;
+};
 export type Ruling = Location & { id: string; ruling: string; severity: string };
 export type Parsed<Item> = { items: Item[]; problems: string[] };
 
@@ -95,7 +116,8 @@ export function citationProblem(tree: string, { path, line }: Location): string 
   }
 }
 
-function coverageProblems({ category, status, note }: Coverage, tree: string): string[] {
+/** Why one coverage line proves nothing: it has no note, or `passed` cites no real line. */
+export function coverageProblems({ category, status, note }: Coverage, tree: string): string[] {
   if (!note.trim()) {
     return [`${category}: say what was read or why not`];
   }
@@ -178,7 +200,8 @@ export function readFindings(
     }
     const { id = "", severity = "", category = "" } = groups;
     const at = locationOf(groups);
-    items.push({ id, severity, category, ...at });
+    const cwe = CWE_ID.exec(fields.get("CWE") ?? "")?.[0] ?? "";
+    items.push({ id, severity, category, cwe, ...at });
     const citation = citationProblem(tree, at);
     problems.push(
       ...(id.startsWith(`${prefix}-`) ? [] : [`${id}: ids in this file start with ${prefix}-`]),
@@ -188,6 +211,7 @@ export function readFindings(
       ...(PROVEN.test(fields.get("Evidence") ?? "")
         ? []
         : [`${id}: Evidence starts with VERIFIED (read), VERIFIED (ran) or [ASSUMPTION]`]),
+      ...(cwe ? [] : [`${id}: CWE starts with the closest id, such as CWE-639`]),
     );
   }
   problems.push(...repeated(items.map((item) => item.id)).map((id) => `${id} is used twice`));

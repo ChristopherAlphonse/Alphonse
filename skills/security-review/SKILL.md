@@ -17,6 +17,7 @@ Report a finding only when you can fill in every line:
 - **Attacker:** the least access they need, and why the path is reachable for them.
 - **Impact:** what they gain or break, concretely.
 - **Evidence:** starts with `VERIFIED (read)`, `VERIFIED (ran)` with the command and output, or `[ASSUMPTION]` with the fact that is missing.
+- **CWE:** the closest weakness id, such as `CWE-639`. The report uses it to place the finding in the OWASP Top 10.
 - **Fix:** the smallest reliable change, in the shared control when there is one.
 - **Regression test:** the attack as a test that asserts it had no effect.
 
@@ -24,7 +25,7 @@ Before you write one, look for what already stops it: middleware, a shared helpe
 
 - Authentication is not authorization. A signed-in user is still an attacker.
 - A library that supports a control does not mean the code uses it. Middleware does not cover every route: read its matcher.
-- A missing comment, a missing best practice or an unusual style is not a finding.
+- A missing comment, a missing best practice or an unusual style is not a finding. A missing protection is one when you can name the attack it lets through or hides, and the line where it belongs.
 - Name who triggers it and how. When you cannot, or the source does not show that the trigger can happen, it is not a finding: write it as a lead, with the fact that would settle it. An ordinary event, such as a provider resending a webhook or a user clicking twice, is a trigger.
 - One root cause is one finding. List its other call sites inside it.
 - Never invent a finding to fill a lane, and never leave one out because it is hard to fix.
@@ -40,6 +41,20 @@ Rate the impact and how easily it is reached, never the category.
 | `high`     | Access across tenants, unauthorized change to money or a subscription, an exposed credential, an exploitable webhook check, takeover of an account.     |
 | `medium`   | Limited disclosure, no limit on a sensitive operation, CSRF or XSS with real but contained impact, exhaustion that affects availability.                |
 | `low`      | Exposure of non-sensitive information, or a weakness with a named trigger and a small, concrete consequence.                                            |
+
+## Lanes
+
+| Lane              | Categories                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| `audit-access`    | `access-control`, `authentication`, `data-exposure`                                   |
+| `audit-payments`  | `payments`, `race-conditions`                                                         |
+| `audit-input`     | `input-trust`, `injection`, `xss`, `csrf`, `cors`                                     |
+| `audit-infra`     | `rate-limits`, `supply-chain`, `private-caching`, `denial-of-service`                 |
+| `audit-ai-files`  | `prompt-injection`, `file-uploads`                                                    |
+| `audit-logic`     | `business-rules`, `calculations`                                                      |
+| `audit-hardening` | `cryptography`, `misconfiguration`, `integrity`, `error-handling`, `logging-alerting` |
+
+Together the reference files name every CWE that OWASP maps to its Top 10 of 2025. The **CWEs** line of a category is part of its checklist: before you write `passed`, rule out each one this application's stack can have.
 
 ## Security pass in a code review
 
@@ -64,6 +79,7 @@ STATUS: DONE
 ## Coverage
 
 - [findings] access-control: src/api/invoices.ts:42 loads an invoice by id with no owner filter
+- [passed] authentication: src/session.ts:12 checks the token and its expiry on every request
 - [passed] data-exposure: src/api/users.ts:18 selects id and name only; both callers read
 
 ## Findings
@@ -76,6 +92,7 @@ STATUS: DONE
 - Attacker: ...
 - Impact: ...
 - Evidence: VERIFIED (read) ...
+- CWE: CWE-639
 - Fix: ...
 - Regression test: ...
 
@@ -86,7 +103,7 @@ STATUS: DONE
 
 One `[read]` line for each file the threat map's `[entry]` lines give your lane: open it, and cite the line that decided it.
 
-Coverage is one line per category, with one of these words:
+Coverage is one line per category of your lane, with one of these words:
 
 - `passed`: you read the control and it holds. Cite its `path:line`. Never write it for something you did not open.
 - `findings`: at least one finding below has this category.
@@ -99,7 +116,7 @@ Cite paths relative to the repository root, one `path:line` per location, never 
 
 ## Leads
 
-A lead is something you noticed and could not settle, or that belongs to another lane. It is a promise that a later stage settles it, so it needs an id (`<PREFIX>-L<n>`), one of the 17 categories and a `path:line`. `follow-up` settles the leads of the map and the lanes, and `investigate` settles those of `disprove`. The engine refuses loose text under a heading such as Notes, Unknown or Not reviewed, because nobody would come back to it. `follow-up.md`, `investigated.md`, `attacks.md`, `remediation.md` and `report.md` hold no leads.
+A lead is something you noticed and could not settle, or that belongs to another lane. It is a promise that a later stage settles it, so it needs an id (`<PREFIX>-L<n>`), one of the categories above and a `path:line`. `follow-up` settles the leads of the map and the lanes, and `investigate` settles those of `disprove`. The engine refuses loose text under a heading such as Notes, Unknown or Not reviewed, because nobody would come back to it. `follow-up.md`, `investigated.md`, `attacks.md`, `remediation.md` and `report.md` hold no leads.
 
 ## Safety
 

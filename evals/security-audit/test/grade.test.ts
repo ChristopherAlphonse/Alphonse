@@ -2,7 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { makeFixture } from "../../lib/run-eval.ts";
-import { AUDIT_CASES, type AuditCase } from "../cases.ts";
+import { AUDIT_CASES } from "../cases.ts";
+import type { AuditCase } from "../fixture.ts";
 import { gradeAudit } from "../grade.ts";
 import { JOB_ID, prepareAudit } from "../prepare.ts";
 

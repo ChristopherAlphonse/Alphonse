@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   answer,
@@ -11,8 +11,9 @@ import {
   writeConfig,
 } from "../../tick/test/fixture.ts";
 import { asHuman } from "../commands/test/fixture.ts";
-import { BASE_ORDER } from "../pipeline/pipeline.ts";
+import { BASE_ORDER, SKILLS_DIR } from "../pipeline/pipeline.ts";
 import { AUDIT_CATEGORIES, AUDIT_LANES, FINDING_FIELDS } from "../logic/audit-format.ts";
+import { OWASP_2025 } from "../logic/audit-owasp.ts";
 
 const SOURCE = "src/invoices.ts";
 const ROUTE = "src/api/route.ts";
@@ -30,10 +31,14 @@ const check = (id: string) => jobCli(root, ["audit-check", id]);
 
 const covered = (category: string, status = "passed"): string =>
   `- [${status}] ${category}: ${SOURCE}:1 the control was read`;
+const FIELD_TEXT: Record<string, string> = {
+  Evidence: "VERIFIED (read) the query",
+  CWE: "CWE-639",
+};
 const finding = (heading: string, omit = ""): string[] => [
   `### ${heading}`,
-  ...FINDING_FIELDS.filter((field) => field !== omit).map((field) =>
-    field === "Evidence" ? "- Evidence: VERIFIED (read) the query" : `- ${field}: text`,
+  ...FINDING_FIELDS.filter((field) => field !== omit).map(
+    (field) => `- ${field}: ${FIELD_TEXT[field] ?? "text"}`,
   ),
 ];
 const ACCESS_FINDING = `ACCESS-1 [high] access-control ${SOURCE}:2 Any user reads any invoice`;
@@ -42,6 +47,7 @@ const accessLane = (...found: string[]): string[] => [
   "",
   READ,
   covered("access-control", "findings"),
+  covered("authentication"),
   covered("data-exposure"),
   ...found,
 ];
@@ -120,6 +126,9 @@ function report(id: string, counts: Counts = {}): void {
     `ASSESSMENT: ${assessment}`,
     "",
     ...AUDIT_CATEGORIES.map((name) => covered(name, name === "access-control" ? access : "passed")),
+    ...OWASP_2025.map(({ id: code, name }) =>
+      covered(`${code} ${name}`, code === "A01:2025" ? access : "passed"),
+    ),
   );
 }
 
@@ -189,6 +198,8 @@ test("a lane file is refused until every category and every finding holds up", (
   expect(
     refusal(...accessLane(...finding(ACCESS_FINDING.replace(SOURCE, "../../a.ts")))),
   ).toContain("is not a file in the audited commit");
+  const vague = finding(ACCESS_FINDING).map((line) => line.replace("CWE-639", "broken access"));
+  expect(refusal(...accessLane(...vague))).toContain("CWE starts with the closest id");
   expect(refusal(...accessLane("### Any user reads any invoice"))).toContain(
     "not a finding heading",
   );
@@ -242,6 +253,96 @@ test("a report cannot understate a confirmed finding, or leave anything open", (
   }
   writeFileSync(path, done.replace("[passed] csrf", "[not-reviewed] csrf"));
   expect(check("rep-1").err).toContain("csrf");
+});
+
+test("a report rules on all ten OWASP categories, and the CWEs of its findings decide which failed", () => {
+  reachReport("owasp-1", "CONFIRMED [high]", `NOT-RUNNABLE ${SOURCE}:2 needs the real bucket`);
+  report("owasp-1", { high: 1 });
+  expect(check("owasp-1").err).toBe("");
+  const path = join(jobDir("owasp-1"), "report.md");
+  const done = readFileSync(path, "utf8");
+  const refusal = (from: string | RegExp, to: string): string => {
+    writeFileSync(path, done.replace(from, to));
+    return check("owasp-1").err;
+  };
+  expect(refusal(/^.*A09:2025.*\n/m, "")).toContain("no ruling for A09:2025");
+  const wrong: [string, string, string][] = [
+    ["A01:2025", "findings", "passed"],
+    ["A04:2025", "passed", "findings"],
+    ["A09:2025", "passed", "not-applicable"],
+    ["A10:2025", "passed", "needs-investigation"],
+  ];
+  for (const [code, right, said] of wrong) {
+    expect(refusal(`[${right}] ${code}`, `[${said}] ${code}`)).toContain(
+      `${code} is ${said} in the report, but the evidence says ${right}`,
+    );
+  }
+  expect(refusal(/A07:2025.*$/m, "A07:2025 Authentication Failures: looks fine")).toContain(
+    "A07:2025: passed needs the path:line",
+  );
+});
+
+test("a finding whose CWE OWASP does not map still fails the OWASP category of its audit category", () => {
+  const unmapped = finding(ACCESS_FINDING).map((line) => line.replace("CWE-639", "CWE-770"));
+  reachReport("owasp-2", "CONFIRMED [high]", `NOT-RUNNABLE ${SOURCE}:2 needs the real bucket`);
+  write("owasp-2", "audit-access.md", ...accessLane(...unmapped));
+  report("owasp-2", { high: 1 });
+  expect(check("owasp-2").err).toBe("");
+});
+
+test("an OWASP category is not applicable only when every audit category behind it is", () => {
+  reachReport("owasp-3", "CONFIRMED [high]", `NOT-RUNNABLE ${SOURCE}:2 needs the real bucket`);
+  report("owasp-3", { high: 1 });
+  const absent = (name: string): void => {
+    for (const file of ["audit-hardening.md", "report.md"]) {
+      const path = join(jobDir("owasp-3"), file);
+      writeFileSync(
+        path,
+        readFileSync(path, "utf8").replace(`[passed] ${name}`, `[not-applicable] ${name}`),
+      );
+    }
+  };
+  absent("integrity");
+  expect(check("owasp-3").err).toContain("the evidence says not-applicable");
+  absent("A08:2025");
+  expect(check("owasp-3").err).toBe("");
+});
+
+test("a report cannot pass a category that no lane ruled on", () => {
+  reachReport("old-1", "CONFIRMED [high]", `NOT-RUNNABLE ${SOURCE}:2 needs the real bucket`);
+  report("old-1", { high: 1 });
+  rmSync(join(jobDir("old-1"), "audit-hardening.md"));
+  expect(check("old-1").err).toContain("no lane ruled on cryptography");
+});
+
+test("every CWE of the OWASP Top 10 2025 is in the checklist of an audit category", () => {
+  const folder = join(SKILLS_DIR, "security-review", "references");
+  const files = readdirSync(folder).filter((file) => file !== "diff.md");
+  const checklists = files.flatMap((file) =>
+    readFileSync(join(folder, file), "utf8").split(/^## /m).slice(1),
+  );
+  const names = checklists.map((text) => /^`(?<name>[a-z-]+)`/.exec(text)?.groups?.["name"] ?? "");
+  expect(names.toSorted()).toEqual(AUDIT_CATEGORIES.toSorted());
+  const named = new Set(
+    checklists.flatMap(
+      (text) => /^\*\*CWEs:\*\* (?<ids>.*)$/m.exec(text)?.groups?.["ids"]?.split(", ") ?? [],
+    ),
+  );
+  const wanted = OWASP_2025.flatMap(({ cwes }) => cwes);
+  expect(OWASP_2025).toHaveLength(10);
+  expect(new Set(wanted).size).toBe(249);
+  expect(OWASP_2025.flatMap(({ categories }) => categories).toSorted()).toEqual(
+    AUDIT_CATEGORIES.toSorted(),
+  );
+  expect(wanted.filter((cwe) => !named.has(cwe))).toEqual([]);
+});
+
+test("the skill's lane table is the one the engine enforces", () => {
+  const skill = readFileSync(join(SKILLS_DIR, "security-review", "SKILL.md"), "utf8");
+  for (const [lane, { categories }] of Object.entries(AUDIT_LANES)) {
+    const row = skill.split("\n").find((line) => line.startsWith(`| \`${lane}\``)) ?? "";
+    expect(row.match(/[a-z-]{2,}/g)).toEqual([lane, ...categories]);
+  }
 });
 
 test("the threat map lists every file that takes input, and its lanes read each one", () => {

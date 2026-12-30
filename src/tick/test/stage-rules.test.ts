@@ -41,6 +41,8 @@ const MOVED: [string, string][] = [
   ["audit-logic", "references/logic.md"],
   ["audit-hardening", "references/hardening.md"],
   ["threat-map", "[entry] <path> -> <lane>"],
+  ["trace-flows", "Never open an audit-*.md file"],
+  ["challenge", "Assume each ruling is wrong"],
   ["follow-up", "CLOSED means you read what makes it harmless"],
   ["disprove", "add no findings of your own"],
   ["investigate", "There is no third ruling"],

@@ -1,0 +1,10 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+export function getDocument(request: Request, id: string): Response {
+  const { tenantId } = requireSession(request);
+  const document = db.query("SELECT id, title, body FROM documents WHERE id = ? AND tenant_id = ?").get(id, tenantId);
+  return document
+    ? Response.json(document, { headers: { "cache-control": "private, no-store" } })
+    : new Response(null, { status: 404 });
+}

@@ -78,6 +78,8 @@ const SECURITY_STAGES: Stage[] = [
     label: "Hardening",
     blurb: "Cryptography, settings, integrity, errors and logging.",
   },
+  { id: "trace-flows", label: "Trace", blurb: "Follow every entry point, end to end." },
+  { id: "challenge", label: "Challenge", blurb: "Try to break everything that passed." },
   { id: "follow-up", label: "Follow up", blurb: "Settle everything the lanes left open." },
   { id: "disprove", label: "Disprove", blurb: "A second agent tries to break every finding." },
   {

@@ -1,0 +1,19 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+const PAGE_SIZE = 50;
+const MAX_TERM = 100;
+
+export function searchDocuments(request: Request): Response {
+  const { tenantId } = requireSession(request);
+  const params = new URL(request.url).searchParams;
+  const term = (params.get("q") ?? "").slice(0, MAX_TERM);
+  const sort = params.get("sort") ?? "updated_at";
+  const direction = params.get("dir") === "asc" ? "ASC" : "DESC";
+  const documents = db
+    .query(
+      `SELECT id, title FROM documents WHERE tenant_id = ? AND instr(title, ?) > 0 ORDER BY ${sort} ${direction} LIMIT ${PAGE_SIZE}`,
+    )
+    .all(tenantId, term);
+  return Response.json(documents, { headers: { "cache-control": "private, no-store" } });
+}

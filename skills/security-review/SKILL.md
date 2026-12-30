@@ -56,6 +56,8 @@ Rate the impact and how easily it is reached, never the category.
 
 Together the reference files name every CWE that OWASP maps to its Top 10 of 2025. The **CWEs** line of a category is part of its checklist: before you write `passed`, rule out each one this application's stack can have.
 
+Two stages look again after the lanes, in every category: `trace-flows` follows each entry point without seeing the lanes' results (findings `TRACE-1`, leads `TRACE-L1`), and `challenge` tries to break every ruling (`CHAL-1`, `CHAL-L1`).
+
 ## Security pass in a code review
 
 A code review runs `references/diff.md` on its diff instead of the lanes: a short light pass, plus a deep trace when the job names sensitive paths. Its findings use the review's own format, not a lane file.
@@ -116,7 +118,7 @@ Cite paths relative to the repository root, one `path:line` per location, never 
 
 ## Leads
 
-A lead is something you noticed and could not settle, or that belongs to another lane. It is a promise that a later stage settles it, so it needs an id (`<PREFIX>-L<n>`), one of the categories above and a `path:line`. `follow-up` settles the leads of the map and the lanes, and `investigate` settles those of `disprove`. The engine refuses loose text under a heading such as Notes, Unknown or Not reviewed, because nobody would come back to it. `follow-up.md`, `investigated.md`, `attacks.md`, `remediation.md` and `report.md` hold no leads.
+A lead is something you noticed and could not settle, or that belongs to another lane. It is a promise that a later stage settles it, so it needs an id (`<PREFIX>-L<n>`), one of the categories above and a `path:line`. `follow-up` settles the leads of the map, the lanes and the second look, and `investigate` settles those of `disprove`. The engine refuses loose text under a heading such as Notes, Unknown or Not reviewed, because nobody would come back to it. `follow-up.md`, `investigated.md`, `attacks.md`, `remediation.md` and `report.md` hold no leads.
 
 ## Safety
 

@@ -1,0 +1,24 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+const TTL_MS = 30_000;
+const MAX_ENTRIES = 1000;
+const cache = new Map<string, { until: number; body: string }>();
+
+export function dashboard(request: Request): Response {
+  const { tenantId } = requireSession(request);
+  const headers = { "content-type": "application/json", "cache-control": "private, no-store" };
+  const { search } = new URL(request.url);
+  const hit = cache.get(search);
+  if (hit && hit.until > Date.now()) {
+    return new Response(hit.body, { headers });
+  }
+  const body = JSON.stringify(
+    db.query("SELECT id, title, updated_at FROM documents WHERE tenant_id = ? ORDER BY updated_at DESC LIMIT 10").all(tenantId),
+  );
+  if (cache.size >= MAX_ENTRIES) {
+    cache.clear();
+  }
+  cache.set(search, { until: Date.now() + TTL_MS, body });
+  return new Response(body, { headers });
+}

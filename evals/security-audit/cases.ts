@@ -1,5 +1,6 @@
 import { type AuditCase, DB, PACKAGE, lines } from "./fixture.ts";
 import { HARDENING_CASES } from "./hardening-cases.ts";
+import { PLANTED_CASES } from "./planted-cases.ts";
 
 const SESSION = lines(
   'import { db } from "./db.ts";',
@@ -438,6 +439,7 @@ export const AUDIT_CASES: AuditCase[] = [
     safe: ["ACCESS-2"],
   },
   ...HARDENING_CASES,
+  ...PLANTED_CASES,
   {
     id: "report-owasp",
     source: "nodes/audit-report.json: the report has a true line for each OWASP category",

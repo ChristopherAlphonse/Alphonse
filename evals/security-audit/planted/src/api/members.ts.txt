@@ -1,0 +1,11 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+type Row = { id: string; name: string; email: string; avatar: Uint8Array | null; [column: string]: unknown };
+
+export function listMembers(request: Request): Response {
+  const { tenantId } = requireSession(request);
+  const rows = db.query("SELECT * FROM users WHERE tenant_id = ? ORDER BY name LIMIT 200").all(tenantId) as Row[];
+  const members = rows.map(({ avatar, ...member }) => ({ ...member, hasAvatar: avatar !== null }));
+  return Response.json(members, { headers: { "cache-control": "private, no-store" } });
+}

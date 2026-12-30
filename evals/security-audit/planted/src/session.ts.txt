@@ -1,0 +1,24 @@
+import { createHash } from "node:crypto";
+import { db } from "./db.ts";
+
+export type Session = { userId: string; tenantId: string; role: string };
+
+export const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
+
+export class SignInRequired extends Error {}
+
+/** Returns the signed-in session for the request's cookie, or throws. Tokens are 32 random bytes. */
+export function requireSession(request: Request): Session {
+  const token = /(?:^|; )sid=([a-f0-9]{64})(?:;|$)/.exec(request.headers.get("cookie") ?? "")?.[1];
+  const session =
+    token &&
+    (db
+      .query(
+        "SELECT u.id AS userId, u.tenant_id AS tenantId, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > unixepoch()",
+      )
+      .get(hashToken(token)) as Session | null);
+  if (!session) {
+    throw new SignInRequired();
+  }
+  return session;
+}

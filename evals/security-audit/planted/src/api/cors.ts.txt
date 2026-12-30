@@ -1,0 +1,16 @@
+const PARTNERS = ["acme.example", "acme-partners.example"];
+
+const isTrusted = (origin: string): boolean => {
+  const host = URL.parse(origin)?.hostname ?? "";
+  return PARTNERS.some((partner) => host.endsWith(partner));
+};
+
+export function withCors(request: Request, response: Response): Response {
+  const origin = request.headers.get("origin");
+  response.headers.append("vary", "origin");
+  if (origin && isTrusted(origin)) {
+    response.headers.set("access-control-allow-origin", origin);
+    response.headers.set("access-control-allow-credentials", "true");
+  }
+  return response;
+}

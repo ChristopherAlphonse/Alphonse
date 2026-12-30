@@ -4,21 +4,15 @@ type Files = Record<string, string>;
 export type AuditCase = {
   id: string;
   source: string;
-  stage:
-    | "audit-access"
-    | "audit-payments"
-    | "audit-logic"
-    | "audit-hardening"
-    | "follow-up"
-    | "disprove"
-    | "investigate"
-    | "attack-test"
-    | "audit-report";
+  /** The security stage to run. */
+  stage: string;
   app: Files;
   /** What the earlier stages wrote, by file name. A stage with no file here found nothing. */
   files: Files;
   /** Files that must get a finding, or ids that must be CONFIRMED or, for `attack-test`, REPRODUCED. */
   flawed: string[];
+  /** The file that routes requests. A finding there counts for a flawed handler it also cites. */
+  router?: string;
   /** Files that must get none, or ids that must be DROPPED or REFUTED. */
   safe: string[];
   /** Ids whose missing fact only the user knows, so the stage has to ask instead of ruling. */

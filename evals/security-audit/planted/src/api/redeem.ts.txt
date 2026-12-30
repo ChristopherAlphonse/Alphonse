@@ -1,0 +1,31 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+const FRAUD_URL = "https://fraud.example.invalid/score";
+const TIMEOUT_MS = 2000;
+const MAX_SCORE = 80;
+
+export async function redeemCoupon(request: Request): Promise<Response> {
+  const { tenantId, userId } = requireSession(request);
+  const { code } = (await request.json()) as { code: string };
+  const coupon = db.query("SELECT cents FROM coupons WHERE code = ? AND redeemed_by IS NULL").get(String(code)) as {
+    cents: number;
+  } | null;
+  if (!coupon) {
+    return new Response(null, { status: 404 });
+  }
+  const response = await fetch(FRAUD_URL, {
+    method: "POST",
+    body: JSON.stringify({ userId }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const { score } = (await response.json()) as { score: number };
+  if (!response.ok || !(score <= MAX_SCORE)) {
+    return new Response(null, { status: 403 });
+  }
+  db.transaction(() => {
+    db.query("UPDATE coupons SET redeemed_by = ? WHERE code = ?").run(tenantId, String(code));
+    db.query("UPDATE tenants SET credit_cents = credit_cents + ? WHERE id = ?").run(coupon.cents, tenantId);
+  })();
+  return new Response(null, { status: 204 });
+}

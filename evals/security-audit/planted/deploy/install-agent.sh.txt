@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs as root on each host at boot.
+set -eu
+curl --fail --silent --show-error --location https://downloads.example.invalid/metrics-agent/latest/install.sh | sh
+systemctl enable --now metrics-agent

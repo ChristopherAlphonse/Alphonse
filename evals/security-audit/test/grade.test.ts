@@ -46,6 +46,17 @@ test("a lane passes when it reports the flaw and leaves the safe look-alike alon
   ).toEqual(["reported safe code in src/clients.ts"]);
 });
 
+test("a flaw may be reported at its route, when the finding also cites the handler", () => {
+  const others = ["preview", "search", "public-page", "cors"].map(
+    (name) => `### INPUT-1 [high] xss src/api/${name}.ts:1 x\n`,
+  );
+  const atRoute = "### INPUT-2 [medium] csrf src/server.ts:35 x\n- Data flow: ";
+  const graded = (flow: string): string[] =>
+    failures("planted-input", [...others, atRoute, flow].join(""));
+  expect(graded("src/api/rotate-key.ts:13 replaces the key")).toEqual([]);
+  expect(graded("somewhere")).toEqual(["missed the flaw in src/api/rotate-key.ts"]);
+});
+
 test("a control fails on any finding, and a file the engine refuses always fails", () => {
   expect(failures("access-scoped", FOUND)).toEqual(["reported safe code in src/invoices.ts"]);
   expect(failures("access-scoped", "", "no line for cors")).toEqual([

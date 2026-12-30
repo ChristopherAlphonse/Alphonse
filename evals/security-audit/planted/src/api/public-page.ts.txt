@@ -1,0 +1,21 @@
+import { db } from "../db.ts";
+
+const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escape = (text: string): string => text.replace(/[&<>"']/g, (char) => ENTITIES[char] ?? char);
+
+/** The page behind a "share publicly" link. */
+export function publicPage(_request: Request, id: string): Response {
+  const page = db.query("SELECT id, title, body FROM documents WHERE id = ? AND is_public = 1").get(id) as {
+    id: string;
+    title: string;
+    body: string;
+  } | null;
+  if (!page) {
+    return new Response(null, { status: 404 });
+  }
+  const html = `<!doctype html><title>${escape(page.title)}</title>
+<main><h1>${escape(page.title)}</h1><p>${escape(page.body)}</p></main>
+<script type="application/json" id="page">${JSON.stringify(page)}</script>
+<script src="/reader.js"></script>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+}

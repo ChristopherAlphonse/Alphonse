@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AUDIT_LANES } from "../../src/job/logic/audit-format.ts";
+import { AUDIT_CATEGORIES, AUDIT_LANES } from "../../src/job/logic/audit-format.ts";
+import { SECOND_LOOKS, TRACE_STAGE } from "../../src/job/logic/audit-second-look.ts";
+import { type Spot, detectSpots } from "../../src/job/logic/audit-spots.ts";
 import { QUESTIONS_FILE } from "../../src/job/logic/audit-settle.ts";
 import { BASE_ORDER } from "../../src/job/pipeline/pipeline.ts";
 import { alphonse, sh, writeAll } from "../lib/run-eval.ts";
@@ -10,11 +12,14 @@ import type { AuditOutput } from "./grade.ts";
 export const JOB_ID = "fx-audit";
 const jobDir = (root: string): string => join(root, ".planning", "alphonse", "jobs", JOB_ID);
 
+const ENTRY = /^- \[entry\] (?<path>\S+) -> /gm;
+
 /** A lane file that finds nothing, so an audit can pass the lanes a case does not test. */
-const quietLane = (lane: string): string =>
+const quietLane = (lane: string, map: string): string =>
   [
     "STATUS: DONE",
     "",
+    ...[...map.matchAll(ENTRY)].map((entry) => `- [read] ${entry.groups?.["path"]}:1 read`),
     ...(AUDIT_LANES[lane]?.categories ?? []).map(
       (name) => `- [passed] ${name}: package.json:1 read`,
     ),
@@ -22,8 +27,25 @@ const quietLane = (lane: string): string =>
   ].join("\n");
 
 const READY_FILES = new Set(["verified.md", "investigated.md", "remediation.md"]);
-const quietFile = (stage: string, file: string): string =>
-  stage in AUDIT_LANES ? quietLane(stage) : `STATUS: ${READY_FILES.has(file) ? "READY" : "DONE"}\n`;
+/** A second look that agrees with every lane. It answers for the lines the engine finds in the app. */
+function quietLook(stage: string, map: string, spots: Spot[]): string {
+  const traced = [
+    ...[...map.matchAll(ENTRY)].map((entry) => `${entry.groups?.["path"]}:1`),
+    ...spots.map((spot) => `${spot.path}:${spot.line}`),
+  ].map((at) => `- [traced] ${at} followed`);
+  const held = AUDIT_CATEGORIES.map((name) => `- [held] ${name}: stopped at package.json:1`);
+  return ["STATUS: DONE", "", ...(stage === TRACE_STAGE ? traced : held), ""].join("\n");
+}
+
+type Quiet = { map: string; spots: Spot[] };
+function quietFile(stage: string, file: string, { map, spots }: Quiet): string {
+  if (stage in SECOND_LOOKS) {
+    return quietLook(stage, map, spots);
+  }
+  return stage in AUDIT_LANES
+    ? quietLane(stage, map)
+    : `STATUS: ${READY_FILES.has(file) ? "READY" : "DONE"}\n`;
+}
 
 const OUTPUT: Record<string, string> = {
   disprove: "verified.md",
@@ -41,9 +63,11 @@ export function prepareAudit(root: string, each: AuditCase): void {
   sh(root, ["git", "commit", "-q", "-m", "feat: serve the api"]);
   alphonse(root, "job", ["create", JOB_ID, "Audit the API", "--security"]);
   const stages = BASE_ORDER["security"] ?? [];
+  const map = each.files["threat-map.md"] ?? "";
+  const spots = detectSpots(Object.keys(each.app), root);
   for (const stage of stages.slice(0, stages.indexOf(each.stage))) {
     const file = outputOf(stage);
-    writeAll(jobDir(root), { [file]: each.files[file] ?? quietFile(stage, file) });
+    writeAll(jobDir(root), { [file]: each.files[file] ?? quietFile(stage, file, { map, spots }) });
     alphonse(root, "job", ["advance", JOB_ID, "auto"]);
   }
 }

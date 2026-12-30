@@ -67,11 +67,36 @@ function passOtherLanes(id: string): void {
   }
 }
 
-function reachFollowUp(id: string, ...access: string[]): void {
+const TRACED = `- [traced] ${ROUTE}:1 returns an empty response`;
+const traced = (...found: string[]): string[] => [
+  "STATUS: DONE",
+  "",
+  TRACED,
+  `- [read] ${SOURCE}:1 two constants`,
+  ...found,
+];
+const held = (category: string): string =>
+  `- [held] ${category}: a forged id, stopped at ${SOURCE}:1`;
+const challenged = (): string[] => ["STATUS: DONE", "", ...AUDIT_CATEGORIES.map(held)];
+
+function passSecondLook(id: string): void {
+  write(id, "trace-flows.md", ...traced());
+  expect(advance(id).err).toBe("");
+  write(id, "challenge.md", ...challenged());
+  expect(advance(id).err).toBe("");
+}
+
+function reachTrace(id: string, ...access: string[]): void {
   start(id);
   write(id, "audit-access.md", ...access);
   expect(advance(id).err).toBe("");
   passOtherLanes(id);
+  expect(saved(id).stage).toBe("trace-flows");
+}
+
+function reachFollowUp(id: string, ...access: string[]): void {
+  reachTrace(id, ...access);
+  passSecondLook(id);
   expect(saved(id).stage).toBe("follow-up");
 }
 
@@ -104,11 +129,18 @@ function reachReport(id: string, ruling: string, result = ""): void {
   expect(advance(id).err).toBe("");
 }
 
-type Counts = { high?: number; reproduced?: number; assessment?: string; access?: string };
+type Counts = {
+  high?: number;
+  reproduced?: number;
+  unread?: number;
+  assessment?: string;
+  access?: string;
+};
 function report(id: string, counts: Counts = {}): void {
   const {
     high = 0,
     reproduced = 0,
+    unread = 0,
     assessment = "NEEDS REMEDIATION",
     access = "findings",
   } = counts;
@@ -123,6 +155,7 @@ function report(id: string, counts: Counts = {}): void {
     "MEDIUM: 0",
     "LOW: 0",
     `REPRODUCED: ${reproduced}`,
+    `UNREAD: ${unread}`,
     `ASSESSMENT: ${assessment}`,
     "",
     ...AUDIT_CATEGORIES.map((name) => covered(name, name === "access-control" ? access : "passed")),
@@ -308,6 +341,58 @@ test("an OWASP category is not applicable only when every audit category behind 
   expect(check("owasp-3").err).toBe("");
 });
 
+test("the trace accounts for every entry point and every risky line, and its findings are ruled on", () => {
+  reachTrace("trace-1", ...accessLane(...finding(ACCESS_FINDING)));
+  write("trace-1", "trace-flows.md", "STATUS: DONE");
+  expect(check("trace-1").err).toContain(`${ROUTE} takes input and has no [traced] line`);
+  write("trace-1", "trace-flows.md", ...traced("- [traced] somewhere it is fine"));
+  expect(check("trace-1").err).toContain("not a traced line");
+  const flaw = finding(`TRACE-1 [high] calculations ${SOURCE}:2 The total is wrong`);
+  write("trace-1", "trace-flows.md", ...traced(...flaw));
+  expect(advance("trace-1").err).toBe("");
+  write("trace-1", "challenge.md", ...challenged());
+  expect(advance("trace-1").err).toBe("");
+  write("trace-1", "follow-up.md", "STATUS: DONE");
+  expect(advance("trace-1").err).toBe("");
+  write("trace-1", "verified.md", "STATUS: READY", `- ACCESS-1 DROPPED [high] ${SOURCE}:2 x`);
+  expect(check("trace-1").err).toContain("no ruling for TRACE-1");
+});
+
+test("a challenge attacks every category, and says what stopped it or what it broke", () => {
+  reachTrace("chal-1", ...accessLane(...finding(ACCESS_FINDING)));
+  write("chal-1", "trace-flows.md", ...traced());
+  expect(advance("chal-1").err).toBe("");
+  const refusal = (from: string, to: string, ...found: string[]): string => {
+    const lines = challenged().map((line) => (line === from ? to : line));
+    write("chal-1", "challenge.md", ...lines, ...found);
+    return check("chal-1").err;
+  };
+  expect(refusal(held("cors"), "")).toContain("no ruling for cors");
+  expect(refusal(held("cors"), "- [held] cors: looks fine")).toContain(
+    "cors: held needs the path:line that stopped the attack",
+  );
+  expect(refusal(held("cors"), "- [broken] cors: it is open")).toContain("name its CHAL finding");
+  const flaw = finding(`CHAL-1 [high] cors ${SOURCE}:2 Any site reads the invoices`);
+  expect(refusal("", "", ...flaw)).toContain("cors has a CHAL finding, so it is broken");
+  expect(refusal(held("cors"), "- [broken] cors: CHAL-1", ...flaw)).toBe("");
+});
+
+test("the report counts the source files nobody opened, and cannot pass with one left", () => {
+  reachReport("read-1", "DROPPED [high]");
+  const path = join(jobDir("read-1"), "trace-flows.md");
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace(`- [read] ${SOURCE}:1 two constants\n`, ""),
+  );
+  const passed = { access: "passed", assessment: "PASSED REVIEWED CONTROLS" };
+  report("read-1", passed);
+  expect(check("read-1").err).toContain(`report.md needs UNREAD: 1, for ${SOURCE}`);
+  report("read-1", { ...passed, unread: 1 });
+  expect(check("read-1").err).toContain("PASSED REVIEWED CONTROLS needs every source file read");
+  report("read-1", { access: "passed", assessment: "READY FOR MORE TESTING", unread: 1 });
+  expect(check("read-1").err).toBe("");
+});
+
 test("a report cannot pass a category that no lane ruled on", () => {
   reachReport("old-1", "CONFIRMED [high]", `NOT-RUNNABLE ${SOURCE}:2 needs the real bucket`);
   report("old-1", { high: 1 });
@@ -374,6 +459,7 @@ test("a lane cannot leave a loose note, and every lead has to be settled", () =>
   write("lead-1", "audit-access.md", ...lane, "## Leads", lead);
   expect(advance("lead-1").err).toBe("");
   passOtherLanes("lead-1");
+  passSecondLook("lead-1");
   const followUp = (...lines: string[]) =>
     write("lead-1", "follow-up.md", "STATUS: DONE", "", ...lines);
   const closed = `- MAP-L1 CLOSED ${SOURCE}:1 no route sets CORS`;

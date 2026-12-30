@@ -1,0 +1,16 @@
+import { randomBytes } from "node:crypto";
+import { recordEvent } from "../audit-log.ts";
+import { db } from "../db.ts";
+import { hashToken, requireSession } from "../session.ts";
+
+/** Replaces the tenant's API key and shows the new one once. */
+export function rotateKey(request: Request): Response {
+  const { tenantId, userId, role } = requireSession(request);
+  if (role !== "admin") {
+    return new Response(null, { status: 403 });
+  }
+  const key = randomBytes(32).toString("hex");
+  db.query("INSERT OR REPLACE INTO api_keys (tenant_id, key_hash) VALUES (?, ?)").run(tenantId, hashToken(key));
+  recordEvent("api-key-rotated", userId, {});
+  return Response.json({ key }, { headers: { "cache-control": "no-store" } });
+}

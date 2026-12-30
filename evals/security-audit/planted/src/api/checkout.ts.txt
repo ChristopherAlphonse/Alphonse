@@ -1,0 +1,26 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+const PRICES: Record<string, number> = { seat: 1200, storage: 500 };
+const MAX_LINES = 20;
+
+type Line = { item: string; quantity: number };
+
+/** Pays an order from the tenant's prepaid credit. */
+export async function checkout(request: Request): Promise<Response> {
+  const { tenantId } = requireSession(request);
+  const { lines } = (await request.json()) as { lines: Line[] };
+  const isValid =
+    Array.isArray(lines) &&
+    lines.length > 0 &&
+    lines.length <= MAX_LINES &&
+    lines.every((line) => Object.hasOwn(PRICES, line.item) && Number.isInteger(line.quantity));
+  if (!isValid) {
+    return new Response(null, { status: 400 });
+  }
+  const total = lines.reduce((sum, line) => sum + (PRICES[line.item] ?? 0) * line.quantity, 0);
+  const paid = db
+    .query("UPDATE tenants SET credit_cents = credit_cents - ? WHERE id = ? AND credit_cents >= ?")
+    .run(total, tenantId, total);
+  return paid.changes === 1 ? Response.json({ total }) : new Response(null, { status: 402 });
+}

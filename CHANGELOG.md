@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.53.0
+
+- test(guard): close the quote that stopped the bin tests
+- feat: implement folder read approval and update rules for git commands (#234)
+- feat(audit): settle every open item before an audit finishes (#232)
+
 ## 1.52.0
 
 - chore(deps): bump @types/bun from 1.4.5 to 1.5.0 (#228)

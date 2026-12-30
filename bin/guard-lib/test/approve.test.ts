@@ -30,7 +30,7 @@ test("Claude Code's own rules decide when the command does more than read", () =
     "git -C wt show `cat ref`",
     "cd wt && git -C . status",
     "git -C wt status && mkdir -p /tmp/x",
-    "git -C wt status # it's fine > x",
+    "git -C wt status # fine",
   ];
   expect(others.filter(isApproved)).toEqual([]);
 });

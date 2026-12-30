@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.54.0
+
+- feat(audit): cover the whole OWASP Top 10 2025 and enforce it in the report (#235)
+
 ## 1.53.0
 
 - test(guard): close the quote that stopped the bin tests

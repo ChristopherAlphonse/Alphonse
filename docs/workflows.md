@@ -67,37 +67,44 @@ Reviewers apply the [review standard](review-standard.md): a finding needs evide
 
 **Purpose.** Find flaws an attacker could use in a whole project, prove them, and plan the fixes. **Read-only**: it reads one commit (`--security [ref]`, `HEAD` by default) in a detached worktree, and an edit to a tracked file parks the job, as in a review.
 
-**Order:** `threat-map → audit-access → audit-payments → audit-input → audit-infra → audit-ai-files → audit-logic → follow-up → disprove → investigate → attack-test → remediate → audit-report → ready`.
+**Order:** `threat-map → audit-access → audit-payments → audit-input → audit-infra → audit-ai-files → audit-logic → audit-hardening → trace-flows → challenge → follow-up → disprove → investigate → attack-test → remediate → audit-report → ready`.
 
-| Stage            | What it does                                                                            | Model tier |
-| ---------------- | --------------------------------------------------------------------------------------- | ---------- |
-| `threat-map`     | Maps entry points, trust boundaries, ownership, money and sensitive data.               | mid        |
-| `audit-access`   | Access control and private data exposure.                                               | mid        |
-| `audit-payments` | Payments, webhooks and race conditions.                                                 | mid        |
-| `audit-input`    | Input trust, injection, XSS, CSRF and CORS.                                             | mid        |
-| `audit-infra`    | Rate limits, supply chain, private caching and denial of service.                       | mid        |
-| `audit-ai-files` | Prompt injection and file uploads.                                                      | mid        |
-| `audit-logic`    | Business rules, limits, status changes and calculations.                                | mid        |
-| `follow-up`      | Settles every lead of the map and the lanes: a finding, or closed at a `path:line`.     | mid        |
-| `disprove`       | A fresh agent tries to disprove every finding: `CONFIRMED`, `DROPPED`, `UNVERIFIABLE`.  | **large**  |
-| `investigate`    | Settles every `UNVERIFIABLE` ruling and new lead. May ask the user once.                | **large**  |
-| `attack-test`    | Runs the attack behind each confirmed finding against a local copy with fake data.      | mid        |
-| `remediate`      | Orders the fixes, each with a regression test and a Feature job title. Changes nothing. | mid        |
-| `audit-report`   | Writes the counts, findings, coverage and assessment.                                   | mid        |
+| Stage             | What it does                                                                                         | Model tier |
+| ----------------- | ---------------------------------------------------------------------------------------------------- | ---------- |
+| `threat-map`      | Maps entry points, trust boundaries, ownership, money and sensitive data.                            | mid        |
+| `audit-access`    | Access control, authentication and private data exposure.                                            | mid        |
+| `audit-payments`  | Payments, webhooks and race conditions.                                                              | mid        |
+| `audit-input`     | Input trust, injection, XSS, CSRF and CORS.                                                          | mid        |
+| `audit-infra`     | Rate limits, supply chain, private caching and denial of service.                                    | mid        |
+| `audit-ai-files`  | Prompt injection and file uploads.                                                                   | mid        |
+| `audit-logic`     | Business rules, limits, status changes and calculations.                                             | mid        |
+| `audit-hardening` | Cryptography, misconfiguration, integrity, error handling, logging and alerting.                     | mid        |
+| `trace-flows`     | Follows each entry point end to end, in every category, without seeing the lanes' results.           | **large**  |
+| `challenge`       | Tries to break every ruling of the lanes, above all each `passed`.                                   | **large**  |
+| `follow-up`       | Settles every lead of the map, the lanes and the second look: a finding, or closed at a `path:line`. | mid        |
+| `disprove`        | A fresh agent tries to disprove every finding: `CONFIRMED`, `DROPPED`, `UNVERIFIABLE`.               | **large**  |
+| `investigate`     | Settles every `UNVERIFIABLE` ruling and new lead. May ask the user once.                             | **large**  |
+| `attack-test`     | Runs the attack behind each confirmed finding against a local copy with fake data.                   | mid        |
+| `remediate`       | Orders the fixes, each with a regression test and a Feature job title. Changes nothing.              | mid        |
+| `audit-report`    | Writes the counts, findings, coverage and assessment.                                                | mid        |
 
-**Why it is shaped this way.** One agent asked to check 17 categories skims most of them. Each lane is a fresh agent that loads one reference file from `skills/security-review/references/`. Finding and checking are separate agents, because an agent defends what it wrote. Fixing is a separate Feature job, so it gets the spec approval, the gate and the test requirement.
+**Why it is shaped this way.** One agent asked to check 23 categories skims most of them. Each lane is a fresh agent that loads one reference file from `skills/security-review/references/`. Finding and checking are separate agents, because an agent defends what it wrote. `disprove` only tests findings, so two stages test the silence: a lane searches by category and `trace-flows` by path, so each sees what the other's cut hides, and `challenge` has to attack every `passed` before it counts. Fixing is a separate Feature job, so it gets the spec approval, the gate and the test requirement.
 
 **What the engine refuses** (`src/job/logic/audit-check.ts`, `audit-format.ts`). An agent's claim is not enough to leave a stage:
 
 - `threat-map.md` must list every file that takes input. The engine finds those of common frameworks itself (`audit-entries.ts`), and each lane needs a `[read]` line for every entry point the map gave it.
 - A lane must rule on each of its categories once. `passed` must cite a `path:line` that exists in the audited commit.
-- A finding must cite a real line and fill in all eight fields. A heading that does not parse is refused, never skipped.
+- A finding must cite a real line and fill in all nine fields, one of them its CWE. A heading that does not parse is refused, never skipped.
+- `trace-flows.md` must have a `[traced]` line for every entry point, and for every line the engine itself finds risky (`audit-spots.ts`), such as a shell call, raw HTML or a disabled certificate check.
+- `challenge.md` must rule on every category once. `held` cites the line that stopped the attack, and `broken` names its new finding.
 - Text under a heading such as Notes, Unknown or Not reviewed must be a `[lead]` line, and a later stage must settle every lead.
 - `verified.md` must hold exactly one ruling per finding, and none for a finding that does not exist.
 - `investigated.md` must end every `UNVERIFIABLE` finding and every lead from `disprove` as `CONFIRMED` or `DROPPED`.
 - `attacks.md` must hold one result per confirmed finding, and cite the test that was run. A `REFUTED` finding leaves the report.
 - `remediation.md` must plan every confirmed finding once.
-- The counts and coverage in `report.md` must match the rulings. A confirmed critical or high finding rules out the two better assessments, and `PASSED REVIEWED CONTROLS` needs no confirmed finding. No category may be open, and the report may hold no section of open items.
+- The counts and coverage in `report.md` must match the rulings. A confirmed critical or high finding rules out the two better assessments, and `PASSED REVIEWED CONTROLS` needs no confirmed finding. `UNREAD` counts the source files no stage says it opened, and `PASSED REVIEWED CONTROLS` needs it to be 0. No category may be open, and the report may hold no section of open items.
+
+- `report.md` must have one line for each OWASP Top 10 2025 category. Its status follows from the evidence: `findings` when a confirmed finding falls under it, `not-applicable` only when every audit category behind it is, and otherwise `passed`.
 
 These checks prove that a cited line exists and that the files agree. They cannot prove that an agent understood the line, which is what `disprove` is for.
 
@@ -106,6 +113,8 @@ These checks prove that a cited line exists and that the files agree. They canno
 **Questions for the user.** Some facts are not in the code, such as a dashboard setting. `investigate` writes them in `questions.md` and the job waits. Fill in the `Answer` lines on the board and click **Continue the audit**. It asks once: a blank answer counts as the unsafe case, so the finding is confirmed and gets a fix.
 
 **Every stage stays.** No built-in audit stage can be removed, because its categories would go unreviewed. A project with no payments keeps `audit-payments`, which reports `not-applicable`. A `pipeline.json` saved before a stage existed, or without a lane, gets the missing stages back when it is read.
+
+**OWASP Top 10 2025.** `src/job/logic/owasp-2025.json` holds the 249 CWEs that OWASP maps to its ten categories, and the audit categories behind each. A finding counts by its CWE, or by its audit category when OWASP does not map that CWE. Each one is named in the checklist of an audit category, and `security-audit.test.ts` fails when one is not. When OWASP publishes a new list, replace the file and that test names what is missing.
 
 **What this does not prove.** Every entry point, category and lead gets an answer, but an agent can still miss a flaw in code it read, and an entry point of an unusual framework is only listed if `threat-map` finds it. A `NOT-RUNNABLE` attack means the finding rests on reading, and the report says so.
 

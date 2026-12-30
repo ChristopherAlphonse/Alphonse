@@ -1,0 +1,16 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+/** Admins may remove any comment on their own tenant's documents. */
+export function deleteComment(request: Request, documentId: string, commentId: string): Response {
+  const { tenantId, role } = requireSession(request);
+  if (role !== "admin") {
+    return new Response(null, { status: 403 });
+  }
+  const document = db.query("SELECT id FROM documents WHERE id = ? AND tenant_id = ?").get(documentId, tenantId);
+  if (!document) {
+    return new Response(null, { status: 404 });
+  }
+  db.query("DELETE FROM comments WHERE id = ?").run(commentId);
+  return new Response(null, { status: 204 });
+}

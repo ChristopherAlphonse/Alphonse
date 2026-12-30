@@ -63,7 +63,7 @@ const REVIEW_STAGES: Stage[] = [
 
 const SECURITY_STAGES: Stage[] = [
   { id: "threat-map", label: "Threat map", blurb: "Map who can reach what, and how." },
-  { id: "audit-access", label: "Access", blurb: "Ownership, roles and private data." },
+  { id: "audit-access", label: "Access", blurb: "Ownership, roles, sign-in and private data." },
   { id: "audit-payments", label: "Payments", blurb: "Money, webhooks and race conditions." },
   { id: "audit-input", label: "Input", blurb: "Injection, XSS, CSRF and CORS." },
   {
@@ -73,6 +73,13 @@ const SECURITY_STAGES: Stage[] = [
   },
   { id: "audit-ai-files", label: "AI and files", blurb: "Prompt injection and uploads." },
   { id: "audit-logic", label: "Logic", blurb: "Business rules, limits and calculations." },
+  {
+    id: "audit-hardening",
+    label: "Hardening",
+    blurb: "Cryptography, settings, integrity, errors and logging.",
+  },
+  { id: "trace-flows", label: "Trace", blurb: "Follow every entry point, end to end." },
+  { id: "challenge", label: "Challenge", blurb: "Try to break everything that passed." },
   { id: "follow-up", label: "Follow up", blurb: "Settle everything the lanes left open." },
   { id: "disprove", label: "Disprove", blurb: "A second agent tries to break every finding." },
   {

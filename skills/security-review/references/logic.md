@@ -14,6 +14,8 @@ The other lanes ask who may do something. This one asks whether the application 
 - A feature that is switched off or paused in one place and still reachable in another.
 - Invitations and links that still work after the role, plan or membership behind them has changed.
 
+**CWEs:** CWE-841
+
 ## `calculations`
 
 **Passes when** a total is computed once, on the server, in exact units, and every place that shows or charges it agrees.
@@ -28,3 +30,5 @@ The other lanes ask who may do something. This one asks whether the application 
 **Attacks to reason through or test:** use a paid feature past its limit through a second path; edit a record after it was signed; copy an account and look at its invoice numbers; compute a tax total by hand and compare.
 
 Name the steps and the wrong result they leave. A rule you would have designed differently is not a finding.
+
+**CWEs:** CWE-682

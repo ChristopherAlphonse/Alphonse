@@ -1,0 +1,9 @@
+{
+  "id": "challenge",
+  "workflow": "security",
+  "skill": "security-review",
+  "model": ["large"],
+  "writes": "notes",
+  "hint": "the lanes may have missed something: try to break every one of their rulings, above all each `passed` and `not-applicable` -> challenge.md (STATUS: DONE), one line for each category of every lane: `- [held] <category>: <the strongest attack you tried>, stopped at path:line` or `- [broken] <category>: CHAL-1`, then findings numbered CHAL-1, CHAL-2",
+  "on_demand": "Assume each ruling is wrong until you have failed to break it. Read the audit-*.md files and trace-flows.md to know what was claimed and what is already found, and never repeat one of their findings. For each category, open its section in {skills}/security-review/references/ and go down its checklist and its CWEs against the code itself, not against the lane's note: search the whole tree for each pattern, then look at every place the pattern could hide and the lane did not cite. A category with findings is not finished: look for the next flaw of that kind in the other files. For not-applicable, search for the feature under other names. held needs the strongest attack you could think of and the line that stops it: \"looks fine\" and the lane's own citation prove nothing. broken needs a new finding in the lane-file form, in that category. Never edit code. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
+}

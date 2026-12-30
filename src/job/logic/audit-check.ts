@@ -1,8 +1,14 @@
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { need } from "../../lib/errors.ts";
 import { reviewFiles } from "../repo/repo.ts";
-import { type Job, jobdir, kv } from "../state.ts";
-import { type Entry, detectEntries, readEntries, readingProblems } from "./audit-entries.ts";
+import { type Job, SOURCE_SUFFIXES, TEST_PATHS, jobdir, kv, pathMatches } from "../state.ts";
+import {
+  type Entry,
+  detectEntries,
+  filesRead,
+  readEntries,
+  readingProblems,
+} from "./audit-entries.ts";
 import {
   AUDIT_CATEGORIES,
   AUDIT_LANES,
@@ -18,6 +24,7 @@ import {
   readFindings,
   readRulings,
 } from "./audit-format.ts";
+import { owaspProblems } from "./audit-owasp.ts";
 import { type Lead, closingProblems, openItemProblems, readLeads } from "./audit-leads.ts";
 import {
   type Attack,
@@ -26,6 +33,15 @@ import {
   questionProblems,
   readAttacks,
 } from "./audit-settle.ts";
+import {
+  CHALLENGE_STAGE,
+  SECOND_LOOKS,
+  TRACE_STAGE,
+  challengeProblems,
+  filesTraced,
+  traceProblems,
+} from "./audit-second-look.ts";
+import { detectSpots } from "./audit-spots.ts";
 import { compOf } from "./workflow.ts";
 
 const THREAT_MAP_FILE = "threat-map.md";
@@ -123,11 +139,36 @@ function laneProblems(job: Job, lane: string): string[] {
   ];
 }
 
+type SecondLook = { findings: AuditFinding[]; leads: Lead[]; problems: string[] };
+
+function readSecondLook(job: Job, stage: string): SecondLook {
+  const owner = SECOND_LOOKS[stage];
+  if (!owner) {
+    return { findings: [], leads: [], problems: [] };
+  }
+  const path = pathIn(job, `${stage}.md`);
+  const findings = readFindings(path, owner, treeOf(job));
+  const leads = readLeads(path, owner.prefix);
+  return {
+    findings: findings.items,
+    leads: leads.items,
+    problems: [
+      ...statusProblem(job, `${stage}.md`, "DONE"),
+      ...findings.problems,
+      ...leads.problems,
+    ],
+  };
+}
+
+const secondLooks = (job: Job): SecondLook[] =>
+  Object.keys(SECOND_LOOKS).map((stage) => readSecondLook(job, stage));
+
 const followUpFindings = (job: Job): Parsed<AuditFinding> =>
   readFindings(pathIn(job, FOLLOW_UP_FILE), FOLLOW_UP, treeOf(job));
 
 const claimedFindings = (job: Job): AuditFinding[] => [
   ...lanesOf(job).flatMap((lane) => readLane(job, lane).findings),
+  ...secondLooks(job).flatMap((look) => look.findings),
   ...followUpFindings(job).items,
 ];
 
@@ -135,6 +176,7 @@ function followUpProblems(job: Job): string[] {
   const leads = [
     ...readLeads(pathIn(job, THREAT_MAP_FILE), MAP_PREFIX).items,
     ...lanesOf(job).flatMap((lane) => readLane(job, lane).leads),
+    ...secondLooks(job).flatMap((look) => look.leads),
   ];
   const ids = claimedFindings(job).map((finding) => finding.id);
   return [
@@ -228,27 +270,66 @@ function confirmedOf(job: Job): Ruling[] {
 }
 
 /** The coverage a report may give a category, from what its lane read and what survived checking. */
-function allowedCoverage(lane: Coverage | undefined, hasConfirmed: boolean): string[] {
+function allowedCoverage(lane: Coverage, hasConfirmed: boolean): string[] {
   if (hasConfirmed) {
     return ["findings"];
   }
-  const isSettled = lane?.status === "passed" || lane?.status === "not-applicable";
+  const isSettled = lane.status === "passed" || lane.status === "not-applicable";
   return isSettled ? [lane.status] : ["passed", "not-applicable"];
+}
+
+/** The full text of every finding that survived checking, whichever stage wrote it. */
+function confirmedFindings(job: Job, confirmed: Ruling[]): AuditFinding[] {
+  const ids = confirmed.map((ruling) => ruling.id);
+  return [...claimedFindings(job), ...confirmedLeads(job).items].filter((finding) =>
+    ids.includes(finding.id),
+  );
 }
 
 function coverageMismatches(job: Job, coverage: Coverage[], confirmed: Ruling[]): string[] {
   const claimed = lanesOf(job).flatMap((lane) => readLane(job, lane).coverage);
-  const ids = confirmed.map((ruling) => ruling.id);
-  const flawed = [...claimedFindings(job), ...confirmedLeads(job).items]
-    .filter((finding) => ids.includes(finding.id))
-    .map((finding) => finding.category);
+  const flawed = confirmedFindings(job, confirmed).map((finding) => finding.category);
   return coverage.flatMap(({ category, status }) => {
     const lane = claimed.find((item) => item.category === category);
+    if (!lane) {
+      return [
+        `no lane ruled on ${category}: this audit started before Alphonse checked it, so start a new one`,
+      ];
+    }
     const allowed = allowedCoverage(lane, flawed.includes(category));
     return allowed.includes(status)
       ? []
       : [`${category} is ${status} in the report, but the evidence says ${allowed.join(" or ")}`];
   });
+}
+
+/** The source files of the audited commit that no stage says it opened. Tests are left out. */
+function unreadFiles(job: Job): string[] {
+  const opened = new Set([
+    ...lanesOf(job).flatMap((lane) => filesRead(pathIn(job, `${lane}.md`))),
+    ...Object.keys(SECOND_LOOKS).flatMap((stage) => filesRead(pathIn(job, `${stage}.md`))),
+    ...filesTraced(pathIn(job, `${TRACE_STAGE}.md`)),
+  ]);
+  return reviewFiles(job).filter(
+    (path) =>
+      SOURCE_SUFFIXES.has(extname(path).toLowerCase()) &&
+      !pathMatches(path, TEST_PATHS) &&
+      !opened.has(path),
+  );
+}
+
+function unreadProblems(job: Job, unread: string[]): string[] {
+  const header = kv(pathIn(job, AUDIT_REPORT_FILE));
+  return [
+    ...(header["UNREAD"] === String(unread.length)
+      ? []
+      : [
+          `${AUDIT_REPORT_FILE} needs UNREAD: ${unread.length}${unread.length ? `, for ${unread.join(", ")}` : ""}`,
+        ]),
+    ...(unread.length && header["ASSESSMENT"] === PASSED
+      ? [`${PASSED} needs every source file read`]
+      : []),
+  ];
 }
 
 function countProblems(job: Job, confirmed: Ruling[]): string[] {
@@ -288,15 +369,39 @@ function reportProblems(job: Job): string[] {
     ...readInvestigated(job).problems,
     ...attacksOf(job).problems,
     ...countProblems(job, confirmed),
+    ...unreadProblems(job, unreadFiles(job)),
     ...assessmentProblems(kv(path)["ASSESSMENT"] ?? "", confirmed),
     ...coverage.problems,
     ...coverageMismatches(job, coverage.items, confirmed),
+    ...owaspProblems(
+      path,
+      { confirmed: confirmedFindings(job, confirmed), coverage: coverage.items },
+      treeOf(job),
+    ),
     ...openProblems(job, AUDIT_REPORT_FILE),
   ];
 }
 
 const CHECKS: Record<string, (job: Job) => string[]> = {
   "threat-map": mapProblems,
+  [TRACE_STAGE]: (job) => [
+    ...readSecondLook(job, TRACE_STAGE).problems,
+    ...traceProblems(pathIn(job, `${TRACE_STAGE}.md`), {
+      entries: entriesOf(job).items.map((entry) => entry.path),
+      spots: detectSpots(reviewFiles(job), treeOf(job)),
+      tree: treeOf(job),
+    }),
+  ],
+  [CHALLENGE_STAGE]: (job) => {
+    const look = readSecondLook(job, CHALLENGE_STAGE);
+    return [
+      ...look.problems,
+      ...challengeProblems(pathIn(job, `${CHALLENGE_STAGE}.md`), {
+        findings: look.findings,
+        tree: treeOf(job),
+      }),
+    ];
+  },
   "follow-up": followUpProblems,
   disprove: (job) => [
     ...statusProblem(job, VERIFIED_FILE, "READY"),

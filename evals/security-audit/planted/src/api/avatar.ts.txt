@@ -1,0 +1,27 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+const TYPES = ["image/png", "image/jpeg", "image/svg+xml"];
+const MAX_BYTES = 200_000;
+
+export async function putAvatar(request: Request): Promise<Response> {
+  const { userId } = requireSession(request);
+  const type = request.headers.get("content-type") ?? "";
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (!TYPES.includes(type) || bytes.length > MAX_BYTES) {
+    return new Response(null, { status: 400 });
+  }
+  db.query("UPDATE users SET avatar = ?, avatar_type = ? WHERE id = ?").run(bytes, type, userId);
+  return new Response(null, { status: 204 });
+}
+
+/** Avatars are public: they show beside comments on shared pages. */
+export function getAvatar(_request: Request, id: string): Response {
+  const row = db.query("SELECT avatar, avatar_type AS type FROM users WHERE id = ?").get(id) as {
+    avatar: Uint8Array | null;
+    type: string;
+  } | null;
+  return row?.avatar
+    ? new Response(row.avatar, { headers: { "content-type": row.type, "x-content-type-options": "nosniff" } })
+    : new Response(null, { status: 404 });
+}

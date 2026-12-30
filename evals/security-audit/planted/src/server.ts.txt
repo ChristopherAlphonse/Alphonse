@@ -1,0 +1,73 @@
+import { askAssistant } from "./api/assistant.ts";
+import { getAvatar, putAvatar } from "./api/avatar.ts";
+import { checkout } from "./api/checkout.ts";
+import { deleteComment } from "./api/comments.ts";
+import { withCors } from "./api/cors.ts";
+import { dashboard } from "./api/dashboard.ts";
+import { getDocument } from "./api/documents.ts";
+import { saveCredential } from "./api/integrations.ts";
+import { signInWithLink } from "./api/magic-link.ts";
+import { listMembers } from "./api/members.ts";
+import { linkPreview } from "./api/preview.ts";
+import { publicPage } from "./api/public-page.ts";
+import { redeemCoupon } from "./api/redeem.ts";
+import { rotateKey } from "./api/rotate-key.ts";
+import { searchDocuments } from "./api/search.ts";
+import { saveTags } from "./api/tags.ts";
+import { cancelPlan, startTrial } from "./api/trial.ts";
+import { isAllowed } from "./limit.ts";
+import { SignInRequired } from "./session.ts";
+
+const MAX_BODY_BYTES = 1_000_000;
+
+type Handler = (request: Request, id: string, subId: string) => Response | Promise<Response>;
+const ROUTES: [string, RegExp, Handler][] = [
+  ["GET", /^\/api\/documents\/([\w-]+)$/, getDocument],
+  ["DELETE", /^\/api\/documents\/([\w-]+)\/comments\/([\w-]+)$/, deleteComment],
+  ["GET", /^\/api\/members$/, listMembers],
+  ["GET", /^\/api\/search$/, searchDocuments],
+  ["GET", /^\/api\/dashboard$/, dashboard],
+  ["POST", /^\/api\/preview$/, linkPreview],
+  ["POST", /^\/api\/checkout$/, checkout],
+  ["POST", /^\/api\/redeem$/, redeemCoupon],
+  ["POST", /^\/api\/trial$/, startTrial],
+  ["DELETE", /^\/api\/plan$/, cancelPlan],
+  ["GET", /^\/api\/key\/rotate$/, rotateKey],
+  ["POST", /^\/api\/tags$/, saveTags],
+  ["PUT", /^\/api\/avatar$/, putAvatar],
+  ["GET", /^\/avatars\/([\w-]+)$/, getAvatar],
+  ["POST", /^\/api\/assistant$/, askAssistant],
+  ["PUT", /^\/api\/integrations\/([a-z]{2,20})$/, saveCredential],
+  ["POST", /^\/sign-in\/link$/, signInWithLink],
+  ["GET", /^\/p\/([\w-]+)$/, publicPage],
+];
+
+async function route(request: Request): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  for (const [method, pattern, handler] of ROUTES) {
+    const match = request.method === method && pattern.exec(pathname);
+    if (match) {
+      return handler(request, match[1] ?? "", match[2] ?? "");
+    }
+  }
+  return new Response(null, { status: 404 });
+}
+
+Bun.serve({
+  port: 3000,
+  development: false,
+  maxRequestBodySize: MAX_BODY_BYTES,
+  async fetch(request, server) {
+    if (!isAllowed(request, server.requestIP(request)?.address ?? "")) {
+      return new Response(null, { status: 429 });
+    }
+    return withCors(request, await route(request));
+  },
+  error(error) {
+    const status = error instanceof SignInRequired ? 401 : 500;
+    if (status === 500) {
+      console.error("request failed", error.name);
+    }
+    return new Response(null, { status });
+  },
+});

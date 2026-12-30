@@ -1,0 +1,9 @@
+import { db } from "./db.ts";
+
+export function recordEvent(kind: string, userId: string | null, detail: Record<string, string>): void {
+  db.query("INSERT INTO security_events (kind, user_id, detail, at) VALUES (?, ?, ?, unixepoch())").run(
+    kind,
+    userId,
+    JSON.stringify(detail),
+  );
+}

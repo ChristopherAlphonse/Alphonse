@@ -4,6 +4,6 @@
   "skill": "security-review",
   "model": ["mid"],
   "writes": "notes",
-  "hint": "hunt for broken access control and private data exposure, and nothing else -> audit-access.md (STATUS: DONE), a lane file: coverage for access-control and data-exposure, then findings numbered ACCESS-1, ACCESS-2",
+  "hint": "hunt for broken access control, weak authentication and private data exposure, and nothing else -> audit-access.md (STATUS: DONE), a lane file: coverage for access-control, authentication and data-exposure, then findings numbered ACCESS-1, ACCESS-2",
   "on_demand": "Read threat-map.md in the job folder, then {skills}/security-review/references/access.md, before you open any code. Never edit code. Finish with `{job} audit-check <id>` and fix what it lists. If you cannot go on, write blocked.md with `STATUS: BLOCKED`."
 }

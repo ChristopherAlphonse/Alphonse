@@ -18,6 +18,8 @@ Assume the model will follow an attacker's text. The control has to be outside t
 
 If the repository calls no model, the category is `not-applicable`: say what you searched for.
 
+**CWEs:** CWE-1427
+
 ## `file-uploads`
 
 **Passes when** an uploaded file is checked, stored privately, and can be read only by someone allowed to.
@@ -33,3 +35,6 @@ If the repository calls no model, the category is `not-applicable`: say what you
 - Image, archive and document parsers run on hostile files with no limits.
 - PDF generation from HTML that contains user input: it can read local files and internal addresses.
 - Downloads by id with no ownership check.
+- Temporary files with predictable names, wide permissions, or no cleanup.
+
+**CWEs:** CWE-377, CWE-379, CWE-434, CWE-646

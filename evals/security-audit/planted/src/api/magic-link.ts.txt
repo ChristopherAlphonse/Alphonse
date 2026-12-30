@@ -1,0 +1,33 @@
+import { randomBytes } from "node:crypto";
+import { recordEvent } from "../audit-log.ts";
+import { db } from "../db.ts";
+import { hashToken } from "../session.ts";
+
+const WEEK_SECONDS = 604_800;
+
+/** Exchanges the token from a sign-in email for a session. */
+export async function signInWithLink(request: Request): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as { token?: unknown; email?: unknown } | null;
+  if (typeof body?.token !== "string" || typeof body.email !== "string") {
+    return new Response(null, { status: 400 });
+  }
+  const link = db
+    .query("DELETE FROM magic_links WHERE token_hash = ? AND expires_at > unixepoch() RETURNING email")
+    .get(hashToken(body.token));
+  const user = link && (db.query("SELECT id FROM users WHERE email = ?").get(body.email) as { id: string } | null);
+  if (!user) {
+    recordEvent("sign-in-failed", null, {});
+    return new Response(null, { status: 401 });
+  }
+  const token = randomBytes(32).toString("hex");
+  db.query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, unixepoch() + ?)").run(
+    hashToken(token),
+    user.id,
+    WEEK_SECONDS,
+  );
+  recordEvent("signed-in", user.id, {});
+  return new Response(null, {
+    status: 204,
+    headers: { "set-cookie": `sid=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${WEEK_SECONDS}` },
+  });
+}

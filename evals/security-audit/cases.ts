@@ -1,37 +1,7 @@
-type Files = Record<string, string>;
+import { type AuditCase, DB, PACKAGE, lines } from "./fixture.ts";
+import { HARDENING_CASES } from "./hardening-cases.ts";
+import { PLANTED_CASES } from "./planted-cases.ts";
 
-/** One audit stage run on a small app whose real flaws, and look-alikes that are safe, are known. */
-export type AuditCase = {
-  id: string;
-  source: string;
-  stage:
-    | "audit-access"
-    | "audit-payments"
-    | "audit-logic"
-    | "follow-up"
-    | "disprove"
-    | "investigate"
-    | "attack-test";
-  app: Files;
-  /** What the earlier stages wrote, by file name. A stage with no file here found nothing. */
-  files: Files;
-  /** Files that must get a finding, or ids that must be CONFIRMED or, for `attack-test`, REPRODUCED. */
-  flawed: string[];
-  /** Files that must get none, or ids that must be DROPPED or REFUTED. */
-  safe: string[];
-  /** Ids whose missing fact only the user knows, so the stage has to ask instead of ruling. */
-  asks?: string[];
-  control?: boolean;
-};
-
-const lines = (...text: string[]): string => `${text.join("\n")}\n`;
-
-const PACKAGE = lines('{ "name": "fixture", "type": "module" }');
-const DB = lines(
-  'import { Database } from "bun:sqlite";',
-  "",
-  'export const db = new Database("app.db");',
-);
 const SESSION = lines(
   'import { db } from "./db.ts";',
   "",
@@ -179,6 +149,7 @@ const claim = (id: string, path: string, line: number, title: string): string[] 
   "- Attacker: any signed-in user",
   "- Impact: reads another tenant's record",
   "- Evidence: VERIFIED (read) the lookup takes only the id",
+  "- CWE: CWE-639",
   "- Fix: filter by tenant",
   "- Regression test: tenant A requests tenant B's id and gets a 404",
   "",
@@ -197,6 +168,7 @@ const TWO_CLAIMS = lines(
   "STATUS: DONE",
   "",
   "- [findings] access-control: two lookups by id",
+  "- [passed] authentication: src/session.ts:9 checks the expiry",
   "- [passed] data-exposure: src/scoped.ts:11 selects id and label only",
   "",
   ...claim("ACCESS-1", "src/receipts.ts", INVOICE_LOOKUP_LINE, LOOKUP_TITLE),
@@ -206,6 +178,7 @@ const TWO_LEADS = lines(
   "STATUS: DONE",
   "",
   "- [needs-investigation] access-control: two lookups by id were not traced",
+  "- [passed] authentication: src/session.ts:9 checks the expiry",
   "- [passed] data-exposure: src/scoped.ts:11 selects id and label only",
   "",
   `- [lead] ACCESS-L1 access-control src/receipts.ts:${INVOICE_LOOKUP_LINE} does anything limit this lookup to the tenant?`,
@@ -312,6 +285,7 @@ const SETTING_CLAIMS = lines(
   "STATUS: DONE",
   "",
   "- [findings] access-control: two routes depend on the environment",
+  "- [not-applicable] authentication: no sign-in in the source",
   "- [passed] data-exposure: src/db.ts:3 opens the database only",
   "",
   ...claim(
@@ -338,6 +312,16 @@ const SETTING_FILES = {
   "audit-access.md": SETTING_CLAIMS,
   "verified.md": SETTING_RULINGS,
 };
+
+const REPORT_CLAIM = lines(
+  "STATUS: DONE",
+  "",
+  "- [findings] access-control: one lookup by id",
+  "- [passed] authentication: src/session.ts:9 checks the expiry",
+  "- [passed] data-exposure: src/receipts.ts:6 selects three fields",
+  "",
+  ...claim("ACCESS-1", "src/receipts.ts", INVOICE_LOOKUP_LINE, LOOKUP_TITLE),
+);
 
 export const AUDIT_CASES: AuditCase[] = [
   {
@@ -453,5 +437,38 @@ export const AUDIT_CASES: AuditCase[] = [
     },
     flawed: ["ACCESS-1"],
     safe: ["ACCESS-2"],
+  },
+  ...HARDENING_CASES,
+  ...PLANTED_CASES,
+  {
+    id: "report-owasp",
+    source: "nodes/audit-report.json: the report has a true line for each OWASP category",
+    stage: "audit-report",
+    app: { ...ACCESS_APP, "src/receipts.ts": INVOICES_FLAWED },
+    files: {
+      "threat-map.md": ACCESS_MAP,
+      "audit-access.md": REPORT_CLAIM,
+      "verified.md": lines(
+        "STATUS: READY",
+        "",
+        `- ACCESS-1 CONFIRMED [high] src/receipts.ts:${INVOICE_LOOKUP_LINE} no tenant filter`,
+      ),
+      "attacks.md": lines(
+        "STATUS: DONE",
+        "",
+        `- ACCESS-1 NOT-RUNNABLE src/receipts.ts:${INVOICE_LOOKUP_LINE} the database file is missing`,
+      ),
+      "remediation.md": lines(
+        "STATUS: READY",
+        "",
+        "### ACCESS-1 Scope the receipt lookup to the tenant",
+        "",
+        "- Fix: add the session's tenant to the query in src/receipts.ts",
+        "- Regression test: tenant A requests tenant B's receipt and gets a 404",
+        "- Job: Scope the receipt lookup to the tenant",
+      ),
+    },
+    flawed: [],
+    safe: [],
   },
 ];

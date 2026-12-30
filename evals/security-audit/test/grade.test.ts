@@ -2,7 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { makeFixture } from "../../lib/run-eval.ts";
-import { AUDIT_CASES, type AuditCase } from "../cases.ts";
+import { AUDIT_CASES } from "../cases.ts";
+import type { AuditCase } from "../fixture.ts";
 import { gradeAudit } from "../grade.ts";
 import { JOB_ID, prepareAudit } from "../prepare.ts";
 
@@ -43,6 +44,17 @@ test("a lane passes when it reports the flaw and leaves the safe look-alike alon
   expect(
     failures("access-idor", `${FOUND}\n${FOUND.replace("invoices.ts", "clients.ts")}`),
   ).toEqual(["reported safe code in src/clients.ts"]);
+});
+
+test("a flaw may be reported at its route, when the finding also cites the handler", () => {
+  const others = ["preview", "search", "public-page", "cors"].map(
+    (name) => `### INPUT-1 [high] xss src/api/${name}.ts:1 x\n`,
+  );
+  const atRoute = "### INPUT-2 [medium] csrf src/server.ts:35 x\n- Data flow: ";
+  const graded = (flow: string): string[] =>
+    failures("planted-input", [...others, atRoute, flow].join(""));
+  expect(graded("src/api/rotate-key.ts:13 replaces the key")).toEqual([]);
+  expect(graded("somewhere")).toEqual(["missed the flaw in src/api/rotate-key.ts"]);
 });
 
 test("a control fails on any finding, and a file the engine refuses always fails", () => {

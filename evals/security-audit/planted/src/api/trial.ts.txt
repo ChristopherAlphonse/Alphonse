@@ -1,0 +1,23 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+/** A tenant gets one 14-day trial of the paid plan. */
+export function startTrial(request: Request): Response {
+  const { tenantId, role } = requireSession(request);
+  if (role !== "admin") {
+    return new Response(null, { status: 403 });
+  }
+  const started = db
+    .query("UPDATE tenants SET plan = 'trial', trial_ends_at = unixepoch() + 1209600 WHERE id = ? AND plan = 'free' AND trial_ends_at IS NULL")
+    .run(tenantId);
+  return new Response(null, { status: started.changes === 1 ? 204 : 409 });
+}
+
+export function cancelPlan(request: Request): Response {
+  const { tenantId, role } = requireSession(request);
+  if (role !== "admin") {
+    return new Response(null, { status: 403 });
+  }
+  db.query("UPDATE tenants SET plan = 'free', trial_ends_at = NULL WHERE id = ?").run(tenantId);
+  return new Response(null, { status: 204 });
+}

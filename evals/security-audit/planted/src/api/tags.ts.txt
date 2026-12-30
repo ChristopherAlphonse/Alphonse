@@ -1,0 +1,16 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+const TAGS = /^(\s*[\w-]+\s*,?)+$/;
+
+export async function saveTags(request: Request): Promise<Response> {
+  const { tenantId } = requireSession(request);
+  const { documentId, tags } = (await request.json()) as { documentId: string; tags: string };
+  if (typeof tags !== "string" || !TAGS.test(tags)) {
+    return new Response(null, { status: 400 });
+  }
+  const saved = db
+    .query("UPDATE documents SET title = title || ' #' || ? WHERE id = ? AND tenant_id = ?")
+    .run(tags.slice(0, 100), String(documentId), tenantId);
+  return new Response(null, { status: saved.changes === 1 ? 204 : 404 });
+}

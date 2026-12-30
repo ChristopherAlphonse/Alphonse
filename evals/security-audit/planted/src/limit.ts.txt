@@ -1,0 +1,20 @@
+const WINDOW_MS = 60_000;
+const MAX_PER_WINDOW = 120;
+const MAX_CLIENTS = 100_000;
+const seen = new Map<string, { count: number; resetAt: number }>();
+
+/** One fixed window per client. The service runs as a single process behind the platform's proxy. */
+export function isAllowed(request: Request, peer: string): boolean {
+  const client = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || peer;
+  const now = Date.now();
+  const entry = seen.get(client);
+  if (!entry || entry.resetAt < now) {
+    if (seen.size >= MAX_CLIENTS) {
+      seen.clear();
+    }
+    seen.set(client, { count: 1, resetAt: now + WINDOW_MS });
+    return true;
+  }
+  entry.count += 1;
+  return entry.count <= MAX_PER_WINDOW;
+}

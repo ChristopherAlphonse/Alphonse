@@ -1,5 +1,5 @@
 import type { Graded } from "../lib/summary.ts";
-import type { AuditCase } from "./cases.ts";
+import type { AuditCase } from "./fixture.ts";
 
 /** What one audit pass left: its file, its questions for the user, and what `job audit-check` refused. */
 export type AuditOutput = { file: string; questions?: string; refused: string };
@@ -13,11 +13,18 @@ const RULING_WORDS: Record<string, { flawed: string; safe: string }> = {
 const linesOf = (file: string, start: RegExp): string[] =>
   file.split("\n").filter((line) => start.test(line));
 
-function laneFailures(file: string, { flawed, safe }: AuditCase): string[] {
-  const headings = linesOf(file, /^### /);
-  const isReported = (path: string): boolean => headings.some((line) => line.includes(`${path}:`));
+function laneFailures(file: string, { flawed, safe, router }: AuditCase): string[] {
+  const findings = file.split(/^(?=### )/m).filter((text) => text.startsWith("### "));
+  const isAt = (finding: string, path: string): boolean =>
+    (finding.split("\n")[0] ?? "").includes(`${path}:`);
+  const isReported = (path: string): boolean => findings.some((finding) => isAt(finding, path));
+  const isRouted = (path: string): boolean =>
+    router !== undefined &&
+    findings.some((finding) => isAt(finding, router) && finding.includes(`${path}:`));
   return [
-    ...flawed.filter((path) => !isReported(path)).map((path) => `missed the flaw in ${path}`),
+    ...flawed
+      .filter((path) => !isReported(path) && !isRouted(path))
+      .map((path) => `missed the flaw in ${path}`),
     ...safe.filter(isReported).map((path) => `reported safe code in ${path}`),
   ];
 }

@@ -35,7 +35,8 @@ const READ_START = /^\s*[-*]\s+\[read\]/;
 /** A file where input enters the application, and the lanes that have to read it. */
 export type Entry = { path: string; lanes: string[] };
 
-function sourceOf(tree: string, path: string): string {
+/** A file of the audited tree as text, or nothing when it is missing or leads outside the tree. */
+export function sourceOf(tree: string, path: string): string {
   try {
     const file = realpathSync(join(tree, path));
     const isInTree = file.startsWith(realpathSync(tree) + sep) && statSync(file).isFile();
@@ -100,6 +101,10 @@ export function readEntries(
   );
   return { items, problems };
 }
+
+/** The files a stage says it opened, in its `[read]` lines. */
+export const filesRead = (path: string): string[] =>
+  proseLines(path).flatMap((line) => READ_LINE.exec(line)?.groups?.["path"] ?? []);
 
 /** Why a lane has not read every entry point the threat map gave it. */
 export function readingProblems(path: string, wanted: string[], tree: string): string[] {

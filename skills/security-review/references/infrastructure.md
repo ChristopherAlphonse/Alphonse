@@ -12,6 +12,8 @@
 - Client IP read from a header the caller can set.
 - A counter that is not atomic, lives in one process's memory, or lets everything through when its store is down.
 
+**CWEs:** CWE-307, CWE-799
+
 ## `supply-chain`
 
 **Passes when** dependencies are pinned by a lockfile, installed from it exactly, and watched for known problems.
@@ -20,8 +22,12 @@
 - Install scripts allowed for packages that do not need them.
 - Packages from a git URL, a tarball or an unscoped internal name that a public package could take.
 - Names one letter away from a popular package.
+- Packages, runtimes and base images that are out of support, or that nothing can update.
+- No check that would tell anyone about a new advisory.
 - CI actions pinned to a moving tag, workflows that run untrusted pull request code with secrets, tokens with more access than needed.
 - An advisory counts only when the vulnerable function is reachable. Name the call. If you cannot reach the advisory data, use `needs-investigation` and a lead that names the lockfile.
+
+**CWEs:** CWE-447, CWE-1035, CWE-1104, CWE-1329, CWE-1357, CWE-1395
 
 ## `private-caching`
 
@@ -33,6 +39,8 @@
 - CDN rules and wildcard route matches that cover private paths.
 - Entries that outlive sign-out, a role change, deletion or a revoked link.
 - Module-level variables that hold request data between requests.
+
+**CWEs:** CWE-525
 
 ## `denial-of-service`
 
@@ -47,3 +55,5 @@
 - Secrets compared with `===` where an attacker can measure many attempts.
 
 Name the input and the work it causes. "Could be slow" is not a finding.
+
+**CWEs:** CWE-400, CWE-770, CWE-1333

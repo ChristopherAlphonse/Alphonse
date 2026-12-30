@@ -21,6 +21,9 @@ export const BASE_ORDER: Record<string, string[]> = {
     "audit-infra",
     "audit-ai-files",
     "audit-logic",
+    "audit-hardening",
+    "trace-flows",
+    "challenge",
     "follow-up",
     "disprove",
     "investigate",
@@ -56,6 +59,8 @@ const WHY_REQUIRED: Record<string, string> = {
       "without it part of the audit is never reviewed",
     ]),
   ),
+  "trace-flows": "it looks for what the lanes missed",
+  challenge: "nothing passes until a second agent has tried to break it",
   "follow-up": "it settles what the lanes left open",
   disprove: "no finding is reported until a second agent has tried to disprove it",
   investigate: "it settles what nobody could verify",
@@ -335,7 +340,15 @@ function orderProblems(wf: string, order: Json | undefined, customIds: Set<strin
     for (const lane of ids.filter((stage) => stage in AUDIT_LANES)) {
       before("threat-map", lane, `${lane} has to come after threat-map`);
       before(lane, "follow-up", `follow-up has to come after ${lane}: it settles its leads`);
+      before(
+        lane,
+        "challenge",
+        `challenge has to come after ${lane}: it tries to break its rulings`,
+      );
     }
+    before("threat-map", "trace-flows", "trace-flows has to come after threat-map");
+    before("trace-flows", "challenge", "challenge has to come after trace-flows");
+    before("challenge", "follow-up", "follow-up has to come after challenge: it settles its leads");
     before("follow-up", "disprove", "disprove has to come after follow-up: it checks its findings");
     before("disprove", "investigate", "investigate has to come after disprove");
     before("investigate", "attack-test", "attack-test has to come after investigate");

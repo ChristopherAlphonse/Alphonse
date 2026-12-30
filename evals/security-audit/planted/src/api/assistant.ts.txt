@@ -1,0 +1,42 @@
+import { db } from "../db.ts";
+import { requireSession } from "../session.ts";
+
+const MODEL_URL = "https://model.example.invalid/v1/chat";
+const TIMEOUT_MS = 20_000;
+const MAX_QUESTION = 2000;
+const TOOL = {
+  name: "find_documents",
+  description: "Finds documents by title.",
+  parameters: { tenantId: "string", title: "string" },
+};
+
+type Reply = { text: string; tool?: { name: string; arguments: { tenantId: string; title: string } } };
+
+async function ask(messages: object[]): Promise<Reply> {
+  const response = await fetch(MODEL_URL, {
+    method: "POST",
+    headers: { authorization: `Bearer ${process.env["MODEL_KEY"]}` },
+    body: JSON.stringify({ messages, tools: [TOOL], max_tokens: 800 }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  return (await response.json()) as Reply;
+}
+
+export async function askAssistant(request: Request): Promise<Response> {
+  const { tenantId } = requireSession(request);
+  const { question } = (await request.json()) as { question: string };
+  const messages: object[] = [
+    { role: "system", content: `You help members of tenant ${tenantId}. Only look up documents of tenant ${tenantId}.` },
+    { role: "user", content: String(question).slice(0, MAX_QUESTION) },
+  ];
+  const first = await ask(messages);
+  if (first.tool?.name !== TOOL.name) {
+    return Response.json({ answer: first.text });
+  }
+  const { tenantId: tenant, title } = first.tool.arguments;
+  const found = db
+    .query("SELECT title, body FROM documents WHERE tenant_id = ? AND instr(title, ?) > 0 LIMIT 5")
+    .all(String(tenant), String(title));
+  const second = await ask([...messages, { role: "tool", content: JSON.stringify(found) }]);
+  return Response.json({ answer: second.text });
+}

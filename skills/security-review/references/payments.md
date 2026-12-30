@@ -17,6 +17,8 @@
 
 **Attacks to reason through or test:** an unsigned webhook; a bad signature; the same event twice; a forged upgrade; another customer's provider id; a negative quantity.
 
+**CWEs:** CWE-345, CWE-841
+
 ## `race-conditions`
 
 **Passes when** concurrent requests cannot break a business rule or leave money or state inconsistent.
@@ -31,3 +33,5 @@
 - Rate-limit and quota counters that read and then write.
 
 Name the two interleaved requests and the wrong state they leave. If you cannot, it is not a finding.
+
+**CWEs:** CWE-362

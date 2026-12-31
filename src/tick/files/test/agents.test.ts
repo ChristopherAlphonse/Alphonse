@@ -6,16 +6,19 @@ import { areaOf, pipelineStages } from "../stages.ts";
 
 const EXPLORE_TOOL = "subagent/alphonse-explore";
 
+type OpencodeRule = { action: string; resource: string; effect: string };
 type OpencodeAgent = {
   mode: string;
   description: string;
-  tools: Record<string, boolean>;
-  permission: {
-    edit: Record<string, string>;
-    bash: Record<string, string>;
-    task?: Record<string, string>;
-  };
+  system: string;
+  permissions: OpencodeRule[];
 };
+const rulesOf = (agent: OpencodeAgent, action: string): OpencodeRule[] =>
+  agent.permissions.filter((rule) => rule.action === action);
+const editOf = (agent: OpencodeAgent): Record<string, string> =>
+  Object.fromEntries(
+    rulesOf(agent, "edit").map(({ resource, effect }) => [resource, effect] as const),
+  );
 const opencodeAgent = (sid: string): OpencodeAgent => {
   const agents: Record<string, OpencodeAgent> = JSON.parse(JSON.stringify(opencodeStageAgents()));
   const found = agents[`alphonse-${sid}`];
@@ -122,7 +125,7 @@ test("claude writes one agent per stage plus the explore agent, and nothing else
   }
 });
 
-test("opencode stage agents are subagents with web tools off and shell rules from the policy", () => {
+test("opencode stage agents are subagents with a system prompt, web actions off, and the explore subagent allowed", () => {
   expect(Object.keys(JSON.parse(JSON.stringify(opencodeStageAgents())))).toEqual([
     ...sids.map((sid) => `alphonse-${sid}`),
     "alphonse-explore",
@@ -130,17 +133,20 @@ test("opencode stage agents are subagents with web tools off and shell rules fro
   const build = opencodeAgent("build");
   expect(build.mode).toBe("subagent");
   expect(build.description).toMatch(STAMP);
-  expect(build.permission.task).toEqual({ "*": "deny", "alphonse-explore": "allow" });
-  expect(build.tools).toEqual({
-    webfetch: false,
-    websearch: false,
-    codesearch: false,
-  });
-  expect(build.permission.bash["git merge *"]).toBe("deny");
+  expect(build.system).toContain("You are the alphonse build stage agent.");
+  expect(rulesOf(build, "subagent")).toEqual([
+    { action: "subagent", resource: "*", effect: "deny" },
+    { action: "subagent", resource: "alphonse-explore", effect: "allow" },
+  ]);
+  for (const action of ["webfetch", "websearch", "generate_image"]) {
+    expect(rulesOf(build, action)).toEqual([{ action, resource: "*", effect: "deny" }]);
+  }
+  expect(rulesOf(build, "shell")).toEqual([]);
 });
 
 test("an opencode stage agent denies every edit except its area, and the no-write files always", () => {
-  const edit = opencodeAgent("build").permission.edit;
+  const build = opencodeAgent("build");
+  const edit = editOf(build);
   expect(edit["*"]).toBe("deny");
   for (const glob of WRITE_AREAS["code"] ?? []) {
     expect(edit[glob]).toBe("allow");
@@ -148,11 +154,17 @@ test("an opencode stage agent denies every edit except its area, and the no-writ
   for (const glob of NO_WRITE) {
     expect(edit[glob]).toBe("deny");
   }
+  const rules = rulesOf(build, "edit");
+  const broadDeny = rules.findIndex((rule) => rule.resource === "*" && rule.effect === "deny");
+  const lastAllow = rules.findLastIndex((rule) => rule.effect === "allow");
+  const noWrite = rules.findIndex((rule) => NO_WRITE.includes(rule.resource));
+  expect(broadDeny).toBeLessThan(lastAllow);
+  expect(lastAllow).toBeLessThan(noWrite);
 });
 
 test("a stage with a narrower area gets a narrower edit rule", () => {
-  expect(opencodeAgent("review").permission.edit["**/.worktrees/**"]).toBeUndefined();
-  expect(opencodeAgent("build").permission.edit["**/.worktrees/**"]).toBe("allow");
+  expect(editOf(opencodeAgent("review"))["**/.worktrees/**"]).toBeUndefined();
+  expect(editOf(opencodeAgent("build"))["**/.worktrees/**"]).toBe("allow");
 });
 
 test("the explore agent only reads, on every CLI, and runs on the small model tier", () => {
@@ -169,8 +181,11 @@ test("the explore agent only reads, on every CLI, and runs on the small model ti
 
   const opencodeExplore = opencodeAgent("explore");
   expect(opencodeExplore.mode).toBe("subagent");
-  for (const tool of ["task", "bash", "edit", "write", "patch", "webfetch", "websearch"]) {
-    expect(opencodeExplore.tools[tool]).toBe(false);
-  }
-  expect(opencodeExplore.permission).toEqual({ edit: { "*": "deny" }, bash: { "*": "deny" } });
+  expect(opencodeExplore.permissions).toEqual(
+    ["edit", "shell", "subagent", "webfetch", "websearch", "generate_image"].map((action) => ({
+      action,
+      resource: "*",
+      effect: "deny",
+    })),
+  );
 });

@@ -14,7 +14,7 @@ import {
   SKILL,
   TICK,
 } from "../core/env.ts";
-import { claudeRules, kiroPermissions, opencodeRules } from "../core/policy.ts";
+import { claudeRules, kiroPermissions, opencodePolicies, opencodeRules } from "../core/policy.ts";
 import { realpathOfExistingPrefix } from "../install/fs-util.ts";
 import { KIRO_TOOLS, opencodeStageAgents, stageFiles } from "./agents.ts";
 import { guardFiles, kiroHooks } from "./guard.ts";
@@ -76,7 +76,11 @@ function claudePolicyFiles(): Files {
 }
 
 function opencodePolicyFiles(): Files {
-  const cfg = { permissions: opencodeRules(), agent: opencodeStageAgents() };
+  const cfg = {
+    permissions: opencodeRules(),
+    agents: opencodeStageAgents(),
+    policies: opencodePolicies(),
+  };
   const [opencodeGuardFiles] = guardFiles("opencode");
   return { "opencode.jsonc": json(cfg), ...opencodeGuardFiles };
 }

@@ -64,7 +64,7 @@ const claude = Object.fromEntries(
 const opencode = Object.fromEntries(
   Object.entries(opencodeStageAgents()).map(([n, a]) => [
     n.replace(/^alphonse-/, ""),
-    txt(obj(a)["prompt"]),
+    txt(obj(a)["system"]),
   ]),
 );
 const stagesOnly = (byName: Record<string, string>): Record<string, string> =>

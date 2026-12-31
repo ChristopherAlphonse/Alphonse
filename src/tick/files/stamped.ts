@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Json, isObj, obj, same } from "../../lib/value.ts";
 import { type Harness, ROOT, SKILL } from "../core/env.ts";
-import { opencodeRules } from "../core/policy.ts";
+import { opencodePolicies, opencodeRules } from "../core/policy.ts";
 import { stageFiles } from "./agents.ts";
 import { type Files, NOTICE_LINE, read } from "./shared.ts";
 import { STAMP } from "./stamp.ts";
@@ -26,13 +26,19 @@ function opencodeIsOurs(src: string): boolean {
   } catch {
     return false;
   }
-  if (!isObj(cfg) || Object.keys(cfg).some((key) => key !== "permissions" && key !== "agent")) {
+  if (
+    !isObj(cfg) ||
+    Object.keys(cfg).some((key) => key !== "permissions" && key !== "agents" && key !== "policies")
+  ) {
     return false;
   }
   if (!same(cfg["permissions"], opencodeRules())) {
     return false;
   }
-  const agents = cfg["agent"] ?? {};
+  if (cfg["policies"] !== undefined && !same(cfg["policies"], opencodePolicies())) {
+    return false;
+  }
+  const agents = cfg["agents"] ?? {};
   return (
     isObj(agents) && Object.entries(agents).every(([name, agent]) => isGeneratedAgent(name, agent))
   );

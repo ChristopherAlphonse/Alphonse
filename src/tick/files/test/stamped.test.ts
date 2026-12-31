@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { answer, inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts";
-import { opencodeRules } from "../../core/policy.ts";
+import { opencodePolicies, opencodeRules } from "../../core/policy.ts";
 import { stageFiles } from "../agents.ts";
 import { stamp } from "../stamp.ts";
 import { isGeneratedAgent, isStamped } from "../stamped.ts";
@@ -57,17 +57,20 @@ test("a file that is missing, not JSON, or not an object is not ours", () => {
 });
 
 const opencodeCfg = (extra: object = {}, agents: object = {}) =>
-  JSON.stringify({ permissions: opencodeRules(), agent: agents, ...extra });
+  JSON.stringify({ permissions: opencodeRules(), agents, policies: opencodePolicies(), ...extra });
 const goodAgent = { "alphonse-build": { description: `x ${MARK}` } };
 
-test("opencode.jsonc is ours when it holds only our permissions and stamped agents", () => {
+test("opencode.jsonc is ours when it holds only our permissions, policies and stamped agents", () => {
   expect(isStamped(put("one/opencode.jsonc", opencodeCfg({}, goodAgent)))).toBe(true);
   expect(isStamped(put("two/opencode.jsonc", opencodeCfg()))).toBe(true);
+  const older = JSON.stringify({ permissions: opencodeRules(), agents: {} });
+  expect(isStamped(put("old/opencode.jsonc", older))).toBe(true);
 });
 
-test("opencode.jsonc with a foreign key, other permissions, a hand-made agent or comments is not ours", () => {
+test("opencode.jsonc with a foreign key, permissions, policies, hand-made agent or comments is not ours", () => {
   expect(isStamped(put("a/opencode.jsonc", opencodeCfg({ model: "x" })))).toBe(false);
   expect(isStamped(put("b/opencode.jsonc", JSON.stringify({ permissions: [] })))).toBe(false);
+  expect(isStamped(put("f/opencode.jsonc", opencodeCfg({ policies: [] })))).toBe(false);
   expect(
     isStamped(
       put("c/opencode.jsonc", opencodeCfg({}, { "alphonse-build": { description: "mine" } })),

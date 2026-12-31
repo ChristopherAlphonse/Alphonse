@@ -314,14 +314,27 @@ function opencodeReader(): ReadEvent {
       agentOf(reader, agent, `session ${session.slice(-SESSION_TAIL)}`);
     }
     if (event["type"] === "text") {
-      reader.final = txt(part["text"]);
-      reader.events.push({ agent, kind: "text", title: "", body: clip(reader.final) });
+      const text = txt(part["text"]);
+      if (agent === MAIN) {
+        reader.final = text;
+      }
+      reader.events.push({ agent, kind: "text", title: "", body: clip(text) });
     } else if (event["type"] === "tool_use") {
       const state = obj(part["state"]);
       // A subagent runs in the background; only its session id streams, not its steps.
-      const child = txt(obj(obj(state["metadata"])["metadata"])["sessionID"]);
+      const metadata = obj(state["metadata"]);
+      const nested = obj(metadata["metadata"]);
+      const child = txt(metadata["sessionID"] ?? nested["sessionID"]);
+      const status = TASK_STATUS[txt(metadata["status"] ?? nested["status"])];
       if (child) {
-        agentOf(reader, child, txt(obj(state["input"])["description"]) || "subagent");
+        const subagent = agentOf(
+          reader,
+          child,
+          txt(obj(state["input"])["description"]) || "subagent",
+        );
+        if (status) {
+          subagent.status = status;
+        }
       }
       const ref = part["callID"] ?? part["id"];
       reader.events.push(

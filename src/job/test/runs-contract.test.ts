@@ -243,11 +243,11 @@ const BEHAVIOURS: Behaviour[] = [
             sessionID: "ses_main",
             part: {
               callID: "c_task",
-              tool: "task",
+              tool: "subagent",
               state: {
                 status: "completed",
                 input: { description: SUBAGENT_LABEL },
-                metadata: { metadata: { sessionID: "ses_child" } },
+                metadata: { sessionID: "ses_child", status: "completed" },
               },
             },
           },

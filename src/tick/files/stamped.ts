@@ -7,6 +7,11 @@ import { stageFiles } from "./agents.ts";
 import { type Files, NOTICE_LINE, read } from "./shared.ts";
 import { STAMP } from "./stamp.ts";
 
+// `agent` is the key before OpenCode's v2 config. A file still using it must count as ours, or an
+// upgrade backs it up over the user's own `.alphonse-backup`.
+const OPENCODE_AGENT_KEYS = ["agents", "agent"];
+const OPENCODE_KEYS = ["permissions", "policies", ...OPENCODE_AGENT_KEYS];
+
 const AGENT_GLOB: Record<Harness, [string, string] | null> = {
   kiro: [".kiro/agents", "json"],
   claude: [".claude/agents", "md"],
@@ -26,10 +31,7 @@ function opencodeIsOurs(src: string): boolean {
   } catch {
     return false;
   }
-  if (
-    !isObj(cfg) ||
-    Object.keys(cfg).some((key) => key !== "permissions" && key !== "agents" && key !== "policies")
-  ) {
+  if (!isObj(cfg) || Object.keys(cfg).some((key) => !OPENCODE_KEYS.includes(key))) {
     return false;
   }
   if (!same(cfg["permissions"], opencodeRules())) {
@@ -38,9 +40,10 @@ function opencodeIsOurs(src: string): boolean {
   if (cfg["policies"] !== undefined && !same(cfg["policies"], opencodePolicies())) {
     return false;
   }
-  const agents = cfg["agents"] ?? {};
-  return (
-    isObj(agents) && Object.entries(agents).every(([name, agent]) => isGeneratedAgent(name, agent))
+  return OPENCODE_AGENT_KEYS.map((key) => cfg[key] ?? {}).every(
+    (agents) =>
+      isObj(agents) &&
+      Object.entries(agents).every(([name, agent]) => isGeneratedAgent(name, agent)),
   );
 }
 

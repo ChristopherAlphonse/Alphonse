@@ -67,6 +67,14 @@ test("opencode.jsonc is ours when it holds only our permissions, policies and st
   expect(isStamped(put("old/opencode.jsonc", older))).toBe(true);
 });
 
+test("an opencode.jsonc from before the v2 config, with its agents under `agent`, is still ours", () => {
+  const v1 = (agent: object) => JSON.stringify({ permissions: opencodeRules(), agent });
+  expect(isStamped(put("v1/opencode.jsonc", v1(goodAgent)))).toBe(true);
+  expect(isStamped(put("v1-mine/opencode.jsonc", v1({ mine: { description: "mine" } })))).toBe(
+    false,
+  );
+});
+
 test("opencode.jsonc with a foreign key, permissions, policies, hand-made agent or comments is not ours", () => {
   expect(isStamped(put("a/opencode.jsonc", opencodeCfg({ model: "x" })))).toBe(false);
   expect(isStamped(put("b/opencode.jsonc", JSON.stringify({ permissions: [] })))).toBe(false);

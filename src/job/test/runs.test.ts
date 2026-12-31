@@ -242,6 +242,44 @@ test("opencode: tokens add up per step, reasoning counts as output, another sess
   ).toEqual(["main:tool", "main:result", "ses_child9:text"]);
 });
 
+test("opencode: subagent text does not become the final answer, and direct tool metadata names the child session", () => {
+  const stream = lines(
+    { type: "text", sessionID: "ses_main", part: { text: "main answer" } },
+    { type: "text", sessionID: "ses_kid", part: { text: "subagent chatter" } },
+    {
+      type: "tool_use",
+      sessionID: "ses_main",
+      part: {
+        callID: "c1",
+        tool: "subagent",
+        state: {
+          status: "completed",
+          input: { description: "Find it" },
+          metadata: { sessionID: "ses_child", status: "completed" },
+        },
+      },
+    },
+  );
+  const out = read(
+    { "2026-12-13T10-00-00Z-7.jsonl": `${head("opencode")}\n${stream}\n${end(0)}\n` },
+    `const path = join(RUNS_DIR, "2026-12-13T10-00-00Z-7.jsonl");
+     const run = runDetail("2026-12-13T10-00-00Z-7");
+     console.log(JSON.stringify({
+       final: runFinalText(path),
+       agents: run.agents,
+       text: run.events.filter((event) => event.kind === "text").map((event) => event.body),
+     }));`,
+  );
+  expect(out).toEqual({
+    final: "main answer",
+    agents: {
+      ses_kid: { label: "session es_kid", status: "done", tokens: null },
+      ses_child: { label: "Find it", status: "done", tokens: null },
+    },
+    text: ["main answer", "subagent chatter"],
+  });
+});
+
 test("kiro: message chunks join into one text, a run error shows, and tokens are not reported", () => {
   const run = read(
     { "2026-12-13T10-00-00Z-4.jsonl": `${head("kiro")}\n${KIRO}\n${end(1)}\n` },

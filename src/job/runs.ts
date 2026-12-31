@@ -302,26 +302,63 @@ function mergeClaudeSubagents(reader: Reader, cwd: string, read: ReadEvent): voi
   }
 }
 
-/** opencode run --format json: tokens arrive per step; another session id is a subagent's. */
-function opencodeReader(): ReadEvent {
+/**
+ * Tells the main agent's `opencode run --format json` events from a subagent's: the first session
+ * id in a stream is the main agent's. Make a new one for each stream.
+ */
+export function opencodeSessions(): (event: Obj) => { session: string; isMain: boolean } {
   let main = "";
-  return (event, reader) => {
-    const part = obj(event["part"]);
+  return (event) => {
     const session = txt(event["sessionID"]);
     main ||= session;
-    const agent = session && session !== main ? session : MAIN;
+    return { session, isMain: !session || session === main };
+  };
+}
+
+/** The tokens one OpenCode `step_finish` event reports; reasoning counts as output. */
+export function opencodeStepTokens(event: Obj): Tokens {
+  const tokens = obj(obj(event["part"])["tokens"]);
+  const cache = obj(tokens["cache"]);
+  return {
+    input: num(tokens["input"]),
+    cacheRead: num(cache["read"]),
+    cacheWrite: num(cache["write"]),
+    output: num(tokens["output"]) + num(tokens["reasoning"]),
+  };
+}
+
+/** opencode run --format json: tokens arrive per step; another session id is a subagent's. */
+function opencodeReader(): ReadEvent {
+  const sessionOf = opencodeSessions();
+  return (event, reader) => {
+    const part = obj(event["part"]);
+    const { session, isMain } = sessionOf(event);
+    const agent = isMain ? MAIN : session;
     if (agent !== MAIN) {
       agentOf(reader, agent, `session ${session.slice(-SESSION_TAIL)}`);
     }
     if (event["type"] === "text") {
-      reader.final = txt(part["text"]);
-      reader.events.push({ agent, kind: "text", title: "", body: clip(reader.final) });
+      const text = txt(part["text"]);
+      if (agent === MAIN) {
+        reader.final = text;
+      }
+      reader.events.push({ agent, kind: "text", title: "", body: clip(text) });
     } else if (event["type"] === "tool_use") {
       const state = obj(part["state"]);
       // A subagent runs in the background; only its session id streams, not its steps.
-      const child = txt(obj(obj(state["metadata"])["metadata"])["sessionID"]);
+      const metadata = obj(state["metadata"]);
+      const nested = obj(metadata["metadata"]);
+      const child = txt(metadata["sessionID"] ?? nested["sessionID"]);
+      const status = TASK_STATUS[txt(metadata["status"] ?? nested["status"])];
       if (child) {
-        agentOf(reader, child, txt(obj(state["input"])["description"]) || "subagent");
+        const subagent = agentOf(
+          reader,
+          child,
+          txt(obj(state["input"])["description"]) || "subagent",
+        );
+        if (status) {
+          subagent.status = status;
+        }
       }
       const ref = part["callID"] ?? part["id"];
       reader.events.push(
@@ -339,14 +376,7 @@ function opencodeReader(): ReadEvent {
     } else if (event["type"] === "step_finish") {
       const cost = part["cost"];
       reader.cost = typeof cost === "number" ? (reader.cost ?? 0) + cost : reader.cost;
-      const tokens = obj(part["tokens"]);
-      const cache = obj(tokens["cache"]);
-      countTokens(reader, agent, {
-        input: num(tokens["input"]),
-        cacheRead: num(cache["read"]),
-        cacheWrite: num(cache["write"]),
-        output: num(tokens["output"]) + num(tokens["reasoning"]),
-      });
+      countTokens(reader, agent, opencodeStepTokens(event));
     } else if (event["type"] === "error") {
       reader.events.push({ agent, kind: "error", title: "", body: show(event["error"] ?? event) });
     }

@@ -245,6 +245,13 @@ export function opencodeRules(): OpencodeRule[] {
   ];
 }
 
+export type OpencodePolicy = { action: string; resource: string; effect: "allow" | "deny" };
+
+/** Project policies OpenCode enforces across its own agents and config. Higher-authority config can override these. */
+export function opencodePolicies(): OpencodePolicy[] {
+  return [{ action: "mcp.use", resource: "*", effect: "deny" }];
+}
+
 export function kiroPermissions(writeOnly: string[] | null, mayStart: string[] = []): Json {
   const pol = shellPolicy("kiro");
   const write: Obj = {

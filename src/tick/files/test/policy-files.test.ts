@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { CLAUDE_SETTINGS, JOB, SETUP_HOOK_MARK, TICK } from "../../core/env.ts";
-import { NO_WRITE, claudeRules, opencodeRules } from "../../core/policy.ts";
+import { NO_WRITE, claudeRules, opencodePolicies, opencodeRules } from "../../core/policy.ts";
 import { answer, inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts";
 import { stageFiles } from "../agents.ts";
 import { guardFiles } from "../guard.ts";
 import { policyFiles } from "../policy-files.ts";
-import { GENERATED_NOTICE, NOTICE_LINE } from "../shared.ts";
+import { GENERATED_NOTICE, noticeBlock, withoutNotice } from "../shared.ts";
 
 test("every file a policy writes ends with a newline and is the same on a second call", () => {
   for (const harness of ["claude", "opencode", "kiro"] as const) {
@@ -78,20 +78,22 @@ test("every generated file that allows comments opens with the do-not-edit notic
         expect(lines[lines.indexOf("---", 1) + 1]).toBe(`<!-- ${GENERATED_NOTICE} -->`);
       } else {
         const first = lines[0]?.startsWith("#!") ? 1 : 0;
-        expect(lines[first]).toBe(`// ${GENERATED_NOTICE}`);
+        expect(lines.slice(first, first + 2)).toEqual(["/*", ` * ${GENERATED_NOTICE}`]);
+        expect(text.split(GENERATED_NOTICE)).toHaveLength(2);
       }
     }
   }
 });
 
-test("opencode.jsonc holds only the permissions and the agents, which is what marks it as ours", () => {
+test("opencode.jsonc holds only the permissions, agents and policies, which is what marks it as ours", () => {
   const files = policyFiles("opencode");
   const text = files["opencode.jsonc"] ?? "";
-  expect(text.startsWith(NOTICE_LINE)).toBe(true);
-  const cfg = JSON.parse(text.slice(NOTICE_LINE.length));
-  expect(Object.keys(cfg).sort()).toEqual(["agent", "permissions"]);
+  expect(text.startsWith(noticeBlock())).toBe(true);
+  const cfg = JSON.parse(withoutNotice(text));
+  expect(Object.keys(cfg).sort()).toEqual(["agents", "permissions", "policies"]);
   expect(cfg.permissions).toEqual(opencodeRules());
-  expect(Object.keys(cfg.agent).every((name) => name.startsWith("alphonse-"))).toBe(true);
+  expect(cfg.policies).toEqual(opencodePolicies());
+  expect(Object.keys(cfg.agents).every((name) => name.startsWith("alphonse-"))).toBe(true);
   expect(files[".opencode/plugins/alphonse-guard.js"]).toContain("alphonse.guard");
 });
 

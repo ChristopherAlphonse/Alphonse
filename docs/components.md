@@ -57,19 +57,19 @@ This page describes each part of the codebase in turn: what it is responsible fo
 
 ## Harness adapters and policy (`src/tick/`, `policy/`)
 
-One policy per harness, in that harness’s own format: `policy/claude.json`, `policy/opencode.policy.jsonc` and `policy/kiro.json`. The Claude policy has 27 deny, 60 ask and 260 allow rules.
+One policy per harness, in that harness’s own format: `policy/claude.json`, `policy/opencode.policy.jsonc` and `policy/kiro.json`. The Claude policy has 27 deny, 60 ask and 260 allow rules. `policy/opencode.policy.jsonc` remains the legacy `permission.bash` input to `loadPolicy("opencode")`; `tick install opencode` writes V2 `opencode.jsonc` with ordered `permissions`, `agents` and `policies`.
 
 | Harness  | Pass command                                                                                       | Files `tick setup` writes                                                                                            |
 | -------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | claude   | `claude -p <prompt> --output-format stream-json --verbose`                                         | `.claude/settings.local.json` (merged, with a backup), guard hook, status hook, `.claude/agents/alphonse-<stage>.md` |
-| opencode | `opencode run --format json <prompt>`                                                              | `opencode.jsonc`, guard files, `.opencode/plugins/alphonse-guard.js`                                                 |
+| opencode | `opencode run --format json --agent alphonse-<stage> <prompt>`                                     | `opencode.jsonc`, guard files, `.opencode/plugins/alphonse-guard.js`                                                 |
 | kiro     | `kiro-cli chat --v3 --output-format stream-json --trust-tools=read_file --agent alphonse <prompt>` | `.kiro/agents/*.json` with inline hooks and per-stage write scopes, guard files                                      |
 
 **Per-stage restrictions** (`src/tick/files/agents.ts`):
 
-- Stage agents lose subagents, web fetch and web search. OpenCode drops `task`, `webfetch`, `websearch` and `codesearch`, and Kiro stages lose `subagent`. Only the orchestrator spawns agents.
+- Stage agents lose subagents, web fetch and web search. OpenCode's stage agents deny `subagent`, `webfetch`, `websearch` and `generate_image`, then allow `subagent` `alphonse-explore`; the explore agent denies `edit`, `shell`, `subagent`, `webfetch`, `websearch` and `generate_image`. Kiro stages lose `subagent` except `subagent/alphonse-explore`. Only the orchestrator spawns agents.
 - Each node names a model tier, mapped per harness. On Claude Code: `large → opus`, `mid → sonnet`, `small → haiku`. See [Models and effort](models.md).
-- Kiro stages get a write scope from the node’s `writes` field: `planning`, `code` (worktrees and the job folder) or `notes` (the job folder only). Claude stages do not yet have per-stage scopes (see [Known risks](risks.md)).
+- Kiro and OpenCode stages get a write scope from the node’s `writes` field: `planning`, `code` (worktrees and the job folder) or `notes` (the job folder only). Kiro uses one guard rules file per write area; OpenCode uses each agent's ordered `edit` permissions (broad deny, area allows, `NO_WRITE` denies). Claude stages do not yet have per-stage scopes (see [Known risks](risks.md)).
 - A read-only **explore** agent (Read, Grep, Glob) answers wide searches so stage agents keep a small context.
 
 ## Guard (`bin/guard.ts`, `bin/guard-lib/`)
@@ -85,7 +85,7 @@ A Bun script run as a `PreToolUse` hook (Claude Code, Kiro) or through a plugin 
 
 **For write tools** (`checkWrites`): every path, including those inside OpenCode patch text, is resolved through its real path and checked against `no_write`: harness configs, `.git/`, and Alphonse’s `job.json`, `audit.log`, `audit.seal`, `config.json` and `standing.md`. When the stage has a write scope, the path must also fall inside it (`write_only`).
 
-**Fail closed.** Any exception becomes a block (“the guard could not read this call”). The hook command itself exits 2 if `bun` is missing, because Claude Code treats a hook that cannot start (exit 1) as “allowed” (`src/tick/files/guard.ts`).
+**Fail closed.** Any exception becomes a block (“the guard could not read this call”). The hook command itself exits 2 if `bun` is missing, because Claude Code treats a hook that cannot start (exit 1) as “allowed” (`src/tick/files/guard.ts`). The OpenCode plugin throws when the guard exits non-zero, including when it cannot start.
 
 ## Stage definitions (`nodes/`, `skills/`)
 

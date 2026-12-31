@@ -6,7 +6,7 @@ import { obj } from "../../lib/value.ts";
 import { CLAUDE_SETTINGS, type Harness, ROOT, SKILL, die } from "../core/env.ts";
 import { GUARD_DIR } from "../files/guard.ts";
 import { policyFiles } from "../files/policy-files.ts";
-import { type Files } from "../files/shared.ts";
+import { type Files, withoutNotice } from "../files/shared.ts";
 import { isStamped, stampedOrphans } from "../files/stamped.ts";
 import { policyGaps } from "../core/gaps.ts";
 import { installClaudeSettings } from "./claude-settings.ts";
@@ -31,7 +31,7 @@ function findClashes(files: Files): string[] {
   );
   const isUsersOwnEdit = ([file, text]: [string, string]) =>
     existsSync(join(ROOT, file)) &&
-    current(file) !== text &&
+    withoutNotice(current(file) ?? "") !== withoutNotice(text) &&
     !isStamped(join(ROOT, file)) &&
     !owned.has(file);
   return Object.entries(files)

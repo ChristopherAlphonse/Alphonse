@@ -6,7 +6,7 @@ import { CLAUDE_SETTINGS, type Harness, ROOT, SKILL } from "./env.ts";
 import { opencodeStageAgents, stageFiles } from "../files/agents.ts";
 import { guardFiles, kiroHooks } from "../files/guard.ts";
 import { isGeneratedAgent, stampedOrphans } from "../files/stamped.ts";
-import { NO_WRITE, shellPolicy } from "./policy.ts";
+import { NO_WRITE, opencodePolicies, shellPolicy } from "./policy.ts";
 
 type Rules = ReturnType<typeof shellPolicy>;
 const fileText = (rel: string): string | null => {
@@ -99,8 +99,11 @@ function opencodeGaps(pol: Rules): string[] {
     ...pol.deny.filter((pattern) => !effect(pattern).includes("deny")),
     ...pol.ask.filter((pattern) => !effect(pattern).length),
     ...NO_WRITE.filter((glob) => !editDenied(glob)).map((glob) => `write ${glob}`),
+    ...(same(cfg["policies"], opencodePolicies())
+      ? []
+      : ["opencode.jsonc policies are missing or differ from `tick print opencode`"]),
   ];
-  const agents = obj(cfg["agent"]);
+  const agents = obj(cfg["agents"]);
   const expected = opencodeStageAgents();
   gaps.push(
     ...Object.entries(expected)

@@ -15,6 +15,11 @@ const dir = mkdtempSync(join(tmpdir(), "json-test-"));
 
 test("stripJsonc drops whole-line comments only", () => {
   expect(stripJsonc('// head\n{"a": 1,\n  // mid\n"b": 2}')).toEqual({ a: 1, b: 2 });
+  expect(stripJsonc('/*\n * head\n */\n{"a": 1,\n  /* mid */\n"b": 2}')).toEqual({ a: 1, b: 2 });
+  expect(stripJsonc('{"glob": "**/*.ts", "url": "a//b /* c */"}')).toEqual({
+    glob: "**/*.ts",
+    url: "a//b /* c */",
+  });
   expect(() => stripJsonc('{"a": 1} // trailing')).toThrow();
 });
 

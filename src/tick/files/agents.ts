@@ -1,7 +1,7 @@
 import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Json, type Obj } from "../../lib/value.ts";
 import { type Harness, SKILL } from "../core/env.ts";
-import { NO_WRITE, WRITE_AREAS, kiroPermissions, opencodeRules } from "../core/policy.ts";
+import { type OpencodeRule, NO_WRITE, WRITE_AREAS, kiroPermissions } from "../core/policy.ts";
 import { stepLimit } from "../core/steps.ts";
 import { GUARD_DIR, guardCommand, guardRules } from "./guard.ts";
 import { type Files, withNotices } from "./shared.ts";
@@ -32,8 +32,7 @@ const CLAUDE_TOOLS = [
   "Skill",
   `Agent(${EXPLORE_AGENT})`,
 ];
-const OPENCODE_WEB_TOOLS = ["webfetch", "websearch", "codesearch"];
-const OPENCODE_SPAWN = { "*": "deny", [EXPLORE_AGENT]: "allow" };
+const OPENCODE_DENIED_ACTIONS = ["webfetch", "websearch", "generate_image"];
 const EXPLORE = "explore";
 const EXPLORE_TIER = "small";
 const EXPLORE_DESCRIPTION =
@@ -46,7 +45,7 @@ const EXPLORE_PROMPT = [
 ].join(" ");
 const CLAUDE_EXPLORE_TOOLS = ["Read", "Grep", "Glob"];
 const KIRO_EXPLORE_TOOLS = ["read", "grep", "glob"];
-const OPENCODE_EXPLORE_DROPPED = ["task", ...OPENCODE_WEB_TOOLS, "bash", "edit", "write", "patch"];
+const OPENCODE_EXPLORE_DENIED = ["edit", "shell", "subagent", ...OPENCODE_DENIED_ACTIONS];
 const CLAUDE_TIER: Record<string, string> = {
   large: "opus",
   mid: "sonnet",
@@ -152,40 +151,41 @@ function claudeStageFiles(): Files {
   return files;
 }
 
+const opencodeDeny = (actions: string[]): OpencodeRule[] =>
+  actions.map((action) => ({ action, resource: "*", effect: "deny" }));
+
 export function opencodeStageAgents(): Obj {
   const mark = stamp();
-  const shell: Obj = {};
-  for (const rule of opencodeRules()) {
-    if (rule.action === "shell") {
-      shell[rule.resource] = rule.effect;
-    }
-  }
   const agents: Obj = {};
   for (const stage of pipelineStages()) {
     const { sid } = stage;
     const area = areaOf(sid);
-    const edit: Obj = { "*": "deny" };
-    for (const glob of WRITE_AREAS[area] ?? []) {
-      edit[glob] = "allow";
-    }
-    for (const glob of NO_WRITE) {
-      edit[glob] = "deny";
-    }
+    const edit: OpencodeRule[] = [
+      ...opencodeDeny(["edit"]),
+      ...(WRITE_AREAS[area] ?? []).map((glob) => ({
+        action: "edit",
+        resource: glob,
+        effect: "allow",
+      })),
+      ...NO_WRITE.map((glob) => ({ action: "edit", resource: glob, effect: "deny" })),
+    ];
     agents[`${SKILL}-${sid}`] = {
       description: `Alphonse ${sid} stage agent. ${mark}`,
       mode: "subagent",
-      prompt: stagePrompt(stage, area),
-      tools: Object.fromEntries(OPENCODE_WEB_TOOLS.map((tool) => [tool, false])),
-      permission: { edit, bash: shell, task: OPENCODE_SPAWN },
+      system: stagePrompt(stage, area),
+      permissions: [
+        ...edit,
+        ...opencodeDeny(["subagent", ...OPENCODE_DENIED_ACTIONS]),
+        { action: "subagent", resource: EXPLORE_AGENT, effect: "allow" },
+      ],
       ...opencodeSteps(sid),
     };
   }
   agents[EXPLORE_AGENT] = {
     description: `${EXPLORE_DESCRIPTION} ${mark}`,
     mode: "subagent",
-    prompt: EXPLORE_PROMPT,
-    tools: Object.fromEntries(OPENCODE_EXPLORE_DROPPED.map((tool) => [tool, false])),
-    permission: { edit: { "*": "deny" }, bash: { "*": "deny" } },
+    system: EXPLORE_PROMPT,
+    permissions: opencodeDeny(OPENCODE_EXPLORE_DENIED),
     ...opencodeSteps(EXPLORE),
   };
   return agents;

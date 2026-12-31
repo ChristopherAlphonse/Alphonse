@@ -2,10 +2,17 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Json, isObj, obj, same } from "../../lib/value.ts";
 import { type Harness, ROOT, SKILL } from "../core/env.ts";
-import { opencodeRules } from "../core/policy.ts";
+import { opencodePolicies, opencodeRules } from "../core/policy.ts";
 import { stageFiles } from "./agents.ts";
-import { type Files, NOTICE_LINE, read } from "./shared.ts";
+import { type Files, read, withoutNotice } from "./shared.ts";
 import { STAMP } from "./stamp.ts";
+
+/*
+ * `agent` is the key before OpenCode's v2 config. A file still using it must count as ours, or an
+ * upgrade backs it up over the user's own `.alphonse-backup`.
+ */
+const OPENCODE_AGENT_KEYS = ["agents", "agent"];
+const OPENCODE_KEYS = ["permissions", "policies", ...OPENCODE_AGENT_KEYS];
 
 const AGENT_GLOB: Record<Harness, [string, string] | null> = {
   kiro: [".kiro/agents", "json"],
@@ -21,20 +28,24 @@ export const isGeneratedAgent = (name: string, agent: Json | undefined): boolean
 function opencodeIsOurs(src: string): boolean {
   let cfg: Json;
   try {
-    // only our notice line may precede the JSON: any other comment means it was edited by hand
-    cfg = JSON.parse(src.startsWith(NOTICE_LINE) ? src.slice(NOTICE_LINE.length) : src);
+    // only our notice may precede the JSON: any other comment means it was edited by hand
+    cfg = JSON.parse(withoutNotice(src));
   } catch {
     return false;
   }
-  if (!isObj(cfg) || Object.keys(cfg).some((key) => key !== "permissions" && key !== "agent")) {
+  if (!isObj(cfg) || Object.keys(cfg).some((key) => !OPENCODE_KEYS.includes(key))) {
     return false;
   }
   if (!same(cfg["permissions"], opencodeRules())) {
     return false;
   }
-  const agents = cfg["agent"] ?? {};
-  return (
-    isObj(agents) && Object.entries(agents).every(([name, agent]) => isGeneratedAgent(name, agent))
+  if (cfg["policies"] !== undefined && !same(cfg["policies"], opencodePolicies())) {
+    return false;
+  }
+  return OPENCODE_AGENT_KEYS.map((key) => cfg[key] ?? {}).every(
+    (agents) =>
+      isObj(agents) &&
+      Object.entries(agents).every(([name, agent]) => isGeneratedAgent(name, agent)),
   );
 }
 

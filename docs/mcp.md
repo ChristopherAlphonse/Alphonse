@@ -1,14 +1,14 @@
 # MCP in Alphonse
 
-Alphonse does not ship an MCP server, and it does not act as an MCP client. It contains no JSON-RPC handling, no `.mcp.json`, no MCP server configuration and no MCP SDK dependency. The only MCP traffic in a run is the one case below, where Alphonse starts a Kiro session and lets that session call a GitLab MCP server the user has configured in Kiro. The local [browser bridge](browser-protocol.md) is its own HTTP and WebSocket protocol and has nothing to do with MCP.
+Alphonse does not ship an MCP server, and it does not act as an MCP client. It contains no JSON-RPC handling, no `.mcp.json`, no MCP server configuration and no MCP SDK dependency. The only MCP traffic Alphonse drives is in the Kiro case below, where it starts a Kiro session and lets that session call a GitLab MCP server the user has configured in Kiro. On OpenCode, Alphonse instead generates project `policies` that deny MCP use. The local [browser bridge](browser-protocol.md) is its own HTTP and WebSocket protocol and has nothing to do with MCP.
 
 ## Where MCP is used
 
-| Place                                                          | CLI       | MCP                                                                                                                                     |
-| -------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Post comments (`src/board/engines/post.ts`, `postByAgent`)     | Kiro      | **On.** Three GitLab tools are trusted: `@gitlab/get_merge_request`, `@gitlab/list_merge_requests`, `@gitlab/save_merge_request_review` |
-| Board chat, PR opening (`kiro.ts`, `claude.ts`, `opencode.ts`) | all three | Chat on Kiro trusts only `execute_bash,fs_read`; Claude runs with an empty MCP config; OpenCode passes no MCP option                    |
-| Stage agents (`src/tick/files/agents.ts`)                      | all three | None granted: the generated tool lists hold read, write, shell, grep, glob and (orchestrator only) subagent                             |
+| Place                                                          | CLI       | MCP                                                                                                                                                                                  |
+| -------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Post comments (`src/board/engines/post.ts`, `postByAgent`)     | Kiro      | **On.** Three GitLab tools are trusted: `@gitlab/get_merge_request`, `@gitlab/list_merge_requests`, `@gitlab/save_merge_request_review`                                              |
+| Board chat, PR opening (`kiro.ts`, `claude.ts`, `opencode.ts`) | all three | Chat on Kiro trusts only `execute_bash,fs_read`; Claude runs with an empty MCP config; OpenCode inherits the project's `opencode.jsonc`, whose generated `policies` deny MCP         |
+| Stage agents (`src/tick/files/agents.ts`)                      | all three | None granted: Claude's tool list and Kiro's `tools` list leave MCP out; OpenCode's stage agents deny web fetch, web search and image generation, and the project `policies` deny MCP |
 
 ### Post comments
 
@@ -41,13 +41,17 @@ Alphonse writes no MCP configuration for this. The trusted tool names use the `@
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | Claude   | `--strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Claude's docs say the flag skips MCP servers from places such as `.mcp.json`, `~/.claude.json` or a plugin and loads only those passed with `--mcp-config` ([CLI reference](https://code.claude.com/docs/en/cli-reference))                                                                                                                                                                          | `src/board/engines/claude.ts`; asserted in `src/board/engines/test/drivers.test.ts` |
 | Kiro     | `--no-interactive --trust-tools=execute_bash,fs_read`. Kiro's docs say `--trust-tools` applies to non-interactive V3 runs and that interactive V3 ignores it ([CLI reference](https://kiro.dev/docs/reference/cli-commands/), [Headless mode](https://kiro.dev/docs/cli/headless/)). `--no-interactive` is passed so the list is enforced. The chat did not pass it before, and the docs do not say `--output-format stream-json` alone makes the flag apply | `src/board/engines/kiro.ts`                                                         |
-| OpenCode | Nothing. The driver passes `run --auto` and no MCP option. OpenCode's docs say configured MCP servers connect automatically unless marked `disabled` ([MCP servers](https://opencode.ai/docs/mcp-servers/))                                                                                                                                                                                                                                                  | `src/board/engines/opencode.ts`                                                     |
+| OpenCode | `policies: [{ "action": "mcp.use", "resource": "*", "effect": "deny" }]` in the generated `opencode.jsonc`. `run --auto` auto-approves permission rules that resolve to `ask`, but it does not override an explicit `deny` or a policy deny ([CLI commands](https://opencode.ai/docs/cli/commands/), [Policies](https://opencode.ai/docs/policies/)).                                                                                                        | `src/tick/core/policy.ts` (`opencodePolicies`), `src/tick/files/policy-files.ts`    |
 
-OpenCode is the gap: nothing in the driver or its tests limits MCP there. OpenCode's [CLI page](https://opencode.ai/docs/cli/) does not document the `--auto` flag the driver passes, so what it does is not established here.
+OpenCode's `policies` deny is project configuration. OpenCode evaluates policies from broader configuration later, so global `~/.config/opencode`, system, Console or managed configuration can lift the project `mcp.use` deny with an `allow` statement ([policy precedence](https://opencode.ai/docs/policies/#precedence)). Check your global, system, Console and managed configuration if a globally configured MCP server still appears in an Alphonse project.
+
+The generated `opencode.jsonc` and `.opencode/plugins/alphonse-guard.js` take effect when a session runs from the project root, as board chat and PR opening do. The guard plugin checks shell and write tools only, so it is the generated policy, not the guard, that blocks MCP tools there.
 
 ## Guard behaviour
 
 The stage-agent guard (`bin/guard`) checks shell and write tools only. On Kiro, MCP tools arrive as `mcp_<server>_<tool>`, which the guard treats as neither, so it allows them. The generated Kiro profiles leave MCP out of `tools`, but nothing in the guard enforces that. See [Gaps on Kiro](guard-hooks.md#gaps-on-kiro), item 2.
+
+On OpenCode, MCP actions are named `<server>_<tool>` (with `opencode_list_mcp_resources` and `opencode_read_mcp_resource` for resources), and the guard treats them as neither shell nor write, so it allows them. The generated project `policies` are what deny `mcp.use`, subject to the higher-authority override above.
 
 ## Related
 

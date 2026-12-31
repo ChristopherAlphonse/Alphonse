@@ -111,6 +111,7 @@ test("opencode sends the prompt as the last argument, not on stdin, and resumes 
   const [args, stdin] = opencode.args({ ...turn, session: "alphonse-1" });
   expect(stdin).toBeNull();
   expect(args.at(-1)).toBe("SYS\n\nUser: what next?");
+  expect(after(args, "--format")).toBe("json");
   expect(after(args, "--session")).toBe("alphonse-1");
   expect(opencode.args(turn)[0]).not.toContain("--session");
 });
@@ -123,6 +124,42 @@ test("opencode parse strips colour codes and keeps the session it was given", ()
   expect(opencode.parse(done("\x1b[32mhello\x1b[0m\n"), { session: "s", seed: "" })).toEqual({
     answer: "hello",
     session: "s",
+  });
+});
+
+test("opencode parse reads its JSON events: main text, session and step tokens", () => {
+  const out = [
+    JSON.stringify({ type: "text", sessionID: "ses_main", part: { text: "working" } }),
+    JSON.stringify({ type: "text", sessionID: "ses_child", part: { text: "child text" } }),
+    JSON.stringify({
+      type: "step_finish",
+      sessionID: "ses_child",
+      part: { tokens: { input: 100, output: 20, reasoning: 5, cache: { read: 2, write: 3 } } },
+    }),
+    JSON.stringify({
+      type: "step_finish",
+      sessionID: "ses_main",
+      part: { tokens: { input: 10, output: 4, reasoning: 1, cache: { read: 5, write: 2 } } },
+    }),
+    JSON.stringify({ type: "text", sessionID: "ses_main", part: { text: "the answer" } }),
+  ].join("\n");
+  expect(opencode.parse(done(`${out}\n`), state)).toEqual({
+    answer: "the answer",
+    session: "ses_main",
+    reported: 22,
+  });
+});
+
+test("opencode parse reports an error event and keeps plain text as a fallback", () => {
+  const error = JSON.stringify({ type: "error", sessionID: "ses_main", error: "rate limited" });
+  expect(opencode.parse(done(`${error}\n`), state)).toEqual({ error: "rate limited" });
+  expect(opencode.parse(done("\x1b[32mhello\x1b[0m\n"), state)).toEqual({
+    answer: "hello",
+    session: "",
+  });
+  expect(opencode.parse(done('{"hello":"world"}\n'), state)).toEqual({
+    answer: '{"hello":"world"}',
+    session: "",
   });
 });
 

@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { GENERATED_NOTICE, noticeBlock } from "../../files/shared.ts";
 import { makeRoot, removeRoot, tick } from "../../test/fixture.ts";
 
 const roots: string[] = [];
@@ -72,6 +73,28 @@ test("install overwrites a stale generated file without a backup", () => {
   expect(read(root, agent)).not.toContain("hand edit");
   expect(existsSync(join(root, `${agent}.alphonse-backup`))).toBe(false);
 });
+
+const SHARED_GUARD_FILES: [string, string][] = [
+  ["claude", ".claude/hooks/guard-lib/rules.ts"],
+  ["opencode", ".opencode/guard/guard-lib/rules.ts"],
+  ["kiro", ".kiro/hooks/guard-lib/rules.ts"],
+];
+
+test.each(SHARED_GUARD_FILES)(
+  "%s: a file that differs only by the older `//` notice is replaced without a backup, an edited one is not",
+  (harness, rel) => {
+    const root = project(harness);
+    installed(root, harness);
+    const fresh = read(root, rel);
+    const older = fresh.replace(noticeBlock(), `// ${GENERATED_NOTICE}\n`);
+    expect(older).not.toBe(fresh);
+    put(root, rel, older);
+    expect(installed(root, harness).out).not.toContain("backed up");
+    expect(read(root, rel)).toBe(fresh);
+    put(root, rel, `${older}// my own line\n`);
+    expect(installed(root, harness).out).toContain(`backed up ${rel}`);
+  },
+);
 
 test("a file of ours that the user wrote by hand is backed up before it is replaced", () => {
   const root = project();

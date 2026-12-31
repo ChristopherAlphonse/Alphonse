@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { answer, inRoot, makeRoot, removeRoot, src } from "../../test/fixture.ts";
 import { opencodePolicies, opencodeRules } from "../../core/policy.ts";
 import { stageFiles } from "../agents.ts";
+import { GENERATED_NOTICE, noticeBlock } from "../shared.ts";
 import { stamp } from "../stamp.ts";
 import { isGeneratedAgent, isStamped } from "../stamped.ts";
 
@@ -65,6 +66,13 @@ test("opencode.jsonc is ours when it holds only our permissions, policies and st
   expect(isStamped(put("two/opencode.jsonc", opencodeCfg()))).toBe(true);
   const older = JSON.stringify({ permissions: opencodeRules(), agents: {} });
   expect(isStamped(put("old/opencode.jsonc", older))).toBe(true);
+});
+
+test("opencode.jsonc is ours under today's notice block and under the older `//` line", () => {
+  const old = `// ${GENERATED_NOTICE}\n`;
+  expect(isStamped(put("block/opencode.jsonc", noticeBlock() + opencodeCfg()))).toBe(true);
+  expect(isStamped(put("line/opencode.jsonc", old + opencodeCfg()))).toBe(true);
+  expect(isStamped(put("mine/opencode.jsonc", `/* mine */\n${opencodeCfg()}`))).toBe(false);
 });
 
 test("an opencode.jsonc from before the v2 config, with its agents under `agent`, is still ours", () => {

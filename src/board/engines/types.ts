@@ -15,8 +15,10 @@ export type Parsed =
   | { error: string }
   | { answer: string; session: string; reported?: number; counted?: string; model?: string };
 
-// The driver only adds Claude's shell allow-list. Kiro trusts a fixed tool list, and opencode
-// inherits the project's guard plugin, permissions and MCP policy.
+/*
+ * The driver only adds Claude's shell allow-list. Kiro trusts a fixed tool list, and opencode
+ * inherits the project's guard plugin, permissions and MCP policy.
+ */
 export type Driver = {
   args: (turn: Turn) => [string[], string | null];
   parse: (done: Done, state: { session: string; seed: string }) => Parsed;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.54.1
+
+- fix(opencode): migrate to v2 config and json output (#237)
+
 ## 1.54.0
 
 - feat(audit): cover the whole OWASP Top 10 2025 and enforce it in the report (#235)

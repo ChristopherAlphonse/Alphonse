@@ -41,18 +41,18 @@ Counting what they pull in, the root `bun.lock` lists 256 packages. 103 of those
 
 Where the need was narrow, Alphonse has a small module of its own. Each row names the package a project would commonly reach for, so you can see what was avoided.
 
-| Need                                   | Common package                 | Alphonse’s version                                              | Lines |
-| -------------------------------------- | ------------------------------ | --------------------------------------------------------------- | ----- |
-| Render the Docs page and chat Markdown | `marked`, `markdown-it`        | `dashboard/lib/markdown.ts`                                     | 239   |
-| Dashboard routing                      | `react-router`                 | `dashboard/lib/router.ts`                                       | 101   |
-| Cross‑process file locks               | `proper-lockfile`              | `src/lib/lock.ts`, calling libc `flock` through `bun:ffi`       | 61    |
-| Stable, ASCII‑only JSON output         | none                           | `src/lib/json.ts` (`formatJson`)                                | 170   |
-| Parse shell commands for the guard     | `shell-quote`                  | `bin/guard-lib/shell.ts`                                        | 122   |
-| Glob matching for guard rules          | `minimatch`, `picomatch`       | `bin/guard-lib/glob.ts`, `matchesGlob` in `src/job/state.ts`    | 58    |
-| Browser tool arguments                 | `commander`, `yargs`           | `browser/scripts/cli/args.ts`                                   | 40    |
-| Process tables and killing a tree      | `ps-tree`, `tree-kill`         | `src/lib/compat.ts`                                             | 141   |
-| Git operations                         | `simple-git`, `isomorphic-git` | `src/lib/git.ts`, which runs the `git` command you already have | 49    |
-| Browser pairing protocol               | `libsodium`, `tweetnacl`       | `browser/extension/pairing.js`, on WebCrypto                    | 170   |
+| Need                                   | Common package                 | Alphonse’s version                                                   | Lines |
+| -------------------------------------- | ------------------------------ | -------------------------------------------------------------------- | ----- |
+| Render the Docs page and chat Markdown | `marked`, `markdown-it`        | `dashboard/lib/markdown.ts`                                          | 239   |
+| Dashboard routing                      | `react-router`                 | `dashboard/lib/router.ts`                                            | 101   |
+| Cross‑process file locks               | `proper-lockfile`              | `src/lib/lock.ts`, calling `flock` or `LockFileEx` through `bun:ffi` | 61    |
+| Stable, ASCII‑only JSON output         | none                           | `src/lib/json.ts` (`formatJson`)                                     | 170   |
+| Parse shell commands for the guard     | `shell-quote`                  | `bin/guard-lib/shell.ts`                                             | 122   |
+| Glob matching for guard rules          | `minimatch`, `picomatch`       | `bin/guard-lib/glob.ts`, `matchesGlob` in `src/job/state.ts`         | 58    |
+| Browser tool arguments                 | `commander`, `yargs`           | `browser/scripts/cli/args.ts`                                        | 40    |
+| Process tables and killing a tree      | `ps-tree`, `tree-kill`         | `src/lib/compat.ts`                                                  | 141   |
+| Git operations                         | `simple-git`, `isomorphic-git` | `src/lib/git.ts`, which runs the `git` command you already have      | 49    |
+| Browser pairing protocol               | `libsodium`, `tweetnacl`       | `browser/extension/pairing.js`, on WebCrypto                         | 170   |
 
 Bun also covers what would otherwise be the largest dependencies: `bun:sqlite` instead of `better-sqlite3`, `Bun.serve` instead of `express` and `ws`, `Bun.build` instead of a bundler, and `bun test` instead of a test framework. [Bun is the runtime](decisions.md#bun-is-the-runtime) explains that choice, and [Cryptography comes from the platform](decisions.md#cryptography-comes-from-the-platform) covers why there are no crypto packages.
 
@@ -61,7 +61,7 @@ Bun also covers what would otherwise be the largest dependencies: `bun:sqlite` i
 Owning a module means owning its bugs and its gaps. These are the known ones.
 
 - The Markdown renderer covers what the docs use, and no more. It doesn’t render `_underscore_` italics or double‑backtick code spans, and a code block inside a numbered list restarts the numbering.
-- `flock` through libc works only on Linux and macOS, so the engine doesn’t run on native Windows ([Locking with flock](locking.md)).
+- The lock is two native calls to maintain: libc `flock` on Linux and macOS, kernel32 `LockFileEx` on Windows ([Locking with flock](locking.md)).
 - The guard’s shell parser can’t see inside a script that a permitted command runs ([One guard checks every tool call](decisions.md#one-guard-checks-every-tool-call)).
 - Every in‑house module needs its own tests. The lock, JSON, shell parser, glob, process, git and pairing modules have them. The Markdown renderer, the router and the browser argument parser don’t yet.
 

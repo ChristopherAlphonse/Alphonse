@@ -8,20 +8,25 @@ Alphonse keeps all project state in plain files, so it uses file locks to stop t
 
 The operating system releases the lock when the holder closes the file or exits for any reason, including a crash or `kill -9`. Because of that, a lock can’t go stale: there is no PID file to clean up and no timeout to tune. “Advisory” means the lock only stops processes that also call `flock` on the same file. Reading or writing the file without it still works, so every writer in Alphonse must take the lock first.
 
-## Why Alphonse calls libc directly
+## Why Alphonse calls the OS directly
 
-Bun has no built‑in `flock`, so `libcFlock` in `src/lib/lock.ts` loads it from the C standard library (libc) with `bun:ffi`, Bun’s foreign function interface. It opens `libc.dylib` on macOS and `libc.so.6` on Linux, then caches the function for later calls. [Decision records](decisions.md) cover the trade‑off against a lock package.
+Bun has no built‑in file lock, so `src/lib/lock.ts` loads one with `bun:ffi`, Bun’s foreign function interface, and caches it for later calls. [Decision records](decisions.md) cover the trade‑off against a lock package.
 
-The cost is platform reach. `libcFlock` calls `assertPosix("flock")` first, which throws on native Windows. Every command that takes a lock therefore needs Linux, macOS or WSL (Windows Subsystem for Linux). [The risk register](risks.md) tracks this as R2.
+| Platform       | Native call                                                                                                                                                                                                                                                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux, macOS   | `flock` from the C standard library (`libc.so.6` or `libc.dylib`).                                                                                                                                                                                                                                                                                               |
+| Native Windows | `LockFileEx` from kernel32, over the whole file. It is exclusive, can fail at once instead of waiting, and Windows releases it when the handle closes or the process exits, so it keeps the `flock` contract. Bun keeps its own table of file descriptors, so the descriptor is turned into a Windows handle with the `uv_get_osfhandle` that `bun.exe` exports. |
+
+Locks work on native Windows, but the rest of process control does not yet: see [risk R2](risks.md).
 
 ## The two helpers
 
 `src/lib/lock.ts` exports two functions. Call sites that only need to guard one short write use `flock`, and commands that change job state use `locked`.
 
-| Helper                           | Use it for                                   | Behavior                                                                                                                                                                                                |
-| -------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `flock(fd, path, nonblock)`      | A lock on a file you already opened          | Takes an exclusive lock on `fd`. Blocks by default. With `nonblock` set, throws `LockBusy` if another process holds it. Throws a plain `Error` on any other failure.                                    |
-| `locked(stateDir, fn, nonblock)` | Running a whole command under the state lock | Creates `stateDir`, locks `stateDir/job.lock`, runs `fn`, then closes the file to release the lock. Re‑entrant: a nested `locked` call on the same directory runs `fn` directly instead of deadlocking. |
+| Helper                       | Use it for                                   | Behavior                                                                                                                                                                                                |
+| ---------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flock(fd, path, mode)`      | A lock on a file you already opened          | Takes an exclusive lock on `fd`. Blocks by default. With mode `"fail-if-busy"`, throws `LockBusy` if another process holds it. Throws a plain `Error` on any other failure.                             |
+| `locked(stateDir, fn, mode)` | Running a whole command under the state lock | Creates `stateDir`, locks `stateDir/job.lock`, runs `fn`, then closes the file to release the lock. Re‑entrant: a nested `locked` call on the same directory runs `fn` directly instead of deadlocking. |
 
 The caller owns the file descriptor with `flock`, so it must keep the file open for as long as it needs the lock and close it after. Closing the descriptor is the unlock.
 
@@ -31,7 +36,7 @@ import { LockBusy, flock } from "../../lib/lock.ts";
 
 const fd = openSync(lockPath, "w");
 try {
-  flock(fd, lockPath, true);
+  flock(fd, lockPath, "fail-if-busy");
   // work that needs the lock
 } catch (error) {
   if (error instanceof LockBusy) {

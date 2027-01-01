@@ -9,7 +9,7 @@ Bun is the only supported runtime and package manager. `package.json` requires `
 #### How deep the dependence goes
 
 - `bun:sqlite` stores the session database (`src/job/sessions.ts`).
-- `bun:ffi` calls libc `flock` for locking (`src/lib/lock.ts`). See [Locking with flock](locking.md).
+- `bun:ffi` calls libc `flock`, or kernel32 `LockFileEx` on Windows, for locking (`src/lib/lock.ts`). See [Locking with flock](locking.md).
 - `Bun.serve` runs the board and the browser bridge, including the WebSocket upgrade.
 - `Bun.build` bundles the dashboard. `Bun.CryptoHasher`, `Bun.CookieMap`, `Bun.Glob`, `Bun.which` and `Bun.spawnSync` appear throughout.
 - `bun test` runs all 127 test files.
@@ -25,7 +25,7 @@ Bun is the only supported runtime and package manager. `package.json` requires `
 #### Cons
 
 - Bun is younger than Node. Some Node APIs behave differently and minor versions can regress, so the project pins a minimum version.
-- The locking layer is POSIX‑only, because `bun:ffi` loads `libc.so.6` or `libc.dylib` and `assertPosix` throws on Windows. Node would hit the same `flock` problem, but it has mature cross‑platform lock packages.
+- The locking layer is hand‑written per platform: `bun:ffi` loads `flock` from `libc.so.6` or `libc.dylib`, and `LockFileEx` from kernel32 on Windows. Node has mature cross‑platform lock packages instead.
 - More engineers and enterprise platform teams know Node, and some organizations only allow approved runtimes.
 - One company develops Bun. If it stalled, porting the `bun:*` call sites in SQLite, FFI, serve, build and test (about a dozen) would be a contained but real job.
 

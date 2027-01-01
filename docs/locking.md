@@ -17,7 +17,7 @@ Bun has no built‑in file lock, so `src/lib/lock.ts` loads one with `bun:ffi`, 
 | Linux, macOS   | `flock` from the C standard library (`libc.so.6` or `libc.dylib`).                                                                                                                                                                                                                                                                                               |
 | Native Windows | `LockFileEx` from kernel32, over the whole file. It is exclusive, can fail at once instead of waiting, and Windows releases it when the handle closes or the process exits, so it keeps the `flock` contract. Bun keeps its own table of file descriptors, so the descriptor is turned into a Windows handle with the `uv_get_osfhandle` that `bun.exe` exports. |
 
-Locks work on native Windows, but the rest of process control does not yet: see [risk R2](risks.md).
+Locks and the other process primitives work on native Windows. [Risk R2](risks.md) lists what is not yet proven there.
 
 ## The two helpers
 

@@ -39,18 +39,24 @@ const SEARCH = [
   "/usr/local/bin",
 ];
 
+// why: Windows binaries carry an extension (claude.exe, opencode.cmd), listed in PATHEXT
+const extensions = () =>
+  process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";") : [""];
+
 const installed = (bin) =>
-  SEARCH.some((dir) => {
-    try {
-      fs.accessSync(path.join(dir, bin), fs.constants.X_OK);
-      return true;
-    } catch (error) {
-      if (MISSING_BINARY_CODES.has(error.code)) {
-        return false;
+  SEARCH.some((dir) =>
+    extensions().some((ext) => {
+      try {
+        fs.accessSync(path.join(dir, bin + ext), fs.constants.X_OK);
+        return true;
+      } catch (error) {
+        if (MISSING_BINARY_CODES.has(error.code)) {
+          return false;
+        }
+        throw error;
       }
-      throw error;
-    }
-  });
+    }),
+  );
 
 function open() {
   const configured = vscode.workspace.getConfiguration("alphonse").get("clis", Object.keys(CLIS));

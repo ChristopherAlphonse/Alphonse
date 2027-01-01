@@ -37,7 +37,7 @@ mock.module("vscode", () => ({
 
 const present = (...bins: string[]) =>
   spyOn(fs, "accessSync").mockImplementation(((file: string) => {
-    if (!bins.some((bin) => file.endsWith(`/${bin}`))) {
+    if (!bins.some((bin) => new RegExp(`[\\\\/]${bin}(\\.exe)?$`, "i").test(file))) {
       throw Object.assign(new Error("missing"), { code: "ENOENT" });
     }
   }) as typeof fs.accessSync);
@@ -121,6 +121,25 @@ test("ignores unknown CLI names and a setting that is not a list", () => {
   state.sent = [];
   state.clis = "claude";
   run();
+  expect(state.sent).toEqual([CLAUDE_LINE]);
+});
+
+test("on Windows, finds a CLI by its PATHEXT extension", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { value: "win32" });
+  const seen: string[] = [];
+  spyOn(fs, "accessSync").mockImplementation(((file: string) => {
+    seen.push(file);
+    if (!file.endsWith("claude.EXE")) {
+      throw Object.assign(new Error("missing"), { code: "ENOENT" });
+    }
+  }) as typeof fs.accessSync);
+  try {
+    run();
+  } finally {
+    Object.defineProperty(process, "platform", platform);
+  }
+  expect(seen.some((file) => file.endsWith("claude.EXE"))).toBe(true);
   expect(state.sent).toEqual([CLAUDE_LINE]);
 });
 

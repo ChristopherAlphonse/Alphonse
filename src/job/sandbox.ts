@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { replaceFile } from "../lib/plain-file.ts";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
+import { hostArgv, promptRefusal } from "../lib/compat.ts";
 import { git } from "../lib/git.ts";
 import { EXIT, die, need } from "../lib/errors.ts";
 import { JSON_INDENT, formatJson } from "../lib/json.ts";
@@ -489,7 +490,7 @@ export function sandboxCommand(
   const settings = sandboxSettings();
   const isInsideSandbox = INSIDE_SANDBOX_VARIABLES.some((variable) => process.env[variable]);
   if (!settings.enabled || isInsideSandbox) {
-    return { argv, env };
+    return { argv: hostArgv(argv), env };
   }
   const { repo, worktree, isReview } = jobScope(jid);
   if (settings.runner === SBX_PROGRAM) {
@@ -498,9 +499,10 @@ export function sandboxCommand(
     const run = { profile: name, argv: inner, env, tmp: sandboxTmp(name), repo: repo ?? ROOT };
     return { ...sbxCommand(run, workdir), stop: [SBX_PROGRAM, "stop", sbxName(name)] };
   }
-  if (!Bun.which(SANDBOX_PROGRAM)) {
+  const srtRefusal = promptRefusal(SANDBOX_PROGRAM);
+  if (srtRefusal) {
     die(
-      `the agent sandbox is on and ${SANDBOX_PROGRAM} is not on PATH. Install it: ${SANDBOX_INSTALL} (Linux also needs bubblewrap, socat and ripgrep). To run agents without it, set "sandbox": {"enabled": false} in .planning/alphonse/config.json`,
+      `the agent sandbox is on and ${srtRefusal}. Install it: ${SANDBOX_INSTALL} (Linux also needs bubblewrap, socat and ripgrep; Windows also needs \`bunx @anthropic-ai/sandbox-runtime windows-install\` once). To run agents without it, set "sandbox": {"enabled": false} in .planning/alphonse/config.json`,
       EXIT.blocked,
     );
   }
@@ -523,7 +525,7 @@ export function sandboxCommand(
       "--",
       "env",
       ...tmpEnv,
-      ...profileOf(name).argv(argv),
+      ...hostArgv(profileOf(name).argv(argv)),
     ],
     env,
   };

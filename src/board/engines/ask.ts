@@ -1,5 +1,6 @@
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
+import { promptRefusal } from "../../lib/compat.ts";
 import { type Obj, txt } from "../../lib/value.ts";
 import { askPrompt, type AskPrompt } from "../../job/commands/board.ts";
 import { listDocs } from "../server/docs.ts";
@@ -72,9 +73,11 @@ function choose({
   const cheap = act ? (CHEAPEST[engine] ?? NO_DEFAULTS) : NO_DEFAULTS;
   const model = pickedModel || cheap.model;
   const effort = pickedEffort || cheap.effort;
-  const exe = Bun.which(ENGINES[engine] ?? "");
-  if (!exe) {
-    return { error: `${ENGINES[engine]} was not found on PATH` };
+  const program = ENGINES[engine] ?? "";
+  const refusal = promptRefusal(program);
+  const exe = Bun.which(program);
+  if (refusal || !exe) {
+    return { error: refusal ?? `${program} was not found on PATH` };
   }
   if (model && !MODEL_NAME.test(model)) {
     return { error: `bad model name '${model}'` };

@@ -6,7 +6,7 @@ import { withCallerEnv } from "../../job/sbx.ts";
 import { EXIT_TIMED_OUT } from "../../job/usage.ts";
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
-import { killGroup, procStart, spawnDetached } from "../../lib/compat.ts";
+import { killGroup, procStart, promptRefusal, spawnDetached } from "../../lib/compat.ts";
 import { formatJson, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
 import { STAGE_VARIABLE } from "../../lib/stage-env.ts";
@@ -105,8 +105,9 @@ export async function runAgent(
   const custom = customStageCommand();
   const cliArgv = stageArgv(custom, harness, prompt, options);
   const [cli = ""] = cliArgv;
-  if (!Bun.which(cli)) {
-    die(`${cli} is not on PATH`);
+  const refusal = promptRefusal(cli);
+  if (refusal) {
+    die(refusal);
   }
   const limit = passTimeout() * MS_PER_SECOND;
   log(harness, "start");

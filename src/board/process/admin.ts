@@ -1,7 +1,7 @@
 import { closeSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { appendToFile, openPlain } from "../../lib/plain-file.ts";
 import type { BoardStart } from "./lifecycle.ts";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { allJobs, audit, now, ROOT, SKILL_DIR, STATE } from "../../job/state.ts";
 import { EXIT } from "../../lib/errors.ts";
 import { formatJson } from "../../lib/json.ts";
@@ -297,7 +297,7 @@ async function inspect(
   if (row["merged"]) {
     row.flags.push("merged");
   }
-  const isInJobFolder = rp.startsWith(`${join(ROOT, ".worktrees")}/`);
+  const isInJobFolder = rp.startsWith(join(ROOT, ".worktrees") + sep);
   if (isUnclaimed && !isInJobFolder) {
     row.flags.push("not a alphonse job");
   }

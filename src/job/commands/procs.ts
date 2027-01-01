@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   ProcessGone,
   alive,
@@ -95,9 +95,9 @@ export function cmdProcs(): void {
     );
   }
   for (const blockFile of records(".block").filter((file) =>
-    file.split("/").pop()?.startsWith("auth-"),
+    basename(file).startsWith("auth-"),
   )) {
-    const stem = (blockFile.split("/").pop() ?? "").replace(/\.block$/, "");
+    const stem = basename(blockFile, ".block");
     console.log(
       `BLOCKED    ${stem.slice("auth-".length)} refused its login: sign in yourself, then rm ${blockFile}`,
     );

@@ -1,7 +1,20 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../test/fixture.ts";
+import { shquote } from "../../../lib/value.ts";
+import {
+  answer,
+  fakeCli,
+  inRoot,
+  makeRoot,
+  pathWith,
+  removeRoot,
+  sh,
+  src,
+  writeConfig,
+} from "../../test/fixture.ts";
+
+const IS_WINDOWS = process.platform === "win32";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -34,7 +47,6 @@ function agent(
   return { root, outcome: answer(run) };
 }
 
-const sh = (script: string, ...rest: string[]) => ["sh", "-c", script, ...rest];
 const auditText = (root: string) =>
   readFileSync(join(root, ".planning", "alphonse", "audit.log"), "utf8");
 
@@ -43,7 +55,7 @@ test("runAgent returns the exit code of the command", () => {
   expect(agent({ stage_command: sh("exit 3") }).outcome).toEqual({ code: 3 });
 });
 
-test("a command killed by a signal reports the negated signal number", () => {
+test.skipIf(IS_WINDOWS)("a command killed by a signal reports the negated signal number", () => {
   expect(agent({ stage_command: sh("kill -9 $$") }).outcome).toEqual({ code: -9 });
   expect(agent({ stage_command: sh("kill -15 $$") }).outcome).toEqual({ code: -15 });
 });
@@ -106,7 +118,13 @@ test("the brief replaces {prompt} as one argument and is never run by a shell", 
 });
 
 test("the command runs in the project root", () => {
-  const { root } = agent({ stage_command: sh("pwd > where.txt") });
+  const { root } = agent({
+    stage_command: [
+      process.execPath,
+      "-e",
+      'require("node:fs").writeFileSync("where.txt", process.cwd())',
+    ],
+  });
   expect(readFileSync(join(root, "where.txt"), "utf8").trim()).toBe(root);
 });
 
@@ -184,11 +202,10 @@ test.each(["claude", "opencode", "kiro"] as const)(
     const root = makeRoot({ harness });
     roots.push(root);
     const bin = join(root, "bin");
-    mkdirSync(bin);
-    writeFileSync(
-      join(bin, ON_PATH[harness]),
-      `#!/bin/sh\nprintf '%s ' "$ALPHONSE_STAGE" >> ${join(root, "stages.txt")}\n`,
-      { mode: 0o755 },
+    fakeCli(
+      bin,
+      ON_PATH[harness],
+      `printf '%s ' "$ALPHONSE_STAGE" >> ${shquote(join(root, "stages.txt"))}\n`,
     );
     const run = inRoot(
       root,
@@ -196,7 +213,7 @@ test.each(["claude", "opencode", "kiro"] as const)(
        await runAgent("${harness}", "hi", { source: "loop", job: "acme-1", stage: "build" });
        await runAgent("${harness}", "hi", { source: "probe" });
        process.exit(0);`,
-      { PATH: `${bin}:${process.env["PATH"] ?? ""}`, ALPHONSE_STAGE: "from-the-shell" },
+      { PATH: pathWith(bin), ALPHONSE_STAGE: "from-the-shell" },
     );
     expect(run.code, run.err).toBe(0);
     expect(readFileSync(join(root, "stages.txt"), "utf8")).toBe("build probe ");

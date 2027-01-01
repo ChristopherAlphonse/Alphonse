@@ -1,8 +1,17 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { STAGE_RULES } from "../../../job/pipeline/pipeline.ts";
-import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../test/fixture.ts";
+import {
+  answer,
+  fakeCli,
+  inRoot,
+  makeRoot,
+  pathWith,
+  removeRoot,
+  src,
+  writeConfig,
+} from "../../test/fixture.ts";
 import { modelOverride } from "../stage-pass.ts";
 
 const roots: string[] = [];
@@ -34,13 +43,12 @@ function pass(
   roots.push(root);
   writeConfig(root, { harness, auto_compact: false, ...config });
   const bin = join(root, "fake-bin");
-  mkdirSync(bin);
   const seen = join(root, "seen.json");
   const models = JSON.stringify({ models: offered.map((id) => ({ model_id: id })) });
   const kiroSettings = JSON.stringify(join(root, ".kiro", "settings", "cli.json"));
-  const program = join(bin, PROGRAMS[harness]);
-  writeFileSync(
-    program,
+  fakeCli(
+    bin,
+    PROGRAMS[harness],
     `#!${process.execPath}
 const args = process.argv.slice(2);
 if (args.includes("--list-models")) { console.log(${JSON.stringify(models)}); process.exit(0); }
@@ -54,7 +62,6 @@ await Bun.write(${JSON.stringify(seen)}, JSON.stringify({
 }));
 `,
   );
-  chmodSync(program, 0o755);
   answer(
     inRoot(
       root,
@@ -62,7 +69,7 @@ await Bun.write(${JSON.stringify(seen)}, JSON.stringify({
        const code = await runStagePass(${JSON.stringify(harness)}, { source: "stage", id: "fx-1", stage: ${JSON.stringify(stage)}, hint: "do it", jobHint: "", tier: ${JSON.stringify(tier)} });
        console.log(JSON.stringify(code));
        process.exit(0);`,
-      { PATH: `${bin}:${process.env["PATH"] ?? ""}` },
+      { PATH: pathWith(bin) },
     ),
   );
   return JSON.parse(readFileSync(seen, "utf8"));

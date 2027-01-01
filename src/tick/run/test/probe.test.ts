@@ -1,7 +1,17 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../test/fixture.ts";
+import {
+  answer,
+  fakeCli,
+  inRoot,
+  makeRoot,
+  pathWith,
+  removeRoot,
+  sh,
+  src,
+  writeConfig,
+} from "../../test/fixture.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -50,7 +60,7 @@ function newRoot(): string {
 }
 
 const probe = (script: string): Probed =>
-  runProbe(newRoot(), "claude", { stage_command: ["sh", "-c", script, "sh", "{prompt}"] });
+  runProbe(newRoot(), "claude", { stage_command: sh(script, "sh", "{prompt}") });
 
 /** Probes with a fake CLI on PATH that copies the line, and returns every call it was given. */
 function probeBuiltIn(
@@ -60,13 +70,12 @@ function probeBuiltIn(
 ): { calls: string[][]; windowOf: string; outcome: Probed["outcome"] } {
   const root = newRoot();
   const bin = join(root, "fake-bin");
-  mkdirSync(bin);
   const seen = join(root, "calls.jsonl");
   const window = join(root, "window.txt");
   const models = JSON.stringify({ models: offered.map((id) => ({ model_id: id })) });
-  const program = join(bin, PROGRAMS[harness]);
-  writeFileSync(
-    program,
+  fakeCli(
+    bin,
+    PROGRAMS[harness],
     `#!${process.execPath}
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
@@ -78,10 +87,7 @@ const [, source, target] = /^Read the file (\\S+) .* to (\\S+), exactly/.exec(ar
 writeFileSync(target, readFileSync(source, "utf8").split("\\n").find((line) => line.startsWith("description:")));
 `,
   );
-  chmodSync(program, 0o755);
-  const { outcome } = runProbe(root, harness, config, {
-    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-  });
+  const { outcome } = runProbe(root, harness, config, { PATH: pathWith(bin) });
   const calls = readFileSync(seen, "utf8")
     .trim()
     .split("\n")

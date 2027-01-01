@@ -1,6 +1,7 @@
 import { dlopen, FFIType } from "bun:ffi";
 import { spawn, spawnSync, type ChildProcess, type SpawnOptions } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { arr, obj, txt } from "./value.ts";
 
 const WIN = process.platform === "win32";
@@ -242,6 +243,49 @@ export function killGroup(pid: number, sig: StopSignal = "SIGTERM"): void {
     return;
   }
   signal(-pid, sig);
+}
+
+const BATCH_FILE = /\.(cmd|bat)$/i;
+
+/**
+ * Why `program` cannot be handed a prompt, or null when it can. On Windows, Bun refuses to pass
+ * a `.cmd` or `.bat` file any argument holding a cmd.exe metacharacter, which every prompt does,
+ * so a CLI found on PATH as such a shim (npm's global installs) is refused up front.
+ */
+export function promptRefusal(program: string): string | null {
+  const found = Bun.which(program);
+  if (!found) {
+    return `${program} is not on PATH`;
+  }
+  if (WIN && BATCH_FILE.test(found)) {
+    return `${program} is ${found}, a batch shim that cannot be passed a prompt on Windows. Install it as an .exe (with \`bun add -g\`, or the vendor's Windows installer) and put that first on PATH`;
+  }
+  return null;
+}
+
+const POSIX_SHELL = "/bin/sh";
+const GIT_ROOT_FROM_EXEC_PATH = ["..", "..", ".."];
+let windowsShell: string | undefined;
+
+// Git for Windows always ships sh.exe, and Alphonse already requires git, so its shell stands in
+// for /bin/sh even when Git's usr/bin is not on PATH.
+function gitForWindowsShell(): string {
+  const execPath = Bun.spawnSync(["git", "--exec-path"]).stdout.toString().trim();
+  const bundled = join(execPath, ...GIT_ROOT_FROM_EXEC_PATH, "usr", "bin", "sh.exe");
+  return existsSync(bundled) ? bundled : (Bun.which("sh") ?? POSIX_SHELL);
+}
+
+/**
+ * `argv` ready to run on this computer: a leading `/bin/sh` becomes Git for Windows' `sh.exe`
+ * on Windows, so the same shell scripts run everywhere. Leave argv bound for a Linux sandbox alone.
+ */
+export function hostArgv(argv: string[]): string[] {
+  const [program, ...rest] = argv;
+  if (!WIN || program !== POSIX_SHELL) {
+    return argv;
+  }
+  windowsShell ??= gitForWindowsShell();
+  return [windowsShell, ...rest];
 }
 
 export function spawnDetached(

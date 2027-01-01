@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { replaceFile } from "../../lib/plain-file.ts";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { die, need } from "../../lib/errors.ts";
 import { transitions } from "../logic/workflow.ts";
 import {
@@ -117,7 +117,7 @@ export function cmdEdit(jid: string, name: string, oldText: string, newText: str
     const dir = resolve(jobdir(jid));
     const path = resolve(dir, name);
     need(
-      path.startsWith(`${dir}/`) && path.endsWith(".md") && existsSync(path),
+      path.startsWith(dir + sep) && path.endsWith(".md") && existsSync(path),
       `no job file ${quoteLiteral(name)}`,
     );
     const text = readFileSync(path, "utf8");

@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { need } from "../../lib/errors.ts";
 import { locked } from "../../lib/lock.ts";
@@ -52,15 +52,14 @@ export function stopHint(): string {
   const found = Bun.which("alphonse-stop");
   let same = false;
   try {
-    same =
-      Boolean(found) &&
-      Bun.spawnSync(["realpath", found ?? ""])
-        .stdout.toString()
-        .trim() === Bun.spawnSync(["realpath", script]).stdout.toString().trim();
+    same = Boolean(found) && realpathSync(found ?? "") === realpathSync(script);
   } catch {
     same = false;
   }
-  return same ? "alphonse-stop" : script;
+  if (same) {
+    return "alphonse-stop";
+  }
+  return process.platform === "win32" ? `bun "${script}"` : script;
 }
 
 export function announceBoard(): void {

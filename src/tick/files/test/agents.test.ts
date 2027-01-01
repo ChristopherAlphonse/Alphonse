@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { NO_WRITE, WRITE_AREAS } from "../../core/policy.ts";
 import { opencodeStageAgents, stageFiles } from "../agents.ts";
 import { STAMP } from "../stamp.ts";
-import { areaOf, pipelineStages } from "../stages.ts";
+import { areaOf, needsSkillTool, pipelineStages } from "../stages.ts";
 
 const EXPLORE_TOOL = "subagent/alphonse-explore";
 
@@ -103,6 +103,28 @@ test("a claude stage agent is markdown with front matter: name, stamped descript
   expect(text.endsWith("\n")).toBe(true);
 });
 
+const claudeTools = (sid: string): string[] =>
+  (
+    /^tools: (.*)$/m.exec(stageFiles("claude")[`.claude/agents/alphonse-${sid}.md`] ?? "")?.[1] ??
+    ""
+  )
+    .split(", ")
+    .filter(Boolean);
+
+test("claude and opencode give the skill tool only to the stages that need it", () => {
+  for (const stage of pipelineStages()) {
+    const needed = needsSkillTool(stage);
+    const denied = rulesOf(opencodeAgent(stage.sid), "skill");
+    expect({ sid: stage.sid, tool: claudeTools(stage.sid).includes("Skill") }).toEqual({
+      sid: stage.sid,
+      tool: needed,
+    });
+    expect(denied).toEqual(needed ? [] : [{ action: "skill", resource: "*", effect: "deny" }]);
+  }
+  expect(claudeTools("build")).toContain("Skill");
+  expect(claudeTools("spec")).not.toContain("Skill");
+});
+
 test("a claude stage agent gets a model line only when its node names a model the CLI has", () => {
   const files = stageFiles("claude");
   const models = sids.map((sid) =>
@@ -183,10 +205,12 @@ test("the explore agent only reads, on every CLI, and runs on the small model ti
   const opencodeExplore = opencodeAgent("explore");
   expect(opencodeExplore.mode).toBe("subagent");
   expect(opencodeExplore.permissions).toEqual(
-    ["edit", "shell", "subagent", "webfetch", "websearch", "generate_image"].map((action) => ({
-      action,
-      resource: "*",
-      effect: "deny",
-    })),
+    ["edit", "shell", "subagent", "skill", "webfetch", "websearch", "generate_image"].map(
+      (action) => ({
+        action,
+        resource: "*",
+        effect: "deny",
+      }),
+    ),
   );
 });

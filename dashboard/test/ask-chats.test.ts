@@ -53,7 +53,6 @@ beforeEach(() => {
       filter: "all",
       zoomOverride: null,
       payloadSignature: "",
-      session: "",
       builtInStages: [],
       proposal: null,
     });

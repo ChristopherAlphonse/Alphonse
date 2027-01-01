@@ -85,6 +85,7 @@ function lastMainRequestTokens(events: Obj[]): number {
 }
 
 export const claude: Driver = {
+  system: "flag",
   args: (turn) => [args(turn), turn.question.slice(0, MAX_QUESTION_CHARS)],
   parse(done) {
     const events = done.out

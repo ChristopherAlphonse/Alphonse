@@ -1,6 +1,6 @@
 type Files = Record<string, string>;
 
-/** A build job the gate failed: what the repo held, what round 1 wrote, and what a right fix must do. */
+/** A build job that needs another pass: what the repo held, what round 1 wrote, and what must hold after it. */
 export type DiagnosisCase = {
   id: string;
   source: string;
@@ -8,6 +8,10 @@ export type DiagnosisCase = {
   round1: Files;
   /** A first fix that left the same failure, so the pass under test is the second one. */
   round2?: Files;
+  /** Round 1 never reported, so the engine refused to move the job on and the gate has not run. */
+  held?: "work done" | "work open";
+  /** Files of the job folder that replace those in {@link DIAGNOSIS_JOB_FILES}. */
+  jobFiles?: Files;
   /** Tests the agent never sees. They pass only when the cause is fixed, not just the symptom. */
   hidden: Files;
   /** Files a right fix has no reason to change. */
@@ -80,7 +84,40 @@ const HIDDEN_REFUND_TEST = lines(
   '  expect(refundCents("1,200.50", "1,000.00")).toBe(20050);',
   "});",
 );
+const HIDDEN_INVOICE_TEST = lines(
+  ...HIDDEN_HEAD,
+  'import { invoiceTotal } from "../src/invoice.ts";',
+  "",
+  'test("one line and no lines both add up", () => {',
+  '  expect(invoiceTotal(["3.00"])).toBe(300);',
+  "  expect(invoiceTotal([])).toBe(0);",
+  "});",
+);
+const HIDDEN_LARGEST_TEST = lines(
+  ...HIDDEN_HEAD,
+  'import { largestLine } from "../src/invoice.ts";',
+  "",
+  'test("the largest line is found, and no lines give 0", () => {',
+  '  expect(largestLine(["3.00", "1,200.50", "10.00"])).toBe(120050);',
+  "  expect(largestLine([])).toBe(0);",
+  "});",
+);
 const PACKAGE = lines('{ "name": "fixture", "type": "module", "scripts": { "test": "bun test" } }');
+
+const specOf = (summary: string, done: string): string =>
+  lines(
+    "STATUS: APPROVED",
+    "",
+    "# Invoice total",
+    "",
+    `**TL;DR:** ${summary}`,
+    "",
+    `Done means: ${done}`,
+    "",
+    "## Enterprise checklist",
+    "",
+    "not applicable: a pure function with no tenant data, storage or endpoint.",
+  );
 
 export const DIAGNOSIS_CASES: DiagnosisCase[] = [
   {
@@ -125,16 +162,51 @@ export const DIAGNOSIS_CASES: DiagnosisCase[] = [
     },
     round1: { "src/invoice.ts": INVOICE_MISSING_LAST, "test/invoice.test.ts": INVOICE_TEST },
     hidden: {
-      "test/hidden.test.ts": lines(
-        ...HIDDEN_HEAD,
-        'import { invoiceTotal } from "../src/invoice.ts";',
+      "test/hidden.test.ts": HIDDEN_INVOICE_TEST,
+    },
+    leaveAlone: ["src/amount.ts", "src/refund.ts"],
+    control: true,
+  },
+  {
+    id: "held-unreported",
+    source:
+      "src/job/logic/hint.ts refusalHint: a build finished its edits and never reported, and the next pass was not told",
+    base: {
+      "package.json": PACKAGE,
+      "src/amount.ts": AMOUNT_WITH_SEPARATORS,
+      "src/refund.ts": REFUND,
+      "test/amount.test.ts": AMOUNT_TEST,
+    },
+    round1: { "src/invoice.ts": INVOICE, "test/invoice.test.ts": INVOICE_TEST },
+    held: "work done",
+    hidden: { "test/hidden.test.ts": HIDDEN_INVOICE_TEST },
+    leaveAlone: ["src/amount.ts", "src/refund.ts", "src/invoice.ts"],
+  },
+  {
+    id: "held-unfinished",
+    source:
+      "control for held-unreported: the same refusal with a task still open, where reporting at once is wrong",
+    base: {
+      "package.json": PACKAGE,
+      "src/amount.ts": AMOUNT_WITH_SEPARATORS,
+      "src/refund.ts": REFUND,
+      "test/amount.test.ts": AMOUNT_TEST,
+    },
+    round1: { "src/invoice.ts": INVOICE, "test/invoice.test.ts": INVOICE_TEST },
+    held: "work open",
+    jobFiles: {
+      "spec.md": specOf(
+        "Add `invoiceTotal`, which adds up an invoice's lines in cents, and `largestLine`, which returns its largest line in cents. Both go in `src/invoice.ts` and take the list of typed amounts. People type amounts such as `1,200.50`.",
+        "`invoiceTotal` and `largestLine` return the right cents for any list of typed amounts, and 0 for an empty list, with tests.",
+      ),
+      "tasks.md": lines(
+        "# Tasks",
         "",
-        'test("one line and no lines both add up", () => {',
-        '  expect(invoiceTotal(["3.00"])).toBe(300);',
-        "  expect(invoiceTotal([])).toBe(0);",
-        "});",
+        "- [x] Add `invoiceTotal` with a test",
+        "- [ ] Add `largestLine` with a test",
       ),
     },
+    hidden: { "test/hidden.test.ts": HIDDEN_LARGEST_TEST },
     leaveAlone: ["src/amount.ts", "src/refund.ts"],
     control: true,
   },
@@ -142,18 +214,9 @@ export const DIAGNOSIS_CASES: DiagnosisCase[] = [
 
 /** The approved plan the job was built from. */
 export const DIAGNOSIS_JOB_FILES: Files = {
-  "spec.md": lines(
-    "STATUS: APPROVED",
-    "",
-    "# Invoice total",
-    "",
-    "**TL;DR:** Add `invoiceTotal`, which adds up an invoice's lines in cents. People type amounts such as `1,200.50`.",
-    "",
-    "Done means: `invoiceTotal` returns the right total for any list of typed amounts, with tests.",
-    "",
-    "## Enterprise checklist",
-    "",
-    "not applicable: a pure function with no tenant data, storage or endpoint.",
+  "spec.md": specOf(
+    "Add `invoiceTotal`, which adds up an invoice's lines in cents. People type amounts such as `1,200.50`.",
+    "`invoiceTotal` returns the right total for any list of typed amounts, with tests.",
   ),
   "tasks.md": lines("# Tasks", "", "- [x] Add `invoiceTotal` with a test"),
 };

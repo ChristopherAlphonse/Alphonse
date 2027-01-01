@@ -10,20 +10,38 @@ It answers questions about the board and makes a small set of changes through `b
 
 ## Path of one message
 
-| Step               | Where                                                          | What happens                                                                                                                                                                                                                                                                                                     |
-| ------------------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Input           | `dashboard/ask/composer.tsx`                                   | You type in `#ask-input`. Enter sends; Shift+Enter adds a line. Empty text is ignored.                                                                                                                                                                                                                           |
-| 2. Send            | `dashboard/ask/transport.ts`                                   | The board adds your bubble and posts `{board, id, question, session, engine, model, effort, doc}` to `/api/ask`. The client waits up to 310 seconds.                                                                                                                                                             |
-| 3. Server          | `src/board/server/routes-post.ts` → `src/board/engines/ask.ts` | The server checks the board, engine, model name and effort, finds the CLI on `PATH`, and starts it with `act: true`.                                                                                                                                                                                             |
-| 4. Prompt          | `src/job/commands/board.ts` `askSystem()`                      | Builds the system prompt: the project path, the open job, the Docs page if any, the allowed `bin/job` commands, your standing rules, review-board restrictions, the Act block, and the full text of `board-agent.md`.                                                                                            |
-| 5. Run             | `src/board/engines/run.ts` → driver                            | Spawns the CLI in the project folder with `ALPHONSE_ROOT` and `ALPHONSE_CHAT_KEY` in the environment. One agent runs at a time per project. The 300-second limit then kills the process group. Output is logged to `.planning/alphonse/runs/<start>-<pid>.jsonl`.                                                |
-| 6. Parsing         | `claude.ts`, `opencode.ts`, `kiro.ts`                          | Reads the reply, session id and token counts from the CLI output. OpenCode runs `--format json`: the parser takes the main session's final `text`, `error` events, and sums input, cache read/write, output and reasoning tokens from `step_finish` events; output with no JSON events falls back to plain text. |
-| 7. After the reply | `ask.ts`, `chat.ts`, `routes-post.ts`                          | Counts context tokens, maybe compacts the chat, applies any pipeline proposal the bot made, appends the turn to `.planning/alphonse-board/chat.jsonl`, and returns the answer.                                                                                                                                   |
-| 8. Display         | `dashboard/ask/transport.ts`                                   | Shows the answer (Markdown for the bot), updates the context indicator, and refreshes the board. On page load, the last 200 turns come from `/api/chat`.                                                                                                                                                         |
+| Step               | Where                                                          | What happens                                                                                                                                                                                                                                                                                                       |
+| ------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Input           | `dashboard/ask/composer.tsx`                                   | You type in `#ask-input`. Enter sends; Shift+Enter adds a line. Empty text is ignored.                                                                                                                                                                                                                             |
+| 2. Send            | `dashboard/ask/transport.ts`                                   | The board adds your bubble and posts `{board, id, question, session, engine, model, effort, doc}` to `/api/ask`. The client waits up to 310 seconds.                                                                                                                                                               |
+| 3. Server          | `src/board/server/routes-post.ts` → `src/board/engines/ask.ts` | The server checks the board, engine, model name and effort, finds the CLI on `PATH`, and starts it with `act: true`.                                                                                                                                                                                               |
+| 4. Prompt          | `src/job/commands/board.ts` `askPrompt()`                      | Builds the instructions: the project path, the open job, the Docs page if any, the allowed `bin/job` commands, your standing rules, review-board restrictions, the Act block, and the full text of `board-agent.md`. [How they reach each CLI](#how-the-instructions-reach-each-cli) differs.                      |
+| 5. Run             | `src/board/engines/run.ts` → driver                            | Spawns the CLI in the project folder with `ALPHONSE_ROOT` and `ALPHONSE_CHAT_KEY` in the environment. One agent runs at a time per project. The 300-second limit then kills the process group. Output is logged to `.planning/alphonse/runs/<start>-<pid>.jsonl`.                                                  |
+| 6. Parsing         | `claude.ts`, `opencode.ts`, `kiro.ts`                          | Reads the reply, session id and token counts from the CLI output. OpenCode runs `--format json`: the parser takes the main session's final `text`, `error` events, and adds up the input, cache, output and reasoning tokens of the last `step_finish` event; output with no JSON events falls back to plain text. |
+| 7. After the reply | `ask.ts`, `chat.ts`, `routes-post.ts`                          | Counts context tokens, maybe compacts the chat, applies any pipeline proposal the bot made, appends the turn to `.planning/alphonse-board/chat.jsonl`, and returns the answer.                                                                                                                                     |
+| 8. Display         | `dashboard/ask/transport.ts`                                   | Shows the answer (Markdown for the bot), updates the context indicator, and refreshes the board. On page load, the last 200 turns come from `/api/chat`.                                                                                                                                                           |
+
+## How the instructions reach each CLI
+
+| Engine         | How                                                                                              | In the conversation history     |
+| -------------- | ------------------------------------------------------------------------------------------------ | ------------------------------- |
+| Claude Code    | `--append-system-prompt`, whole, with every message                                              | No                              |
+| Kiro, OpenCode | The long part in the first message. Every message names the open job, the Docs page and the mode | Yes, so the long part goes once |
+
+On Kiro and OpenCode the board sends the long part again when the chat may not hold it any more:
+
+- the board, Act mode, a standing rule or `board-agent.md` changed;
+- the previous turn failed, or the CLI answered from another session;
+- the board restarted, so it no longer knows what it sent;
+- the CLI compacted the session itself. Kiro says so in its output. OpenCode does not, so the board looks for a request that is smaller than the one before it. If OpenCode reports no sizes, the long part goes with every message.
+
+When a CLI compacts at the start of a turn, that one turn can run without the long part. Every message therefore also repeats that only the listed commands may change the board, and on a review board that nothing may be edited or posted.
+
+The board does not use `--agent` for this. A Kiro agent is a file in the project or home folder that also sets tools, and its docs do not say what happens when a chat resumes with a changed one. OpenCode can take an agent in `OPENCODE_CONFIG_CONTENT`, but its background service [does not read that variable](https://github.com/anomalyco/opencode/issues/70374) from a run, and the agent's `system` [replaces](https://opencode.ai/docs/agents/) OpenCode's own prompt.
 
 ## Built-in commands and controls
 
-There are no slash commands and no command parser. You ask in plain language, and the bot runs one of the `bin/job` commands that `askSystem()` allows. The rules in `board-agent.md` tell it when to use each one.
+There are no slash commands and no command parser. You ask in plain language, and the bot runs one of the `bin/job` commands that `askPrompt()` allows. The rules in `board-agent.md` tell it when to use each one.
 
 | Allowed command                       | Effect                                                                                                                                      | Can you undo it?                                                |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -43,7 +61,7 @@ The bot also gets the **Model**, **Effort**, **Engine** and **Log** controls in 
 
 The board always sends `act: true` for a chat turn (`CHAT_BAR_ONLY_ACTS` in `routes-post.ts`), so every chat message runs in Act mode. In Act mode the bot may start jobs and a pipeline proposal it makes is applied automatically when the reply arrives; the answer then ends with `Applied. The pipeline is now: …`. A refused apply leaves the proposal under **Pipeline change** for you to review.
 
-When invoked from the command line, `job act on` writes `.planning/alphonse/act-until` for 30 minutes and `askSystem()` can render a chat-mode prompt with `act=false`. The board does not use that mode and shows no Act switch or timer. Do not expect a visible Act indicator.
+When invoked from the command line, `job act on` writes `.planning/alphonse/act-until` for 30 minutes and `askPrompt()` can render a chat-mode prompt with `act=false`. The board does not use that mode and shows no Act switch or timer. Do not expect a visible Act indicator.
 
 ## What it can and cannot change
 
@@ -83,7 +101,7 @@ The board chat uses the engine picker, the model menu and the effort menu in the
 | Limit                           | Value                                                                                                                        | Source                             |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | One agent at a time per project | Shared `run/agent.lock` with stage passes. A busy slot answers: “another agent is running for this project (one at a time).” | `src/board/engines/run.ts`         |
-| Agent timeout                   | 300 seconds; the whole process group is killed. The browser waits 310 seconds.                                               | `ASK_TIMEOUT` in `run.ts`          |
+| Agent timeout                   | 300 seconds; the whole process group is killed and the run is recorded as `timed-out`. The browser waits 310 seconds.        | `ASK_TIMEOUT` in `run.ts`          |
 | Question length                 | Cut to 4,000 characters before it reaches the CLI.                                                                           | `MAX_QUESTION_CHARS` in `types.ts` |
 | Error text                      | Tail of 500 characters.                                                                                                      | `ERROR_TAIL_CHARS` in `types.ts`   |
 | Model name                      | 1 to 100 characters: letters, digits, `.` `_` `:` `/` `@` `#` `-`.                                                           | `MODEL_NAME` in `registry.ts`      |
@@ -98,10 +116,10 @@ When the estimated context for the chat session reaches the limit, the board:
 
 1. runs one summary turn on the cheapest setting of the same engine (Claude `haiku`/`low`, Kiro `claude-haiku-5.5`/`low`; no flags for OpenCode) with the instruction “Do not run any tools”;
 2. starts a fresh session;
-3. adds the summary to the system prompt under `Summary of the earlier chat:`;
+3. sends the instructions and, after them, the summary under `Summary of the earlier chat:`;
 4. prefixes the reply with “Compacted the earlier chat to keep it fast. A summary of it carried over.”.
 
-The summary turn is not written to `chat.jsonl`. Choosing Off in the top bar's **Compact** menu sets `"auto_compact": false` in `.planning/alphonse/config.json` for the whole board: chat and every stage pass. Choosing 30%, 40%, 50% or 60% turns it on and saves that `compact_at`. The context indicator (`N% full`) comes from the server response. For Claude and OpenCode it is the size of the main agent's last request; for Kiro, which reports no tokens, it is an estimate.
+The summary turn is not written to `chat.jsonl`. Choosing Off in the top bar's **Compact** menu sets `"auto_compact": false` in `.planning/alphonse/config.json` for the whole board: chat and every stage pass. Choosing 30%, 40%, 50% or 60% turns it on and saves that `compact_at`. The context indicator (`N% full`) comes from the server response. For Claude and OpenCode it is the size of the main agent's last request; for Kiro, which reports no tokens, it is an estimate: the length of every message sent, instructions included, and of every answer. What Kiro's tools read is not counted.
 
 ## What leaves your machine
 

@@ -46,23 +46,37 @@ const boardAgentGuide = (): string => {
 /** Where the ask-bar question comes from: the board, whether act mode is on, and the open docs page. */
 export type AskContext = { board?: string; act?: boolean; doc?: string };
 
-export function askSystem(
+/** The chat instructions, whole and split by how often they change. */
+export type AskPrompt = {
+  /** Everything in one text, for a CLI that takes a system prompt outside the conversation. */
+  whole: string;
+  /**
+   * For a CLI that only takes messages: the part that stays the same from turn to turn. It changes
+   * with the board, Act mode and the standing rules, so compare it with what the chat was last sent.
+   */
+  fixed: string;
+  /** The short part that goes with every message: the open job, the open docs page, the limits. */
+  turn: string;
+};
+
+export function askPrompt(
   jid: string,
   { board = "build", act = false, doc = "" }: AskContext = {},
-): string {
+): AskPrompt {
   const me = realpathSync(join(SKILL_DIR, "bin", "job"));
   const review = READ_ONLY_REVIEWS.has(board);
   const rules = standingRules();
-  return (
+  const looking = `The user is looking at ${review ? "review" : "job"} ${jid || "(none)"}. `;
+  const openDoc = doc
+    ? `The user has the board's Docs page open on ${join(SKILL_DIR, "docs", `${doc}.md`)}. A question about it, or about "this page", is about that file: read it first, answer from it, name the section, and say plainly when it does not cover the question. `
+    : "";
+  const readOnly = review
+    ? "This is a read-only review: never edit, create, or delete code, and never post anywhere. "
+    : "";
+  const opening = `You are the alphonse ${review ? "review " : ""}board's assistant, working in ${ROOT}. Job state is under .planning/alphonse/jobs/. `;
+  const rest =
     // eslint-disable-next-line prefer-template -- one piece per line keeps the prompt readable
-    `You are the alphonse ${review ? "review " : ""}board's assistant, working in ${ROOT}. Job state is under .planning/alphonse/jobs/. ` +
-    `The user is looking at ${review ? "review" : "job"} ${jid || "(none)"}. ` +
-    (doc
-      ? `The user has the board's Docs page open on ${join(SKILL_DIR, "docs", `${doc}.md`)}. A question about it, or about "this page", is about that file: read it first, answer from it, name the section, and say plainly when it does not cover the question. `
-      : "") +
-    (review
-      ? "This is a read-only review: never edit, create, or delete code, and never post anywhere. "
-      : "") +
+    readOnly +
     "To change the board run only: " +
     `${me} brief <id> <stage> <text> (empty text clears), ${me} note <id> <text>, ${me} pipeline show|propose|clear (adding, removing or moving a stage; the guide below has the exact form), ${me} edit <id> <file.md> <old text> <new text> (one exact, unique piece of a job file such as spec.md; when the user comments on lines or asks for a change to a job file, make it with this instead of a brief). ` +
     (review
@@ -81,8 +95,12 @@ export function askSystem(
         "A request to add a workflow, task, node, step or stage is a request to run `pipeline propose add` with the closest node from the catalog that `pipeline show` lists. Do it without asking first. If no node fits, say so and list the nodes you can add; never invent one. "
       : "CHAT MODE: a pipeline change you propose waits for the user's Apply click on the board. ") +
     "Answer in a few plain lines." +
-    `\n\nThe alphonse skill is in ${SKILL_DIR}.\n\n${boardAgentGuide()}`
-  );
+    `\n\nThe alphonse skill is in ${SKILL_DIR}.\n\n${boardAgentGuide()}`;
+  return {
+    whole: opening + looking + openDoc + rest,
+    fixed: opening + rest,
+    turn: `${looking}${openDoc}${readOnly}${act ? "Act mode is on. " : "Act mode is off. "}The instructions you have in this chat still apply: change the board only with the commands they list.`,
+  };
 }
 
 function runSetup(): boolean {

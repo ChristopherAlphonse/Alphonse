@@ -179,6 +179,7 @@ test("opencode parse strips colour codes and keeps the session it was given", ()
   expect(opencode.parse(done("\x1b[32mhello\x1b[0m\n"), { session: "s" })).toEqual({
     answer: "hello",
     session: "s",
+    compacted: true,
   });
 });
 
@@ -207,6 +208,7 @@ test("opencode parse reports the size of the last main step, not the turn's tota
     answer: "the answer",
     session: "ses_main",
     reported: 1215,
+    request: 1210,
   });
 });
 
@@ -217,6 +219,24 @@ test("opencode parse reports the smaller step that follows a compaction inside t
     text("ses_main", "the answer"),
   ]);
   expect(opencode.parse(done(out), state)).toMatchObject({ reported: 5031 });
+});
+
+const compactedIn = (sizes: number[], lastRequest?: number) => {
+  const steps = sizes.map((size) => step("ses_main", size, 0, 0, 900));
+  const out = jsonl([...steps, text("ses_main", "the answer")]);
+  const parsed = opencode.parse(done(out), { session: "", lastRequest });
+  return "compacted" in parsed;
+};
+
+test("opencode parse takes a request smaller than the one before it for a compaction", () => {
+  expect(compactedIn([1000, 1200])).toBe(false);
+  expect(compactedIn([1000, 400])).toBe(true);
+  expect(compactedIn([1000, 400, 1200])).toBe(true);
+});
+
+test("opencode parse compares the first request with the previous turn's last one", () => {
+  expect(compactedIn([1000, 1200], 900)).toBe(false);
+  expect(compactedIn([1000, 1200], 1100)).toBe(true);
 });
 
 test("opencode parse keeps the last known size when a later step carries no tokens", () => {
@@ -234,10 +254,12 @@ test("opencode parse reports an error event and keeps plain text as a fallback",
   expect(opencode.parse(done("\x1b[32mhello\x1b[0m\n"), state)).toEqual({
     answer: "hello",
     session: "",
+    compacted: true,
   });
   expect(opencode.parse(done('{"hello":"world"}\n'), state)).toEqual({
     answer: '{"hello":"world"}',
     session: "",
+    compacted: true,
   });
 });
 
@@ -261,4 +283,30 @@ test("kiro puts system and question in one prompt argument and trusts only two t
 test("kiro cuts the question to the limit", () => {
   const [args] = kiro.args({ ...turn, question: "q".repeat(MAX_QUESTION_CHARS + 50) });
   expect(args.at(-1)).toBe(`SYS\n\nUser: ${"q".repeat(MAX_QUESTION_CHARS)}`);
+});
+
+const kiroEnd = {
+  type: "runFinished",
+  data: { status: "success", finalText: "ok", sessionId: "k1" },
+};
+const kiroUpdate = (sessionUpdate: string) => ({
+  type: "sessionUpdate",
+  data: { update: { sessionUpdate } },
+});
+
+test("kiro parse reports the message of a run that ended with runError", () => {
+  const failed = (data: object) =>
+    kiro.parse(done(jsonl([{ type: "runError", data }]), "", 1), state);
+  expect(failed({ sessionId: null, stage: "prompt", message: "limit reached" })).toEqual({
+    error: "limit reached",
+    dropSession: true,
+  });
+  expect(failed({ stage: "prompt" })).toEqual({ error: "kiro failed", dropSession: true });
+});
+
+test("kiro parse says when the session was compacted during the turn", () => {
+  const plain = kiro.parse(done(jsonl([kiroUpdate("tool_call"), kiroEnd])), state);
+  expect(plain).not.toHaveProperty("compacted");
+  const compacted = kiro.parse(done(jsonl([kiroUpdate("compaction_update"), kiroEnd])), state);
+  expect(compacted).toMatchObject({ answer: "ok", compacted: true });
 });

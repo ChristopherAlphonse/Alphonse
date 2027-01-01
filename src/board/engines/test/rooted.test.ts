@@ -115,6 +115,13 @@ test("a second agent while one runs is refused as busy", () => {
   expect(out["busy"]).toEqual({ auth: false, busy: true, message: "" });
 });
 
+test("only a run stopped at its time limit is closed as timed out", () => {
+  expect(out["timedOut"].message).toContain("timed out after 0.2s");
+  expect(out["timedOutExits"]).toBe(1);
+  expect(out["exitsAfterKill"]).toBe(1);
+  expect(out["exitsAdded"]).toBe(2);
+});
+
 test("ask refuses an unknown board, a disabled engine and a bad model name", () => {
   expect(out["noBoard"]).toEqual({ error: "no board 'nope'" });
   expect(out["notEnabled"].error).toContain("opencode is not enabled");

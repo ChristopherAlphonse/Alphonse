@@ -25,10 +25,11 @@ const newDir = (opts: { harness?: string; git?: boolean } = {}) => {
 };
 
 // A home folder of its own keeps setup from touching the real ~/.zshenv, ~/.local/bin and skill links.
-const setup = (root: string, home: string, args: string[] = []) =>
+const setup = (root: string, home: string, args: string[] = [], stage = "") =>
   tick(root, ["setup", ...args], {
     HOME: home,
     SHELL: "/bin/zsh",
+    ALPHONSE_STAGE: stage,
     ALPHONSE_OWNER_PID: "1", // an owner with no harness name, so nothing is guessed from the parent processes
   });
 
@@ -112,4 +113,17 @@ test("setup links alphonse-stop into ~/.local/bin and adds the folder to PATH in
     join(REPO, "bin", "alphonse-stop"),
   );
   expect(readFileSync(join(home, ".zshenv"), "utf8")).toContain("$HOME/.local/bin");
+});
+
+test("setup in a stage pass changes nothing, and tells a person who ran it by hand why", () => {
+  const root = newDir({ harness: "claude", git: true });
+  const home = newDir();
+  mkdirSync(join(home, ".kiro", "skills"), { recursive: true });
+  const run = setup(root, home, [], "build");
+  expect(run.code).toBe(0);
+  expect(run.out).toContain("setup: skipped, because ALPHONSE_STAGE=build marks a stage pass");
+  expect(run.out).toContain("unset ALPHONSE_STAGE");
+  expect(existsSync(join(home, ".kiro", "skills", "alphonse"))).toBe(false);
+  expect(existsSync(join(home, ".zshenv"))).toBe(false);
+  expect(existsSync(join(root, ".claude"))).toBe(false);
 });

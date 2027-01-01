@@ -1,12 +1,15 @@
 import { closeSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { openPlain, replaceFile } from "../../lib/plain-file.ts";
-import { closeRun, openRun, runFinalText, type RunLabel } from "../../job/runs.ts";
+import { closeRun, interruptRun, openRun, runFinalText, type RunLabel } from "../../job/runs.ts";
 import { sandboxCommand, stopSandbox } from "../../job/sandbox.ts";
+import { withCallerEnv } from "../../job/sbx.ts";
+import { EXIT_TIMED_OUT } from "../../job/usage.ts";
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
 import { killGroup, procStart, spawnDetached } from "../../lib/compat.ts";
 import { formatJson, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
+import { STAGE_VARIABLE } from "../../lib/stage-env.ts";
 import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
 import { stepLimit } from "../core/steps.ts";
@@ -18,8 +21,6 @@ import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
 
 const DEFAULT_PASS_TIMEOUT_SECONDS = 7200;
 const STOP_GRACE_MS = 5000;
-/** What {@link runAgent} returns for a pass it stopped at `pass_timeout`. */
-export const EXIT_TIMED_OUT = 124;
 const UNKNOWN_SIGNAL = 1;
 
 function passTimeout(): number {
@@ -112,7 +113,8 @@ export async function runAgent(
   const { applied, note } = applyCompaction(harness, isCustomArgv(custom) ? undefined : tier);
   log(harness, note);
   const inherited = withPassCache(harness, process.env);
-  const env = passEnv(inherited, applied, opencodePassConfig(harness, stage, runAs.agent));
+  const configured = passEnv(inherited, applied, opencodePassConfig(harness, stage, runAs.agent));
+  const env = withCallerEnv(configured, { [STAGE_VARIABLE]: stage || label.source });
   const command = sandboxCommand(harness, cliArgv, env, label.job);
   const [program = "", ...programArgs] = command.argv;
   const dir = join(STATE, "run");
@@ -152,7 +154,10 @@ export async function runAgent(
       }),
     );
     try {
-      const result = await waitForExit(pid, exited, limit, signal);
+      const result = await waitForExit(pid, exited, limit, signal).catch((error: unknown) => {
+        interruptRun(runPath);
+        throw error;
+      });
       log(harness, `exit ${result}`);
       closeRun(runPath, result);
       process.stdout.write(`${runFinalText(runPath)}\n`);

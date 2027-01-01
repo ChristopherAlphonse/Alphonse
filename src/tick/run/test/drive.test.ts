@@ -4,8 +4,18 @@ import { join } from "node:path";
 import { asHuman, job, jobDir, readJob } from "../../../job/commands/test/fixture.ts";
 import { HARNESSES } from "../../core/env.ts";
 import { answer, inRoot, src } from "../../test/fixture.ts";
-import { ID, agentPasses, jobCall, projectAtBuild, removeProjects } from "./project-at-build.ts";
+import {
+  ID,
+  agentPasses,
+  briefOf,
+  jobCall,
+  projectAtBuild,
+  removeProjects,
+} from "./project-at-build.ts";
 
+const HELD = "LAST PASS WAS HELD";
+const NOT_REPORTED = "run `job status <id> READY` first";
+const REPORTS_FROM_PASS_2 = `[ "$(wc -l < passes.txt)" -lt 2 ] || ${jobCall(`status ${ID} READY done`)}`;
 const FINISHED_TASKS = "- [x] 1.0 Build it\n  - [x] 1.1 Test it\n";
 
 afterEach(removeProjects);
@@ -178,4 +188,53 @@ test("one job that moves is progress even when another is stuck", () => {
   const [round] = driveRounds(root, 1);
   expect(round?.status).toContain("d-2 spec exit 0: held");
   expect(round?.hasProgress).toBe(true);
+});
+
+const sharedPart = (brief: string): string => brief.split("For this job:")[0] ?? "";
+
+for (const harness of HARNESSES) {
+  test(`${harness}: a refused stage is told why in its next brief, after the same shared part`, () => {
+    const root = projectAtBuild("echo 'the closing message'", harness);
+    drive(root, 2, harness);
+    const [first, second] = [briefOf(root, 1), briefOf(root, 2)];
+    expect(first).not.toContain(HELD);
+    expect(second).toContain(HELD);
+    expect(second).toContain(NOT_REPORTED);
+    expect(second).not.toContain("the closing message");
+    expect(sharedPart(second)).toBe(sharedPart(first));
+    expect(boardView(root).needs.why).toContain(NOT_REPORTED);
+  });
+}
+
+test("a job that advanced no longer carries the reason an earlier stage was held", () => {
+  const root = projectAtBuild(REPORTS_FROM_PASS_2, "claude", { checks: { test: "false" } });
+  drive(root, 4);
+  expect(briefOf(root, 2)).toContain(HELD);
+  expect(briefOf(root, 3)).toContain("Stage repair:");
+  expect(briefOf(root, 3)).not.toContain(HELD);
+});
+
+test("Try again on a finished build that never reported tells the next pass why it was held", () => {
+  const root = projectAtBuild("true");
+  writeFileSync(join(jobDir(root, ID), "tasks.md"), FINISHED_TASKS);
+  drive(root, 2);
+  expect(agentPasses(root)).toBe(1);
+  expect(asHuman(root, `cmdRetry("${ID}");`).code).toBe(0);
+  drive(root, 1);
+  expect(briefOf(root, 2)).toContain(NOT_REPORTED);
+});
+
+test("a pass after one that failed is told its work may be unfinished, not only what was refused", () => {
+  const root = projectAtBuild("exit 7");
+  drive(root, 2);
+  expect(briefOf(root, 2)).toContain("the agent exited with code 7, so its work may be unfinished");
+  expect(briefOf(root, 2)).toContain(NOT_REPORTED);
+});
+
+test("a refusal only a person can settle is not kept for an agent", () => {
+  const root = projectAtBuild("printf 'STATUS: READY\\n' > .planning/alphonse/jobs/d-2/spec.md");
+  expect(job(root, ["status", ID, "READY", "no test fits"]).code).toBe(0);
+  expect(job(root, ["create", "d-2", "Second", "--quick"]).code).toBe(0);
+  expect(drive(root, 1)[0]).toContain("d-2 spec exit 0: held (refused: spec not approved");
+  expect(existsSync(join(jobDir(root, "d-2"), "refused.json"))).toBe(false);
 });

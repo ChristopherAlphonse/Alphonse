@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { sandboxCommand } from "../../src/job/sandbox.ts";
-import { loadJob } from "../../src/job/state.ts";
+import { type Job, loadJob } from "../../src/job/state.ts";
 import { writeAll } from "../lib/run-eval.ts";
 import { DIAGNOSIS_CASES, type DiagnosisCase } from "./cases.ts";
 import type { Measured } from "./grade.ts";
@@ -33,6 +33,10 @@ export const testRunner =
 const read = (dir: string, path: string): string =>
   existsSync(join(dir, path)) ? readFileSync(join(dir, path), "utf8") : "";
 
+/** The status the last pass recorded for the stage the job is at, or "" when it recorded none. */
+export const reportedBy = ({ stage, outcome }: Pick<Job, "stage" | "outcome">): string =>
+  outcome?.stage === stage ? outcome.status : "";
+
 /**
  * Measures the worktree a build pass left. It works on copies under `scratch`, so the fixture's own
  * tests, the hidden tests and the round 1 source never reach the worktree.
@@ -42,7 +46,7 @@ export function measure(
   scratch: string,
   each: DiagnosisCase,
   run: RunTests,
-): Measured {
+): Omit<Measured, "reported"> {
   const start = { ...each.base, ...each.round1 };
   const pick = (folder: string) =>
     Object.fromEntries(Object.entries(start).filter(([path]) => path.startsWith(folder)));
@@ -79,12 +83,14 @@ export function measure(
 
 if (import.meta.main) {
   const [, , jobId = "", caseId = ""] = process.argv;
-  const { worktree } = loadJob(jobId);
+  const job = loadJob(jobId);
+  const { worktree } = job;
   const found = DIAGNOSIS_CASES.find(({ id }) => id === caseId);
   if (!worktree || !found) {
     console.error("usage: measure.ts <job with a worktree> <case>");
     process.exit(1);
   }
   const run = testRunner((argv) => sandboxCommand("checks", argv, process.env, jobId));
-  console.log(JSON.stringify(measure(worktree, `${worktree}-measure`, found, run)));
+  const measured = measure(worktree, `${worktree}-measure`, found, run);
+  console.log(JSON.stringify({ ...measured, reported: reportedBy(job) } satisfies Measured));
 }

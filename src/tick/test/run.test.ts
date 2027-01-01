@@ -15,6 +15,7 @@ test("the built-in harness command gets the brief as its last argument", () => {
   expect(stageArgv(undefined, "opencode", "brief")).toEqual([
     "opencode",
     "run",
+    "--standalone",
     "--format",
     "json",
     "brief",

@@ -55,6 +55,29 @@ test("a command that outlives pass_timeout is stopped and reports 124", () => {
   expect(Date.now() - started).toBeLessThan(15_000);
 });
 
+test("a pass that is aborted rejects, and its usage row says interrupted straight away", () => {
+  const root = makeRoot();
+  roots.push(root);
+  writeConfig(root, { harness: "claude", stage_command: sh("touch started; sleep 30") });
+  const run = inRoot(
+    root,
+    `import { existsSync } from "node:fs";
+     import { runAgent } from ${src("tick/run/agent.ts")};
+     import { savedUsage } from ${src("job/usage.ts")};
+     const ctl = new AbortController();
+     const pass = runAgent("claude", "hi", { source: "stage", job: "acme-1", stage: "build" }, ctl.signal)
+       .then(() => "finished", (error) => error.constructor.name);
+     while (!existsSync("started")) await Bun.sleep(20);
+     ctl.abort();
+     console.log(JSON.stringify({ ended: await pass, rows: savedUsage() }));
+     process.exit(0);`,
+  );
+  const { ended, rows } = answer(run);
+  expect(ended).toBe("Interrupted");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ job: "acme-1", outcome: "interrupted", exit: null, cost: null });
+});
+
 test("pass_timeout must be a positive whole number of seconds", () => {
   for (const bad of [0, -5, 1.5, "10"]) {
     const { outcome } = agent({ pass_timeout: bad, stage_command: ["true"] });
@@ -151,6 +174,44 @@ test("a tier the caller names does not count under a stage_command, which picks 
     tier: "small",
   });
   expect(compactEnv(root)).toBe("50 640000");
+});
+
+const ON_PATH = { claude: "claude", opencode: "opencode", kiro: "kiro-cli" };
+
+test.each(["claude", "opencode", "kiro"] as const)(
+  "the %s process sees which stage it runs, whatever the shell that started tick says",
+  (harness) => {
+    const root = makeRoot({ harness });
+    roots.push(root);
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, ON_PATH[harness]),
+      `#!/bin/sh\nprintf '%s ' "$ALPHONSE_STAGE" >> ${join(root, "stages.txt")}\n`,
+      { mode: 0o755 },
+    );
+    const run = inRoot(
+      root,
+      `import { runAgent } from ${src("tick/run/agent.ts")};
+       await runAgent("${harness}", "hi", { source: "loop", job: "acme-1", stage: "build" });
+       await runAgent("${harness}", "hi", { source: "probe" });
+       process.exit(0);`,
+      { PATH: `${bin}:${process.env["PATH"] ?? ""}`, ALPHONSE_STAGE: "from-the-shell" },
+    );
+    expect(run.code, run.err).toBe(0);
+    expect(readFileSync(join(root, "stages.txt"), "utf8")).toBe("build probe ");
+  },
+);
+
+const realSandbox =
+  Boolean(Bun.which("srt")) && (process.platform !== "linux" || Boolean(Bun.which("bwrap")));
+
+test.if(realSandbox)("the stage reaches the agent through the srt sandbox", () => {
+  const { root } = agent({
+    sandbox: {},
+    stage_command: sh('printf %s "$ALPHONSE_STAGE" > .planning/alphonse/stage.txt'),
+  });
+  expect(readFileSync(join(root, ".planning", "alphonse", "stage.txt"), "utf8")).toBe("test");
 });
 
 const readCacheTtl = {

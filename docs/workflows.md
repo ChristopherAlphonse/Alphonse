@@ -100,6 +100,7 @@ Reviewers apply the [review standard](review-standard.md): a finding needs evide
 - Text under a heading such as Notes, Unknown or Not reviewed must be a `[lead]` line, and a later stage must settle every lead.
 - `verified.md` must hold exactly one ruling per finding, and none for a finding that does not exist.
 - `investigated.md` must end every `UNVERIFIABLE` finding and every lead from `disprove` as `CONFIRMED` or `DROPPED`.
+- A quote under a ruling in `verified.md` or `investigated.md` must cite real lines and hold at most 10. A ruling without a quote is accepted, so older audits can move on.
 - `attacks.md` must hold one result per confirmed finding, and cite the test that was run. A `REFUTED` finding leaves the report.
 - `remediation.md` must plan every confirmed finding once.
 - The counts and coverage in `report.md` must match the rulings. A confirmed critical or high finding rules out the two better assessments, and `PASSED REVIEWED CONTROLS` needs no confirmed finding. `UNREAD` counts the source files no stage says it opened, and `PASSED REVIEWED CONTROLS` needs it to be 0. No category may be open, and the report may hold no section of open items.

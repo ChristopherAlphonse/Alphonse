@@ -11,19 +11,47 @@ const COMPACT_AT = 50;
 const COMPACT_WINDOW_TOKENS = 200_000;
 const JSON_INDENT = 2;
 
-const chatTokens = new Map<string, number>();
+const MAX_CHATS = 200;
+
+/** What the board knows about one CLI session. It is lost when the board restarts. */
+export type Chat = {
+  /** The conversation's size now. */
+  tokens: number;
+  /** Prompt tokens of the main agent's last request, from a CLI that reports them. */
+  request?: number | undefined;
+  /** Hash of the instructions the conversation holds. Left out when it may not hold any. */
+  instructions?: string | undefined;
+};
+
+const chats = new Map<string, Chat>();
 
 export const estimate = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN);
-export const tokensOf = (session: string): number | undefined => chatTokens.get(session);
+export const chatOf = (session: string): Chat | undefined => chats.get(session);
 export const contextPct = (tokens: number, window: number): number =>
   Math.round((tokens * PERCENT) / window);
 
-export function countTurn(old: string, now_: string, tokens: number): void {
-  chatTokens.delete(old);
+/** Records a finished turn under the session to resume next, and keeps the {@link MAX_CHATS} newest. */
+export function countTurn(old: string, now_: string, chat: Chat): void {
+  chats.delete(old);
+  chats.delete(now_);
   if (now_) {
-    chatTokens.set(now_, tokens);
+    chats.set(now_, chat);
+  }
+  const [oldest = ""] = chats.keys();
+  if (chats.size > MAX_CHATS) {
+    chats.delete(oldest);
   }
 }
+
+/** Keeps the chat's size, and makes its next message carry the instructions again. */
+export function forgetInstructions(session: string): void {
+  const chat = chats.get(session);
+  if (chat) {
+    chats.set(session, { ...chat, instructions: undefined });
+  }
+}
+
+export const forgetChat = (session: string): boolean => chats.delete(session);
 
 const positive = (value: unknown, dflt: number): number =>
   typeof value === "number" && value > 0 ? value : dflt;

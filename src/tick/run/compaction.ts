@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { compactSetting } from "../../board/engines/compact.ts";
 import { JSON_INDENT, readJson, stripJsonc } from "../../lib/json.ts";
 import { type Obj, isObj, obj } from "../../lib/value.ts";
+import { withCallerEnv } from "../../job/sbx.ts";
 import { config } from "../../job/state.ts";
 import { tierWindow } from "../core/compact-window.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
@@ -141,13 +142,12 @@ export function passEnv(
   } = inherited;
   const opencodeConfig = merge(applied?.opencode ?? {}, passConfig);
   const isOpencodeTouched = Object.keys(opencodeConfig).length > 0;
-  return {
-    ...rest,
+  return withCallerEnv(rest, {
     ...applied?.env,
     ...(isOpencodeTouched && {
       [OPENCODE_CONFIG_ENV]: JSON.stringify(
         merge(inheritedOpencodeConfig(inherited[OPENCODE_CONFIG_ENV]), opencodeConfig),
       ),
     }),
-  };
+  });
 }

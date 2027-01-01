@@ -29,8 +29,12 @@ export function projectAtBuild(
 ): string {
   const root = makeRoot();
   roots.push(root);
-  const counted = `echo ran >> "${join(root, "passes.txt")}"; ${script}`;
-  writeConfig(root, { harness, stage_command: ["sh", "-c", counted], ...config });
+  const recorded = [
+    `echo ran >> "${join(root, "passes.txt")}"`,
+    `printf %s "$0" > "${root}/brief-$(($(wc -l < "${join(root, "passes.txt")}"))).txt"`,
+    script,
+  ].join("; ");
+  writeConfig(root, { harness, stage_command: ["sh", "-c", recorded, "{prompt}"], ...config });
   writeFileSync(
     join(root, ".planning", "alphonse", "probe.json"),
     JSON.stringify({ [harness]: shellVersion() }),
@@ -47,3 +51,7 @@ export const agentPasses = (root: string): number =>
   existsSync(join(root, "passes.txt"))
     ? readFileSync(join(root, "passes.txt"), "utf8").trim().split("\n").length
     : 0;
+
+/** The prompt the fake agent got on its `pass`th run, counted from 1. */
+export const briefOf = (root: string, pass: number): string =>
+  readFileSync(join(root, `brief-${pass}.txt`), "utf8");

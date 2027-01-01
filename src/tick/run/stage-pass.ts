@@ -7,6 +7,7 @@ import { customStageCommand, isCustomArgv } from "./argv.ts";
 import { stagePrompt } from "./prompt.ts";
 
 const KIRO_DEFAULT_MODEL = "auto";
+const NO_STAGE = "";
 
 export type StagePass = {
   source: string;
@@ -42,12 +43,26 @@ export function modelOverride(
   return isMissing ? KIRO_DEFAULT_MODEL : raised;
 }
 
+const offeredModels = (harness: Harness): string[] => (harness === "kiro" ? kiroModelList() : []);
+
+/**
+ * What a pass that belongs to no stage runs as at `tier`, on the CLI's default agent. Empty when the
+ * model is not Alphonse's to pick: under a `stage_command`, and on OpenCode, which has no tiers.
+ */
+export function runAsTier(harness: Harness, tier: string): RunAs {
+  if (isCustomArgv(customStageCommand())) {
+    return {};
+  }
+  const model = modelOverride(harness, NO_STAGE, offeredModels(harness), tier);
+  return model ? { model, tier } : {};
+}
+
 function runAs(harness: Harness, stage: string, tier?: string): RunAs {
   const agent = isCustomArgv(customStageCommand()) ? null : stageAgent(stage);
   if (!agent) {
     return {};
   }
-  const model = modelOverride(harness, stage, harness === "kiro" ? kiroModelList() : [], tier);
+  const model = modelOverride(harness, stage, offeredModels(harness), tier);
   return { agent, tier: passTier(harness, stage, tier), ...(model && { model }) };
 }
 

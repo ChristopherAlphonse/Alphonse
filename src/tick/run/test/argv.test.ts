@@ -14,6 +14,7 @@ test("each harness has its own command with the brief as the last argument", () 
   expect(stageArgv(undefined, "opencode", "B")).toEqual([
     "opencode",
     "run",
+    "--standalone",
     "--format",
     "json",
     "B",

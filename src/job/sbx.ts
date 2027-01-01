@@ -86,9 +86,26 @@ function recordedRepos(profile: string): string[] | null {
   return record["name"] === sbxName(profile) ? strs(record["repos"]) : null;
 }
 
+const callerNames = new WeakMap<Env, Set<string>>();
+
+/**
+ * `env` with `added` over it, for a command that may run in a Docker sandbox. It records that the
+ * caller chose `added`, so {@link sbxCommand} passes those variables on even when the user's shell
+ * already holds the same value. The record belongs to the returned object: spreading it into a new
+ * one loses the record.
+ */
+export function withCallerEnv(env: Env, added: Env): Env {
+  const merged = { ...env, ...added };
+  callerNames.set(merged, new Set([...(callerNames.get(env) ?? []), ...Object.keys(added)]));
+  return merged;
+}
+
 function passedOn(env: Env, tmp: string): string[] {
+  const chosen = callerNames.get(env);
+  const isCallers = (key: string, value?: string): boolean =>
+    chosen?.has(key) || process.env[key] !== value;
   const set: Env = {
-    ...Object.fromEntries(Object.entries(env).filter(([key, value]) => process.env[key] !== value)),
+    ...Object.fromEntries(Object.entries(env).filter(([key, value]) => isCallers(key, value))),
     ALPHONSE_ROOT: ROOT,
     ALPHONSE_NO_WATCH: "1",
     [IN_SBX_VARIABLE]: "1",
@@ -109,7 +126,8 @@ export type SbxRun = { profile: string; argv: string[]; env: Env; tmp: string; r
 
 /**
  * A command wrapped so that it runs inside the project's Docker sandbox, in the folder `sbx` is
- * started from. Only the variables the caller added to its own environment are passed on.
+ * started from. Only the variables the caller added to its own environment are passed on: those it
+ * named with {@link withCallerEnv}, and any whose value differs from this process's own.
  *
  * @throws {Refused} when `sbx` is missing, when `tick sandbox` has not made this sandbox, or when
  * the job's repository was not shared with it. It never falls back to running on the computer.

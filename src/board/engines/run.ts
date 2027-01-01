@@ -8,6 +8,8 @@ import { LockBusy, flock } from "../../lib/lock.ts";
 import { closeRun, openRun, type RunLabel } from "../../job/runs.ts";
 import { sandboxEngineCommand, stopSandbox } from "../../job/sandbox.ts";
 import { ROOT, STATE, audit, now } from "../../job/state.ts";
+import { EXIT_TIMED_OUT } from "../../job/usage.ts";
+import { STAGE_VARIABLE } from "../../lib/stage-env.ts";
 import type { Done } from "./types.ts";
 
 const MS_PER_SECOND = 1000;
@@ -18,10 +20,15 @@ const AUTH_FAILURE =
 
 export class Busy extends Error {}
 export class AuthBlocked extends Error {}
+class TimedOut extends Error {}
 
 type Env = Record<string, string | undefined>;
 
-function waitForExit(child: ReturnType<typeof spawn>, pid: number): Promise<number> {
+function waitForExit(
+  child: ReturnType<typeof spawn>,
+  pid: number,
+  limitMs: number,
+): Promise<number> {
   return new Promise<number>((resolve, reject) => {
     const timer = setTimeout(() => {
       try {
@@ -29,8 +36,8 @@ function waitForExit(child: ReturnType<typeof spawn>, pid: number): Promise<numb
       } catch (killError) {
         console.log("engines: cannot kill agent group", killError);
       }
-      reject(new Error(`timed out after ${ASK_TIMEOUT / MS_PER_SECOND}s`));
-    }, ASK_TIMEOUT);
+      reject(new TimedOut(`timed out after ${limitMs / MS_PER_SECOND}s`));
+    }, limitMs);
     child.on("error", (error) => {
       clearTimeout(timer);
       reject(error);
@@ -49,11 +56,21 @@ interface ChildSpec {
   env: Env;
   run: string;
   block: string;
+  limitMs: number;
 }
 
-async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Promise<Done> {
+async function runChild({
+  label,
+  args,
+  stdin,
+  env,
+  run,
+  block,
+  limitMs,
+}: ChildSpec): Promise<Done> {
   const engine = label.harness;
-  const command = sandboxEngineCommand(engine, args, env, label.job);
+  const { [STAGE_VARIABLE]: _inheritedStage, ...chatEnv } = env;
+  const command = sandboxEngineCommand(engine, args, chatEnv, label.job);
   const [exe = "", ...rest] = command.argv;
   const child = spawn(exe, rest, {
     cwd: ROOT,
@@ -89,8 +106,8 @@ async function runChild({ label, args, stdin, env, run, block }: ChildSpec): Pro
       );
       child.stdin?.end(stdin);
     }
-    const code = await waitForExit(child, pid).catch((error: unknown) => {
-      closeRun(runPath, UNKNOWN_EXIT);
+    const code = await waitForExit(child, pid, limitMs).catch((error: unknown) => {
+      closeRun(runPath, error instanceof TimedOut ? EXIT_TIMED_OUT : UNKNOWN_EXIT);
       throw error;
     });
     closeRun(runPath, code);
@@ -111,6 +128,7 @@ export async function runAgent(
   args: string[],
   stdin: string | null,
   env: Env,
+  limitMs = ASK_TIMEOUT,
 ): Promise<Done> {
   const engine = label.harness;
   const run = join(STATE, "run");
@@ -127,7 +145,7 @@ export async function runAgent(
     } catch (error) {
       throw error instanceof LockBusy ? new Busy() : error;
     }
-    return await runChild({ label, args, stdin, env, run, block });
+    return await runChild({ label, args, stdin, env, run, block, limitMs });
   } finally {
     closeSync(slot);
   }

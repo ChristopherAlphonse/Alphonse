@@ -1,24 +1,27 @@
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { type Obj, txt } from "../../lib/value.ts";
-import { askSystem } from "../../job/commands/board.ts";
+import { askPrompt, type AskPrompt } from "../../job/commands/board.ts";
 import { listDocs } from "../server/docs.ts";
 import { READ_ONLY_REVIEWS } from "../../job/logic/workflow.ts";
 import { ROOT, SKILL_DIR } from "../../job/state.ts";
 import { claude } from "./claude.ts";
 import {
+  type Chat,
+  chatOf,
   compactLimits,
   compactSetting,
   contextPct,
   countTurn,
   estimate,
-  tokensOf,
+  forgetChat,
+  forgetInstructions,
 } from "./compact.ts";
 import { kiro } from "./kiro.ts";
 import { opencode } from "./opencode.ts";
 import { EFFORTS, ENGINES, MODEL_NAME, enabledEngines } from "./registry.ts";
 import { AuthBlocked, Busy, runAgent } from "./run.ts";
-import type { Driver } from "./types.ts";
+import { chatMessage, type Driver } from "./types.ts";
 
 const CHEAPEST: Record<string, { model: string; effort: string }> = {
   claude: { model: "haiku", effort: "low" },
@@ -26,6 +29,7 @@ const CHEAPEST: Record<string, { model: string; effort: string }> = {
 };
 const NO_DEFAULTS = { model: "", effort: "" };
 const SUMMARY_MAX = 6000;
+const REPLACES = "These instructions replace any earlier ones in this chat.\n\n";
 const COMPACTED = "Compacted the earlier chat to keep it fast. A summary of it carried over.";
 const SESSION_DROPPED =
   "This chat could not continue, so your next message starts a new chat without the earlier messages.";
@@ -108,6 +112,40 @@ async function summaryOf(request: AskRequest, engine: string, session: string): 
   return txt(summary["answer"]).trim().slice(0, SUMMARY_MAX);
 }
 
+const hashOf = (text: string): string => Bun.hash(text).toString();
+
+/*
+ * Sending the instructions twice only costs tokens, and a chat without them has lost its limits. So
+ * they go again unless the chat is known to hold this exact text. The summary turn needs none.
+ */
+function systemFor(
+  driver: Driver,
+  prompt: AskPrompt,
+  { session, summarizing }: Pick<AskRequest, "session" | "summarizing">,
+): { system: string; sendsFixed: boolean } {
+  if (driver.system === "flag") {
+    return { system: prompt.whole, sendsFixed: true };
+  }
+  const isHeld = chatOf(session)?.instructions === hashOf(prompt.fixed);
+  if (summarizing || isHeld) {
+    return { system: prompt.turn, sendsFixed: false };
+  }
+  return {
+    system: `${session ? REPLACES : ""}${prompt.fixed}\n\n${prompt.turn}`,
+    sendsFixed: true,
+  };
+}
+
+function estimateTurn(
+  driver: Driver,
+  chat: Chat | undefined,
+  sent: { system: string; question: string },
+): number {
+  return driver.system === "flag"
+    ? (chat?.tokens ?? estimate(sent.system)) + estimate(sent.question)
+    : (chat?.tokens ?? 0) + estimate(chatMessage(sent));
+}
+
 export async function ask(request: AskRequest): Promise<Obj> {
   const { board, jid, question, boards, act } = request;
   const doc = listDocs().some((entry) => entry.name === request.doc) ? (request.doc ?? "") : "";
@@ -126,14 +164,19 @@ export async function ask(request: AskRequest): Promise<Obj> {
     !request.summarizing &&
     session &&
     compactSetting().auto_compact &&
-    (tokensOf(session) ?? 0) >= at;
+    (chatOf(session)?.tokens ?? 0) >= at;
   const seed = isOverCompactLimit ? await summaryOf(request, engine, session) : "";
   if (seed) {
     session = "";
   }
+  const prompt = askPrompt(jid, { board, act, doc });
+  const { system: instructions, sendsFixed } = systemFor(driver, prompt, {
+    session,
+    summarizing: request.summarizing ?? false,
+  });
+  const system = instructions + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
+  const chat = chatOf(session);
   session ||= driver.freshSession?.() ?? "";
-  const system =
-    askSystem(jid, { board, act, doc }) + (seed ? `\n\nSummary of the earlier chat:\n${seed}` : "");
   const [args, stdin] = driver.args({
     exe,
     me: realpathSync(join(SKILL_DIR, "bin", "job")),
@@ -152,19 +195,34 @@ export async function ask(request: AskRequest): Promise<Obj> {
       ALPHONSE_CHAT_KEY: chatKey.value,
     });
   } catch (error) {
+    const hasRun = !(error instanceof Busy || error instanceof AuthBlocked);
+    if (hasRun) {
+      forgetInstructions(session);
+    }
     return agentError(engine, error);
   }
-  const parsed = driver.parse(done, { session });
+  const parsed = driver.parse(done, { session, lastRequest: chat?.request });
   if ("error" in parsed) {
+    forgetInstructions(session);
     const mustDropSession = parsed.dropSession && session;
-    return mustDropSession
-      ? { error: `${parsed.error}\n\n${SESSION_DROPPED}`, session: "" }
-      : { error: parsed.error };
+    if (!mustDropSession) {
+      return { error: parsed.error };
+    }
+    // After a failed summary the caller goes on with this session, and still needs its size.
+    if (!request.summarizing) {
+      forgetChat(session);
+    }
+    return { error: `${parsed.error}\n\n${SESSION_DROPPED}`, session: "" };
   }
   const { answer, session: sid, reported, counted = answer, model: answered } = parsed;
-  const tokens =
-    reported || (tokensOf(session) ?? estimate(system)) + estimate(question) + estimate(counted);
-  countTurn(session, sid, tokens);
+  const tokens = reported || estimateTurn(driver, chat, { system, question }) + estimate(counted);
+  const held = sendsFixed ? hashOf(prompt.fixed) : chat?.instructions;
+  const mayHaveLostThem = parsed.compacted || (!sendsFixed && sid !== session);
+  countTurn(request.session, sid, {
+    tokens,
+    request: parsed.request,
+    instructions: mayHaveLostThem ? undefined : held,
+  });
   return {
     answer: seed ? `${COMPACTED}\n\n${answer}` : answer,
     session: sid,

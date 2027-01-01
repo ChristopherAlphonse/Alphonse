@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { obj, txt } from "../../../lib/value.ts";
+import { obj, parseObj, txt } from "../../../lib/value.ts";
 import { STATE } from "../../../job/state.ts";
+import { EXIT_TIMED_OUT } from "../../../job/usage.ts";
 import { ask, type AskRequest } from "../ask.ts";
 import { compactLimits, compactSetting, saveCompact } from "../compact.ts";
 import { kiro } from "../kiro.ts";
@@ -75,6 +76,24 @@ out["otherEngineStillRuns"] = (await run("claude", "echo fine")).out;
 const slow = run("claude", "sleep 1");
 out["busy"] = await rejection(run("claude", "echo second"));
 await slow;
+
+const loggedExit = () => {
+  const runs = join(STATE, "runs");
+  return readdirSync(runs)
+    .flatMap((name) => readFileSync(join(runs, name), "utf8").split("\n"))
+    .map(parseObj)
+    .filter((event) => event?.["alphonse"] === "end")
+    .map((event) => event?.["exit"]);
+};
+const SHORT_LIMIT_MS = 200;
+const exitsBefore = loggedExit().length;
+out["timedOut"] = await rejection(
+  runAgent({ source: "test", harness: "claude" }, sh("sleep 3"), null, process.env, SHORT_LIMIT_MS),
+);
+out["timedOutExits"] = loggedExit().filter((exit) => exit === EXIT_TIMED_OUT).length;
+await run("claude", "kill -9 $$");
+out["exitsAfterKill"] = loggedExit().filter((exit) => exit === EXIT_TIMED_OUT).length;
+out["exitsAdded"] = loggedExit().length - exitsBefore;
 
 out["noBoard"] = await askWith({ board: "nope" });
 out["notEnabled"] = await askWith({ engine: "opencode" });

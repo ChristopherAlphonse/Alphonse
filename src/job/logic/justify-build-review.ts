@@ -55,6 +55,10 @@ export const fromBuildReview: Justify = (job, dir, roundDir, to) => {
     need(verdict === "CHANGES", `${BUILD_REVIEW_FILE} needs VERDICT: CHANGES`);
     return sendBack(job, dir);
   }
+  if (verdict === "CHANGES") {
+    // Refuses with what the findings lack, which the line below would hide.
+    blockingFindings(job, join(dir, BUILD_REVIEW_FILE));
+  }
   need(verdict === "PASS", `${BUILD_REVIEW_FILE} needs VERDICT: PASS, CHANGES or BLOCKED`);
   return to;
 };

@@ -1,11 +1,12 @@
 import { waitingOnHuman } from "../../job/logic/human.ts";
+import { refusalIn, saveRefusal } from "../../job/logic/refusal.ts";
 import { repairTier } from "../../job/logic/repair.ts";
 import { jobSha, markStalled, stallOf } from "../../job/logic/stall.ts";
 import { taskCounts } from "../../job/logic/tasks.ts";
 import { lastRunText } from "../../job/runs.ts";
+import { EXIT_TIMED_OUT } from "../../job/usage.ts";
 import { TERMINAL, allJobs, loadJob } from "../../job/state.ts";
 import { type Harness } from "../core/env.ts";
-import { EXIT_TIMED_OUT } from "./agent.ts";
 import { jobCommand, queueRows } from "./jobs.ts";
 import { probeCli } from "./probe.ts";
 import { runStagePass } from "./stage-pass.ts";
@@ -26,14 +27,32 @@ const plainFirstLine = (text: string): string =>
     .map((line) => line.replace(/[*_`#>]/g, "").trim())
     .find(Boolean) ?? "";
 
-function agentReason(id: string, code: number, refusal: string): string {
+function failureOf(code: number): string {
   if (code === EXIT_TIMED_OUT) {
     return "the agent timed out";
   }
-  if (code !== 0) {
-    return `the agent exited with code ${code}`;
+  return code === 0 ? "" : `the agent exited with code ${code}`;
+}
+
+const agentReason = (id: string, code: number, refusal: string): string =>
+  failureOf(code) || [plainFirstLine(lastRunText(id)), refusal].filter(Boolean).join(" | ");
+
+/*
+ * Leaves out the agent's closing message, which the next agent could take for an instruction, and a
+ * job that waits on a person, whose refusal no agent can settle.
+ */
+function keepForNextPass(id: string, stage: string, code: number, stderr: string): void {
+  const job = loadJob(id);
+  const refusal = refusalIn(stderr);
+  const isForAgent = refusal !== "" && job.stage === stage && !waitingOnHuman(job);
+  if (!isForAgent) {
+    return;
   }
-  return [plainFirstLine(lastRunText(id)), refusal].filter(Boolean).join(" | ");
+  const failure = failureOf(code);
+  saveRefusal(
+    id,
+    failure ? `${failure}, so its work may be unfinished; the refusal was: ${refusal}` : refusal,
+  );
 }
 
 // Later rounds start with every box already ticked, so only round 1 shows the work was just done.
@@ -67,6 +86,9 @@ async function runStage(
   const moved = jobCommand("advance", id, "auto");
   const refusal = moved.err.trim().slice(-HELD_ERROR_CHARS);
   const outcome = moved.code === 0 ? moved.out.trim() : `held (${refusal})`;
+  if (moved.code !== 0) {
+    keepForNextPass(id, stage, code, moved.err);
+  }
   const ran = isReported ? "already reported" : `exit ${code}`;
   return {
     code,

@@ -622,14 +622,7 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
   };
 }
 
-export function runFinalText(path: string): string {
-  const id =
-    path
-      .split("/")
-      .at(-1)
-      ?.replace(/\.jsonl$/, "") ?? "";
-  return readRun(id)?.final ?? "";
-}
+export const runFinalText = (path: string): string => readRun(runIdOf(basename(path)))?.final ?? "";
 
 const summaries = new Map<string, { size: number; mtimeMs: number; summary: RunSummary }>();
 
@@ -675,11 +668,7 @@ export function settleRuns(names = runFiles()): void {
 
 /** The final message of this job's newest run, or empty when it has none. */
 export function lastRunText(job: string): string {
-  if (!existsSync(RUNS_DIR)) {
-    return "";
-  }
-  const newest = readdirSync(RUNS_DIR)
-    .filter((name) => name.endsWith(".jsonl"))
+  const newest = runFiles()
     .toSorted()
     .toReversed()
     .find((name) => summaryOf(name)?.job === job);
@@ -691,8 +680,8 @@ function earlierRunFiles(): string[] {
     return [];
   }
   const current = sessionRunIds(currentSession());
-  return readdirSync(RUNS_DIR)
-    .filter((name) => name.endsWith(".jsonl") && !current.has(runIdOf(name)))
+  return runFiles()
+    .filter((name) => !current.has(runIdOf(name)))
     .filter((name) => !summaryOf(name)?.live);
 }
 

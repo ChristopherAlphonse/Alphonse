@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { replaceFile } from "../../lib/plain-file.ts";
+import { currentStage } from "../../lib/stage-env.ts";
 import { join } from "node:path";
 import { type Job, STATE, TERMINAL, allJobs, standingRules } from "../state.ts";
 
@@ -60,7 +61,14 @@ function buildHandoff(): string {
   return [...head, ...body, ...tail].join("\n").slice(0, HANDOFF_MAX);
 }
 
+/**
+ * Prints the open jobs for a new session and saves them as `handoff.md`. Inside a stage pass it does
+ * neither: a pass works on one job, which its prompt already names.
+ */
 export function cmdHandoff(): void {
+  if (currentStage()) {
+    return;
+  }
   const text = buildHandoff();
   if (text) {
     mkdirSync(STATE, { recursive: true });

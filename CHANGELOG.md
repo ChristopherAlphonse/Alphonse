@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.54.2
+
+- fix(extension): support Windows binary extensions in CLI checks (#240)
+- Agent context audit (#239)
+
 ## 1.54.1
 
 - fix(opencode): migrate to v2 config and json output (#237)

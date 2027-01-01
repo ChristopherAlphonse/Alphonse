@@ -16,6 +16,12 @@ const wait = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
+const IS_WINDOWS = process.platform === "win32";
+const GROUP_SETTLE_MS = IS_WINDOWS ? 1500 : 300;
+const SLEEP = "setTimeout(() => {}, 60_000)";
+const sleeper = (): [string, ...string[]] => [process.execPath, "-e", SLEEP];
+const SPAWN_SLEEPER = `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(SLEEP)}], { stdio: "ignore" });`;
+
 test("pidAlive: this process yes, a bad or absent pid no", () => {
   expect(pidAlive(process.pid)).toBe(true);
   expect(pidAlive(0)).toBe(false);
@@ -43,15 +49,16 @@ test("procTable and commandOf see this process", () => {
 });
 
 test("a detached child leads its own group and killGroup stops it and its children", async () => {
-  const child = spawnDetached(["sh", "-c", "sleep 60 & sleep 60; wait"], { stdio: "ignore" });
+  const leader = [process.execPath, "-e", `${SPAWN_SLEEPER} ${SPAWN_SLEEPER} ${SLEEP}`] as const;
+  const child = spawnDetached([...leader], { stdio: "ignore" });
   const pid = child.pid ?? 0;
-  await wait(300);
+  await wait(GROUP_SETTLE_MS);
   const table = procTable();
   expect(table.get(pid)?.pgid).toBe(pid);
-  const members = [...table].filter(([, r]) => r.pgid === pid).map(([p]) => p);
+  const members = [pid, ...[...table].filter(([, r]) => r.ppid === pid).map(([p]) => p)];
   expect(members.length).toBeGreaterThanOrEqual(3);
   killGroup(pid);
-  await wait(300);
+  await wait(GROUP_SETTLE_MS);
   for (const p of members) {
     expect(pidAlive(p)).toBe(false);
   }
@@ -60,20 +67,23 @@ test("a detached child leads its own group and killGroup stops it and its childr
 
 const ZOMBIE_SETTLE_MS = 300;
 
-test("a zombie, exited but not yet reaped by its parent, counts as gone", async () => {
-  const parent = spawnDetached(["sh", "-c", "sleep 0 & exec sleep 30"], { stdio: "ignore" });
-  const parentPid = parent.pid ?? 0;
-  await wait(ZOMBIE_SETTLE_MS);
-  const [zombie = 0] = [...procTable()].find(([, row]) => row.ppid === parentPid) ?? [];
-  expect(zombie).toBeGreaterThan(0);
-  expect(pidAlive(parentPid)).toBe(true);
-  expect(pidAlive(zombie)).toBe(false);
-  expect(alive(zombie, procStart(zombie))).toBe(false);
-  killGroup(parentPid, "SIGKILL");
-});
+test.skipIf(IS_WINDOWS)(
+  "a zombie, exited but not yet reaped by its parent, counts as gone",
+  async () => {
+    const parent = spawnDetached(["sh", "-c", "sleep 0 & exec sleep 30"], { stdio: "ignore" });
+    const parentPid = parent.pid ?? 0;
+    await wait(ZOMBIE_SETTLE_MS);
+    const [zombie = 0] = [...procTable()].find(([, row]) => row.ppid === parentPid) ?? [];
+    expect(zombie).toBeGreaterThan(0);
+    expect(pidAlive(parentPid)).toBe(true);
+    expect(pidAlive(zombie)).toBe(false);
+    expect(alive(zombie, procStart(zombie))).toBe(false);
+    killGroup(parentPid, "SIGKILL");
+  },
+);
 
 test("terminate stops one process and throws ProcessGone once it is gone", async () => {
-  const child = spawnDetached(["sleep", "60"], { stdio: "ignore" });
+  const child = spawnDetached(sleeper(), { stdio: "ignore" });
   const pid = child.pid ?? 0;
   terminate(pid);
   await new Promise<void>((resolve) => {

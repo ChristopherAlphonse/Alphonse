@@ -1,7 +1,7 @@
 import { closeSync, mkdirSync, renameSync } from "node:fs";
 import { openPlain, replaceFile } from "../lib/plain-file.ts";
 import { basename, join } from "node:path";
-import { alive, procStart } from "../lib/compat.ts";
+import { alive, procStart, procTable } from "../lib/compat.ts";
 import { flock } from "../lib/lock.ts";
 import { formatJson, readJson } from "../lib/json.ts";
 import { audit } from "../lib/time.ts";
@@ -28,10 +28,32 @@ export function exeName(command: string): string {
   return basename(first.replaceAll("\\", "/")).replace(/\.(exe|cmd|bat)$/i, "");
 }
 
+// The step limit also breaks ppid cycles, which pid reuse on Windows can create.
+function windowsOwner(): Owner | null {
+  const table = procTable();
+  let pid = process.ppid;
+  for (let step = 0; step < MAX_ANCESTOR_STEPS; step++) {
+    const row = table.get(pid);
+    if (!row) {
+      return null;
+    }
+    const exe = exeName(row.command);
+    const harness = HARNESS_NAMES.find((name) => exe.startsWith(name));
+    if (harness) {
+      return { pid, start: procStart(pid), harness };
+    }
+    pid = row.ppid;
+  }
+  return null;
+}
+
 export function findOwner(): Owner | null {
   const named = process.env["ALPHONSE_OWNER_PID"] ?? "";
   if (/^\d+$/.test(named)) {
     return { pid: Number(named), start: procStart(Number(named)) };
+  }
+  if (process.platform === "win32") {
+    return windowsOwner();
   }
   let pid = process.ppid;
   let top: number | null = null;

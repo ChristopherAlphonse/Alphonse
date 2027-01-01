@@ -80,16 +80,11 @@ function scanAgents(): { managed: Set<number>; table: ReturnType<typeof procTabl
 
 export function cmdProcs(): void {
   const { managed, rows } = scanAgents();
+  const hasLsof = Bun.which("lsof") !== null;
   for (const [label, pid, ppid, command] of rows) {
-    const out = Bun.spawnSync([
-      "lsof",
-      "-a",
-      "-p",
-      String(pid),
-      "-d",
-      "cwd",
-      "-Fn",
-    ]).stdout.toString();
+    const out = hasLsof
+      ? Bun.spawnSync(["lsof", "-a", "-p", String(pid), "-d", "cwd", "-Fn"]).stdout.toString()
+      : "";
     const cwd =
       out
         .split("\n")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- fix(extension): support Windows binary extensions in CLI checks (#240)
+
 ## 0.3.1
 
 - fix(vscode): launch Claude on the opus alias with a sonnet fallback (#207)

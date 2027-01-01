@@ -2,6 +2,7 @@ import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Json, type Obj } from "../../lib/value.ts";
 import { type Harness, SKILL } from "../core/env.ts";
 import { type OpencodeRule, NO_WRITE, WRITE_AREAS, kiroPermissions } from "../core/policy.ts";
+import { tierWindow } from "../core/compact-window.ts";
 import { stepLimit } from "../core/steps.ts";
 import { GUARD_DIR, guardCommand, guardRules } from "./guard.ts";
 import { type Files, withNotices } from "./shared.ts";
@@ -9,7 +10,9 @@ import { stamp } from "./stamp.ts";
 import {
   EXPLORE_AGENT,
   EXPLORE_AREA,
+  type Stage,
   areaOf,
+  needsSkillTool,
   pickModel,
   pipelineStages,
   stagePrompt,
@@ -20,16 +23,10 @@ const KIRO_STAGE_TOOLS = [
   ...KIRO_TOOLS.filter((tool) => tool !== "subagent"),
   `subagent/${EXPLORE_AGENT}`,
 ];
-const CLAUDE_TOOLS = [
-  "Bash",
-  "Read",
-  "Write",
-  "Edit",
-  "Glob",
-  "Grep",
-  "NotebookEdit",
-  "TodoWrite",
-  "Skill",
+const CLAUDE_TOOLS = ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "NotebookEdit", "TodoWrite"];
+const claudeTools = (stage: Stage): string[] => [
+  ...CLAUDE_TOOLS,
+  ...(needsSkillTool(stage) ? ["Skill"] : []),
   `Agent(${EXPLORE_AGENT})`,
 ];
 const OPENCODE_DENIED_ACTIONS = ["webfetch", "websearch", "generate_image"];
@@ -45,7 +42,7 @@ const EXPLORE_PROMPT = [
 ].join(" ");
 const CLAUDE_EXPLORE_TOOLS = ["Read", "Grep", "Glob"];
 const KIRO_EXPLORE_TOOLS = ["read", "grep", "glob"];
-const OPENCODE_EXPLORE_DENIED = ["edit", "shell", "subagent", ...OPENCODE_DENIED_ACTIONS];
+const OPENCODE_EXPLORE_DENIED = ["edit", "shell", "subagent", "skill", ...OPENCODE_DENIED_ACTIONS];
 const CLAUDE_TIER: Record<string, string> = {
   large: "opus",
   mid: "sonnet",
@@ -132,7 +129,7 @@ function claudeStageFiles(): Files {
     const head = [
       `name: ${SKILL}-${sid}`,
       `description: Alphonse ${sid} stage agent. ${mark}`,
-      `tools: ${CLAUDE_TOOLS.join(", ")}`,
+      `tools: ${claudeTools(stage).join(", ")}`,
       ...(model ? [`model: ${model}`] : []), // no model the CLI has: it runs its own default
       ...claudeTurns(sid),
     ];
@@ -144,6 +141,7 @@ function claudeStageFiles(): Files {
     `description: ${EXPLORE_DESCRIPTION} ${mark}`,
     `tools: ${CLAUDE_EXPLORE_TOOLS.join(", ")}`,
     `model: ${CLAUDE_TIER[EXPLORE_TIER] ?? ""}`,
+    `autoCompactWindow: ${tierWindow(EXPLORE_TIER)}`,
     ...claudeTurns(EXPLORE),
   ];
   files[`.claude/agents/${EXPLORE_AGENT}.md`] =
@@ -175,7 +173,11 @@ export function opencodeStageAgents(): Obj {
       system: stagePrompt(stage, area),
       permissions: [
         ...edit,
-        ...opencodeDeny(["subagent", ...OPENCODE_DENIED_ACTIONS]),
+        ...opencodeDeny([
+          "subagent",
+          ...(needsSkillTool(stage) ? [] : ["skill"]),
+          ...OPENCODE_DENIED_ACTIONS,
+        ]),
         { action: "subagent", resource: EXPLORE_AGENT, effect: "allow" },
       ],
       ...opencodeSteps(sid),

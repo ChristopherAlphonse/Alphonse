@@ -50,6 +50,7 @@ export function writeConfig(root: string, config: Record<string, unknown>): void
 
 const env = (root: string, extra: Record<string, string>) => ({
   ...process.env,
+  ALPHONSE_STAGE: undefined,
   ALPHONSE_ROOT: root,
   ALPHONSE_NO_WATCH: "1",
   ALPHONSE_NO_SETUP: "1",

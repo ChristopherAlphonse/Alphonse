@@ -25,7 +25,7 @@ Each pass runs inside the agent sandbox, as a real stage pass does, so `srt` mus
 - Cases are data in `cases.ts`. Each case has an `id`, names the rule or failure it comes from, and says what must hold.
 - The eval builds its prompt from source (`stagePrompt`, `hintParts`, the node files) and runs it through `runAgent`, the same code path and sandbox as a real pass. Never copy prompt text into an eval.
 - Flags: `--out <dir>` (required), `--cli`, `--case <ids>`, `--samples <n>` and `--baseline <earlier results.json>`. Unknown cases and a bad baseline are refused before any model call.
-- A run writes `results.json`, a `summary.md` for a person, and each sample's graded output and run transcript.
+- A run writes `results.json`, a `summary.md` for a person, and each sample's graded output and run transcript. The first two are written again after each sample, so a run that is cut short still shows the samples it finished and what they spent.
 - `test/grade.test.ts` tests the grader, which is plain logic. It runs in CI.
 
 ## Rules for cases
@@ -38,5 +38,15 @@ Each pass runs inside the agent sandbox, as a real stage pass does, so `srt` mus
 - Every behaviour is measured on every CLI the eval supports. A CLI that cannot run a case says why in the eval's README.
 
 ## Cost
+
+`summary.md` shows what each case and the whole run spent, and each row of `results.json` has it under `spent`. The figure is the one the CLI reports in its run transcript, not a bill:
+
+| CLI         | Unit    | Read from                                                                          |
+| ----------- | ------- | ---------------------------------------------------------------------------------- |
+| Claude Code | Dollars | `total_cost_usd` in the last `result` event                                        |
+| OpenCode    | Dollars | The sum of each `step_finish` `cost`. A subagent's steps are not in the transcript |
+| Kiro        | Credits | The sum of the `credit` entries in each `metadata` event's `meteringUsage`         |
+
+Credits are never converted to dollars. A pass that was stopped or crashed can end without reporting a cost. Its sample is listed as unpriced and the total leaves that pass out, so the real figure is higher. A pass stopped partway on OpenCode or Kiro counts what it reported until then.
 
 Run only the cases your change touches until they pass, with `--samples 1`. Then run the full suite once per CLI before the PR merges.

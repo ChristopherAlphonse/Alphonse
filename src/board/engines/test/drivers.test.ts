@@ -15,7 +15,7 @@ const turn: Turn = {
   review: false,
 };
 const done = (out: string, err = "", code = 0) => ({ code, out, err });
-const state = { session: "", seed: "" };
+const state = { session: "" };
 const after = (list: string[], flag: string): string | undefined =>
   list.includes(flag) ? list[list.indexOf(flag) + 1] : undefined;
 
@@ -58,24 +58,69 @@ test("claude adds model, effort and resume only when given", () => {
   expect(after(full, "--resume")).toBe("s1");
 });
 
-test("claude parse reads the answer, session, reported tokens and the model that answered", () => {
-  const out = JSON.stringify({
-    result: "done",
-    session_id: "s9",
-    usage: { input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 1, other: 100 },
-    modelUsage: { "claude-opus": {} },
-  });
-  expect(claude.parse(done(out), state)).toEqual({
-    answer: "done",
-    session: "s9",
-    reported: 16,
-    model: "claude-opus",
-  });
+const jsonl = (events: object[]): string => `${events.map((e) => JSON.stringify(e)).join("\n")}\n`;
+const claudeUsage = (input: number, cacheRead: number, cacheWrite: number, output: number) => ({
+  input_tokens: input,
+  cache_read_input_tokens: cacheRead,
+  cache_creation_input_tokens: cacheWrite,
+  output_tokens: output,
+});
+const request = (id: string, usage: object, parent: string | null = null) => ({
+  type: "assistant",
+  parent_tool_use_id: parent,
+  message: { id, usage },
+});
+const claudeResult = {
+  type: "result",
+  result: "done",
+  session_id: "s9",
+  usage: claudeUsage(9000, 90_000, 9000, 900),
+  modelUsage: { "claude-opus": {} },
+};
+const claudeAnswer = { answer: "done", session: "s9", model: "claude-opus" };
+
+test("claude parse reports the size of the last main request, not the turn's total", () => {
+  const out = jsonl([
+    request("m1", claudeUsage(10, 0, 1000, 5)),
+    request("m1", claudeUsage(10, 0, 1000, 5)),
+    request("sub1", claudeUsage(7, 7000, 700, 70), "tu1"),
+    request("m2", claudeUsage(3, 1000, 200, 40)),
+    request("m2", claudeUsage(3, 1000, 200, 40)),
+    request("sub2", claudeUsage(8, 8000, 800, 80), "tu1"),
+    claudeResult,
+  ]);
+  expect(claude.parse(done(out), state)).toEqual({ ...claudeAnswer, reported: 1243 });
+});
+
+test("claude parse reports the smaller request that follows a compaction inside the turn", () => {
+  const out = jsonl([
+    request("m1", claudeUsage(10, 99_000, 1000, 5)),
+    { type: "system", subtype: "compact_boundary" },
+    request("m2", claudeUsage(2, 0, 5000, 30)),
+    claudeResult,
+  ]);
+  expect(claude.parse(done(out), state)).toEqual({ ...claudeAnswer, reported: 5032 });
+});
+
+test("claude parse skips a message with no usage, such as a synthetic one", () => {
+  const out = jsonl([
+    request("m1", claudeUsage(3, 1000, 200, 40)),
+    request("synthetic", claudeUsage(0, 0, 0, 0)),
+    { type: "assistant", message: { id: "bare" } },
+    claudeResult,
+  ]);
+  expect(claude.parse(done(out), state)).toEqual({ ...claudeAnswer, reported: 1243 });
+});
+
+test("claude parse leaves the size out when only the turn's total is known", () => {
+  expect(claude.parse(done(JSON.stringify(claudeResult)), state)).toEqual(claudeAnswer);
+  const onlySubagent = jsonl([request("sub1", claudeUsage(7, 7000, 700, 70), "tu1"), claudeResult]);
+  expect(claude.parse(done(onlySubagent), state)).toEqual(claudeAnswer);
 });
 
 test("claude parse leaves the model out when none is reported", () => {
   const parsed = claude.parse(done(JSON.stringify({ result: "x", session_id: "s" })), state);
-  expect(parsed).toEqual({ answer: "x", session: "s", reported: 0 });
+  expect(parsed).toEqual({ answer: "x", session: "s" });
 });
 
 test("claude parse turns an is_error reply into an error", () => {
@@ -84,6 +129,16 @@ test("claude parse turns an is_error reply into an error", () => {
   expect(claude.parse(done(JSON.stringify({ is_error: true })), state)).toEqual({
     error: "claude reported an error",
   });
+});
+
+test("claude parse drops the session only when claude cannot find it", () => {
+  const failed = (errors: string[]) =>
+    claude.parse(done(JSON.stringify({ type: "result", is_error: true, errors }), "", 1), state);
+  const unknownId = "No conversation found with session ID: 1111";
+  const badId = 'Error: --resume requires a valid session ID. Provided value "k1" is not a UUID';
+  expect(failed([unknownId])).toEqual({ error: unknownId, dropSession: true });
+  expect(failed([badId])).toEqual({ error: badId, dropSession: true });
+  expect(failed(["overloaded"])).toEqual({ error: "overloaded" });
 });
 
 test("claude parse reports stderr, then stdout, when the output is not JSON", () => {
@@ -121,33 +176,76 @@ test("opencode mints its own session ids", () => {
 });
 
 test("opencode parse strips colour codes and keeps the session it was given", () => {
-  expect(opencode.parse(done("\x1b[32mhello\x1b[0m\n"), { session: "s", seed: "" })).toEqual({
+  expect(opencode.parse(done("\x1b[32mhello\x1b[0m\n"), { session: "s" })).toEqual({
     answer: "hello",
     session: "s",
+    compacted: true,
   });
 });
 
-test("opencode parse reads its JSON events: main text, session and step tokens", () => {
-  const out = [
-    JSON.stringify({ type: "text", sessionID: "ses_main", part: { text: "working" } }),
-    JSON.stringify({ type: "text", sessionID: "ses_child", part: { text: "child text" } }),
-    JSON.stringify({
-      type: "step_finish",
-      sessionID: "ses_child",
-      part: { tokens: { input: 100, output: 20, reasoning: 5, cache: { read: 2, write: 3 } } },
-    }),
-    JSON.stringify({
-      type: "step_finish",
-      sessionID: "ses_main",
-      part: { tokens: { input: 10, output: 4, reasoning: 1, cache: { read: 5, write: 2 } } },
-    }),
-    JSON.stringify({ type: "text", sessionID: "ses_main", part: { text: "the answer" } }),
-  ].join("\n");
-  expect(opencode.parse(done(`${out}\n`), state)).toEqual({
+const text = (session: string, body: string) => ({
+  type: "text",
+  sessionID: session,
+  part: { text: body },
+});
+const step = (session: string, input: number, read: number, write: number, output: number) => ({
+  type: "step_finish",
+  sessionID: session,
+  part: { tokens: { input, output, reasoning: 1, cache: { read, write } } },
+});
+
+test("opencode parse reports the size of the last main step, not the turn's total", () => {
+  const out = jsonl([
+    text("ses_main", "working"),
+    step("ses_main", 10, 0, 1000, 4),
+    text("ses_child", "child text"),
+    step("ses_child", 100, 2000, 300, 20),
+    step("ses_main", 10, 1000, 200, 4),
+    text("ses_main", "the answer"),
+    step("ses_child", 100, 4000, 300, 20),
+  ]);
+  expect(opencode.parse(done(out), state)).toEqual({
     answer: "the answer",
     session: "ses_main",
-    reported: 22,
+    reported: 1215,
+    request: 1210,
   });
+});
+
+test("opencode parse reports the smaller step that follows a compaction inside the turn", () => {
+  const out = jsonl([
+    step("ses_main", 10, 99_000, 1000, 4),
+    step("ses_main", 5000, 0, 0, 30),
+    text("ses_main", "the answer"),
+  ]);
+  expect(opencode.parse(done(out), state)).toMatchObject({ reported: 5031 });
+});
+
+const compactedIn = (sizes: number[], lastRequest?: number) => {
+  const steps = sizes.map((size) => step("ses_main", size, 0, 0, 900));
+  const out = jsonl([...steps, text("ses_main", "the answer")]);
+  const parsed = opencode.parse(done(out), { session: "", lastRequest });
+  return "compacted" in parsed;
+};
+
+test("opencode parse takes a request smaller than the one before it for a compaction", () => {
+  expect(compactedIn([1000, 1200])).toBe(false);
+  expect(compactedIn([1000, 400])).toBe(true);
+  expect(compactedIn([1000, 400, 1200])).toBe(true);
+});
+
+test("opencode parse compares the first request with the previous turn's last one", () => {
+  expect(compactedIn([1000, 1200], 900)).toBe(false);
+  expect(compactedIn([1000, 1200], 1100)).toBe(true);
+});
+
+test("opencode parse keeps the last known size when a later step carries no tokens", () => {
+  const out = jsonl([
+    step("ses_main", 10, 1000, 200, 4),
+    text("ses_main", "the answer"),
+    { type: "step_finish", sessionID: "ses_main", part: {} },
+  ]);
+  expect(opencode.parse(done(out), state)).toMatchObject({ reported: 1215 });
 });
 
 test("opencode parse reports an error event and keeps plain text as a fallback", () => {
@@ -156,10 +254,12 @@ test("opencode parse reports an error event and keeps plain text as a fallback",
   expect(opencode.parse(done("\x1b[32mhello\x1b[0m\n"), state)).toEqual({
     answer: "hello",
     session: "",
+    compacted: true,
   });
   expect(opencode.parse(done('{"hello":"world"}\n'), state)).toEqual({
     answer: '{"hello":"world"}',
     session: "",
+    compacted: true,
   });
 });
 
@@ -183,4 +283,30 @@ test("kiro puts system and question in one prompt argument and trusts only two t
 test("kiro cuts the question to the limit", () => {
   const [args] = kiro.args({ ...turn, question: "q".repeat(MAX_QUESTION_CHARS + 50) });
   expect(args.at(-1)).toBe(`SYS\n\nUser: ${"q".repeat(MAX_QUESTION_CHARS)}`);
+});
+
+const kiroEnd = {
+  type: "runFinished",
+  data: { status: "success", finalText: "ok", sessionId: "k1" },
+};
+const kiroUpdate = (sessionUpdate: string) => ({
+  type: "sessionUpdate",
+  data: { update: { sessionUpdate } },
+});
+
+test("kiro parse reports the message of a run that ended with runError", () => {
+  const failed = (data: object) =>
+    kiro.parse(done(jsonl([{ type: "runError", data }]), "", 1), state);
+  expect(failed({ sessionId: null, stage: "prompt", message: "limit reached" })).toEqual({
+    error: "limit reached",
+    dropSession: true,
+  });
+  expect(failed({ stage: "prompt" })).toEqual({ error: "kiro failed", dropSession: true });
+});
+
+test("kiro parse says when the session was compacted during the turn", () => {
+  const plain = kiro.parse(done(jsonl([kiroUpdate("tool_call"), kiroEnd])), state);
+  expect(plain).not.toHaveProperty("compacted");
+  const compacted = kiro.parse(done(jsonl([kiroUpdate("compaction_update"), kiroEnd])), state);
+  expect(compacted).toMatchObject({ answer: "ok", compacted: true });
 });

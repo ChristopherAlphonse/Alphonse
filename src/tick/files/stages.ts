@@ -22,6 +22,9 @@ const AREA_TEXT: Record<string, string> = {
 };
 
 const PR_STAGES = new Set(["commit-push"]);
+/** The stages `hintParts` gives stack skills to. They are the user's own skills, so they have no path to give. */
+const STACK_SKILL_STAGES = new Set(["build", "review"]);
+const LOADS_BY_NAME = /\bload [a-z]/i;
 
 const text = (value: Json | undefined): string => (typeof value === "string" ? value : "");
 
@@ -71,6 +74,22 @@ export function pipelineStages(): Stage[] {
   }
   assertNoClash([...out.keys()]);
   return [...out].map(([sid, { skill, brief }]) => ({ sid, skill, brief }));
+}
+
+/**
+ * Whether a stage may have to load a skill by name. The CLI lists every installed skill to an agent
+ * that can, so a stage that cannot need one goes without. Text that says "load <skill>" keeps the
+ * tool, and so does a custom stage's brief, which may name any skill. A skill Alphonse ships is
+ * given by its path instead, `{skills}/<name>/SKILL.md`, and needs no tool.
+ */
+export function needsSkillTool({ sid, skill, brief }: Stage): boolean {
+  const { hint, on_demand: onDemand } = node(sid);
+  const told = [text(hint), text(onDemand), skillText(skill)];
+  return (
+    brief !== "" ||
+    STACK_SKILL_STAGES.has(sid) ||
+    told.some((instructions) => LOADS_BY_NAME.test(instructions))
+  );
 }
 
 /** The generated agent for a stage, or null for a stage no board lists, which has none. */

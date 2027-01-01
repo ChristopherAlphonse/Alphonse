@@ -63,6 +63,8 @@ export const NO_WRITE = [
   "**/.planning/**/audit-forward.json",
   "**/.planning/**/config.json",
   "**/.planning/**/standing.md",
+  "**/.planning/**/refused.json",
+  "**/.planning/**/stalled.json",
 ];
 export const WRITE_AREAS: Record<string, string[]> = {
   planning: ["**/.planning/**"],

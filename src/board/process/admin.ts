@@ -7,6 +7,7 @@ import { EXIT } from "../../lib/errors.ts";
 import { formatJson } from "../../lib/json.ts";
 import { hostGitArgs, hostGitEnv } from "../../lib/host-git.ts";
 import { flock } from "../../lib/lock.ts";
+import { STAGE_VARIABLE } from "../../lib/stage-env.ts";
 import { type Obj, arr, obj, parseObj, strs, txt } from "../../lib/value.ts";
 
 const GIT_TEXT_TIMEOUT_MS = 10_000;
@@ -96,7 +97,11 @@ async function skillCommit(): Promise<{ commit_subject: string; commit_time: str
 }
 
 const runTick = (arg: string, timeoutMs = TICK_TIMEOUT_MS) =>
-  exec([process.execPath, TICK, arg], ROOT, timeoutMs, { ...process.env, ALPHONSE_ROOT: ROOT });
+  exec([process.execPath, TICK, arg], ROOT, timeoutMs, {
+    ...process.env,
+    ALPHONSE_ROOT: ROOT,
+    [STAGE_VARIABLE]: undefined,
+  });
 
 function syncLogTail(count = SYNC_LOG_LINES): Obj[] {
   try {

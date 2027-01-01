@@ -1,6 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { obj, parseObj, txt } from "../../../lib/value.ts";
 import { STATE } from "../../../job/state.ts";
+import { EXIT_TIMED_OUT } from "../../../job/usage.ts";
 import { ask, type AskRequest } from "../ask.ts";
 import { compactLimits, compactSetting, saveCompact } from "../compact.ts";
 import { kiro } from "../kiro.ts";
@@ -22,8 +24,19 @@ const rejection = async (work: Promise<unknown>) => {
     };
   }
 };
+const REQUESTS_IN_TURN = 3;
 const reply = (result: string, session: string, tokens: number) =>
-  JSON.stringify({ result, session_id: session, usage: { input_tokens: tokens } });
+  [
+    { type: "assistant", message: { id: "m1", usage: { input_tokens: tokens } } },
+    {
+      type: "result",
+      result,
+      session_id: session,
+      usage: { input_tokens: tokens * REQUESTS_IN_TURN },
+    },
+  ]
+    .map((event) => JSON.stringify(event))
+    .join("\n");
 const SMALL = 100;
 const OVER_LIMIT = 600;
 const TINY = 10;
@@ -64,6 +77,24 @@ const slow = run("claude", "sleep 1");
 out["busy"] = await rejection(run("claude", "echo second"));
 await slow;
 
+const loggedExit = () => {
+  const runs = join(STATE, "runs");
+  return readdirSync(runs)
+    .flatMap((name) => readFileSync(join(runs, name), "utf8").split("\n"))
+    .map(parseObj)
+    .filter((event) => event?.["alphonse"] === "end")
+    .map((event) => event?.["exit"]);
+};
+const SHORT_LIMIT_MS = 200;
+const exitsBefore = loggedExit().length;
+out["timedOut"] = await rejection(
+  runAgent({ source: "test", harness: "claude" }, sh("sleep 3"), null, process.env, SHORT_LIMIT_MS),
+);
+out["timedOutExits"] = loggedExit().filter((exit) => exit === EXIT_TIMED_OUT).length;
+await run("claude", "kill -9 $$");
+out["exitsAfterKill"] = loggedExit().filter((exit) => exit === EXIT_TIMED_OUT).length;
+out["exitsAdded"] = loggedExit().length - exitsBefore;
+
 out["noBoard"] = await askWith({ board: "nope" });
 out["notEnabled"] = await askWith({ engine: "opencode" });
 out["badModel"] = await askWith({ model: "a b" });
@@ -76,22 +107,43 @@ out["compacted"] = await askWith({ session: "s2" });
 out["act"] = await askWith({ act: true });
 out["picked"] = await askWith({ model: "opus", effort: "high", act: true });
 out["calls"] = calls();
+process.env["FAKE_REPLY"] = JSON.stringify({
+  type: "result",
+  is_error: true,
+  errors: ["No conversation found with session ID: gone"],
+});
+out["claudeLost"] = await askWith({ session: "gone" });
 process.env["FAKE_AUTH"] = "1";
 out["authFirst"] = await askWith({});
 out["authSecond"] = await askWith({});
 
+rmSync(join(STATE, "run", "auth-kiro.block"));
+saveCompact({ on: false });
+const askKiro = (session: string) => askWith({ engine: "kiro", session });
+const callsBeforeKiro = calls().length;
+process.env["FAKE_KIRO_NEW_SESSION"] = "chat-a";
+out["kiroChatA"] = await askKiro("");
+process.env["FAKE_KIRO_NEW_SESSION"] = "chat-b";
+out["kiroChatB"] = await askKiro("");
+await askKiro("chat-a");
+await askKiro("chat-b");
+process.env["FAKE_KIRO_FAIL"] = "1";
+out["kiroNewChatFailed"] = await askKiro("");
+out["kiroResumeFailed"] = await askKiro("chat-a");
+delete process.env["FAKE_KIRO_FAIL"];
+await askKiro(txt(obj(out["kiroResumeFailed"])["session"]));
+out["kiroCalls"] = calls().slice(callsBeforeKiro);
+
 const finished = (data: object) => JSON.stringify({ type: "runFinished", data });
-const kparse = (stdout: string, code = 0, err = "", session = "") =>
-  kiro.parse({ code, out: stdout, err }, { session, seed: "" });
+const kparse = (stdout: string, code = 0, err = "") =>
+  kiro.parse({ code, out: stdout, err }, { session: "" });
 out["kiroOk"] = kparse(
   `noise\n${finished({ status: "success", finalText: " ok \n", sessionId: "k1" })}\n`,
 );
-out["kiroStored"] = kiro.storedSession?.();
 out["kiroLastWins"] = kparse(
   `${finished({ status: "success", finalText: "old", sessionId: "k2" })}\n${finished({ status: "success", finalText: "new", sessionId: "k3" })}\n`,
 );
-out["kiroFailed"] = kparse(finished({ status: "error", finalText: "it broke" }), 0, "", "k3");
-out["kiroClearedAfterFail"] = kiro.storedSession?.();
+out["kiroFailed"] = kparse(finished({ status: "error", finalText: "it broke" }));
 out["kiroNoEvent"] = kparse("garbage", 1);
 out["kiroExitText"] = kparse("", 1, " stderr text ");
 out["kiroEmptyAnswer"] = kparse(finished({ status: "success", finalText: "" }));

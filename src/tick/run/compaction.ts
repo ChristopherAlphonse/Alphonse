@@ -3,7 +3,10 @@ import { dirname, join } from "node:path";
 import { compactSetting } from "../../board/engines/compact.ts";
 import { JSON_INDENT, readJson, stripJsonc } from "../../lib/json.ts";
 import { type Obj, isObj, obj } from "../../lib/value.ts";
-import { type Harness, ROOT, die } from "../core/env.ts";
+import { withCallerEnv } from "../../job/sbx.ts";
+import { config } from "../../job/state.ts";
+import { tierWindow } from "../core/compact-window.ts";
+import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
 import { stepLimit } from "../core/steps.ts";
 
 interface CompactionApplied {
@@ -13,17 +16,33 @@ interface CompactionApplied {
   opencode?: Obj;
 }
 
-type CompactionAdapter = (pct: number) => CompactionApplied;
+type CompactionAdapter = (pct: number, tier?: string) => CompactionApplied;
 
 const KIRO_SETTINGS = join(ROOT, ".kiro", "settings", "cli.json");
 const CLAUDE_COMPACT_ENV = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
+const CLAUDE_WINDOW_ENV = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
+const CLAUDE_MIN_WINDOW = 100_000;
 const OPENCODE_CONFIG_ENV = "OPENCODE_CONFIG_CONTENT";
 const OPENCODE_DEFAULT_AGENT = "build";
 const KIRO_THRESHOLD_KEY = "compaction.autoCompactionThreshold";
 const PERCENT = 100;
 
-function claude(pct: number): CompactionApplied {
-  const env = { [CLAUDE_COMPACT_ENV]: String(pct) };
+function claudeWindow(tier?: string): number {
+  const value = config()["stage_compact_window"] ?? tierWindow(tier);
+  const isUsableWindow =
+    typeof value === "number" && Number.isInteger(value) && value >= CLAUDE_MIN_WINDOW;
+  return isUsableWindow
+    ? value
+    : die(
+        `${CONFIG}: \`stage_compact_window\` must be a whole number of tokens, ${CLAUDE_MIN_WINDOW} or more`,
+      );
+}
+
+function claude(pct: number, tier?: string): CompactionApplied {
+  const env = {
+    [CLAUDE_COMPACT_ENV]: String(pct),
+    [CLAUDE_WINDOW_ENV]: String(claudeWindow(tier)),
+  };
   return { env, settings: Object.entries(env).map(([key, value]) => `${key}=${value}`) };
 }
 
@@ -49,7 +68,15 @@ function opencode(pct: number): CompactionApplied {
 
 const ADAPTERS: Record<Harness, CompactionAdapter> = { claude, kiro, opencode };
 
-export function applyCompaction(harness: Harness): {
+/**
+ * Applies the project's compaction setting to one pass. Kiro's is written to its settings file; the
+ * others' comes back for {@link passEnv}. Only Claude needs `tier`, the model tier the pass runs at,
+ * because its percentage is of a window that must be set; the others use the model's own window.
+ */
+export function applyCompaction(
+  harness: Harness,
+  tier?: string,
+): {
   applied: CompactionApplied | null;
   note: string;
 } {
@@ -57,7 +84,7 @@ export function applyCompaction(harness: Harness): {
   if (!compactOn) {
     return { applied: null, note: "auto-compact off: no compaction setting applied" };
   }
-  const applied = ADAPTERS[harness](compactAt);
+  const applied = ADAPTERS[harness](compactAt, tier);
   return { applied, note: `auto-compact on: ${applied.settings.join(" ")}` };
 }
 
@@ -99,7 +126,8 @@ export function opencodePassConfig(harness: Harness, stage: string, agent?: stri
 }
 
 /**
- * The environment one pass runs with. Any OpenCode config the user already passes through
+ * The environment one pass runs with. Compaction variables from the shell that started it are
+ * dropped, so only the project's setting counts. Any OpenCode config the user already passes through
  * `OPENCODE_CONFIG_CONTENT` is kept, with Alphonse's keys merged over it.
  */
 export function passEnv(
@@ -107,16 +135,19 @@ export function passEnv(
   applied: CompactionApplied | null,
   passConfig: Obj = {},
 ): NodeJS.ProcessEnv {
-  const { [CLAUDE_COMPACT_ENV]: _inheritedThreshold, ...rest } = inherited;
+  const {
+    [CLAUDE_COMPACT_ENV]: _inheritedThreshold,
+    [CLAUDE_WINDOW_ENV]: _inheritedWindow,
+    ...rest
+  } = inherited;
   const opencodeConfig = merge(applied?.opencode ?? {}, passConfig);
   const isOpencodeTouched = Object.keys(opencodeConfig).length > 0;
-  return {
-    ...rest,
+  return withCallerEnv(rest, {
     ...applied?.env,
     ...(isOpencodeTouched && {
       [OPENCODE_CONFIG_ENV]: JSON.stringify(
         merge(inheritedOpencodeConfig(inherited[OPENCODE_CONFIG_ENV]), opencodeConfig),
       ),
     }),
-  };
+  });
 }

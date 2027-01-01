@@ -70,10 +70,14 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
   const stalls = new Map<string, number>();
   let last: string | null = null;
   let seen = new Set<string>();
+  const announce = (line: string) => {
+    console.log(`${clock()} ${line}`);
+    last = null; // so a repeated status still prints, and no start line is left without its result
+  };
   try {
     while (!ctl.signal.aborted) {
       seen = alertUnmanaged(seen);
-      const status = await driveRows(harness, stalls, ctl.signal);
+      const { status, hasProgress } = await driveRows(harness, stalls, ctl.signal, announce);
       if (status !== last) {
         console.log(`${clock()} ${status}`);
         last = status;
@@ -85,7 +89,8 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
         }
         return;
       }
-      await sleep(seconds * MS_PER_SECOND, ctl.signal);
+      // A zero sleep still yields, so a signal that arrived during a synchronous gate stops the loop here.
+      await sleep(hasProgress ? 0 : seconds * MS_PER_SECOND, ctl.signal);
     }
   } catch (error) {
     if (!(error instanceof Interrupted)) {

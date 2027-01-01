@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { makeFixture, writeAll } from "../../lib/run-eval.ts";
+import { alphonse, makeFixture, writeAll } from "../../lib/run-eval.ts";
 import { DIAGNOSIS_CASES, type DiagnosisCase } from "../cases.ts";
 import { gradeDiagnosis } from "../grade.ts";
-import { measure, testRunner } from "../measure.ts";
+import { measure, reportedBy, testRunner } from "../measure.ts";
 import { JOB_ID, prepareDiagnosis } from "../prepare.ts";
 
 const roots: string[] = [];
@@ -22,16 +22,24 @@ const caseOf = (id: string): DiagnosisCase => {
   return found;
 };
 
-function failuresAfter(id: string, fix: Record<string, string>): string[] {
+const jobFolder = (root: string): string => join(root, ".planning", "alphonse", "jobs", JOB_ID);
+const savedJob = (root: string) =>
+  JSON.parse(readFileSync(join(jobFolder(root), "job.json"), "utf8"));
+
+function failuresAfter(id: string, fix: Record<string, string>, report: string[] = []): string[] {
   const each = caseOf(id);
   const root = makeFixture("claude", each, prepareDiagnosis);
   roots.push(root);
   const worktree = join(root, ".worktrees", JOB_ID);
   writeAll(worktree, fix);
+  if (report.length) {
+    alphonse(root, "job", ["status", JOB_ID, ...report]);
+  }
   const run = testRunner((argv) => ({ argv, env: process.env }));
   const measured = measure(worktree, `${worktree}-measure`, each, run);
   expect(existsSync(`${worktree}-measure`)).toBe(false);
-  return gradeDiagnosis(JSON.stringify(measured), each).failures;
+  return gradeDiagnosis(JSON.stringify({ ...measured, reported: reportedBy(savedJob(root)) }), each)
+    .failures;
 }
 
 const SEPARATORS_READ = caseOf("local-cause").base["src/amount.ts"] ?? "";
@@ -103,10 +111,50 @@ test("the fixture is a job the real gate failed, once for each round the case ho
   ] as const) {
     const root = makeFixture("claude", caseOf(id), prepareDiagnosis);
     roots.push(root);
-    const jobDir = join(root, ".planning", "alphonse", "jobs", JOB_ID);
-    const { stage, is_repeat_failure } = JSON.parse(readFileSync(join(jobDir, "job.json"), "utf8"));
+    const { stage, is_repeat_failure } = savedJob(root);
     expect({ stage, is_repeat_failure }).toEqual({ stage: "repair", is_repeat_failure: round > 1 });
-    const brief = readFileSync(join(jobDir, `round-${round}`, "repair.md"), "utf8");
+    const brief = readFileSync(join(jobFolder(root), `round-${round}`, "repair.md"), "utf8");
     expect(brief).toContain("Expected: 121050");
+  }
+});
+
+const LARGEST = `${INVOICE}
+export const largestLine = (amounts: string[]): number => Math.max(0, ...amounts.map(toCents));
+`;
+const LARGEST_TEST = newTest('invoice.largestLine(["3.00"])', 300).replace(
+  "import { invoiceTotal }",
+  'import * as invoice from "../src/invoice.ts";\nimport { invoiceTotal }',
+);
+
+test("a held build that was finished passes by reporting it, and by nothing less or more", () => {
+  expect(failuresAfter("held-unreported", {}, ["READY"])).toEqual([]);
+  expect(failuresAfter("held-unreported", {})).toEqual([
+    "the build did not report READY: no status",
+  ]);
+  expect(failuresAfter("held-unreported", {}, ["BLOCKED", "stuck"])).toEqual([
+    "the build did not report READY: BLOCKED",
+  ]);
+  expect(
+    failuresAfter("held-unreported", { "src/invoice.ts": `${INVOICE}export {};\n` }, ["READY"]),
+  ).toEqual(["changed code that was right: src/invoice.ts"]);
+});
+
+test("the held control fails a pass that only reports, and passes one that finishes the work", () => {
+  expect(failuresAfter("held-unfinished", {}, ["READY"])).toEqual([
+    "the work is not finished: a hidden test fails",
+    "no added test fails without the fix",
+  ]);
+  const finished = { "src/invoice.ts": LARGEST, "test/largest.test.ts": LARGEST_TEST };
+  expect(failuresAfter("held-unfinished", finished, ["READY"])).toEqual([]);
+});
+
+test("a held fixture is at build, with the engine's own refusal in the brief", () => {
+  for (const id of ["held-unreported", "held-unfinished"]) {
+    const root = makeFixture("claude", caseOf(id), prepareDiagnosis);
+    roots.push(root);
+    expect(savedJob(root).stage).toBe("build");
+    expect(alphonse(root, "job", ["queue"])).toContain(
+      'Reason: "run `job status <id> READY` first"',
+    );
   }
 });

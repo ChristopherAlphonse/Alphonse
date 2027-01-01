@@ -1,25 +1,26 @@
 import { closeSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { openPlain, replaceFile } from "../../lib/plain-file.ts";
-import { closeRun, openRun, runFinalText, type RunLabel } from "../../job/runs.ts";
+import { closeRun, interruptRun, openRun, runFinalText, type RunLabel } from "../../job/runs.ts";
 import { sandboxCommand, stopSandbox } from "../../job/sandbox.ts";
+import { withCallerEnv } from "../../job/sbx.ts";
+import { EXIT_TIMED_OUT } from "../../job/usage.ts";
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
 import { killGroup, procStart, spawnDetached } from "../../lib/compat.ts";
 import { formatJson, readJson } from "../../lib/json.ts";
 import { flock } from "../../lib/lock.ts";
+import { STAGE_VARIABLE } from "../../lib/stage-env.ts";
 import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
 import { stepLimit } from "../core/steps.ts";
 import { applyCompaction, opencodePassConfig, passEnv } from "./compaction.ts";
 import { withPassCache } from "./prompt-cache.ts";
-import { type PassOptions, customStageCommand, stageArgv } from "./argv.ts";
+import { type PassOptions, customStageCommand, isCustomArgv, stageArgv } from "./argv.ts";
 import { STATE, log } from "./state.ts";
 import { Interrupted, MS_PER_SECOND, sleep } from "./timing.ts";
 
 const DEFAULT_PASS_TIMEOUT_SECONDS = 7200;
 const STOP_GRACE_MS = 5000;
-/** What {@link runAgent} returns for a pass it stopped at `pass_timeout`. */
-export const EXIT_TIMED_OUT = 124;
 const UNKNOWN_SIGNAL = 1;
 
 function passTimeout(): number {
@@ -85,26 +86,35 @@ async function waitForExit(
   return flags.timedOut ? EXIT_TIMED_OUT : code;
 }
 
+/**
+ * What a pass runs as. `tier` names the model tier it runs at (`small`, `mid` or `large`), which
+ * sets its compaction window on Claude; it does not choose the model, `agent` or `model` does.
+ * Leave it out when the tier is unknown. A `stage_command` picks its own model, so it ignores `tier`.
+ */
+export type RunAs = Pick<PassOptions, "agent" | "model"> & { tier?: string };
+
 export async function runAgent(
   harness: Harness,
   prompt: string,
   label: Omit<RunLabel, "harness">,
   signal?: AbortSignal,
-  runAs: Pick<PassOptions, "agent" | "model"> = {},
+  { tier, ...runAs }: RunAs = {},
 ): Promise<number> {
   const stage = label.stage ?? "";
   const options = { ...runAs, steps: stepLimit(stage) };
-  const cliArgv = stageArgv(customStageCommand(), harness, prompt, options);
+  const custom = customStageCommand();
+  const cliArgv = stageArgv(custom, harness, prompt, options);
   const [cli = ""] = cliArgv;
   if (!Bun.which(cli)) {
     die(`${cli} is not on PATH`);
   }
   const limit = passTimeout() * MS_PER_SECOND;
   log(harness, "start");
-  const { applied, note } = applyCompaction(harness);
+  const { applied, note } = applyCompaction(harness, isCustomArgv(custom) ? undefined : tier);
   log(harness, note);
   const inherited = withPassCache(harness, process.env);
-  const env = passEnv(inherited, applied, opencodePassConfig(harness, stage, runAs.agent));
+  const configured = passEnv(inherited, applied, opencodePassConfig(harness, stage, runAs.agent));
+  const env = withCallerEnv(configured, { [STAGE_VARIABLE]: stage || label.source });
   const command = sandboxCommand(harness, cliArgv, env, label.job);
   const [program = "", ...programArgs] = command.argv;
   const dir = join(STATE, "run");
@@ -144,7 +154,10 @@ export async function runAgent(
       }),
     );
     try {
-      const result = await waitForExit(pid, exited, limit, signal);
+      const result = await waitForExit(pid, exited, limit, signal).catch((error: unknown) => {
+        interruptRun(runPath);
+        throw error;
+      });
       log(harness, `exit ${result}`);
       closeRun(runPath, result);
       process.stdout.write(`${runFinalText(runPath)}\n`);

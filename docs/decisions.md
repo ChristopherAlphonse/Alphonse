@@ -76,7 +76,7 @@ Everything runs on your machine. The board listens on `127.0.0.1` only, and ther
 
 ## Job state lives in files and an append-only log
 
-Each job’s state lives in its own `job.json`, next to one shared JSON‑lines `audit.log`. SQLite holds only the board‑session index.
+Each job’s state lives in its own `job.json`, next to one shared JSON‑lines `audit.log`. SQLite holds only the board‑session index and one usage row per agent run.
 
 #### Pros
 
@@ -91,6 +91,8 @@ Each job’s state lives in its own `job.json`, next to one shared JSON‑lines 
 - Concurrency across machines is out of scope.
 
 **Why sessions use SQLite:** the Sessions view asks which runs belong to which board session, a relational join that is awkward in flat files. Write‑ahead logging (WAL) and a 5‑second busy timeout let the board and the loop write at the same time.
+
+**Why usage rows use SQLite:** costs are added up by job, stage and model, and must outlast the run logs, which are pruned. New columns are only ever added, may be empty, and are added under a write lock, so the board and the loop can both open an old database. Old rows are kept as they were and never estimated. [Usage rows](data-and-state.md#usage-rows) lists the columns.
 
 **Alternatives:** SQLite for everything, which loses direct reading by agents and the replay model, or a dedicated event store.
 

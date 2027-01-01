@@ -44,6 +44,7 @@ export const FINDING_FIELDS = [
   "Fix",
   "Regression test",
 ];
+const MAX_QUOTE_LINES = 10;
 const PLAN_FIELDS = ["Fix", "Regression test", "Job"];
 
 const SEVERITY = `\\[(?<severity>${SEVERITIES.join("|")})\\]`;
@@ -63,7 +64,9 @@ const RULING_START = /^[-*]\s+[A-Z]+-L?\d+\b/;
 export const OWASP_ID = "A\\d{2}:2025";
 const COVERAGE_START = new RegExp(`${COVERAGE_STATUS}(?!\\s+${OWASP_ID}\\b)`);
 const HEADING = "### ";
-const FENCE = /^\s*(```|~~~)/;
+const FENCE = /^\s*(?<marker>```|~~~)/;
+const QUOTE_START =
+  /^\s*(?:`+|~+)\s*(?:\S+\s+)?(?<path>[^\s`:]+):(?<start>\d+)(?:-(?<end>\d+))?\s*$/;
 const CWE_ID = /^CWE-\d+\b/;
 const PROVEN = /^`?(VERIFIED \((read|ran)\)|\[ASSUMPTION\])/;
 
@@ -78,18 +81,32 @@ export type AuditFinding = Location & {
 export type Ruling = Location & { id: string; ruling: string; severity: string };
 export type Parsed<Item> = { items: Item[]; problems: string[] };
 
-/** The file's lines without fenced code, so quoted source is never read as a finding. */
-export function proseLines(path: string): string[] {
-  const text = existsSync(path) ? readFileSync(path, "utf8") : "";
-  let isFenced = false;
-  return text.split(/\r?\n/).filter((line) => {
-    if (FENCE.test(line)) {
-      isFenced = !isFenced;
-      return false;
+const textOf = (path: string): string => (existsSync(path) ? readFileSync(path, "utf8") : "");
+
+type MarkedLine = { text: string; kind: "prose" | "open" | "code" | "close" };
+
+/* Only the marker that opened a fence closes it, so quoted code may hold the other one. */
+function markLines(text: string): MarkedLine[] {
+  let opened = "";
+  return text.split(/\r?\n/).map((line): MarkedLine => {
+    const marker = FENCE.exec(line)?.groups?.["marker"] ?? "";
+    if (!opened) {
+      opened = marker;
+      return { text: line, kind: marker ? "open" : "prose" };
     }
-    return !isFenced;
+    if (marker !== opened) {
+      return { text: line, kind: "code" };
+    }
+    opened = "";
+    return { text: line, kind: "close" };
   });
 }
+
+/** The file's lines without fenced code, so quoted source is never read as a finding. */
+export const proseLines = (path: string): string[] =>
+  markLines(textOf(path))
+    .filter((line) => line.kind === "prose")
+    .map((line) => line.text);
 
 export const locationOf = (groups: Record<string, string>): Location => ({
   path: groups["path"] ?? "",
@@ -251,6 +268,77 @@ export function readRulings(path: string, wanted: string[], tree: string): Parse
       .filter((problem) => problem !== null),
   );
   return { items, problems };
+}
+
+/** The code a ruling quotes as its proof. `id` is the ruling it stands under. */
+export type Quote = {
+  id: string;
+  path: string;
+  start: number;
+  end: number;
+  code: string[];
+  isClosed: boolean;
+};
+
+/** Reads the fences that open with `path:start-end` under a ruling line. Other fences are not quotes. */
+export function readQuotes(text: string): Quote[] {
+  const quotes: Quote[] = [];
+  let id = "";
+  let current: Quote | undefined;
+  for (const { text: line, kind } of markLines(text)) {
+    if (kind === "prose") {
+      const ruled = RULING_LINE.exec(line)?.groups?.["id"];
+      id = ruled ?? (line.startsWith("#") ? "" : id);
+    } else if (kind === "code") {
+      current?.code.push(line);
+    } else if (kind === "close") {
+      if (current) {
+        current.isClosed = true;
+      }
+      current = undefined;
+    } else {
+      const groups = QUOTE_START.exec(line)?.groups;
+      if (groups && id) {
+        const start = Number(groups["start"]);
+        const end = Number(groups["end"] ?? start);
+        current = { id, path: groups["path"] ?? "", start, end, code: [], isClosed: false };
+        quotes.push(current);
+      }
+    }
+  }
+  return quotes;
+}
+
+const quoteLength = ({ start, end, code }: Quote): number => Math.max(code.length, end - start + 1);
+
+/**
+ * Why the quotes under the rulings are not short, real ranges. A ruling with no quote is accepted:
+ * an audit that began before quotes existed must still move on, and later stages open its cited line.
+ */
+export function quoteProblems(path: string, tree: string): string[] {
+  const quotes = readQuotes(textOf(path));
+  const lengthOf = (id: string): number =>
+    quotes.filter((quote) => quote.id === id).reduce((sum, quote) => sum + quoteLength(quote), 0);
+  return [
+    ...quotes
+      .filter((quote) => !quote.isClosed)
+      .map(({ id }) => `${id}: the fence around its quote is never closed`),
+    ...quotes
+      .filter(({ start, end }) => end < start)
+      .map(({ id, start, end }) => `${id}: ${start}-${end} is not a line range`),
+    ...quotes.flatMap(({ id, path: cited, start, end }) =>
+      [...new Set([start, end])]
+        .map((line) => citationProblem(tree, { path: cited, line }))
+        .filter((problem) => problem !== null)
+        .map((problem) => `${id}: ${problem}`),
+    ),
+    ...[...new Set(quotes.map((quote) => quote.id))]
+      .filter((id) => lengthOf(id) > MAX_QUOTE_LINES)
+      .map(
+        (id) =>
+          `${id}: quotes ${lengthOf(id)} lines, keep the ${MAX_QUOTE_LINES} or fewer that prove it`,
+      ),
+  ];
 }
 
 /** What is wrong with the fix plan: every confirmed id is planned once, with a fix, a test and a job. */

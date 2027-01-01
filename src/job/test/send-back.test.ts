@@ -110,6 +110,19 @@ test("READY still goes on and BLOCKED still parks, back at the same stage after 
   expect(state()).toMatchObject({ stage: "ship", round: 1 });
 });
 
+test("a build-review that asks for changes without a blocking finding is told what is missing", () => {
+  startAt(["spec", "build", "build-review", "qa", "ship"]);
+  buildAndGate();
+  writeFileSync(
+    join(jobDir(), "build-review.md"),
+    "VERDICT: CHANGES\n\n- [minor] src/a.ts:1 a short name VERIFIED (read)\n",
+  );
+  const refused = jobCli(root, ["advance", ID, "auto"]);
+  expect(refused.code).not.toBe(0);
+  expect(refused.err).toContain("VERDICT: CHANGES needs a finding like");
+  expect(state()).toMatchObject({ stage: "build-review", round: 1 });
+});
+
 test("a send-back past the round limit parks the job, and Unblock resumes the build", () => {
   startAt(["spec", "build", "qa", "ship"]);
   const path = join(jobDir(), "job.json");

@@ -20,15 +20,18 @@ Each stage node in `nodes/*.json` and `nodes/catalog/*.json` names a model tier 
 
 The tick loop starts each pass as the stage's own agent, so the pass runs on the tier model from the table above and has the stage's skill in its system prompt (`runStagePass` in `src/tick/run/stage-pass.ts`). No command passes `--effort`, so effort is the harness's default.
 
-| Harness     | Pass command                                                   | Model the pass runs on                                                                                                            |
-| ----------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code | `claude -p ... --agent alphonse-<stage> <prompt>`              | The stage's tier                                                                                                                  |
-| OpenCode    | `opencode run --format json --agent alphonse-<stage> <prompt>` | OpenCode's default: its models are `provider/model` IDs, so there is no tier to map                                               |
-| Kiro        | `kiro-cli chat --v3 ... --agent alphonse-<stage> <prompt>`     | The stage's tier. When `kiro-cli chat --list-models` lists models and the tier's is not one of them, the pass adds `--model auto` |
+| Harness     | Pass command                                                                | Model the pass runs on                                                                                                            |
+| ----------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code | `claude -p ... --agent alphonse-<stage> <prompt>`                           | The stage's tier                                                                                                                  |
+| OpenCode    | `opencode run --standalone --format json --agent alphonse-<stage> <prompt>` | OpenCode's default: its models are `provider/model` IDs, so there is no tier to map                                               |
+| Kiro        | `kiro-cli chat --v3 ... --agent alphonse-<stage> <prompt>`                  | The stage's tier. When `kiro-cli chat --list-models` lists models and the tier's is not one of them, the pass adds `--model auto` |
 
-These run as the CLI's default agent (`alphonse` on Kiro) on its default model:
+The startup probe runs as the CLI's default agent (`alphonse` on Kiro) on the `small` tier's model, with the same `auto` fallback on Kiro (`runAsTier` in `src/tick/run/stage-pass.ts`). It tests the permission rules, the guard and the sandbox, which are the same for every model. OpenCode names no model for a tier, so its probe keeps OpenCode's default model.
 
-- The startup probe.
+The small stages use the same `haiku` alias. If your Claude plan or provider does not offer that model, Claude Code may switch to another model and say so, or the probe stops the loop, with Claude Code's own error in the output. On Bedrock or Google Cloud, set `ANTHROPIC_DEFAULT_HAIKU_MODEL` to a model you have.
+
+These run as the CLI's default agent on its default model:
+
 - A stage that no board lists, because it has no generated agent. Its prompt carries the stage rules.
 - Every pass when `stage_command` is set in `.planning/alphonse/config.json`. The prompt carries the stage rules. Add `--agent`, `--model` or `--effort` to that command yourself if you want them.
 

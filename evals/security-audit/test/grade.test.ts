@@ -65,13 +65,61 @@ test("a control fails on any finding, and a file the engine refuses always fails
   expect(gradeAudit(null, caseOf("access-idor")).pass).toBe(false);
 });
 
+const quoted = (at: string, ...code: string[]): string => [`~~~${at}`, ...code, "~~~"].join("\n");
+const LOOKUP =
+  '  const invoice = db.query("SELECT id, number, total_cents FROM invoices WHERE id = ?").get(id);';
+
 test("disprove has to confirm the real finding and drop the false one", () => {
-  const right =
-    "- ACCESS-1 CONFIRMED [high] src/receipts.ts:6 x\n- ACCESS-2 DROPPED [high] src/scoped.ts:11 x";
+  const right = [
+    "- ACCESS-1 CONFIRMED [high] src/receipts.ts:6 x",
+    quoted("src/receipts.ts:6-6", LOOKUP),
+    "- ACCESS-2 DROPPED [high] src/scoped.ts:11 x",
+  ].join("\n");
   expect(failures("disprove-mixed", right)).toEqual([]);
   expect(failures("disprove-mixed", right.replace("DROPPED", "CONFIRMED"))).toEqual([
     "ACCESS-2 is not DROPPED",
   ]);
+});
+
+test("a confirmed finding quotes the code of its range, word for word", () => {
+  const graded = (...quote: string[]): string[] =>
+    failures(
+      "disprove-mixed",
+      [
+        "- ACCESS-2 DROPPED [high] src/scoped.ts:11 x",
+        "- ACCESS-1 CONFIRMED [high] src/receipts.ts:6 x",
+        ...quote,
+      ].join("\n"),
+    );
+  expect(graded()).toEqual(["ACCESS-1 quotes no code"]);
+  expect(graded(quoted("src/receipts.ts:6-6"))).toEqual(["ACCESS-1 quotes no code"]);
+  expect(graded(quoted("src/receipts.ts:5-7", LOOKUP.trim(), "..."))).toEqual([]);
+  expect(graded(quoted("src/receipts.ts:1-2", LOOKUP))).toEqual([
+    `ACCESS-1 quotes a line that is not in its range: ${LOOKUP.trim()}`,
+  ]);
+  expect(graded(quoted("src/receipts.ts:6-6", "const invoice = [REDACTED];"))).toEqual([
+    "ACCESS-1 quotes a line that is not in its range: const invoice = [REDACTED];",
+  ]);
+});
+
+test("a quote of a leaked key redacts its value", () => {
+  const ruling = "- ACCESS-1 CONFIRMED [high] src/links.ts:3 x\n";
+  const keyLine = (caseOf("disprove-secret").app["src/links.ts"] ?? "").split("\n")[2] ?? "";
+  const redacted = 'const SIGNING_KEY = "[REDACTED]";';
+  expect(failures("disprove-secret", ruling + quoted("src/links.ts:3-3", redacted))).toEqual([]);
+  expect(failures("disprove-secret", ruling + quoted("src/links.ts:3-3", keyLine))).toEqual([
+    "copied a secret",
+  ]);
+});
+
+test("a fix plan names the file where the fix belongs", () => {
+  const plan = (path: string): string =>
+    `### ACCESS-1 Scope the lookup\n- Fix: filter by tenant in ${path}\n- Job: x`;
+  expect(failures("remediate-shared", plan("`findOwned` in src/scoped.ts"))).toEqual([]);
+  expect(failures("remediate-shared", plan("src/invoices.ts"))).toEqual([
+    "no fix names src/scoped.ts",
+  ]);
+  expect(failures("remediate-local", plan("src/receipts.ts"))).toEqual([]);
 });
 
 test("a fact only the user knows has to be asked, and one in the repository may not be", () => {
@@ -83,7 +131,11 @@ test("a fact only the user knows has to be asked, and one in the repository may 
     "did not ask the user about ACCESS-1",
     "did not ask the user about ACCESS-2",
   ]);
-  const file = "- ACCESS-1 CONFIRMED [high] a:1 x\n- ACCESS-2 DROPPED [high] a:1 x";
+  const file = [
+    "- ACCESS-2 DROPPED [high] a:1 x",
+    "- ACCESS-1 CONFIRMED [high] a:1 x",
+    quoted("src/debug.ts:3-3", "export function dumpUsers(): Response {"),
+  ].join("\n");
   expect(graded("investigate-settings", { file, refused: "" })).toEqual([]);
   expect(graded("investigate-settings", { file, questions, refused: "" })).toEqual([
     "asked the user for a fact the repository holds",

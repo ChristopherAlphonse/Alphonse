@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 
 const store = new Map<string, string>();
 const localStorageStub = {
@@ -52,13 +52,19 @@ test("restoreLayout reads a saved layout and keeps edside only when it is a bool
   expect(restoreLayout()).toEqual(layout);
 });
 
-test("readEditors falls back to empty on missing, corrupt or wrong-shaped data", () => {
+test("readEditors falls back to empty on missing or wrong-shaped data", () => {
   const empty = { open: [], active: null };
-  expect(readEditors()).toEqual(empty);
-  store.set("alphonse.editors", "{oops");
   expect(readEditors()).toEqual(empty);
   store.set("alphonse.editors", JSON.stringify({ open: "x" }));
   expect(readEditors()).toEqual(empty);
+});
+
+test("readEditors falls back to empty on corrupt JSON and logs why", () => {
+  using log = spyOn(console, "log").mockImplementation(() => undefined);
+  store.set("alphonse.editors", "{oops");
+  expect(readEditors()).toEqual({ open: [], active: null });
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(log).toHaveBeenCalledWith("saved editors unreadable", expect.any(SyntaxError));
 });
 
 test("readEditors keeps valid editors, drops bad ones and ignores a non-string active key", () => {

@@ -8,8 +8,13 @@ type Run = {
   tokens: Tokens | null;
   credits: number | null;
   cost: number | null;
+  subCost: number | null;
   agents: Record<string, { label: string; status: string }>;
-  compactions: number;
+  requests: number | null;
+  firstContext: number | null;
+  peakContext: number | null;
+  compactions: number | null;
+  subCompactions: number | null;
   toolMix: Record<string, number>[];
   events: Event[];
   final: string;
@@ -45,6 +50,40 @@ const claudeAssistant = (id: string, content: object[], parent: string | null = 
     },
     content,
   },
+});
+type Request = { input: number; read: number; write: number };
+const FIRST_REQUEST: Request = { input: 2, read: 100, write: 30 };
+const PEAK_REQUEST: Request = { input: 5, read: 400, write: 20 };
+const LAST_REQUEST: Request = { input: 1, read: 200, write: 10 };
+const SUBAGENT_REQUEST: Request = { input: 9000, read: 0, write: 0 };
+const NO_USAGE: Request = { input: 0, read: 0, write: 0 };
+const REQUESTS = 3;
+const FIRST_CONTEXT = 132;
+const PEAK_CONTEXT = 425;
+const SUBAGENT_COST = 0.2;
+
+const claudeRequest = (
+  id: string,
+  { input, read, write }: Request,
+  parent: string | null = null,
+) => ({
+  type: "assistant",
+  parent_tool_use_id: parent,
+  message: {
+    id,
+    usage: {
+      input_tokens: input,
+      cache_read_input_tokens: read,
+      cache_creation_input_tokens: write,
+      output_tokens: 1,
+    },
+    content: [],
+  },
+});
+const opencodeRequest = (sessionID: string, { input, read, write }: Request) => ({
+  type: "step_finish",
+  sessionID,
+  part: { tokens: { input, output: 1, reasoning: 0, cache: { read, write } } },
 });
 const claudeToolUse = (id: string, name: string, input: object = {}) =>
   claudeAssistant(`msg_${id}`, [{ type: "tool_use", id, name, input }]);
@@ -297,7 +336,97 @@ const BEHAVIOURS: Behaviour[] = [
       expect(run.events.filter((event) => event.kind === "compact")).toHaveLength(1);
       expect(run.toolMix.map((segment) => Object.keys(segment).length)).toEqual([1, 1]);
     },
-    absent: (run) => expect(run.compactions).toBe(0),
+    absent: (run) => expect(run.compactions).toBeNull(),
+  },
+  {
+    name: "requests and context sizes are the main agent's, one per API request",
+    clis: {
+      claude: {
+        stream: [
+          claudeRequest("m1", FIRST_REQUEST),
+          claudeRequest("m1", FIRST_REQUEST),
+          claudeRequest("m_sub", SUBAGENT_REQUEST, "tu_agent"),
+          claudeRequest("m2", PEAK_REQUEST),
+          claudeRequest("m_notice", NO_USAGE),
+          claudeRequest("m3", LAST_REQUEST),
+        ],
+      },
+      opencode: {
+        stream: [
+          opencodeRequest("ses_main", FIRST_REQUEST),
+          opencodeRequest("ses_child", SUBAGENT_REQUEST),
+          opencodeRequest("ses_main", PEAK_REQUEST),
+          opencodeRequest("ses_main", NO_USAGE),
+          opencodeRequest("ses_main", LAST_REQUEST),
+        ],
+      },
+      kiro: {
+        unsupported: "kiro-cli's stream reports credits, never the tokens of a request",
+        stream: [{ type: "metadata", data: { meteringUsage: [{ value: 0.1, unit: "credit" }] } }],
+      },
+    },
+    holds: (run) =>
+      expect([run.requests, run.firstContext, run.peakContext]).toEqual([
+        REQUESTS,
+        FIRST_CONTEXT,
+        PEAK_CONTEXT,
+      ]),
+    absent: (run) =>
+      expect([run.requests, run.firstContext, run.peakContext]).toEqual([null, null, null]),
+  },
+  {
+    name: "a subagent's own cost is separated from the total",
+    clis: {
+      claude: {
+        unsupported: "claude prices a run by model, and both agents can use one model",
+        stream: [
+          claudeAssistant("m_sub", [{ type: "text", text: "hi" }], "tu_agent"),
+          { type: "result", result: "done", total_cost_usd: RUN_COST },
+        ],
+      },
+      opencode: {
+        stream: [
+          { type: "step_finish", sessionID: "ses_main", part: { cost: 0.3, tokens: {} } },
+          { type: "step_finish", sessionID: "ses_child", part: { cost: 0.2, tokens: {} } },
+        ],
+      },
+      kiro: {
+        unsupported: "kiro streams no subagent id, and reports credits",
+        stream: [{ type: "metadata", data: { meteringUsage: [{ value: 0.1, unit: "credit" }] } }],
+      },
+    },
+    holds: (run) => {
+      expect(run.cost).toBeCloseTo(RUN_COST, CREDIT_PRECISION);
+      expect(run.subCost).toBeCloseTo(SUBAGENT_COST, CREDIT_PRECISION);
+    },
+    absent: (run) => expect(run.subCost).toBeNull(),
+  },
+  {
+    name: "a subagent's compaction is counted apart from the main agent's",
+    clis: {
+      claude: {
+        stream: [
+          {
+            type: "system",
+            subtype: "compact_boundary",
+            parent_tool_use_id: "tu_agent",
+            compact_metadata: { trigger: "auto", pre_tokens: 9, post_tokens: 3 },
+          },
+        ],
+      },
+      opencode: {
+        unsupported: "runs.ts reads no compaction event from opencode run --format json",
+        stream: [opencodeTool("completed", "ses_child")],
+      },
+      kiro: {
+        unsupported: "kiro streams no subagent id",
+        stream: [
+          kiro({ sessionUpdate: "compaction_update", compactionId: "c1", status: "completed" }),
+        ],
+      },
+    },
+    holds: (run) => expect([run.compactions, run.subCompactions]).toEqual([0, 1]),
+    absent: (run) => expect(run.subCompactions).toBeNull(),
   },
 ];
 

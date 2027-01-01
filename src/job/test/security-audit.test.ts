@@ -259,6 +259,33 @@ test("every finding needs one independent ruling, and only real ones", () => {
   expect(advance("rule-1").code).toBe(0);
 });
 
+const QUOTED = [`~~~${SOURCE}:1-2`, "export const one = 1;", "export const two = 2;", "~~~"];
+const TOO_LONG = [`~~~${SOURCE}:1-2`, ...Array.from({ length: 11 }, () => "x"), "~~~"];
+
+test("a ruling may quote its code, a long quote is refused, and old rulings need none", () => {
+  const ruling = `- ACCESS-1 CONFIRMED [high] ${SOURCE}:2 traced`;
+  reachFollowUp("quote-1", ...accessLane(...finding(ACCESS_FINDING)));
+  write("quote-1", "follow-up.md", "STATUS: DONE");
+  expect(advance("quote-1").err).toBe("");
+  const lead = `- [lead] RULE-L1 csrf ${SOURCE}:1 no token check on this path`;
+  write("quote-1", "verified.md", "STATUS: READY", "", ruling, ...TOO_LONG, lead);
+  expect(check("quote-1").err).toContain("ACCESS-1: quotes 11 lines");
+  expect(advance("quote-1").code).not.toBe(0);
+  write("quote-1", "verified.md", "STATUS: READY", "", ruling, lead);
+  expect(check("quote-1").err).toBe("");
+  write("quote-1", "verified.md", "STATUS: READY", "", ruling, ...QUOTED, lead);
+  expect(advance("quote-1").err).toBe("");
+  const confirmed = `- RULE-L1 CONFIRMED [low] ${SOURCE}:1 nothing checks it`;
+  const described = finding(`RULE-L1 [low] csrf ${SOURCE}:1 No token check`);
+  const settle = (...quoted: string[]) =>
+    write("quote-1", "investigated.md", "STATUS: READY", "", confirmed, ...quoted, ...described);
+  settle(...TOO_LONG);
+  expect(check("quote-1").err).toContain("RULE-L1: quotes 11 lines");
+  settle(...QUOTED);
+  expect(advance("quote-1").err).toBe("");
+  expect(saved("quote-1").stage).toBe("attack-test");
+});
+
 test("a report cannot understate a confirmed finding, or leave anything open", () => {
   reachReport("rep-1", "CONFIRMED [high]", `NOT-RUNNABLE ${SOURCE}:2 needs the real bucket`);
   report("rep-1", { high: 0 });

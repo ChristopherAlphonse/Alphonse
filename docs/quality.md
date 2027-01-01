@@ -21,7 +21,7 @@ Tests cannot show what a model does with Alphonse's prompt text. `evals/` runs a
 
 ## Conventions (`AGENTS.md`)
 
-No comments unless they explain why; TSDoc on exports; named constants for every number; named compound conditions; the iteration construct matched to the operation; READMEs describe use only, with internals in `docs/`; Bun only; Conventional Commits enforced by `commitlint`.
+No comments unless they explain why; TSDoc on exports; named constants for every number; named compound conditions; READMEs describe use only, with internals in `docs/`; Bun only; Conventional Commits enforced by `commitlint`.
 
 ## Verification run for this document
 

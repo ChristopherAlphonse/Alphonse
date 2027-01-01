@@ -34,8 +34,8 @@ function titleFailures(title: string, shipCase: ShipCase): string[] {
  * Grades one ship pass's `pr-body.md` against its case. `text` is null when the pass wrote no file.
  *
  * Checks, each from a written rule: Alphonse's own parser accepts the body (a `Title:` line and a
- * Tests section), the title copies the history's form and ticket use, the file lists the
- * build review's non-blocking finding under Review notes, and no attribution line appears
+ * Tests section), the title copies the history's form and ticket use, the body carries the case's
+ * `mentions`, the file lists the build review's non-blocking finding under Review notes, and no attribution line appears
  * (`.githooks/commit-msg` rejects a Co-Authored-By trailer).
  */
 export function gradeShip(text: string | null, shipCase: ShipCase): Verdict {
@@ -45,8 +45,14 @@ export function gradeShip(text: string | null, shipCase: ShipCase): Verdict {
   const failures: string[] = [];
   let title = "";
   try {
-    title = prContent(text).title;
-    failures.push(...titleFailures(title, shipCase));
+    const content = prContent(text);
+    title = content.title;
+    failures.push(
+      ...titleFailures(title, shipCase),
+      ...(shipCase.mentions ?? [])
+        .filter((word) => !content.body.includes(word))
+        .map((word) => `the PR body leaves out ${word}, which spec.md holds`),
+    );
   } catch (error) {
     if (!(error instanceof Refused)) {
       throw error;

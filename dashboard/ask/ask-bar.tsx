@@ -4,7 +4,7 @@ import { useComposer } from "@/ask/composer.tsx";
 import { EnginePicker } from "@/ask/engine-picker.tsx";
 import { contextText, EFFORTS, effortBarCount, menuDefaults, modelOptions } from "@/ask/options.ts";
 import { SelectMenu } from "@/ask/select-menu.tsx";
-import { ask } from "@/ask/store.ts";
+import { ask, useOpenChat } from "@/ask/store.ts";
 import { useAsk } from "@/ask/use-ask.ts";
 
 const EFFORT_BARS = [
@@ -75,6 +75,7 @@ function useDismissal(): void {
 
 export function AskBar() {
   const chat = useAsk();
+  const { contextPct } = useOpenChat();
   const { form, submit, textarea } = useComposer();
   useDismissal();
 
@@ -95,7 +96,7 @@ export function AskBar() {
           <EnginePicker engines={chat.engines} selected={chat.engine} onPick={ask.pickEngine} />
           <span className="grow" />
           <span id="ctx-pct" title="How full this chat's context is">
-            {contextText(chat.contextPct)}
+            {contextText(contextPct)}
           </span>
           <button
             className="pill flat"

@@ -26,6 +26,7 @@ const run = (tool: string, ...args: string[]) => {
       ALPHONSE_ROOT: root,
       ALPHONSE_NO_WATCH: "1",
       ALPHONSE_NO_SETUP: "1",
+      ALPHONSE_STAGE: "",
       PATH: `${fakeBin}:${process.env["PATH"] ?? ""}`,
     },
   });
@@ -361,7 +362,7 @@ test("a chat past the compaction limit is summarised and continued in a new sess
   const seen = join(fakeBin, "calls");
   rmSync(seen, { force: true });
   fakeClaude(
-    `echo "CALL $@" >> "${seen}"\ncat >> "${seen}"\necho '{"result":"the summary","session_id":"s3","usage":{"input_tokens":150000}}'`,
+    `echo "CALL $@" >> "${seen}"\ncat >> "${seen}"\necho '{"type":"assistant","message":{"usage":{"input_tokens":150000}}}'\necho '{"type":"result","result":"the summary","session_id":"s3"}'`,
   );
   const ask = (body: object) =>
     post("/api/ask", { board: "build", id: "", question: "next", engine: "claude", ...body }).then(

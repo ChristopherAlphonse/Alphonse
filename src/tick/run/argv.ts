@@ -30,6 +30,8 @@ const COMMANDS: Record<Harness, Command> = {
   opencode: (prompt, { agent, model }) => [
     "opencode",
     "run",
+    // Its own server: the background one ignores the settings a pass hands over in its environment.
+    "--standalone",
     "--format",
     "json",
     ...flag("--agent", agent),

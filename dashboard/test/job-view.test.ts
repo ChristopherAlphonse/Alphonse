@@ -38,7 +38,6 @@ function listedFiles(boardId: string, wireJob: object): (string | undefined)[] {
     filter: "all" as const,
     zoomOverride: null,
     payloadSignature: "",
-    session: "",
     builtInStages: definition.stages,
     proposal: null,
   };

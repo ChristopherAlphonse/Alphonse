@@ -17,7 +17,9 @@ export async function cmdRun(harness: Harness, dry: boolean): Promise<void> {
   process.once("SIGINT", () => ctl.abort());
   try {
     const stalls = new Map<string, number>();
-    console.log(await driveRows(harness, stalls, ctl.signal));
+    const announce = (line: string) => console.log(line);
+    const { status } = await driveRows(harness, stalls, ctl.signal, announce);
+    console.log(status);
   } catch (error) {
     if (error instanceof Interrupted) {
       process.exit(EXIT.interrupted);

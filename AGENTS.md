@@ -101,21 +101,6 @@ Never pass a bare `true` or `false` as an argument: `flock(fd, path, true)` says
 
 Prefer inferred types over annotations. Never use `any`.
 
-### TypeScript iteration
-
-Choose the construct that expresses the operation directly. Do not introduce unnecessary complexity.
-
-| Situation                         | Use                       |
-| --------------------------------- | ------------------------- |
-| Simple synchronous transformation | `map()`                   |
-| Filtering                         | `filter()`                |
-| Finding an element                | `find()`                  |
-| Checking conditions               | `some()` / `every()`      |
-| Side effects, simple iteration    | `for...of`                |
-| Sequential async operations       | `for...of`                |
-| Parallel async operations         | `Promise.all()` + `map()` |
-| Accumulation                      | `reduce()` or `for...of`  |
-
 ## Documentation
 
 ### READMEs

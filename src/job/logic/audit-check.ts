@@ -20,6 +20,7 @@ import {
   SEVERITIES,
   citationProblem,
   planProblems,
+  quoteProblems,
   readCoverage,
   readFindings,
   readRulings,
@@ -226,6 +227,7 @@ function investigateProblems(job: Job): string[] {
     ...questionProblems(pathIn(job, QUESTIONS_FILE), job.id, openIds(job)),
     ...statusProblem(job, INVESTIGATED_FILE, "READY"),
     ...problems,
+    ...quoteProblems(pathIn(job, INVESTIGATED_FILE), treeOf(job)),
     ...items.filter(isOpen).map(({ id }) => `${id} must end as CONFIRMED or DROPPED`),
     ...items
       .filter((item) => item.ruling === "DROPPED")
@@ -406,6 +408,7 @@ const CHECKS: Record<string, (job: Job) => string[]> = {
   disprove: (job) => [
     ...statusProblem(job, VERIFIED_FILE, "READY"),
     ...readVerdicts(job).problems,
+    ...quoteProblems(pathIn(job, VERIFIED_FILE), treeOf(job)),
     ...rulingLeads(job).problems,
   ],
   [INVESTIGATE_STAGE]: investigateProblems,

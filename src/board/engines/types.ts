@@ -13,7 +13,17 @@ export type Turn = {
 
 export type Parsed =
   | { error: string }
-  | { answer: string; session: string; reported?: number; counted?: string; model?: string };
+  | {
+      answer: string;
+      session: string;
+      /**
+       * Tokens in the main agent's last request of the turn: the conversation's size now, never a
+       * sum over requests. Leave it out when the CLI does not say, and `ask()` estimates instead.
+       */
+      reported?: number;
+      counted?: string;
+      model?: string;
+    };
 
 /*
  * The driver only adds Claude's shell allow-list. Kiro trusts a fixed tool list, and opencode

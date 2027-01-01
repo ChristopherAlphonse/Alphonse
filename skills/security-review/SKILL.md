@@ -122,4 +122,4 @@ A lead is something you noticed and could not settle, or that belongs to another
 
 ## Safety
 
-The audit is read-only. Never edit the audited tree, never touch production, live services, real credentials or customer data, and never call a payment provider. Put any throwaway test under the job folder's `scratch/`. Never copy a secret into a file: write its location and kind.
+The audit is read-only. Never edit the audited tree, never touch production, live services, real credentials or customer data, and never call a payment provider. Put any throwaway test under the job folder's `scratch/`. Never copy a secret into a file: write its location and kind, and put `[REDACTED]` for its value in a quote.

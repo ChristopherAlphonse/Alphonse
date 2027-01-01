@@ -14,7 +14,8 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { EXIT } from "../../src/lib/errors.ts";
 import { HARNESSES, type Harness } from "../../src/tick/core/env.ts";
-import { type Graded, type Row, caseFails, summarize } from "./summary.ts";
+import { folderSpent } from "./spent.ts";
+import { type BaselineRow, type Graded, type Row, caseFails, summarize } from "./summary.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 const DEFAULT_SAMPLES = 3;
@@ -78,8 +79,10 @@ export function makeFixture<Case extends { id: string }>(
   return root;
 }
 
+const runsDir = (root: string): string => join(root, ".planning", "alphonse", "runs");
+
 function keep(root: string, into: string, file: string, artifact: string | null): void {
-  const runs = join(root, ".planning", "alphonse", "runs");
+  const runs = runsDir(root);
   mkdirSync(into, { recursive: true });
   for (const name of existsSync(runs) ? readdirSync(runs) : []) {
     cpSync(join(runs, name), join(into, name));
@@ -117,7 +120,7 @@ function readOptions<Case extends { id: string }>(name: string, all: Case[]) {
   if (unknown.length) {
     refuse(`unknown --case ${unknown.join(", ")}`);
   }
-  const baseline: Row[] | null = values.baseline
+  const baseline: BaselineRow[] | null = values.baseline
     ? JSON.parse(readFileSync(values.baseline, "utf8"))
     : null;
   if (baseline && !Array.isArray(baseline)) {
@@ -127,7 +130,10 @@ function readOptions<Case extends { id: string }>(name: string, all: Case[]) {
   return { out, cli, samples, baseline, cases };
 }
 
-/** Runs an eval from the command line: every sample of every case, then `results.json` and `summary.md`. */
+/**
+ * Runs an eval from the command line: every sample of every case. `results.json` and `summary.md`
+ * are written again after each sample, so a run that is cut short still shows what it spent.
+ */
 export function runEval<Case extends { id: string; control?: boolean }>(spec: Eval<Case>): never {
   const { out, cli, samples, baseline, cases } = readOptions(spec.name, spec.cases);
   mkdirSync(out, { recursive: true });
@@ -135,6 +141,12 @@ export function runEval<Case extends { id: string; control?: boolean }>(spec: Ev
     writeFileSync(join(out, "baseline.json"), JSON.stringify(baseline, null, JSON_INDENT));
   }
   const rows: Row[] = [];
+  const save = (): string => {
+    const summary = summarize({ name: spec.name, cli, samples, cases, rows, baseline });
+    writeFileSync(join(out, "results.json"), JSON.stringify(rows, null, JSON_INDENT));
+    writeFileSync(join(out, "summary.md"), summary);
+    return summary;
+  };
   for (const each of cases) {
     for (let sample = 1; sample <= samples; sample++) {
       const root = makeFixture(cli, each, spec.prepare);
@@ -147,7 +159,10 @@ export function runEval<Case extends { id: string; control?: boolean }>(spec: Ev
         const body = spec.artifact(root, each);
         keep(root, join(out, each.id, String(sample)), spec.artifactFile, body);
         const verdict = spec.grade(body, each);
-        rows.push({ case: each.id, sample, cli, exit: pass.exitCode ?? EXIT.fail, verdict, body });
+        const exit = pass.exitCode ?? EXIT.fail;
+        const spent = folderSpent(runsDir(root));
+        rows.push({ case: each.id, sample, cli, exit, verdict, body, spent });
+        save();
         console.log(
           `${each.id} #${sample}: ${verdict.pass ? "pass" : `fail: ${verdict.failures.join("; ")}`}`,
         );
@@ -156,10 +171,7 @@ export function runEval<Case extends { id: string; control?: boolean }>(spec: Ev
       }
     }
   }
-  const summary = summarize({ name: spec.name, cli, samples, cases, rows, baseline });
-  writeFileSync(join(out, "results.json"), JSON.stringify(rows, null, JSON_INDENT));
-  writeFileSync(join(out, "summary.md"), summary);
-  console.log(summary);
+  console.log(save());
   const isFailed = cases.some(({ id }) =>
     caseFails(rows.filter((row) => row.case === id).map(({ verdict }) => verdict)),
   );

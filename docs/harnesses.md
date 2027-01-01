@@ -14,11 +14,25 @@ The source of each generated file, the merge and backup rules, and the restore s
 
 `compact_at` (default 50) and `auto_compact` in `.planning/alphonse/config.json` apply to every harness the same way. Each pass applies them through the harness's own setting, from the adapters in `src/tick/run/compaction.ts`. To support a new harness, add one adapter there.
 
-| Harness    | How `compact_at` reaches the CLI                                                                                                                                                                                                       |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude`   | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the pass's environment                                                                                                                                                                            |
-| `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only)                                                                                                                                              |
-| `opencode` | `compaction.buffer` in the pass's `OPENCODE_CONFIG_CONTENT`: the share of the window to keep free, so `compact_at` 50 is `"50%"` and 65 is `"35%"`. A config you already pass in that variable is kept, with these keys merged over it |
+| Harness    | How `compact_at` reaches the CLI                                                                                                                                                                                                       | What it is a percentage of                                                          |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `claude`   | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the pass's environment                                                                                                                                                                            | The window the pass sets in `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, from the table below |
+| `kiro`     | `compaction.autoCompactionThreshold` in the project's `.kiro/settings/cli.json` (V3 only)                                                                                                                                              | The model's own context window. No window is set                                    |
+| `opencode` | `compaction.buffer` in the pass's `OPENCODE_CONFIG_CONTENT`: the share of the window to keep free, so `compact_at` 50 is `"50%"` and 65 is `"35%"`. A config you already pass in that variable is kept, with these keys merged over it | The model's own context window. No window is set                                    |
+
+Only Claude needs a window. Without one, Claude Code takes it from your personal settings or from a default that differs by model, so the same `compact_at` would compact at different points on different machines. The window depends on the model tier the pass runs at (`src/tick/core/compact-window.ts`):
+
+| Tier the pass runs at                                                                  | Window         |
+| -------------------------------------------------------------------------------------- | -------------- |
+| `small`                                                                                | 200,000 tokens |
+| `mid`, `large`                                                                         | 640,000 tokens |
+| Not known: a `stage_command`, the permission check, or a stage with no generated agent | 640,000 tokens |
+
+- A repair pass moved to a larger model gets that model's tier.
+- A pass whose tier is not known gets the large window because Claude Code [caps the window at the model's own](https://code.claude.com/docs/en/model-config#set-the-auto-compact-window). Too large is safe; too small would compact a large model early.
+- `stage_compact_window` replaces the window for every Claude pass, whatever its tier. It does nothing on Kiro and OpenCode.
+- The Claude `alphonse-explore` agent also has `autoCompactWindow: 200000` in its file, because a subagent shares the environment of the pass that started it. It uses [the lowest](https://code.claude.com/docs/en/sub-agents#subagent-auto-compact-window) of that value, the pass's window and its model's own. This needs Claude Code 2.1.312 or later: before that, the field had no effect while the variable was set.
+- A pass drops both variables when it inherits them from your shell, also when `auto_compact` is off.
 
 ## Prompt cache lifetime
 

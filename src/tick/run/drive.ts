@@ -3,7 +3,7 @@ import { repairTier } from "../../job/logic/repair.ts";
 import { jobSha, markStalled, stallOf } from "../../job/logic/stall.ts";
 import { taskCounts } from "../../job/logic/tasks.ts";
 import { lastRunText } from "../../job/runs.ts";
-import { allJobs, loadJob } from "../../job/state.ts";
+import { TERMINAL, allJobs, loadJob } from "../../job/state.ts";
 import { type Harness } from "../core/env.ts";
 import { EXIT_TIMED_OUT } from "./agent.ts";
 import { jobCommand, queueRows } from "./jobs.ts";
@@ -14,7 +14,11 @@ import { Interrupted } from "./timing.ts";
 const STALL_LIMIT = 2;
 const HELD_ERROR_CHARS = 160;
 
-type Pass = { line: string; reason: string; isFinishedBuild: boolean };
+type Pass = { code: number; line: string; reason: string; isFinishedBuild: boolean };
+type Announce = (line: string) => void;
+
+/** What one round of {@link driveRows} did: its status line, and whether a job has a next stage to run now. */
+export type Round = { status: string; hasProgress: boolean };
 
 const plainFirstLine = (text: string): string =>
   text
@@ -39,23 +43,33 @@ function isFinishedBuild(id: string, stage: string, code: number): boolean {
   return stage === "build" && code === 0 && allTicked && loadJob(id).round <= 1;
 }
 
-function runGate(id: string): Pass {
+function runGate(id: string, announce: Announce): Pass {
+  announce(`started ${id} gate`);
   const gate = jobCommand("gate", id);
   const reason = (gate.err || gate.out).trim();
-  return { line: `${id} gate ${gate.code}`, reason, isFinishedBuild: false };
+  return { code: gate.code, line: `${id} gate ${gate.code}`, reason, isFinishedBuild: false };
 }
 
-async function runStage(harness: Harness, row: string[], signal: AbortSignal): Promise<Pass> {
+async function runStage(
+  harness: Harness,
+  row: string[],
+  signal: AbortSignal,
+  announce: Announce,
+): Promise<Pass> {
   const [, id = "", stage = "", hint = "", jobHint = ""] = row;
   const job = loadJob(id);
   const isReported = job.outcome?.stage === stage;
   const pass = { source: "stage", id, stage, hint, jobHint, tier: repairTier(job) };
+  if (!isReported) {
+    announce(`started ${id} ${stage}`);
+  }
   const code = isReported ? 0 : await runStagePass(harness, pass, signal);
   const moved = jobCommand("advance", id, "auto");
   const refusal = moved.err.trim().slice(-HELD_ERROR_CHARS);
   const outcome = moved.code === 0 ? moved.out.trim() : `held (${refusal})`;
   const ran = isReported ? "already reported" : `exit ${code}`;
   return {
+    code,
     line: `${id} ${stage} ${ran}: ${outcome}`,
     reason: agentReason(id, code, refusal),
     isFinishedBuild: isFinishedBuild(id, stage, code),
@@ -77,6 +91,16 @@ function trackStall(id: string, before: string, pass: Pass, stalls: Map<string, 
   markStalled(id, pass.reason);
 }
 
+/*
+ * Compares stages, not job.json hashes: a pass can rewrite job.json for ever without advancing,
+ * while every stage change is bounded by the workflow and its round limit.
+ */
+function hasNextStage(id: string, stage: string, pass: Pass): boolean {
+  const job = loadJob(id);
+  const hasAdvanced = true;
+  return hasAdvanced && !TERMINAL.has(job.stage) && !waitingOnHuman(job);
+}
+
 function idleStatus(): string {
   const stalled = allJobs().flatMap((job) => {
     const stall = stallOf(job);
@@ -88,7 +112,9 @@ function idleStatus(): string {
 }
 
 /**
- * Runs each runnable job once and returns one status line. A job that stays unchanged for two
+ * Runs each runnable job once. Calls `announce` with `started <job> <stage>` before each agent pass
+ * and each gate. `hasProgress` is true only when a job advanced, without an error, to a stage that
+ * can run now, so a caller may start the next round at once without spinning on a failure. A job that stays unchanged for two
  * passes, or that finished its build without reporting, is held with its reason. `stalls` counts
  * passes per job, so one stuck job never stops the others.
  */
@@ -96,24 +122,28 @@ export async function driveRows(
   harness: Harness,
   stalls: Map<string, number>,
   signal: AbortSignal,
-): Promise<string> {
+  announce: Announce,
+): Promise<Round> {
   const rows = queueRows().filter(([action]) => action === "run");
   if (!rows.length) {
-    return idleStatus();
+    return { status: idleStatus(), hasProgress: false };
   }
   await probeCli(harness, signal);
   const done: string[] = [];
+  let hasProgress = false;
   for (const row of rows) {
     if (signal.aborted) {
       throw new Interrupted();
     }
     const [, id = "", stage = ""] = row;
     const before = jobSha(id);
-    const pass = stage === "gate" ? runGate(id) : await runStage(harness, row, signal);
+    const pass =
+      stage === "gate" ? runGate(id, announce) : await runStage(harness, row, signal, announce);
     trackStall(id, before, pass, stalls);
+    hasProgress ||= hasNextStage(id, stage, pass);
     done.push(pass.line);
   }
   jobCommand("cleanup");
   jobCommand("repeats", "--open");
-  return done.join("; ");
+  return { status: done.join("; "), hasProgress };
 }

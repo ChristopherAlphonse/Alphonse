@@ -30,7 +30,7 @@ function readOutput(out: string): Output {
       result.error = typeof error === "string" ? error : JSON.stringify(error ?? event);
     } else if (event["type"] === "step_finish") {
       const { input, cacheRead, cacheWrite, output } = opencodeStepTokens(event);
-      result.tokens += input + cacheRead + cacheWrite + output;
+      result.tokens = input + cacheRead + cacheWrite + output || result.tokens;
     }
   }
   result.answer ||= plain(nonJson.join("\n"));

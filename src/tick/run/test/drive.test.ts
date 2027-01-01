@@ -1,69 +1,38 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  asHuman,
-  job,
-  jobDir,
-  makeRoot,
-  readJob,
-  removeRoot,
-} from "../../../job/commands/test/fixture.ts";
+import { asHuman, job, jobDir, readJob } from "../../../job/commands/test/fixture.ts";
 import { HARNESSES } from "../../core/env.ts";
-import { answer, inRoot, src, writeConfig } from "../../test/fixture.ts";
+import { answer, inRoot, src } from "../../test/fixture.ts";
+import { ID, agentPasses, jobCall, projectAtBuild, removeProjects } from "./project-at-build.ts";
 
-const JOB_BIN = join(import.meta.dir, "..", "..", "..", "..", "bin", "job.ts");
-const ID = "d-1";
 const FINISHED_TASKS = "- [x] 1.0 Build it\n  - [x] 1.1 Test it\n";
 
-const roots: string[] = [];
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    removeRoot(root);
-  }
-});
+afterEach(removeProjects);
 
-const shellVersion = (): string =>
-  Bun.spawnSync(["sh", "--version"]).stdout.toString().trim() || "sh (no version)";
+type DrivenRound = { status: string; hasProgress: boolean; started: string[] };
 
-/** A project with one job approved into build, whose agent is the given shell script. */
-function projectAtBuild(script: string, harness = "claude"): string {
-  const root = makeRoot();
-  roots.push(root);
-  const counted = `echo ran >> "${join(root, "passes.txt")}"; ${script}`;
-  writeConfig(root, { harness, stage_command: ["sh", "-c", counted] });
-  writeFileSync(
-    join(root, ".planning", "alphonse", "probe.json"),
-    JSON.stringify({ [harness]: shellVersion() }),
-  );
-  expect(job(root, ["create", ID, "Drive it", "--quick"]).code).toBe(0);
-  writeFileSync(join(jobDir(root, ID), "spec.md"), "STATUS: READY\n\nDone means: it works.\n");
-  writeFileSync(join(jobDir(root, ID), "tasks.md"), "- [ ] 1.0 Build it\n");
-  const approved = asHuman(root, `cmdApprove("${ID}", "spec");`);
-  expect(approved.err + approved.out).toContain("spec -> build");
-  return root;
-}
-
-/** Runs the loop body `passes` times in one process and returns each status line. */
-const drive = (root: string, passes: number, harness = "claude"): string[] =>
+/** Runs the loop body `passes` times in one process and returns what each round reported. */
+const driveRounds = (root: string, passes: number, harness = "claude"): DrivenRound[] =>
   answer(
     inRoot(
       root,
       `import { driveRows } from ${src("tick/run/drive.ts")};
        const stalls = new Map();
-       const lines = [];
+       const rounds = [];
        for (let i = 0; i < ${passes}; i++) {
-         lines.push(await driveRows("${harness}", stalls, new AbortController().signal));
+         const started = [];
+         const announce = (line) => started.push(line);
+         const { signal } = new AbortController();
+         rounds.push({ ...(await driveRows("${harness}", stalls, signal, announce)), started });
        }
-       console.log(JSON.stringify(lines));
+       console.log(JSON.stringify(rounds));
        process.exit(0);`,
     ),
   );
 
-const agentPasses = (root: string): number =>
-  existsSync(join(root, "passes.txt"))
-    ? readFileSync(join(root, "passes.txt"), "utf8").trim().split("\n").length
-    : 0;
+const drive = (root: string, passes: number, harness?: string): string[] =>
+  driveRounds(root, passes, harness).map(({ status }) => status);
 
 const queueAction = (root: string): string | undefined =>
   job(root, ["queue"]).out.split("\t").at(0);
@@ -80,7 +49,7 @@ const boardView = (root: string) =>
 
 for (const harness of HARNESSES) {
   test(`${harness}: an agent whose shell stayed in the worktree still records its status`, () => {
-    const report = `cd .worktrees/${ID} && env -u ALPHONSE_ROOT "${process.execPath}" "${JOB_BIN}" status ${ID} READY done`;
+    const report = `cd .worktrees/${ID} && env -u ALPHONSE_ROOT ${jobCall(`status ${ID} READY done`)}`;
     const root = projectAtBuild(report, harness);
     expect(drive(root, 1, harness)[0]).toContain("build -> gate");
     expect(agentPasses(root)).toBe(1);
@@ -161,4 +130,52 @@ test("a job waiting for spec approval is not reported as stalled", () => {
   writeFileSync(join(jobDir(root, "d-2"), "spec.md"), "STATUS: READY\n");
   drive(root, 3);
   expect(existsSync(join(jobDir(root, "d-2"), "stalled.json"))).toBe(false);
+});
+
+test("a round that moves a job to a stage that can run reports progress", () => {
+  const root = projectAtBuild(jobCall(`status ${ID} READY done`));
+  const [round] = driveRounds(root, 1);
+  expect(round).toMatchObject({ hasProgress: true, started: [`started ${ID} build`] });
+});
+
+test("a failed gate that sends the job to repair is progress", () => {
+  const root = projectAtBuild(jobCall(`status ${ID} READY done`), "claude", {
+    checks: { test: "false" },
+  });
+  const [, gate] = driveRounds(root, 2);
+  expect(gate).toMatchObject({ hasProgress: true, started: [`started ${ID} gate`] });
+  expect(readJob(root, ID).stage).toBe("repair");
+});
+
+const NO_PROGRESS: Record<string, string> = {
+  "an agent that fails": "exit 7",
+  "an agent that fails after it moved the job": `${jobCall(`status ${ID} READY done`)}; exit 7`,
+  "an agent that finishes but is held": "true",
+  "an agent that changes job.json without advancing": jobCall(`progress ${ID} 1 2`),
+  "a job that now waits on a person": jobCall(`status ${ID} BLOCKED stuck`),
+};
+
+for (const [name, script] of Object.entries(NO_PROGRESS)) {
+  test(`${name} is not progress`, () => {
+    const [round] = driveRounds(projectAtBuild(script), 1);
+    expect(round).toMatchObject({ hasProgress: false, started: [`started ${ID} build`] });
+  });
+}
+
+test("a gate that cannot run, a stalled job and an idle queue are not progress", () => {
+  const root = projectAtBuild("true");
+  job(root, ["status", ID, "READY", "no test fits"]);
+  const [reported, ...rest] = driveRounds(root, 4);
+  expect(reported).toMatchObject({ hasProgress: true, started: [] });
+  expect(rest.map(({ hasProgress }) => hasProgress)).toEqual([false, false, false]);
+  expect(rest.map(({ started }) => started.length)).toEqual([1, 1, 0]);
+});
+
+test("one job that moves is progress even when another is stuck", () => {
+  const root = projectAtBuild("true");
+  expect(job(root, ["create", "d-2", "Stuck", "--quick"]).code).toBe(0);
+  job(root, ["status", ID, "READY", "no test fits"]);
+  const [round] = driveRounds(root, 1);
+  expect(round?.status).toContain("d-2 spec exit 0: held");
+  expect(round?.hasProgress).toBe(true);
 });

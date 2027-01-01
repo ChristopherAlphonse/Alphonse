@@ -2,8 +2,8 @@ import { kiroModelList } from "../../board/engines/models.ts";
 import { type Harness } from "../core/env.ts";
 import { TIER_MODELS } from "../files/agents.ts";
 import { pickModel, stageAgent } from "../files/stages.ts";
-import { runAgent } from "./agent.ts";
-import { type PassOptions, customStageCommand, isCustomArgv } from "./argv.ts";
+import { type RunAs, runAgent } from "./agent.ts";
+import { customStageCommand, isCustomArgv } from "./argv.ts";
 import { stagePrompt } from "./prompt.ts";
 
 const KIRO_DEFAULT_MODEL = "auto";
@@ -18,6 +18,12 @@ export type StagePass = {
   tier?: string | undefined;
 };
 
+/** The tier a pass really runs at: `raised` when the CLI has a model for it, else the stage's own. */
+function passTier(harness: Harness, stage: string, raised = ""): string {
+  const tiers = Object.fromEntries(Object.keys(TIER_MODELS[harness]).map((tier) => [tier, tier]));
+  return tiers[raised] ?? pickModel(tiers, stage);
+}
+
 /**
  * The model a pass must name itself: the one for `tier` when the pass is moved to another tier, or
  * null to keep the agent's own. OpenCode has no tiers, so it always keeps its own. A Kiro agent whose pinned model the account lacks can fail its
@@ -30,23 +36,19 @@ export function modelOverride(
   tier = "",
 ): string | null {
   const raised = TIER_MODELS[harness][tier] ?? null;
-  const wanted = raised ?? pickModel(TIER_MODELS[harness], stage);
+  const wanted = TIER_MODELS[harness][passTier(harness, stage, tier)] ?? "";
   const isMissing =
     harness === "kiro" && wanted !== "" && offered.length > 0 && !offered.includes(wanted);
   return isMissing ? KIRO_DEFAULT_MODEL : raised;
 }
 
-function runAs(
-  harness: Harness,
-  stage: string,
-  tier?: string,
-): Pick<PassOptions, "agent" | "model"> {
+function runAs(harness: Harness, stage: string, tier?: string): RunAs {
   const agent = isCustomArgv(customStageCommand()) ? null : stageAgent(stage);
   if (!agent) {
     return {};
   }
   const model = modelOverride(harness, stage, harness === "kiro" ? kiroModelList() : [], tier);
-  return { agent, ...(model && { model }) };
+  return { agent, tier: passTier(harness, stage, tier), ...(model && { model }) };
 }
 
 /**

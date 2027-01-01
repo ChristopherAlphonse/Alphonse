@@ -15,10 +15,21 @@ afterEach(() => {
 const PROGRAMS = { claude: "claude", opencode: "opencode", kiro: "kiro-cli" } as const;
 type Cli = keyof typeof PROGRAMS;
 
-type Seen = { args: string[]; config: string };
+type Seen = {
+  args: string[];
+  config: string;
+  compact: { pct?: string; window?: string };
+  kiro: unknown;
+};
 
-/** Runs one pass with a fake CLI on PATH and returns the arguments and OpenCode config it was given. */
-function pass(harness: Cli, stage: string, config: object = {}, offered: string[] = []): Seen {
+/** Runs one pass with a fake CLI on PATH and returns the arguments and settings it was given. */
+function pass(
+  harness: Cli,
+  stage: string,
+  config: object = {},
+  offered: string[] = [],
+  tier?: string,
+): Seen {
   const root = makeRoot();
   roots.push(root);
   writeConfig(root, { harness, auto_compact: false, ...config });
@@ -26,13 +37,21 @@ function pass(harness: Cli, stage: string, config: object = {}, offered: string[
   mkdirSync(bin);
   const seen = join(root, "seen.json");
   const models = JSON.stringify({ models: offered.map((id) => ({ model_id: id })) });
+  const kiroSettings = JSON.stringify(join(root, ".kiro", "settings", "cli.json"));
   const program = join(bin, PROGRAMS[harness]);
   writeFileSync(
     program,
     `#!${process.execPath}
 const args = process.argv.slice(2);
 if (args.includes("--list-models")) { console.log(${JSON.stringify(models)}); process.exit(0); }
-await Bun.write(${JSON.stringify(seen)}, JSON.stringify({ args, config: process.env.OPENCODE_CONFIG_CONTENT ?? "" }));
+const env = process.env;
+const kiro = Bun.file(${kiroSettings});
+await Bun.write(${JSON.stringify(seen)}, JSON.stringify({
+  args,
+  config: env.OPENCODE_CONFIG_CONTENT ?? "",
+  compact: { pct: env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, window: env.CLAUDE_CODE_AUTO_COMPACT_WINDOW },
+  kiro: (await kiro.exists()) ? await kiro.json() : null,
+}));
 `,
   );
   chmodSync(program, 0o755);
@@ -40,7 +59,7 @@ await Bun.write(${JSON.stringify(seen)}, JSON.stringify({ args, config: process.
     inRoot(
       root,
       `import { runStagePass } from ${src("tick/run/stage-pass.ts")};
-       const code = await runStagePass(${JSON.stringify(harness)}, { source: "stage", id: "fx-1", stage: ${JSON.stringify(stage)}, hint: "do it", jobHint: "" });
+       const code = await runStagePass(${JSON.stringify(harness)}, { source: "stage", id: "fx-1", stage: ${JSON.stringify(stage)}, hint: "do it", jobHint: "", tier: ${JSON.stringify(tier)} });
        console.log(JSON.stringify(code));
        process.exit(0);`,
       { PATH: `${bin}:${process.env["PATH"] ?? ""}` },
@@ -99,4 +118,39 @@ test("a pass moved to another tier names that tier's model, except on opencode, 
   expect(raised).toContain("sonnet");
   expect(modelOverride("kiro", "repair", ["auto", raised], "mid")).toBe(raised);
   expect(modelOverride("kiro", "repair", ["auto"], "mid")).toBe("auto");
+});
+
+const compactingAt = (pct: number) => ({ auto_compact: true, compact_at: pct });
+
+test.each([
+  ["small", "build", "200000"],
+  ["mid", "remediate", "640000"],
+  ["large", "spec", "640000"],
+] as const)(
+  "a %s tier stage compacts at a share of that tier's window on claude, and of the model's own window elsewhere",
+  (_tier, stage, window) => {
+    expect(pass("claude", stage, compactingAt(65)).compact).toEqual({ pct: "65", window });
+
+    const kiro = pass("kiro", stage, compactingAt(65));
+    expect(kiro.compact).toEqual({});
+    expect(kiro.kiro).toEqual({ "compaction.autoCompactionThreshold": 65 });
+
+    const opencode = pass("opencode", stage, compactingAt(65));
+    expect(opencode.compact).toEqual({});
+    expect(JSON.parse(opencode.config).compaction).toEqual({ auto: true, buffer: "35%" });
+  },
+);
+
+test("a repair pass raised to another tier gets that tier's window", () => {
+  const own = pass("claude", "repair", compactingAt(50));
+  expect(own.compact.window).toBe("200000");
+  const raised = pass("claude", "repair", compactingAt(50), [], "mid");
+  expect(valueOf(raised.args, "--model")).toBe("sonnet");
+  expect(raised.compact.window).toBe("640000");
+});
+
+test("a pass whose model is unknown gets the large window, so it never compacts early", () => {
+  expect(pass("claude", "no-such-stage", compactingAt(50)).compact.window).toBe("640000");
+  const custom = { ...compactingAt(50), stage_command: ["claude", "{prompt}"] };
+  expect(pass("claude", "build", custom).compact.window).toBe("640000");
 });

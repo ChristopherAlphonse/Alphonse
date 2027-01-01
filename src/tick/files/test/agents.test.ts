@@ -171,6 +171,7 @@ test("the explore agent only reads, on every CLI, and runs on the small model ti
   const claudeExplore = stageFiles("claude")[".claude/agents/alphonse-explore.md"] ?? "";
   expect(claudeExplore).toContain("tools: Read, Grep, Glob\n");
   expect(claudeExplore).toContain("model: haiku\n");
+  expect(claudeExplore).toContain("\nautoCompactWindow: 200000\n");
   expect(claudeExplore).toMatch(STAMP);
 
   const kiroExplore = kiroAgent("explore");

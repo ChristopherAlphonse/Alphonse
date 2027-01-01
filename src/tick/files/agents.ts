@@ -2,6 +2,7 @@ import { JSON_INDENT, formatJson } from "../../lib/json.ts";
 import { type Json, type Obj } from "../../lib/value.ts";
 import { type Harness, SKILL } from "../core/env.ts";
 import { type OpencodeRule, NO_WRITE, WRITE_AREAS, kiroPermissions } from "../core/policy.ts";
+import { tierWindow } from "../core/compact-window.ts";
 import { stepLimit } from "../core/steps.ts";
 import { GUARD_DIR, guardCommand, guardRules } from "./guard.ts";
 import { type Files, withNotices } from "./shared.ts";
@@ -144,6 +145,7 @@ function claudeStageFiles(): Files {
     `description: ${EXPLORE_DESCRIPTION} ${mark}`,
     `tools: ${CLAUDE_EXPLORE_TOOLS.join(", ")}`,
     `model: ${CLAUDE_TIER[EXPLORE_TIER] ?? ""}`,
+    `autoCompactWindow: ${tierWindow(EXPLORE_TIER)}`,
     ...claudeTurns(EXPLORE),
   ];
   files[`.claude/agents/${EXPLORE_AGENT}.md`] =

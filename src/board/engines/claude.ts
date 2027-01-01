@@ -1,4 +1,4 @@
-import { obj, parseObj, txt } from "../../lib/value.ts";
+import { obj, parseObj, txt, type Obj } from "../../lib/value.ts";
 import { ERROR_TAIL_CHARS, MAX_QUESTION_CHARS, tail, type Driver, type Turn } from "./types.ts";
 
 const USAGE_KEYS = [
@@ -46,13 +46,33 @@ function args({ exe, me, system, session, model, effort, review }: Turn): string
   ];
 }
 
+function requestTokens(event: Obj): number {
+  const usage = obj(obj(event["message"])["usage"]);
+  return USAGE_KEYS.reduce((total, key) => {
+    const count = usage[key];
+    return total + (typeof count === "number" ? count : 0);
+  }, 0);
+}
+
+/*
+ * The `result` event's usage adds up every request in the turn, so it cannot stand in for the
+ * size. A synthetic message, such as an API error, carries zero usage and is skipped.
+ */
+function lastMainRequestTokens(events: Obj[]): number {
+  return events
+    .filter((event) => event["type"] === "assistant" && !event["parent_tool_use_id"])
+    .map(requestTokens)
+    .reduce((last, tokens) => tokens || last, 0);
+}
+
 export const claude: Driver = {
   args: (turn) => [args(turn), turn.question.slice(0, MAX_QUESTION_CHARS)],
   parse(done) {
-    const result = done.out
+    const events = done.out
       .split("\n")
       .map(parseObj)
-      .findLast((event) => event?.["type"] === "result");
+      .filter((event) => event !== null);
+    const result = events.findLast((event) => event["type"] === "result");
     const parsed = result ?? parseObj(done.out.trim());
     if (!parsed) {
       return { error: tail((done.err || done.out).trim()) || "claude returned nothing" };
@@ -61,16 +81,12 @@ export const claude: Driver = {
     if (parsed["is_error"]) {
       return { error: (answer || "claude reported an error").slice(0, ERROR_TAIL_CHARS) };
     }
-    const usage = obj(parsed["usage"]);
-    const reported = USAGE_KEYS.reduce((total, key) => {
-      const count = usage[key];
-      return total + (typeof count === "number" ? count : 0);
-    }, 0);
+    const reported = lastMainRequestTokens(events);
     const [answeringModel = ""] = Object.keys(obj(parsed["modelUsage"]));
     return {
       answer,
       session: txt(parsed["session_id"]),
-      reported,
+      ...(reported ? { reported } : {}),
       ...(answeringModel ? { model: answeringModel } : {}),
     };
   },

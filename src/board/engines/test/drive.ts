@@ -22,8 +22,19 @@ const rejection = async (work: Promise<unknown>) => {
     };
   }
 };
+const REQUESTS_IN_TURN = 3;
 const reply = (result: string, session: string, tokens: number) =>
-  JSON.stringify({ result, session_id: session, usage: { input_tokens: tokens } });
+  [
+    { type: "assistant", message: { id: "m1", usage: { input_tokens: tokens } } },
+    {
+      type: "result",
+      result,
+      session_id: session,
+      usage: { input_tokens: tokens * REQUESTS_IN_TURN },
+    },
+  ]
+    .map((event) => JSON.stringify(event))
+    .join("\n");
 const SMALL = 100;
 const OVER_LIMIT = 600;
 const TINY = 10;

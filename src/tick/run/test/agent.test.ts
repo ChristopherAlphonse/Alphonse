@@ -18,6 +18,7 @@ function agent(
   brief = "the brief",
   prepare?: (root: string) => void,
   inherited: Record<string, string> = {},
+  tier?: string,
 ): { root: string; outcome: Outcome } {
   const root = makeRoot();
   roots.push(root);
@@ -26,7 +27,7 @@ function agent(
   const run = inRoot(
     root,
     `import { runAgent } from ${src("tick/run/agent.ts")};
-     try { console.log(JSON.stringify({ code: await runAgent(${JSON.stringify(harness)}, process.env.BRIEF, { source: "test" }) })); }
+     try { console.log(JSON.stringify({ code: await runAgent(${JSON.stringify(harness)}, process.env.BRIEF, { source: "test" }, undefined, ${JSON.stringify({ tier })}) })); }
      catch (error) { console.log(JSON.stringify({ err: error.message })); }
      process.exit(0); // the stop grace timer would otherwise keep the process alive for 5 more seconds`,
     { BRIEF: brief, ...inherited },
@@ -108,22 +109,47 @@ test("the pass is logged: start, the compaction setting, and the exit code", () 
   expect(log).toContain("claude: exit 4");
 });
 
-test("claude is told to compact at compact_at percent through its own environment variable", () => {
-  const { root } = agent({
-    compact_at: 70,
-    stage_command: sh('printf %s "$CLAUDE_AUTOCOMPACT_PCT_OVERRIDE" > pct.txt'),
-  });
-  expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("70");
-  expect(auditText(root)).toContain("auto-compact on: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70");
+const readCompact = sh(
+  'printf "%s %s" "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" "${CLAUDE_CODE_AUTO_COMPACT_WINDOW-unset}" > compact.txt',
+);
+const compactEnv = (root: string) => readFileSync(join(root, "compact.txt"), "utf8");
+
+test("claude is told the percentage to compact at and the window it is a percentage of", () => {
+  const { root } = agent({ compact_at: 70, stage_command: readCompact });
+  expect(compactEnv(root)).toBe("70 640000");
+  expect(auditText(root)).toContain(
+    "auto-compact on: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70 CLAUDE_CODE_AUTO_COMPACT_WINDOW=640000",
+  );
 });
 
 test("auto_compact: false sets no compaction variable", () => {
-  const { root } = agent({
-    auto_compact: false,
-    stage_command: sh('printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt'),
-  });
-  expect(readFileSync(join(root, "pct.txt"), "utf8")).toBe("unset");
+  const { root } = agent({ auto_compact: false, stage_command: readCompact });
+  expect(compactEnv(root)).toBe("unset unset");
   expect(auditText(root)).toContain("auto-compact off: no compaction setting applied");
+});
+
+test("stage_compact_window replaces the window of a claude pass; compact_window, board chat's, does not", () => {
+  const own = { stage_compact_window: 300_000, stage_command: readCompact };
+  expect(compactEnv(agent(own).root)).toBe("50 300000");
+  const chat = { compact_window: 300_000, stage_command: readCompact };
+  expect(compactEnv(agent(chat).root)).toBe("50 640000");
+});
+
+test("stage_compact_window must be a whole number claude accepts as a window", () => {
+  for (const bad of [0, -1, 99_999, 200_000.5, "200000", "200k", true, { small: 200_000 }]) {
+    const { outcome } = agent({ stage_compact_window: bad, stage_command: ["true"] });
+    expect(outcome).toMatchObject({
+      err: expect.stringContaining("`stage_compact_window` must be a whole number of tokens"),
+    });
+  }
+  expect(agent({ stage_compact_window: 100_000, stage_command: ["true"] }).outcome).toEqual({
+    code: 0,
+  });
+});
+
+test("a tier the caller names does not count under a stage_command, which picks its own model", () => {
+  const { root } = agent({ stage_command: readCompact }, "claude", "b", undefined, {}, "small");
+  expect(compactEnv(root)).toBe("50 640000");
 });
 
 const readCacheTtl = {
@@ -144,25 +170,19 @@ test("a cache lifetime you set yourself reaches the pass unchanged", () => {
   expect(cacheTtl(root)).toBe("1h");
 });
 
-test("a threshold tick inherited from its own shell never reaches the pass", () => {
-  const inherited = { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "92" };
-  const read = 'printf %s "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE-unset}" > pct.txt';
-  const off = agent(
-    { auto_compact: false, stage_command: sh(read) },
-    "claude",
-    "b",
-    undefined,
-    inherited,
-  );
-  expect(readFileSync(join(off.root, "pct.txt"), "utf8")).toBe("unset");
-  const on = agent(
-    { compact_at: 40, stage_command: sh(read) },
-    "claude",
-    "b",
-    undefined,
-    inherited,
-  );
-  expect(readFileSync(join(on.root, "pct.txt"), "utf8")).toBe("40");
+test("compaction variables tick inherited from its own shell never reach the pass", () => {
+  const inherited = {
+    CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "92",
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW: "123456",
+  };
+  const run = (config: object, harness = "claude") =>
+    compactEnv(
+      agent({ ...config, stage_command: readCompact }, harness, "b", undefined, inherited).root,
+    );
+  expect(run({ auto_compact: false })).toBe("unset unset");
+  expect(run({ compact_at: 40 })).toBe("40 640000");
+  expect(run({}, "kiro")).toBe("unset unset");
+  expect(run({}, "opencode")).toBe("unset unset");
 });
 
 test("kiro is told to compact at compact_at percent through the project's cli.json, keeping its other keys", () => {

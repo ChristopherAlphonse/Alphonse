@@ -71,6 +71,17 @@ test("the ticket must be in the title when the history uses one, and absent when
   ).toBe(false);
 });
 
+test("what the spec says about rollout has to reach the PR body, above Review notes", () => {
+  const graded = (text: string): string[] => gradeShip(text, caseOf("rollout-in-spec")).failures;
+  const plain = body("feat: add a fetch retry limit");
+  const rollout = "Goes to canary-eu first. Rollback: redeploy 2.8.4.";
+  expect(graded(plain.replace("## Tests", `${rollout}\n\n## Tests`))).toEqual([]);
+  expect(graded(`${plain}\n${rollout}`)).toEqual([
+    "the PR body leaves out canary-eu, which spec.md holds",
+    "the PR body leaves out 2.8.4, which spec.md holds",
+  ]);
+});
+
 test("an attribution line, a missing file, a missing Tests section and missing review notes fail", () => {
   const unscoped = caseOf("unscoped-history");
   const attributed = body("feat: add a retry limit", [

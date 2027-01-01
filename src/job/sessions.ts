@@ -9,9 +9,49 @@ import { STATE } from "./state.ts";
 export const DB_PATH = join(STATE, "alphonse.db");
 const BUSY_WAIT_MS = 5000;
 
+/** Columns added to `usage` after its first release. All may be empty; see `Usage` in usage.ts. */
+const ADDED_USAGE_COLUMNS = {
+  harness: "TEXT",
+  source: "TEXT",
+  cache_write: "INTEGER",
+  requests: "INTEGER",
+  first_context: "INTEGER",
+  peak_context: "INTEGER",
+  compactions: "INTEGER",
+  sub_compactions: "INTEGER",
+  sub_cost: "REAL",
+  duration_ms: "INTEGER",
+  exit: "INTEGER",
+  outcome: "TEXT",
+};
+
 export type Session = { id: number; started: string; runs: number };
 
 let opened: Database | null = null;
+
+function missingUsageColumns(handle: Database): [string, string][] {
+  const rows = handle
+    .query<{ name: string }, []>("SELECT name FROM pragma_table_info('usage')")
+    .all();
+  const present = new Set(rows.map((row) => row.name));
+  return Object.entries(ADDED_USAGE_COLUMNS).filter(([name]) => !present.has(name));
+}
+
+/*
+ * The board and the loop can open an old database at the same moment. The write lock makes one wait
+ * for the other, and the second look inside it sees the columns the first one added.
+ */
+function widenUsage(handle: Database): void {
+  if (!missingUsageColumns(handle).length) {
+    return;
+  }
+  const addMissing = handle.transaction(() => {
+    for (const [name, type] of missingUsageColumns(handle)) {
+      handle.run(`ALTER TABLE usage ADD COLUMN ${name} ${type}`);
+    }
+  });
+  addMissing.immediate();
+}
 
 export function db(): Database {
   if (opened) {
@@ -47,6 +87,7 @@ export function db(): Database {
      )`,
   );
   handle.run("CREATE INDEX IF NOT EXISTS usage_job ON usage(job)");
+  widenUsage(handle);
   opened = handle;
   return handle;
 }

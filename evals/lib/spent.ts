@@ -37,7 +37,10 @@ const creditsOf = (event: Obj): unknown[] =>
  * the two agree.
  */
 export function logPrice(log: string): Price {
-  const events = log.split("\n").flatMap((line) => parseObj(line) ?? []);
+  const events = log
+    .split("\n")
+    .map(parseObj)
+    .filter((event) => event !== null);
   const ofType = (type: string): Obj[] => events.filter((event) => event["type"] === type);
   // Claude's figure is a running total, so the last one in a log already holds the earlier ones.
   const claude = ofType("result")

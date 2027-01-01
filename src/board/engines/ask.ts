@@ -27,6 +27,8 @@ const CHEAPEST: Record<string, { model: string; effort: string }> = {
 const NO_DEFAULTS = { model: "", effort: "" };
 const SUMMARY_MAX = 6000;
 const COMPACTED = "Compacted the earlier chat to keep it fast. A summary of it carried over.";
+const SESSION_DROPPED =
+  "This chat could not continue, so your next message starts a new chat without the earlier messages.";
 const SUMMARIZE =
   "Summarise this conversation so a new session can continue it: the goal, decisions made, job ids and files involved, and anything still open. Plain text, under 400 words. Do not run any tools.";
 
@@ -118,7 +120,7 @@ export async function ask(request: AskRequest): Promise<Obj> {
   }
   const { engine, exe, model, effort } = chosen;
   const driver = DRIVERS[engine] ?? opencode;
-  let session = driver.storedSession?.() ?? request.session;
+  let session = request.session;
   const { at, window } = compactLimits();
   const isOverCompactLimit =
     !request.summarizing &&
@@ -152,9 +154,12 @@ export async function ask(request: AskRequest): Promise<Obj> {
   } catch (error) {
     return agentError(engine, error);
   }
-  const parsed = driver.parse(done, { session, seed });
+  const parsed = driver.parse(done, { session });
   if ("error" in parsed) {
-    return parsed;
+    const mustDropSession = parsed.dropSession && session;
+    return mustDropSession
+      ? { error: `${parsed.error}\n\n${SESSION_DROPPED}`, session: "" }
+      : { error: parsed.error };
   }
   const { answer, session: sid, reported, counted = answer, model: answered } = parsed;
   const tokens =

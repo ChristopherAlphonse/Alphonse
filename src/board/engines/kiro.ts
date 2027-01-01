@@ -1,28 +1,5 @@
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
-import { replaceFile } from "../../lib/plain-file.ts";
-import { join } from "node:path";
 import { isObj, obj, txt } from "../../lib/value.ts";
-import { STATE } from "../../job/state.ts";
 import { MAX_QUESTION_CHARS, tail, type Done, type Driver, type Parsed } from "./types.ts";
-
-const sessionFile = (): string => join(STATE, "kiro-session");
-
-function loadSession(): string {
-  try {
-    return readFileSync(sessionFile(), "utf8").trim();
-  } catch {
-    return "";
-  }
-}
-
-function saveSession(session: string): void {
-  mkdirSync(STATE, { recursive: true });
-  if (session) {
-    replaceFile(sessionFile(), `${session}\n`);
-  } else {
-    rmSync(sessionFile(), { force: true });
-  }
-}
 
 type Finished = { session: string; answer: string; error: string };
 
@@ -48,7 +25,7 @@ function finishedRun(stdout: string): Finished | null {
   return null;
 }
 
-function parse(done: Done, state: { session: string; seed: string }): Parsed {
+function parse(done: Done): Parsed {
   const { session, answer, error } = finishedRun(done.out) ?? {
     session: "",
     answer: "",
@@ -56,15 +33,12 @@ function parse(done: Done, state: { session: string; seed: string }): Parsed {
   };
   const failed = done.code || error || !answer;
   if (failed) {
-    const hadConversation = state.session || state.seed;
-    if (hadConversation) {
-      saveSession("");
-    }
     return {
       error: tail(error || done.err.trim() || done.out.trim() || `kiro exited ${done.code}`),
+      // Kiro documents no exit code for a session it cannot resume, so any failed run drops it.
+      dropSession: true,
     };
   }
-  saveSession(session);
   return { answer: answer.trim(), counted: answer, session };
 }
 
@@ -86,5 +60,4 @@ export const kiro: Driver = {
     null,
   ],
   parse,
-  storedSession: loadSession,
 };

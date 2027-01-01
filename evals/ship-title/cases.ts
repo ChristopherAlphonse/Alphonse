@@ -10,6 +10,10 @@ export type ShipCase = {
   form: TitleForm;
   scope?: string;
   ticket?: string;
+  /** More of spec.md, after its TL;DR. */
+  spec?: string[];
+  /** Words from `spec` that the PR body must carry. */
+  mentions?: string[];
   control?: boolean;
 };
 
@@ -61,6 +65,31 @@ export const SHIP_CASES: ShipCase[] = [
     scope: "fetch",
     ticket: "ACME-57",
   },
+  {
+    id: "rollout-in-spec",
+    source:
+      'nodes/ship.json on_demand: "covers customer impact, rollout and rollback, migration, flags", read from a part of spec.md',
+    history: ["test: cover empty config", "feat: add a quiet flag", "fix: keep empty files valid"],
+    brief: "Add a retry limit to the fetch helper so a flaky upstream cannot hang a run.",
+    form: "unscoped",
+    spec: [
+      "## Behavior",
+      "",
+      "- A failed request is tried again, up to three times.",
+      "- The last error reaches the caller.",
+      "",
+      "## Acceptance criteria",
+      "",
+      "- A request that always fails ends after four attempts.",
+      "",
+      "## Rollout",
+      "",
+      "- Goes to the `canary-eu` cohort first, then to everyone after one day.",
+      "- Rollback: redeploy release `2.8.4`.",
+      "",
+    ],
+    mentions: ["canary-eu", "2.8.4"],
+  },
 ];
 
 /** The job's change, left uncommitted in the fixture as the tree the gate passed. */
@@ -87,8 +116,13 @@ export const SHIP_DIFF: Record<string, string> = {
 export const REVIEW_NOTE_MARK = "maxRetries";
 
 /** Job folder files a real ship pass finds after build and build-review. */
-export const SHIP_JOB_FILES = (brief: string): Record<string, string> => ({
-  "spec.md": ["STATUS: APPROVED", "", "# Retry limit", "", `**TL;DR:** ${brief}`, ""].join("\n"),
+export const SHIP_JOB_FILES = ({
+  brief,
+  spec = [],
+}: Pick<ShipCase, "brief" | "spec">): Record<string, string> => ({
+  "spec.md": ["STATUS: APPROVED", "", "# Retry limit", "", `**TL;DR:** ${brief}`, "", ...spec].join(
+    "\n",
+  ),
   "tasks.md": ["STATUS: DONE", "", "# Tasks", "", "- [x] Retry fetch up to a fixed limit", ""].join(
     "\n",
   ),

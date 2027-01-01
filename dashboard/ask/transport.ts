@@ -5,7 +5,7 @@ import {
   OFFLINE,
   questionHeading,
 } from "@/ask/options.ts";
-import { ask, askState } from "@/ask/store.ts";
+import { ask, askState, openChat, openChatId } from "@/ask/store.ts";
 import { docsState } from "@/docs/store.ts";
 import { isRecord, parseAskResponse, parseChatTurns, request } from "@/store/payloads.ts";
 import { pollBoard } from "@/store/poll.ts";
@@ -16,6 +16,8 @@ const ASK_REQUEST_TIMEOUT_MS = 310_000;
 
 export async function requestAnswer(question: string): Promise<string> {
   const boardView = currentView();
+  const chatId = openChatId();
+  const { session } = openChat();
   ask.ask(questionHeading(boardView.definition.label, question));
   ask.append([bubble("me", question)]);
   const { engine, model, effort } = askState();
@@ -26,7 +28,7 @@ export async function requestAnswer(question: string): Promise<string> {
         board: boardView.definition.id,
         id: boardView.openId ?? "",
         question,
-        session: boardView.session,
+        session,
         engine,
         model,
         effort,
@@ -35,10 +37,7 @@ export async function requestAnswer(question: string): Promise<string> {
       timeoutMs: ASK_REQUEST_TIMEOUT_MS,
     });
     const reply = parseAskResponse((await response.json()) as unknown);
-    boardView.session = reply.session ?? boardView.session;
-    if (reply.contextPct !== undefined) {
-      ask.setContextPct(reply.contextPct);
-    }
+    ask.updateChat(chatId, reply);
     const answerText = reply.error ?? reply.answer ?? "";
     ask.append([
       bubble(reply.error ? "err" : "bot", answerText, reply.error ? "" : BOT_DISPLAY_NAME),

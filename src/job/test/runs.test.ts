@@ -298,6 +298,15 @@ test("kiro: message chunks join into one text, a run error shows, and tokens are
   ]);
 });
 
+test("kiro: metadata that only gives the context percentage leaves credits empty", () => {
+  const contextOnly = { type: "metadata", data: { contextUsagePercentage: 12.5 } };
+  const run = read(
+    { "2026-12-13T10-00-00Z-8.jsonl": `${head("kiro")}\n${lines(contextOnly)}\n${end(0)}\n` },
+    `console.log(JSON.stringify(runDetail("2026-12-13T10-00-00Z-8")));`,
+  );
+  expect(run.credits).toBeNull();
+});
+
 test("plain text output, from a custom stage_command, is kept line by line and is the final text", () => {
   const out = read(
     {},

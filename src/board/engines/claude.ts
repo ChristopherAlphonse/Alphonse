@@ -1,5 +1,12 @@
 import { obj, parseObj, txt, type Obj } from "../../lib/value.ts";
-import { ERROR_TAIL_CHARS, MAX_QUESTION_CHARS, tail, type Driver, type Turn } from "./types.ts";
+import {
+  ERROR_TAIL_CHARS,
+  MAX_QUESTION_CHARS,
+  tail,
+  type Driver,
+  type Parsed,
+  type Turn,
+} from "./types.ts";
 
 const USAGE_KEYS = [
   "input_tokens",
@@ -46,6 +53,18 @@ function args({ exe, me, system, session, model, effort, review }: Turn): string
   ];
 }
 
+const CANNOT_RESUME = /No conversation found with session ID|--resume requires a valid session ID/;
+
+function failure(result: Obj): Parsed {
+  const { errors } = result;
+  const listed = Array.isArray(errors) ? errors.map(txt).join("\n") : "";
+  const why = txt(result["result"]) || listed || "claude reported an error";
+  return {
+    error: why.slice(0, ERROR_TAIL_CHARS),
+    ...(CANNOT_RESUME.test(listed) ? { dropSession: true } : {}),
+  };
+}
+
 function requestTokens(event: Obj): number {
   const usage = obj(obj(event["message"])["usage"]);
   return USAGE_KEYS.reduce((total, key) => {
@@ -77,14 +96,13 @@ export const claude: Driver = {
     if (!parsed) {
       return { error: tail((done.err || done.out).trim()) || "claude returned nothing" };
     }
-    const answer = txt(parsed["result"]);
     if (parsed["is_error"]) {
-      return { error: (answer || "claude reported an error").slice(0, ERROR_TAIL_CHARS) };
+      return failure(parsed);
     }
     const reported = lastMainRequestTokens(events);
     const [answeringModel = ""] = Object.keys(obj(parsed["modelUsage"]));
     return {
-      answer,
+      answer: txt(parsed["result"]),
       session: txt(parsed["session_id"]),
       ...(reported ? { reported } : {}),
       ...(answeringModel ? { model: answeringModel } : {}),

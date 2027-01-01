@@ -17,8 +17,7 @@ function agent(
   harness = "claude",
   brief = "the brief",
   prepare?: (root: string) => void,
-  inherited: Record<string, string> = {},
-  tier?: string,
+  { inherited = {}, tier }: { inherited?: Record<string, string>; tier?: string } = {},
 ): { root: string; outcome: Outcome } {
   const root = makeRoot();
   roots.push(root);
@@ -148,7 +147,9 @@ test("stage_compact_window must be a whole number claude accepts as a window", (
 });
 
 test("a tier the caller names does not count under a stage_command, which picks its own model", () => {
-  const { root } = agent({ stage_command: readCompact }, "claude", "b", undefined, {}, "small");
+  const { root } = agent({ stage_command: readCompact }, "claude", "b", undefined, {
+    tier: "small",
+  });
   expect(compactEnv(root)).toBe("50 640000");
 });
 
@@ -165,7 +166,7 @@ test("a claude pass writes its prompt cache for five minutes; the other CLIs get
 
 test("a cache lifetime you set yourself reaches the pass unchanged", () => {
   const { root } = agent(readCacheTtl, "claude", "b", undefined, {
-    CLAUDE_CODE_PROMPT_CACHE_TTL: "1h",
+    inherited: { CLAUDE_CODE_PROMPT_CACHE_TTL: "1h" },
   });
   expect(cacheTtl(root)).toBe("1h");
 });
@@ -177,7 +178,7 @@ test("compaction variables tick inherited from its own shell never reach the pas
   };
   const run = (config: object, harness = "claude") =>
     compactEnv(
-      agent({ ...config, stage_command: readCompact }, harness, "b", undefined, inherited).root,
+      agent({ ...config, stage_command: readCompact }, harness, "b", undefined, { inherited }).root,
     );
   expect(run({ auto_compact: false })).toBe("unset unset");
   expect(run({ compact_at: 40 })).toBe("40 640000");
@@ -210,7 +211,7 @@ test("opencode is told to keep free what compact_at leaves over, through its con
 
 test("a broken inherited OpenCode config is refused by name", () => {
   const { outcome } = agent({ stage_command: ["true"] }, "opencode", "b", undefined, {
-    OPENCODE_CONFIG_CONTENT: "{nope",
+    inherited: { OPENCODE_CONFIG_CONTENT: "{nope" },
   });
   expect(outcome).toEqual({ err: "OPENCODE_CONFIG_CONTENT does not hold a JSON object" });
 });

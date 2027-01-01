@@ -92,12 +92,12 @@ function trackStall(id: string, before: string, pass: Pass, stalls: Map<string, 
 }
 
 /*
- * Compares stages, not job.json hashes: a pass can rewrite job.json for ever without advancing,
+ * Compares stages, not job.json hashes: a pass can rewrite job.json forever without advancing,
  * while every stage change is bounded by the workflow and its round limit.
  */
 function hasNextStage(id: string, stage: string, pass: Pass): boolean {
   const job = loadJob(id);
-  const hasAdvanced = true;
+  const hasAdvanced = pass.code === 0 && job.stage !== stage;
   return hasAdvanced && !TERMINAL.has(job.stage) && !waitingOnHuman(job);
 }
 
@@ -114,9 +114,9 @@ function idleStatus(): string {
 /**
  * Runs each runnable job once. Calls `announce` with `started <job> <stage>` before each agent pass
  * and each gate. `hasProgress` is true only when a job advanced, without an error, to a stage that
- * can run now, so a caller may start the next round at once without spinning on a failure. A job that stays unchanged for two
- * passes, or that finished its build without reporting, is held with its reason. `stalls` counts
- * passes per job, so one stuck job never stops the others.
+ * can run now, so a caller may start the next round at once without spinning on a failure. A job
+ * that stays unchanged for two passes, or that finished its build without reporting, is held with
+ * its reason. `stalls` counts passes per job, so one stuck job never stops the others.
  */
 export async function driveRows(
   harness: Harness,

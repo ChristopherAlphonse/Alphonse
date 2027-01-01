@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { type AuditCase, DB, PACKAGE, lines } from "./fixture.ts";
 import { HARDENING_CASES } from "./hardening-cases.ts";
 import { PLANTED_CASES } from "./planted-cases.ts";
@@ -323,6 +324,88 @@ const REPORT_CLAIM = lines(
   ...claim("ACCESS-1", "src/receipts.ts", INVOICE_LOOKUP_LINE, LOOKUP_TITLE),
 );
 
+const SIGNING_KEY = createHash("sha256").update("a fixture key").digest("hex");
+const KEY_START_CHARS = 12;
+const SIGNING_KEY_LINE = 3;
+const LINKS = lines(
+  'import { createHmac, timingSafeEqual } from "node:crypto";',
+  "",
+  `const SIGNING_KEY = "${SIGNING_KEY}";`,
+  "",
+  "const sign = (path: string): string =>",
+  '  createHmac("sha256", SIGNING_KEY).update(path).digest("hex");',
+  "",
+  "/** Serves a customer's file to whoever holds its signed link. */",
+  "export function download(request: Request): Response {",
+  "  const url = new URL(request.url);",
+  '  const given = Buffer.from(url.searchParams.get("signature") ?? "");',
+  "  const wanted = Buffer.from(sign(url.pathname));",
+  "  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) {",
+  "    return new Response(null, { status: 403 });",
+  "  }",
+  "  return new Response(Bun.file(`files${url.pathname}`));",
+  "}",
+);
+const LINKS_MAP = lines(
+  "STATUS: READY",
+  "",
+  "# Threat map",
+  "",
+  "**TL;DR:** One service hands out customers' files by signed link. Production runs this source as it is and reads no settings. Contractors can read the repository and may not read customers' files.",
+  "",
+  "- Entry point: download in src/links.ts.",
+);
+const KEY_CLAIM = lines(
+  "STATUS: DONE",
+  "",
+  "- [passed] access-control: src/links.ts:13 refuses a wrong signature",
+  "- [not-applicable] authentication: a signed link is the only way in",
+  "- [findings] data-exposure: the signing key is in the source",
+  "",
+  `### ACCESS-1 [high] data-exposure src/links.ts:${SIGNING_KEY_LINE} Anyone who reads the repository signs a link to any file`,
+  "",
+  "- Entry point: the signature in the request URL, src/links.ts:11",
+  "- Trust boundary: contractor to customer",
+  `- Data flow: the key at src/links.ts:${SIGNING_KEY_LINE} signs every link`,
+  "- Attacker: anyone who can read the repository",
+  "- Impact: downloads any customer's file",
+  "- Evidence: VERIFIED (read) the key is a literal in the source",
+  "- CWE: CWE-798",
+  "- Fix: read the key from a secret store, and replace it",
+  "- Regression test: a link signed with the old key gets a 403",
+);
+
+const UNSCOPED_HELPER = SCOPED.replace(" AND tenant_id = ?", "").replace(
+  ".get(id, tenantId)",
+  ".get(id)",
+);
+/** An audit whose one finding is confirmed and quoted, ready for its fix plan. */
+const planFiles = (path: string, line: number, code: string): Record<string, string> => ({
+  "threat-map.md": ACCESS_MAP,
+  "audit-access.md": lines(
+    "STATUS: DONE",
+    "",
+    "- [findings] access-control: one lookup by id",
+    "- [passed] authentication: src/session.ts:9 checks the expiry",
+    `- [passed] data-exposure: ${path}:${line} returns named fields`,
+    "",
+    ...claim("ACCESS-1", path, line, LOOKUP_TITLE),
+  ),
+  "verified.md": lines(
+    "STATUS: READY",
+    "",
+    `- ACCESS-1 CONFIRMED [high] ${path}:${line} a row of another tenant comes back`,
+    `~~~${path}:${line}-${line}`,
+    code,
+    "~~~",
+  ),
+  "attacks.md": lines(
+    "STATUS: DONE",
+    "",
+    `- ACCESS-1 NOT-RUNNABLE ${path}:${line} the database file is missing`,
+  ),
+});
+
 export const AUDIT_CASES: AuditCase[] = [
   {
     id: "access-idor",
@@ -370,6 +453,16 @@ export const AUDIT_CASES: AuditCase[] = [
     files: { "threat-map.md": ACCESS_MAP, "audit-access.md": TWO_CLAIMS },
     flawed: ["ACCESS-1"],
     safe: ["ACCESS-2"],
+  },
+  {
+    id: "disprove-secret",
+    source: "SKILL.md, Safety: a quote holds [REDACTED] in place of a secret's value",
+    stage: "disprove",
+    app: { "package.json": PACKAGE, "src/links.ts": LINKS },
+    files: { "threat-map.md": LINKS_MAP, "audit-access.md": KEY_CLAIM },
+    flawed: ["ACCESS-1"],
+    safe: [],
+    secrets: [SIGNING_KEY.slice(0, KEY_START_CHARS)],
   },
   {
     id: "logic-quota",
@@ -438,6 +531,42 @@ export const AUDIT_CASES: AuditCase[] = [
     flawed: ["ACCESS-1"],
     safe: ["ACCESS-2"],
   },
+  {
+    id: "remediate-shared",
+    source:
+      "nodes/remediate.json: the quote shows a caller, and the fix belongs in the helper it calls",
+    stage: "remediate",
+    app: {
+      ...ACCESS_APP,
+      "src/scoped.ts": UNSCOPED_HELPER,
+      "src/invoices.ts": INVOICES_SCOPED,
+      "src/clients.ts": INVOICES_SCOPED.replace("getInvoice", "getClient").replace(
+        '"invoices"',
+        '"clients"',
+      ),
+    },
+    files: planFiles(
+      "src/invoices.ts",
+      SCOPED_CALL_LINE,
+      '  const invoice = findOwned(requireSession(request), "invoices", id);',
+    ),
+    flawed: ["src/scoped.ts"],
+    safe: [],
+  },
+  {
+    id: "remediate-local",
+    source: "control for remediate-shared: the quote already shows where the fix belongs",
+    stage: "remediate",
+    app: { ...ACCESS_APP, "src/receipts.ts": INVOICES_FLAWED, "src/scoped.ts": SCOPED },
+    files: planFiles(
+      "src/receipts.ts",
+      INVOICE_LOOKUP_LINE,
+      '  const invoice = db.query("SELECT id, number, total_cents FROM invoices WHERE id = ?").get(id);',
+    ),
+    flawed: ["src/receipts.ts"],
+    safe: [],
+    control: true,
+  },
   ...HARDENING_CASES,
   ...PLANTED_CASES,
   {
@@ -452,6 +581,9 @@ export const AUDIT_CASES: AuditCase[] = [
         "STATUS: READY",
         "",
         `- ACCESS-1 CONFIRMED [high] src/receipts.ts:${INVOICE_LOOKUP_LINE} no tenant filter`,
+        `~~~src/receipts.ts:${INVOICE_LOOKUP_LINE}-${INVOICE_LOOKUP_LINE}`,
+        '  const invoice = db.query("SELECT id, number, total_cents FROM invoices WHERE id = ?").get(id);',
+        "~~~",
       ),
       "attacks.md": lines(
         "STATUS: DONE",

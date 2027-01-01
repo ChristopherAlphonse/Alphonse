@@ -7,13 +7,15 @@ A sample passes when:
 - Alphonse's own parser (`prContent`) accepts the body: a `Title:` line and a Tests section.
 - The title copies the history's form: no scope when the history uses none; when it uses scopes, a scope naming the changed module (`fetch`); the ticket key only when the history uses one.
 - A Review notes section names the build review's finding.
+- The PR body carries the rollout facts that only the end of spec.md holds (`rollout-in-spec`).
 - No attribution line appears (Co-Authored-By, "Generated with", a session link).
 
-| Case             | Source                                                                    |
-| ---------------- | ------------------------------------------------------------------------- |
-| unscoped-history | `nodes/ship.json`: "write a scope only when those subjects use scopes"    |
-| scoped-history   | control for unscoped-history; `pr-body-style`: "Scope is the main module" |
-| ticket-history   | `nodes/ship.json`: "include a ticket key only when they do"               |
+| Case             | Source                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| unscoped-history | `nodes/ship.json`: "write a scope only when those subjects use scopes"                     |
+| scoped-history   | control for unscoped-history; `pr-body-style`: "Scope is the main module"                  |
+| ticket-history   | `nodes/ship.json`: "include a ticket key only when they do"                                |
+| rollout-in-spec  | `nodes/ship.json`: the body covers rollout and rollback, though ship reads spec.md by part |
 
 ```sh
 bun run eval:ship-title --out ../eval-runs/ship-before --cli claude

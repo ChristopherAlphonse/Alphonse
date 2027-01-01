@@ -15,7 +15,7 @@ const turn: Turn = {
   review: false,
 };
 const done = (out: string, err = "", code = 0) => ({ code, out, err });
-const state = { session: "", seed: "" };
+const state = { session: "" };
 const after = (list: string[], flag: string): string | undefined =>
   list.includes(flag) ? list[list.indexOf(flag) + 1] : undefined;
 
@@ -131,6 +131,16 @@ test("claude parse turns an is_error reply into an error", () => {
   });
 });
 
+test("claude parse drops the session only when claude cannot find it", () => {
+  const failed = (errors: string[]) =>
+    claude.parse(done(JSON.stringify({ type: "result", is_error: true, errors }), "", 1), state);
+  const unknownId = "No conversation found with session ID: 1111";
+  const badId = 'Error: --resume requires a valid session ID. Provided value "k1" is not a UUID';
+  expect(failed([unknownId])).toEqual({ error: unknownId, dropSession: true });
+  expect(failed([badId])).toEqual({ error: badId, dropSession: true });
+  expect(failed(["overloaded"])).toEqual({ error: "overloaded" });
+});
+
 test("claude parse reports stderr, then stdout, when the output is not JSON", () => {
   expect(claude.parse(done("junk", " bad flag \n", 2), state)).toEqual({ error: "bad flag" });
   expect(claude.parse(done(" plain text "), state)).toEqual({ error: "plain text" });
@@ -166,7 +176,7 @@ test("opencode mints its own session ids", () => {
 });
 
 test("opencode parse strips colour codes and keeps the session it was given", () => {
-  expect(opencode.parse(done("\x1b[32mhello\x1b[0m\n"), { session: "s", seed: "" })).toEqual({
+  expect(opencode.parse(done("\x1b[32mhello\x1b[0m\n"), { session: "s" })).toEqual({
     answer: "hello",
     session: "s",
   });

@@ -101,7 +101,7 @@ When the estimated context for the chat session reaches the limit, the board:
 3. adds the summary to the system prompt under `Summary of the earlier chat:`;
 4. prefixes the reply with “Compacted the earlier chat to keep it fast. A summary of it carried over.”.
 
-The summary turn is not written to `chat.jsonl`. Choosing Off in the top bar's **Compact** menu sets `"auto_compact": false` in `.planning/alphonse/config.json` for the whole board: chat and every stage pass. Choosing 30%, 40%, 50% or 60% turns it on and saves that `compact_at`. The context indicator (`N% full`) shows the current session estimate; it comes from the server response.
+The summary turn is not written to `chat.jsonl`. Choosing Off in the top bar's **Compact** menu sets `"auto_compact": false` in `.planning/alphonse/config.json` for the whole board: chat and every stage pass. Choosing 30%, 40%, 50% or 60% turns it on and saves that `compact_at`. The context indicator (`N% full`) comes from the server response. For Claude and OpenCode it is the size of the main agent's last request; for Kiro, which reports no tokens, it is an estimate.
 
 ## What leaves your machine
 
@@ -112,7 +112,7 @@ Alphonse has no telemetry and the board makes no outbound request. The bot itsel
 - On build boards, the prompt allows plain `git push`, which sends the branch to your remote.
 - The bot can create a job whose later stages call the provider as usual.
 
-Data written locally: `.planning/alphonse-board/chat.jsonl`, `.planning/alphonse/runs/*.jsonl`, `.planning/alphonse/kiro-session` (Kiro session id), `.planning/alphonse/run/auth-<engine>.block` after a refused login, and the board's `chat.sha256` (SHA-256 of the chat key, mode `0600`). The chat key itself stays in memory.
+Data written locally: `.planning/alphonse-board/chat.jsonl`, `.planning/alphonse/runs/*.jsonl`, `.planning/alphonse/run/auth-<engine>.block` after a refused login, and the board's `chat.sha256` (SHA-256 of the chat key, mode `0600`). The chat key itself stays in memory.
 
 ## Errors you can see
 
@@ -126,12 +126,13 @@ Data written locally: `.planning/alphonse-board/chat.jsonl`, `.planning/alphonse
 | `bad model name '<name>'`                                                                | The model name failed the allowed-character check.                           | Pick a model from the menu.                              |
 | `chat failed: timed out after 300s`                                                      | The agent ran past 300 seconds.                                              | Ask a smaller question or check the CLI.                 |
 | `chat failed: …`                                                                         | The CLI exited with an error. The message is the tail of its error output.   | Read the run transcript under **Sessions**.              |
+| `… your next message starts a new chat without the earlier messages.`                    | Claude could not find the chat session, or Kiro failed while continuing one. | Send the message again.                                  |
 | `no board '<name>'`                                                                      | The request named a board the server does not know.                          | Reload the board.                                        |
 | `claude returned nothing`                                                                | The CLI produced no result event.                                            | Check the CLI login and run log.                         |
 
 ## Storage and clearing
 
-The chat history lives in `.planning/alphonse-board/chat.jsonl`. There is no clear-chat button in the board. To start a fresh conversation, switch the engine, or close and restart the board (sessions reset on board restart). To erase saved history, stop the board and delete `chat.jsonl`; the next board start recreates it. **Sessions → Delete N earlier** removes earlier session run logs, not the chat log.
+The chat history lives in `.planning/alphonse-board/chat.jsonl`. There is no clear-chat button in the board. Every job on a board has its own conversation, and so does a board with no open job, on all three CLIs. The bot does not see what you said in another one, although the chat log shows them all in one list. The open page holds the conversations: to start fresh ones, switch the engine or reload the page. To erase saved history, stop the board and delete `chat.jsonl`; the next board start recreates it. **Sessions → Delete N earlier** removes earlier session run logs, not the chat log.
 
 ## Related pages
 

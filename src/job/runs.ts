@@ -12,7 +12,7 @@ import {
   recordRun,
   sessionRunIds,
 } from "./sessions.ts";
-import { saveUsage, savedUsage } from "./usage.ts";
+import { type Outcome, outcomeOf, saveUsage, settledRunIds, usageOf } from "./usage.ts";
 import { ROOT, STATE } from "./state.ts";
 
 /** @lintignore the runs test imports it inside a subprocess source string, which knip cannot see */
@@ -46,8 +46,20 @@ export type RunSummary = RunLabel & {
   credits: number | null;
   /** US dollars as the CLI itself reports them, or null when it reports none. */
   cost: number | null;
+  /** The part of `cost` that subagents spent, or null when the stream does not separate it. */
+  subCost: number | null;
+  /** Null while the run is live. */
+  outcome: Outcome | null;
   agents: Record<string, Agent>;
-  compactions: number;
+  /** Requests the main agent made, or null when the stream showed none. */
+  requests: number | null;
+  /** Everything the main agent's first and largest request read: input, cache reads and cache writes. */
+  firstContext: number | null;
+  peakContext: number | null;
+  /** The main agent's compactions, or null when the stream cannot show them. */
+  compactions: number | null;
+  /** Subagent compactions the stream showed. Null for none seen, which does not prove there were none. */
+  subCompactions: number | null;
   toolMix: ToolMix;
 };
 
@@ -70,11 +82,19 @@ export function openRun(label: RunLabel, pid: number): string {
   return path;
 }
 
-/** Ends a run's log with its exit code and saves what it used to its job's total. */
-export function closeRun(path: string, exit: number): void {
-  appendToFile(path, `\n${JSON.stringify({ alphonse: "end", exit, end: now() })}\n`);
+function endRun(path: string, ending: { exit: number } | { outcome: Outcome }): void {
+  appendToFile(path, `\n${JSON.stringify({ alphonse: "end", ...ending, end: now() })}\n`);
   settleRuns([basename(path)]);
 }
+
+/** Ends a run's log with its exit code and saves what it used. */
+export const closeRun = (path: string, exit: number): void => endRun(path, { exit });
+
+/**
+ * Ends the log of a run that was stopped before its CLI finished, and saves what it used so far as
+ * `interrupted`. Call it once the agent's processes are gone, in place of {@link closeRun}.
+ */
+export const interruptRun = (path: string): void => endRun(path, { outcome: "interrupted" });
 
 const num = (value: unknown): number => (typeof value === "number" ? value : 0);
 const MAIN = "main";
@@ -95,7 +115,11 @@ function textOf(content: unknown): string {
 }
 
 type ReadEvent = (event: Obj, reader: Reader) => void;
-type HarnessParser = { read: ReadEvent; mergeSubagents?: (reader: Reader, cwd: string) => void };
+type HarnessParser = {
+  read: ReadEvent;
+  showsCompactions: boolean;
+  mergeSubagents?: (reader: Reader, cwd: string) => void;
+};
 
 type Reader = {
   events: RunEvent[];
@@ -105,6 +129,9 @@ type Reader = {
   reported: Tokens | null;
   credits: number | null;
   cost: number | null;
+  subCost: number | null;
+  /** What each of the main agent's requests read, in order. */
+  contexts: number[];
   model: string;
   final: string;
   session: string;
@@ -131,6 +158,12 @@ function countTokens(reader: Reader, agent: string, add: Tokens): void {
   if (agent !== MAIN) {
     const sub = agentOf(reader, agent);
     sub.tokens = plus(sub.tokens, add);
+    return;
+  }
+  const context = add.input + add.cacheRead + add.cacheWrite;
+  // A CLI writes its own error notices as messages with no usage; they are not requests.
+  if (context) {
+    reader.contexts.push(context);
   }
 }
 
@@ -375,7 +408,10 @@ function opencodeReader(): ReadEvent {
       );
     } else if (event["type"] === "step_finish") {
       const cost = part["cost"];
-      reader.cost = typeof cost === "number" ? (reader.cost ?? 0) + cost : reader.cost;
+      if (typeof cost === "number") {
+        reader.cost = (reader.cost ?? 0) + cost;
+        reader.subCost = isMain ? reader.subCost : (reader.subCost ?? 0) + cost;
+      }
       countTokens(reader, agent, opencodeStepTokens(event));
     } else if (event["type"] === "error") {
       reader.events.push({ agent, kind: "error", title: "", body: show(event["error"] ?? event) });
@@ -451,10 +487,9 @@ function kiroReader(): ReadEvent {
     } else if (event["type"] === "metadata") {
       const metered = Array.isArray(data["meteringUsage"]) ? data["meteringUsage"] : [];
       const credits = metered.map(obj).filter((usage) => usage["unit"] === "credit");
-      reader.credits = credits.reduce(
-        (sum, usage) => sum + num(usage["value"]),
-        reader.credits ?? 0,
-      );
+      for (const usage of credits) {
+        reader.credits = (reader.credits ?? 0) + num(usage["value"]);
+      }
     } else if (event["type"] === "runFinished") {
       reader.final = txt(data["finalText"]);
     } else if (event["type"] === "runError") {
@@ -471,10 +506,14 @@ function kiroReader(): ReadEvent {
 const PARSERS: Record<string, () => HarnessParser> = {
   claude: () => {
     const read = claudeReader();
-    return { read, mergeSubagents: (reader, cwd) => mergeClaudeSubagents(reader, cwd, read) };
+    return {
+      read,
+      showsCompactions: true,
+      mergeSubagents: (reader, cwd) => mergeClaudeSubagents(reader, cwd, read),
+    };
   },
-  opencode: () => ({ read: opencodeReader() }),
-  kiro: () => ({ read: kiroReader() }),
+  opencode: () => ({ read: opencodeReader(), showsCompactions: false }),
+  kiro: () => ({ read: kiroReader(), showsCompactions: true }),
 };
 
 export function toolMixOf(events: RunEvent[]): ToolMix {
@@ -515,12 +554,15 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     reported: null,
     credits: null,
     cost: null,
+    subCost: null,
+    contexts: [],
     model: "",
     final: "",
     session: "",
     tasks: new Map(),
   };
   let end: Obj = {};
+  let hasCliEvents = false;
   for (const line of lines) {
     if (!line.trim()) {
       continue;
@@ -529,6 +571,7 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     if (event?.["alphonse"] === "end") {
       end = event;
     } else if (event && parser) {
+      hasCliEvents = true;
       parser.read(event, reader);
     } else {
       // Plain text: a custom stage_command or a CLI run without JSON output.
@@ -546,6 +589,11 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     }
   }
   const toolMix = toolMixOf(reader.events);
+  const exit = typeof end["exit"] === "number" ? end["exit"] : null;
+  const live = !ended && alive(meta["pid"]);
+  const subCompactions = reader.events.filter(
+    (event) => event.kind === "compact" && event.agent !== MAIN,
+  ).length;
   return {
     id,
     source: txt(meta["source"]),
@@ -554,14 +602,20 @@ function readRun(id: string): (RunSummary & { events: RunEvent[]; final: string 
     stage: txt(meta["stage"]),
     start: txt(meta["start"]),
     end: txt(end["end"]),
-    exit: typeof end["exit"] === "number" ? end["exit"] : null,
-    live: !ended && alive(meta["pid"]),
+    exit,
+    live,
+    outcome: live ? null : outcomeOf(exit),
     model: reader.model,
     tokens: reader.reported ?? reader.streamed,
     credits: reader.credits,
     cost: reader.cost,
+    subCost: reader.subCost,
     agents: reader.agents,
-    compactions: toolMix.length - 1,
+    requests: reader.contexts.length || null,
+    firstContext: reader.contexts[0] ?? null,
+    peakContext: reader.contexts.length ? Math.max(...reader.contexts) : null,
+    compactions: hasCliEvents && parser?.showsCompactions ? toolMix.length - 1 : null,
+    subCompactions: subCompactions || null,
     toolMix,
     events: reader.events.slice(-MAX_EVENTS),
     final: reader.final,
@@ -601,31 +655,21 @@ const runFiles = (): string[] =>
   existsSync(RUNS_DIR) ? readdirSync(RUNS_DIR).filter((name) => name.endsWith(".jsonl")) : [];
 
 /**
- * Saves the usage of every ended job run among `names` that is not saved yet. A run whose loop died
- * has no end line, so nothing saved it when it stopped; this picks it up later.
+ * Saves the usage of every ended run among `names` that has no final row yet, and is the only code
+ * that writes the `usage` table. A run whose loop died has no end line, so nothing saved it when it
+ * stopped; this picks it up later as `interrupted`.
  */
 export function settleRuns(names = runFiles()): void {
   if (!names.length) {
     return;
   }
-  const saved = new Set(savedUsage().map((usage) => usage.run));
-  for (const name of names.filter((each) => !saved.has(runIdOf(each)))) {
+  const settled = settledRunIds();
+  for (const name of names.filter((each) => !settled.has(runIdOf(each)))) {
     const run = summaryOf(name);
-    if (!run?.job || run.live) {
-      continue;
+    // Every run has a source. A file without one has no run header to trust.
+    if (run?.source && !run.live) {
+      saveUsage(usageOf(run));
     }
-    const { input = 0, cacheRead = 0, cacheWrite = 0, output = 0 } = run.tokens ?? {};
-    saveUsage({
-      run: run.id,
-      job: run.job,
-      stage: run.stage || run.source,
-      model: run.model,
-      input: input + cacheWrite,
-      cached: cacheRead,
-      output,
-      credits: run.credits,
-      cost: run.cost,
-    });
   }
 }
 

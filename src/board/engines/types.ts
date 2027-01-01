@@ -12,7 +12,14 @@ export type Turn = {
 };
 
 export type Parsed =
-  | { error: string }
+  | {
+      error: string;
+      /**
+       * Set when resuming the same session would fail again. `ask()` then tells the browser to drop
+       * the session, so the next message starts a new chat.
+       */
+      dropSession?: boolean;
+    }
   | {
       answer: string;
       session: string;
@@ -31,8 +38,7 @@ export type Parsed =
  */
 export type Driver = {
   args: (turn: Turn) => [string[], string | null];
-  parse: (done: Done, state: { session: string; seed: string }) => Parsed;
-  storedSession?: () => string;
+  parse: (done: Done, turn: Pick<Turn, "session">) => Parsed;
   freshSession?: () => string;
 };
 

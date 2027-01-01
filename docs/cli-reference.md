@@ -79,10 +79,10 @@ The human-only board actions are not `bin/job` commands: `approve`, `commit`, `u
 
 ## `alphonse-stop`
 
-| Command               | What it does                                                                                                                                                          |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `alphonse-stop`       | Stops this project's board and tick loop. Run it from the project folder. Not available on native Windows.                                                            |
-| `alphonse-stop --all` | Stops every Alphonse board and loop process on the machine (`pgrep`/`pkill` on `alphonse/bin/`). Reports any that are still running. Not available on native Windows. |
+| Command               | What it does                                                                                                                                             |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `alphonse-stop`       | Stops this project's board and tick loop. Run it from the project folder. On native Windows it is not on `PATH`: run `bun <alphonse>/bin/alphonse-stop`. |
+| `alphonse-stop --all` | Stops every process on the machine whose command line runs `alphonse/bin/board watch` or `alphonse/bin/tick loop`. Reports any that are still running.   |
 
 The board and loop also stop by themselves: the loop exits 5 seconds after its owning agent session ends, and the board exits after 1,800 seconds with no requests (`ALPHONSE_BOARD_IDLE`).
 

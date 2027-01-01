@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { ProcessGone, procTable, terminate } from "./lib/compat.ts";
 import { EXIT } from "./lib/errors.ts";
 import { owningProject } from "./lib/root.ts";
 
@@ -7,27 +8,31 @@ const FIRST_USER_ARG = 2;
 const BIN = join(import.meta.dir, "..", "bin");
 const USAGE =
   "alphonse-stop [--all]: stop this project's alphonse board and loop, or every project's with --all.";
+const BOARD_OR_LOOP = /alphonse[\\/]bin[\\/](board(\.ts)? watch|tick(\.ts)? loop)/i;
 const [arg, ...extra] = process.argv.slice(FIRST_USER_ARG);
 
-if (process.platform === "win32") {
-  console.error("alphonse-stop is not ported to Windows yet");
-  process.exit(EXIT.fail);
+const running = (): number[] =>
+  [...procTable()]
+    .filter(([pid, row]) => pid !== process.pid && BOARD_OR_LOOP.test(row.command))
+    .map(([pid]) => pid);
+
+function stop(pid: number): void {
+  try {
+    terminate(pid);
+  } catch (error) {
+    if (!(error instanceof ProcessGone)) {
+      throw error;
+    }
+  }
 }
 
 if (arg === "--all" && !extra.length) {
-  const pids = (name: string): number[] =>
-    Bun.spawnSync(["pgrep", "-if", `alphonse/bin/${name}`])
-      .stdout.toString()
-      .split("\n")
-      .filter(Boolean)
-      .map(Number);
-  const targets = ["board(\\.ts)? watch", "tick(\\.ts)? loop"];
-  const found = targets.flatMap(pids);
-  for (const name of targets) {
-    Bun.spawnSync(["pkill", "-if", `alphonse/bin/${name}`]);
+  const found = running();
+  for (const pid of found) {
+    stop(pid);
   }
   Bun.sleepSync(SETTLE_MS);
-  const left = targets.flatMap(pids);
+  const left = running();
   let summary = "alphonse: nothing was running";
   if (left.length) {
     summary = `alphonse: ${left.length} process(es) still running: ${left.join(" ")}`;

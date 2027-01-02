@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.54.3
+
+- fix(sandbox): let one agent commit, and keep the rest out of your branches (#246)
+- init
+- fix(compat): enhance Windows compatibility with prompt refusal checks and improve path handling
+- fix(cli): update `alphonse-stop` command for Windows compatibility and enhance process termination logic
+- fix(docs): update risk descriptions for Windows process control and clarify key risks
+- fix(compat): enhance Windows process handling and add procTable support
+- fix(lock): enhance cross-platform file locking support with Windows compatibility
+
 ## 1.54.2
 
 - fix(extension): support Windows binary extensions in CLI checks (#240)

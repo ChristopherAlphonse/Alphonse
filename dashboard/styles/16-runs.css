@@ -24,10 +24,10 @@
 #runs-btn.runs-live::after {
   content: "";
   position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 7px;
-  height: 7px;
+  top: 5px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--acc);
   box-shadow: 0 0 0 3px rgba(122, 167, 255, 0.18);
@@ -35,7 +35,7 @@
 
 #runs-pop {
   position: fixed;
-  inset: 64px 0 0 auto;
+  inset: var(--top-h) 0 0 auto;
   width: min(1120px, calc(100vw - 48px));
   z-index: 8;
   display: grid;

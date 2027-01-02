@@ -45,7 +45,7 @@
 }
 .badge {
   background: var(--warn);
-  color: #1b1300;
+  color: var(--on-text);
   border-radius: 999px;
   padding: 0 var(--s2);
   font-size: var(--t1);
@@ -55,7 +55,6 @@
 }
 .badge.ok {
   background: var(--ok);
-  color: #0b1f12;
 }
 @media (max-width: 1200px) {
   #top .wt-label,

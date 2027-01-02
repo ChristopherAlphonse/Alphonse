@@ -13,7 +13,10 @@ body.settled .ed {
   transition: left 0.25s;
 }
 .ed button {
+  flex: none;
+  min-height: 28px;
   padding: var(--s1) var(--s3);
+  white-space: nowrap;
   border: 0;
   border-radius: var(--r-ctl);
   background: var(--raise-2);
@@ -32,12 +35,16 @@ body.settled .ed {
 .ed .edhead {
   display: flex;
   align-items: center;
-  gap: var(--s3);
-  padding: var(--s3) var(--s4);
+  gap: var(--s2);
+  padding: var(--s2) var(--s4);
   border-bottom: 1px solid var(--hair);
   background: var(--surface);
 }
 .ed .edname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font: var(--t3) var(--mono);
 }
 .ed .edstate {
@@ -52,6 +59,8 @@ body.settled .ed {
 }
 .ed .edbanner {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: var(--s3);
   padding: var(--s2) var(--s4);
@@ -120,6 +129,7 @@ body.settled .ed {
 }
 .ed .edprev {
   overflow: auto;
+  overflow-wrap: break-word;
   padding: var(--s5) var(--s6) 48px;
   font: var(--t4) / 1.65 var(--sans);
 }
@@ -129,11 +139,13 @@ body.settled .ed {
   margin-right: auto;
 }
 .ed .edprev h1 {
-  font-size: var(--t5);
+  font-size: var(--t6);
+  line-height: 1.3;
   margin: 0 auto var(--s3);
 }
 .ed .edprev h2 {
-  font-size: var(--t4);
+  font-size: var(--t5);
+  line-height: 1.3;
   margin: 26px auto var(--s3);
 }
 .ed .edprev h3,
@@ -158,20 +170,10 @@ body.settled .ed {
   border-left: 2px solid var(--hair-2);
   color: var(--text-2);
 }
-.ed .edprev table {
-  display: block;
-  max-width: min(1100px, 100%);
-  overflow-x: auto;
-  border-collapse: collapse;
-}
-.ed .edprev td code {
-  overflow-wrap: anywhere;
-}
-.ed .edprev th,
-.ed .edprev td {
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--hair-2);
-  text-align: left;
+.ed .edprev > .tw {
+  width: fit-content;
+  min-width: min(760px, 100%);
+  max-width: min(1200px, 100%);
 }
 @media (max-width: 900px) {
   .ed .edmain {

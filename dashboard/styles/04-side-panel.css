@@ -6,12 +6,13 @@
   width: 360px;
   z-index: 5;
   overflow: auto;
+  overflow-wrap: anywhere;
   border-radius: var(--r-card);
   background: var(--elev);
   backdrop-filter: blur(24px) saturate(1.2);
   box-shadow:
     0 0 0 1px var(--hair-2),
-    0 24px 64px -24px rgba(0, 0, 0, 0.6);
+    var(--float);
 }
 body:not(.with-panel) #panel,
 body:not(.with-panel) #edside-toggle {
@@ -80,13 +81,13 @@ body.edside #edside-toggle svg {
   }
 }
 .sec {
-  padding: var(--s4) var(--s5);
+  padding: var(--s3) var(--s4);
 }
 .sec + .sec {
   border-top: 1px solid var(--hair);
 }
 .sec:first-child {
-  padding-top: var(--s5);
+  padding-top: var(--s4);
 }
 .sec h3,
 .sec.more > summary {
@@ -104,8 +105,8 @@ body.edside #edside-toggle svg {
   opacity: 0.6;
 }
 .sec.more {
-  padding-top: var(--s3);
-  padding-bottom: var(--s3);
+  padding-top: var(--s1);
+  padding-bottom: var(--s1);
 }
 .sec.more > summary {
   margin: 0;
@@ -143,7 +144,7 @@ body.edside #edside-toggle svg {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  margin-bottom: var(--s3);
+  margin-bottom: var(--s2);
 }
 .ph .bico {
   width: 20px;
@@ -186,7 +187,7 @@ body.edside #edside-toggle svg {
 .pd {
   margin: 0;
   color: var(--text-2);
-  line-height: 1.6;
+  line-height: 1.5;
 }
 .pd + .pd {
   margin-top: var(--s2);
@@ -221,7 +222,7 @@ body.edside #edside-toggle svg {
   min-width: 0;
 }
 .gap {
-  height: var(--s4);
+  height: var(--s3);
 }
 .stats {
   display: grid;
@@ -278,6 +279,7 @@ body.edside #edside-toggle svg {
 }
 .callout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s1);
   width: 100%;
   text-align: left;
@@ -288,7 +290,7 @@ body.edside #edside-toggle svg {
   background: rgba(240, 195, 107, 0.1);
   color: var(--text-2);
   font-size: var(--t3);
-  line-height: 1.55;
+  line-height: 1.5;
 }
 .callout b {
   color: var(--warn);
@@ -298,6 +300,8 @@ body.edside #edside-toggle svg {
   margin: 0;
 }
 .callout .why {
+  max-height: 40vh;
+  overflow: auto;
   white-space: pre-wrap;
 }
 .callout .clamp {
@@ -321,7 +325,16 @@ body.edside #edside-toggle svg {
   justify-self: start;
   margin-top: var(--s2);
 }
+.list .callout b {
+  color: var(--text);
+}
+.list .callout span {
+  color: var(--warn);
+  font-size: var(--t2);
+}
 .list .callout {
+  gap: 0;
+  padding: var(--s2) var(--s3);
   margin: 0 var(--s3);
   width: auto;
 }
@@ -360,7 +373,13 @@ button.callout:hover {
   padding: 0 var(--s3);
   font-size: var(--t2);
 }
+.actions a {
+  min-width: 0;
+  color: var(--acc);
+  font-size: var(--t2);
+}
 .actions {
+  align-items: center;
   display: flex;
   gap: var(--s2);
   margin-top: var(--s3);
@@ -369,8 +388,10 @@ button.callout:hover {
 .btn {
   border: 0;
   border-radius: var(--r-ctl);
+  flex: none;
   height: var(--ctl-h);
-  padding: 0 var(--s4);
+  padding: 0 var(--s3);
+  white-space: nowrap;
   font-size: var(--t3);
   font-weight: 500;
   background: var(--on);

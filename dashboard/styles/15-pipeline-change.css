@@ -48,15 +48,17 @@
 }
 #compact-pop {
   position: fixed;
-  top: 60px;
+  top: calc(var(--top-h) - 4px);
   right: 20px;
   z-index: 8;
   min-width: 220px;
-  padding: 12px 14px;
-  background: var(--raise);
+  padding: var(--s3);
+  background: var(--surface);
   color: var(--text);
-  border-radius: 12px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  border-radius: var(--r-card);
+  box-shadow:
+    0 0 0 1px var(--hair-2),
+    var(--float);
 }
 #compact-pop[hidden] {
   display: none;
@@ -80,7 +82,7 @@
 
 #sync-pop {
   position: fixed;
-  top: 60px;
+  top: calc(var(--top-h) - 4px);
   right: 20px;
   z-index: 8;
   width: min(420px, calc(100vw - 40px));
@@ -89,10 +91,10 @@
   padding: var(--s3) var(--s4);
   background: var(--surface);
   color: var(--text);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   box-shadow:
     0 0 0 1px var(--hair-2),
-    0 12px 40px -12px rgba(0, 0, 0, 0.35);
+    var(--float);
 }
 #sync-pop[hidden] {
   display: none;
@@ -149,7 +151,7 @@
 
 #wt-pop {
   position: fixed;
-  top: 60px;
+  top: calc(var(--top-h) - 4px);
   right: 20px;
   z-index: 8;
   width: min(900px, calc(100vw - 40px));
@@ -158,10 +160,10 @@
   padding: var(--s2) var(--s2) var(--s3);
   background: var(--surface);
   color: var(--text);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   box-shadow:
     0 0 0 1px var(--hair-2),
-    0 12px 40px -12px rgba(0, 0, 0, 0.35);
+    var(--float);
 }
 #wt-pop[hidden] {
   display: none;
@@ -313,9 +315,9 @@
 .wt-dot {
   position: absolute;
   top: 5px;
-  right: 4px;
-  width: 7px;
-  height: 7px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
 }

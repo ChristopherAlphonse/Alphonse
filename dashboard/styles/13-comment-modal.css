@@ -13,9 +13,10 @@
   backdrop-filter: blur(24px) saturate(1.2);
   box-shadow:
     0 0 0 1px var(--hair-2),
-    0 24px 64px -24px rgba(0, 0, 0, 0.6);
+    var(--float);
   z-index: 4;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .ed .ed-dismiss {
   position: absolute;

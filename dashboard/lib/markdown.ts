@@ -1,4 +1,5 @@
 import { createElement } from "@/lib/dom.ts";
+import { isTableStart, parseTable } from "@/lib/markdown-table.ts";
 
 const INLINE_PATTERN = new RegExp(
   [
@@ -6,12 +7,12 @@ const INLINE_PATTERN = new RegExp(
     /\*\*([^*]{1,2000})\*\*/,
     /\*([^*\s][^*]{0,1999})\*/,
     /\[([^\]]{1,2000})\]\((\S{1,2000}?)\)/,
+    /<[bB][rR]\s{0,4}\/?>/,
   ]
     .map((part) => part.source)
     .join("|"),
   "g",
 );
-const TABLE_HEADER_AND_SEPARATOR_LINES = 2;
 const LIST_ITEM_PATTERN = /^\s*([-*+]|\d+[.)])\s+/;
 const BLOCK_START_PATTERN = /^(#{1,6}\s|`{3}|~{3}|\s*>)/;
 const HTTP_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:"]);
@@ -30,18 +31,6 @@ const HEADING_TAGS = ["h1", "h2", "h3", "h4"] as const;
 
 function lineAt(lines: readonly string[], index: number): string {
   return lines[index] ?? "";
-}
-
-function splitTableCells(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\||(?<!\\)\|$/g, "")
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.trim().replaceAll("\\|", "|"));
-}
-
-function isTableSeparator(line: string): boolean {
-  return splitTableCells(line).every((cell) => /^:?-+:?$/.test(cell));
 }
 
 function appendWrapped(tag: keyof HTMLElementTagNameMap, text: string, parent: ParentNode): void {
@@ -77,7 +66,7 @@ function appendInline(text: string, parent: ParentNode): void {
       reference.dataset["link"] = linkUrl;
       parent.append(reference);
     } else {
-      parent.append(linkText);
+      parent.append(createElement("br"));
     }
     lastIndex = pattern.lastIndex;
   }
@@ -125,36 +114,26 @@ function readQuoteBlock(
   return [blockquote, lineIndex];
 }
 
-function isTableStart(lines: string[], lineIndex: number): boolean {
-  return (
-    lineAt(lines, lineIndex).includes("|") &&
-    lineIndex + 1 < lines.length &&
-    lineAt(lines, lineIndex + 1).includes("-") &&
-    isTableSeparator(lineAt(lines, lineIndex + 1))
-  );
-}
-
 function readTableBlock(lines: string[], lineIndex: number): [HTMLDivElement, number] {
-  const rowOf = (line: string, tag: "th" | "td"): HTMLTableRowElement => {
+  const { header, alignments, rows, end } = parseTable(lines, lineIndex);
+  const rowOf = (cells: string[], tag: "th" | "td"): HTMLTableRowElement => {
     const tableRow = createElement("tr");
-    for (const cell of splitTableCells(line)) {
-      appendWrapped(tag, cell, tableRow);
+    for (const [column, text] of cells.entries()) {
+      const cell = createElement(tag, alignments[column]);
+      appendInline(text, cell);
+      tableRow.append(cell);
     }
     return tableRow;
   };
+  const head = createElement("thead");
+  head.append(rowOf(header, "th"));
+  const body = createElement("tbody");
+  body.append(...rows.map((cells) => rowOf(cells, "td")));
   const table = createElement("table");
-  table.append(rowOf(lineAt(lines, lineIndex), "th"));
-  lineIndex += TABLE_HEADER_AND_SEPARATOR_LINES;
-  while (
-    lineIndex < lines.length &&
-    lineAt(lines, lineIndex).includes("|") &&
-    lineAt(lines, lineIndex).trim()
-  ) {
-    table.append(rowOf(lineAt(lines, lineIndex++), "td"));
-  }
+  table.append(head, body);
   const wrapper = createElement("div", "tw");
   wrapper.append(table);
-  return [wrapper, lineIndex];
+  return [wrapper, end];
 }
 
 function readListBlock(
@@ -178,7 +157,8 @@ function readParagraphBlock(lines: string[], lineIndex: number): [HTMLParagraphE
     lineIndex < lines.length &&
     lineAt(lines, lineIndex).trim() &&
     !BLOCK_START_PATTERN.test(lineAt(lines, lineIndex)) &&
-    !LIST_ITEM_PATTERN.test(lineAt(lines, lineIndex))
+    !LIST_ITEM_PATTERN.test(lineAt(lines, lineIndex)) &&
+    !isTableStart(lines, lineIndex)
   ) {
     buffer.push(lineAt(lines, lineIndex++));
   }

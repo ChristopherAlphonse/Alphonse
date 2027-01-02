@@ -18,7 +18,7 @@ body.settled #ask {
   background: var(--surface);
   box-shadow:
     0 0 0 1px var(--hair-2),
-    0 24px 64px -24px rgba(0, 0, 0, 0.7);
+    var(--float);
 }
 #ask-sheet[hidden] {
   display: none;
@@ -110,18 +110,18 @@ body.settled #ask {
   z-index: 2;
   display: grid;
   gap: var(--s1);
-  padding: var(--s3) var(--s3) var(--s2) var(--s4);
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
   border-radius: var(--r-card);
   background: var(--elev);
   backdrop-filter: blur(20px) saturate(1.2);
   box-shadow:
     0 0 0 1px var(--hair-2),
-    0 24px 64px -24px rgba(0, 0, 0, 0.7);
+    var(--float);
 }
 #ask-form:has(#ask-input:focus) {
   box-shadow:
     0 0 0 1px var(--acc),
-    0 24px 64px -24px rgba(0, 0, 0, 0.7);
+    var(--float);
 }
 #ask-input {
   width: 100%;
@@ -179,8 +179,15 @@ body.settled #ask {
     --pw: 0px !important;
   }
   #panel {
-    left: var(--s4);
+    left: calc(var(--side-w) + var(--s4));
+    bottom: 8rem;
     width: auto;
+  }
+  #ask {
+    width: calc(100vw - var(--side-w) - 2 * var(--s4));
+  }
+  #edside-toggle {
+    right: var(--s4);
   }
   .pill.flat {
     display: none;

@@ -1,14 +1,14 @@
 .nodes.cols2 {
-  grid-template-columns: repeat(2, 250px);
+  grid-template-columns: repeat(2, var(--node-w));
 }
 .nodes.cols3 {
-  grid-template-columns: repeat(3, 250px);
+  grid-template-columns: repeat(3, var(--node-w));
 }
 .nodes.cols4 {
-  grid-template-columns: repeat(4, 250px);
+  grid-template-columns: repeat(4, var(--node-w));
 }
 .nodes.cols5 {
-  grid-template-columns: repeat(5, 250px);
+  grid-template-columns: repeat(5, var(--node-w));
 }
 .nodes.compact {
   gap: var(--s6);

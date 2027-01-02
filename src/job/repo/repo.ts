@@ -112,7 +112,8 @@ export function diffFiles(job: Job): string[] {
   }
 }
 
-function ticketBranchName(jid: string): string {
+/** The branch a build job works on, named after the ticket its id starts with. */
+export function ticketBranchName(jid: string): string {
   const [ticket = jid] = /^[a-z]+-\d+(?=-|$)/.exec(jid) ?? [];
   return `feature/${ticket.toUpperCase()}`;
 }

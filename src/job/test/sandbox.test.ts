@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { sandboxTmpRoot } from "../../lib/sandbox-tmp.ts";
 import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../tick/test/fixture.ts";
 
 const roots: string[] = [];
@@ -160,7 +161,7 @@ test("every CLI is wrapped in srt, and only opencode's run gains --standalone", 
       { PATH: `${fakeSrt}:${process.env["PATH"] ?? ""}` },
     );
     const settings = join(root, ".planning", "alphonse", "sandbox", `${harness}.json`);
-    const tmp = join(root, ".planning", "alphonse", "tmp", harness);
+    const tmp = join(sandboxTmpRoot(root), harness);
     expect(got).toEqual({
       argv: [
         "srt",
@@ -172,6 +173,7 @@ test("every CLI is wrapped in srt, and only opencode's run gains --standalone", 
         `TMP=${tmp}`,
         `TEMP=${tmp}`,
         `CLAUDE_CODE_TMPDIR=${tmp}`,
+        `GIT_CEILING_DIRECTORIES=${tmp}`,
         ...inner[harness],
       ],
       env: {},
@@ -201,7 +203,9 @@ test("with the sandbox off the argv is unchanged; with it on and no srt, the pas
 });
 
 const realSandbox =
-  Boolean(Bun.which("srt")) && (process.platform !== "linux" || Boolean(Bun.which("bwrap")));
+  !process.env["SANDBOX_RUNTIME"] &&
+  Boolean(Bun.which("srt")) &&
+  (process.platform !== "linux" || Boolean(Bun.which("bwrap")));
 
 test.if(realSandbox)(
   "a real pass cannot write the checkout, its policy files or a git hook, nor read a secret",
@@ -277,6 +281,93 @@ test.if(realSandbox)("a real check cannot write the checkout but can write its w
   );
   expect(existsSync(join(root, ".worktrees", "j1", "out")), stderr).toBe(true);
   expect(existsSync(join(root, "escaped"))).toBe(false);
+});
+
+const GIT_AS_T = "git -c user.name=T -c user.email=t@e.invalid";
+
+const refsOf = (root: string): string =>
+  Bun.spawnSync(["git", "for-each-ref", "--format=%(refname) %(objectname)"], {
+    cwd: root,
+  }).stdout.toString() + readFileSync(join(root, ".git", "HEAD"), "utf8");
+
+function runInSandbox(root: string, profile: string, script: string, call = "sandboxCommand") {
+  return run(
+    root,
+    `const c = sandbox.${call}(${JSON.stringify(profile)}, ["sh", "-c", ${JSON.stringify(script)}], process.env);
+     const ran = Bun.spawnSync(c.argv, { cwd: ${JSON.stringify(root)}, env: c.env });
+     return { seen: ran.stdout.toString(), stderr: ran.stderr.toString() };`,
+  );
+}
+
+function projectWithWorktree(): string {
+  const root = project();
+  Bun.spawnSync(["git", "commit", "-q", "--allow-empty", "-m", "base"], { cwd: root });
+  const added = ["git", "worktree", "add", "-q", "-b", "feature/J-1", ".worktrees/j1"];
+  Bun.spawnSync(added, { cwd: root });
+  return root;
+}
+
+test.if(realSandbox)(
+  "a test's own repository in the temp folder never falls through to ours",
+  () => {
+    const root = projectWithWorktree();
+    const refs = refsOf(root);
+    for (const profile of [...HARNESSES, "checks"]) {
+      const { seen, stderr } = runInSandbox(
+        root,
+        profile,
+        `cd "$(mktemp -d "$TMPDIR/t-XXXXXX")" && git init -q -b main && ${GIT_AS_T} commit -q --allow-empty -m init && git log --format=%s && git rev-parse --show-toplevel`,
+      );
+      expect(seen, stderr).toStartWith("init\n");
+      expect(seen).toContain(sandboxTmpRoot(root));
+      const broken = runInSandbox(
+        root,
+        profile,
+        `cd "$(mktemp -d "$TMPDIR/t-XXXXXX")" && mkdir .git && ${GIT_AS_T} commit -q --allow-empty -m junk && echo COMMITTED`,
+      );
+      expect(broken.stderr).toContain("not a git repository");
+      expect(broken.seen).not.toContain("COMMITTED");
+      expect(refsOf(root)).toBe(refs);
+    }
+  },
+);
+
+test.if(realSandbox)(
+  "a pass and a check cannot commit, switch or move a branch in the checkout, only in a worktree",
+  () => {
+    for (const profile of [...HARNESSES, "checks"]) {
+      const root = projectWithWorktree();
+      const refs = refsOf(root);
+      const { seen, stderr } = runInSandbox(
+        root,
+        profile,
+        [
+          `${GIT_AS_T} commit -q --allow-empty -m junk && echo COMMITTED`,
+          "git checkout -q -b elsewhere && echo SWITCHED",
+          `git update-ref refs/heads/main "$(${GIT_AS_T} commit-tree -m junk 'HEAD^{tree}')" && echo MOVED; true`,
+        ].join("; "),
+      );
+      expect(seen, stderr).toBe("");
+      expect(refsOf(root)).toBe(refs);
+      const own = runInSandbox(
+        root,
+        profile,
+        `cd .worktrees/j1 && ${GIT_AS_T} commit -q --allow-empty -m work && git log -1 --format=%s`,
+      );
+      expect(own.seen, own.stderr).toBe("work\n");
+    }
+  },
+);
+
+test.if(realSandbox)("board chat can still commit in the checkout when the user asks", () => {
+  const root = projectWithWorktree();
+  const { seen, stderr } = runInSandbox(
+    root,
+    "claude",
+    `${GIT_AS_T} commit -q --allow-empty -m asked && git log -1 --format=%s`,
+    "sandboxEngineCommand",
+  );
+  expect(seen, stderr).toBe("asked\n");
 });
 
 const REVIEW_JOB = { review: { base_ref: "main", head_ref: "x", head: "x", mode: "review" } };

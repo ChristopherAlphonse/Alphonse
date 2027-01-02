@@ -3,10 +3,11 @@ import { refusalIn, saveRefusal } from "../../job/logic/refusal.ts";
 import { repairTier } from "../../job/logic/repair.ts";
 import { jobSha, markStalled, stallOf } from "../../job/logic/stall.ts";
 import { taskCounts } from "../../job/logic/tasks.ts";
+import { watchBranches } from "../../job/repo/branch-watch.ts";
 import { lastRunText } from "../../job/runs.ts";
 import { EXIT_TIMED_OUT } from "../../job/usage.ts";
 import { TERMINAL, allJobs, loadJob } from "../../job/state.ts";
-import { type Harness } from "../core/env.ts";
+import { type Harness, die } from "../core/env.ts";
 import { jobCommand, queueRows } from "./jobs.ts";
 import { probeCli } from "./probe.ts";
 import { runStagePass } from "./stage-pass.ts";
@@ -14,6 +15,7 @@ import { Interrupted } from "./timing.ts";
 
 const STALL_LIMIT = 2;
 const HELD_ERROR_CHARS = 160;
+const STRAY_SHOWN = 3;
 
 type Pass = { code: number; line: string; reason: string; isFinishedBuild: boolean };
 type Announce = (line: string) => void;
@@ -55,6 +57,23 @@ function keepForNextPass(id: string, stage: string, code: number, stderr: string
   );
 }
 
+/*
+ * Tests that fell through to the real repository once committed to it for a quarter of an hour
+ * unseen, so a branch no job explains holds the job and ends the loop.
+ */
+function stopOnStray(id: string, stray: string[]): void {
+  if (!stray.length) {
+    return;
+  }
+  const hidden = stray.length - STRAY_SHOWN;
+  const shown = [...stray.slice(0, STRAY_SHOWN), ...(hidden > 0 ? [`and ${hidden} more`] : [])];
+  const reason = `git changed outside this job while it ran: ${shown.join("; ")}`;
+  markStalled(id, reason);
+  die(
+    `${reason}. The loop stopped. If you made the change yourself, click Try again on ${id} and start the loop again`,
+  );
+}
+
 // Later rounds start with every box already ticked, so only round 1 shows the work was just done.
 function isFinishedBuild(id: string, stage: string, code: number): boolean {
   const [ticked, total] = taskCounts(id);
@@ -64,7 +83,9 @@ function isFinishedBuild(id: string, stage: string, code: number): boolean {
 
 function runGate(id: string, announce: Announce): Pass {
   announce(`started ${id} gate`);
+  const strayBranches = watchBranches(id);
   const gate = jobCommand("gate", id);
+  stopOnStray(id, strayBranches());
   const reason = (gate.err || gate.out).trim();
   return { code: gate.code, line: `${id} gate ${gate.code}`, reason, isFinishedBuild: false };
 }
@@ -82,7 +103,9 @@ async function runStage(
   if (!isReported) {
     announce(`started ${id} ${stage}`);
   }
+  const strayBranches = watchBranches(id);
   const code = isReported ? 0 : await runStagePass(harness, pass, signal);
+  stopOnStray(id, strayBranches());
   const moved = jobCommand("advance", id, "auto");
   const refusal = moved.err.trim().slice(-HELD_ERROR_CHARS);
   const outcome = moved.code === 0 ? moved.out.trim() : `held (${refusal})`;
@@ -139,6 +162,8 @@ function idleStatus(): string {
  * can run now, so a caller may start the next round at once without spinning on a failure. A job
  * that stays unchanged for two passes, or that finished its build without reporting, is held with
  * its reason. `stalls` counts passes per job, so one stuck job never stops the others.
+ *
+ * @throws {Refused} when a branch no job explains changed during a pass.
  */
 export async function driveRows(
   harness: Harness,

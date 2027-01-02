@@ -80,6 +80,18 @@ test("a job that makes no progress is held after two passes, and the board says 
   expect(view.needs.why).toContain("I could not record the status");
 });
 
+test("an agent that moves a branch no job owns ends the loop, and the board says what moved", () => {
+  const root = projectAtBuild(
+    `git -c user.name=T -c user.email=t@e.invalid commit -q --allow-empty -m junk; ${jobCall(`status ${ID} READY done`)}`,
+  );
+  expect(() => drive(root, 1)).toThrow(
+    /git changed outside this job while it ran: branch \S+ moved/,
+  );
+  expect(queueAction(root)).toBe("hold");
+  expect(boardView(root).needs).toMatchObject({ action: "Try again" });
+  expect(boardView(root).needs.why).toContain("git changed outside this job");
+});
+
 test("a job stays held when the loop restarts", () => {
   const root = projectAtBuild("true");
   drive(root, 2);

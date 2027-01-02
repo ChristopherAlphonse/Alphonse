@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { EXIT, need } from "./errors.ts";
 import { projectRoot } from "./root.ts";
+import { sandboxTmpRoot } from "./sandbox-tmp.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -57,7 +58,8 @@ function zones(): Zones {
   const worktrees = realOf(join(root, ".worktrees"));
   const state = realOf(join(root, ".planning"));
   const inHome = AGENT_HOME_FOLDERS.map((folder) => realOf(join(homedir(), folder)));
-  return { worktrees, agentFolders: [worktrees, state, ...inHome] };
+  const temp = realOf(sandboxTmpRoot(root));
+  return { worktrees, agentFolders: [worktrees, state, temp, ...inHome] };
 }
 
 const isAgentWritable = (path: string, { agentFolders }: Zones): boolean =>

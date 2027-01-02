@@ -72,6 +72,7 @@ test("a command that names no variables passes none of the shell's on", () => {
     "ALPHONSE_IN_SBX",
     "ALPHONSE_NO_WATCH",
     "ALPHONSE_ROOT",
+    "GIT_CEILING_DIRECTORIES",
     "TMPDIR",
   ]);
 });

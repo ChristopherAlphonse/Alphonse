@@ -18,6 +18,9 @@ const SBX_SETUP = "bin/tick sandbox";
 /** Set for every command inside a Docker sandbox, so Alphonse's own commands know they are in one. */
 export const IN_SBX_VARIABLE = "ALPHONSE_IN_SBX";
 
+/** Set to the temp folder, so git never walks up out of it into a repository above. */
+export const GIT_CEILING_VARIABLE = "GIT_CEILING_DIRECTORIES";
+
 const NAME_HASH_CHARS = 8;
 const NAME_PROJECT_CHARS = 24;
 const GIT_WRITABLE = ["objects", "refs", "logs", "worktrees"];
@@ -110,6 +113,7 @@ function passedOn(env: Env, tmp: string): string[] {
     ALPHONSE_NO_WATCH: "1",
     [IN_SBX_VARIABLE]: "1",
     TMPDIR: tmp,
+    [GIT_CEILING_VARIABLE]: tmp,
   };
   return Object.entries(set).flatMap(([key, value]) =>
     value === undefined || key === "ALPHONSE_HUMAN_KEY" ? [] : ["--env", `${key}=${value}`],

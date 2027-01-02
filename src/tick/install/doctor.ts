@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   SANDBOX_INSTALL,
@@ -6,7 +6,7 @@ import {
   type SandboxSettings,
   sandboxCommand,
   sandboxSettings,
-  sandboxTmp,
+  ensureSandboxTmp,
 } from "../../job/sandbox.ts";
 import { EXIT } from "../../lib/errors.ts";
 import { SBX_INSTALL, SBX_PROGRAM, sbxRecordPath } from "../../job/sbx.ts";
@@ -125,8 +125,7 @@ export function checkSandbox(
   if (missing.length) {
     return { ...SANDBOX_OFF, enabled: true, missing };
   }
-  mkdirSync(sandboxTmp(harness), { recursive: true });
-  const allowed = join(sandboxTmp(harness), SANDBOX_CHECK_FILE);
+  const allowed = join(ensureSandboxTmp(harness), SANDBOX_CHECK_FILE);
   const denied = join(ROOT, SANDBOX_CHECK_FILE);
   const script = 'echo x > "$1"; echo x > "$2"';
   const { argv } = sandboxCommand(harness, ["sh", "-c", script, "sh", allowed, denied], {});

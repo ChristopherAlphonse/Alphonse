@@ -80,6 +80,10 @@ Alphonse implements **no cryptographic algorithm of its own**. Every primitive c
 
 `.githooks/commit-msg` runs `check-commit-message`, which blocks `Co-Authored-By` trailers, and then `commitlint`.
 
+## Push hook
+
+`.githooks/pre-push` refuses a direct push to `main` or `master`. Both hooks run only in a clone whose `core.hooksPath` is `.githooks`, so branch protection on the forge is still needed.
+
 ## Known security gaps (from `docs/guard-hooks.md` and `ASSURANCE_CASE.md`)
 
 | Gap                                                                                                  | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Status                                                                                                                                                                                                                                                              |

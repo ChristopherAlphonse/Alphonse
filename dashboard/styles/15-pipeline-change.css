@@ -335,7 +335,11 @@
   }
 }
 #sync-btn .sync-label {
-  font-weight: 500;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 #sync-btn.sync-outdated {

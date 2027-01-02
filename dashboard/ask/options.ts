@@ -106,7 +106,7 @@ export function compactText({ autoCompact, compactAt }: CompactState) {
     label: autoCompact ? `Compact ${compactAt}%` : "Compact off",
     title: autoCompact
       ? `On for the whole board: the ask bar and every stage run compact past ${compactAt}% of the context window.`
-      : "Off: Alphonse sets no compaction. Each CLI keeps its own defaults.",
+      : "Alphonse sets no compaction. Each CLI keeps its own defaults.",
   };
 }
 

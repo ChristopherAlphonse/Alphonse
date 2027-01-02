@@ -56,17 +56,6 @@
 .badge.ok {
   background: var(--ok);
 }
-@media (max-width: 1200px) {
-  #top .wt-label,
-  #top .compact-label {
-    display: none;
-  }
-}
-@media (max-width: 900px) {
-  #sync-btn .sync-label {
-    display: none;
-  }
-}
 #home-btn {
   min-width: 0;
   height: var(--ctl-h);

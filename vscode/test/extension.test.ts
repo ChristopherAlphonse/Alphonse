@@ -125,7 +125,9 @@ test("ignores unknown CLI names and a setting that is not a list", () => {
 });
 
 test("on Windows, finds a CLI by its PATHEXT extension", () => {
-  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const platform = Object.getOwnPropertyDescriptor(process, "platform") ?? {
+    value: process.platform,
+  };
   Object.defineProperty(process, "platform", { value: "win32" });
   const seen: string[] = [];
   spyOn(fs, "accessSync").mockImplementation(((file: string) => {

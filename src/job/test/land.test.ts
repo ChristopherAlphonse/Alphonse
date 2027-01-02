@@ -2,7 +2,7 @@ import { afterAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { landOnTarget, switchToJobBranch, targetBranch } from "../repo/repo.ts";
+import { landOnTarget, targetBranch, workIsOn } from "../repo/repo.ts";
 
 const repo = realpathSync(mkdtempSync(join(tmpdir(), "alphonse-land-")));
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
@@ -77,28 +77,8 @@ test("a job with no target lands nothing", () => {
   expect(land()).toBeNull();
 });
 
-const currentBranch = () => git("symbolic-ref", "--short", "HEAD").stdout.toString().trim();
-
-test("a checkout on main is switched to the job branch", () => {
-  git("checkout", "-q", "main");
-  expect(switchToJobBranch(repo, "feature/L-1")).toBeNull();
-  expect(currentBranch()).toBe("feature/L-1");
-});
-
-test("a checkout with a target branch is not switched", () => {
-  expect(switchToJobBranch(repo, "feature/L-1", "work")).toBeNull();
-  expect(currentBranch()).toBe("work");
-});
-
-test("a dirty checkout on main stays put and the reason names the command", () => {
-  git("checkout", "-q", "main");
-  writeFileSync(join(repo, "a"), "dirty");
-  expect(switchToJobBranch(repo, "feature/L-1")).toContain("git switch feature/L-1");
-  expect(currentBranch()).toBe("main");
-});
-
-test("a missing job branch is left alone", () => {
-  git("checkout", "-q", "main");
-  expect(switchToJobBranch(repo, "feature/NOPE-1")).toBeNull();
-  expect(currentBranch()).toBe("main");
+test("work that did not land is named with its branch, and landed work needs no notice", () => {
+  expect(workIsOn("feature/L-1")).toContain("git switch feature/L-1");
+  expect(workIsOn("feature/L-1", "work")).toBeNull();
+  expect(workIsOn(null)).toBeNull();
 });

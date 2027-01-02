@@ -11,7 +11,7 @@ import {
   detectStackFiles,
   releaseWorktree,
   reviewFiles,
-  switchToJobBranch,
+  workIsOn,
 } from "../repo/repo.ts";
 import {
   EXTRA_REVIEWERS,
@@ -23,7 +23,6 @@ import {
   isAudit,
   loadJob,
   now,
-  repoOf,
   saveJob,
 } from "../state.ts";
 import { announceBoard, serialized } from "./shared.ts";
@@ -66,10 +65,9 @@ function applyMove(jid: string, to: string): void {
     dropGateLogs(jid);
     releaseWorktree(job);
     saveJob(job);
-    const notSwitched =
-      real === "ready" && !job.worktree && switchToJobBranch(repoOf(job), job.branch, job.target);
-    if (notSwitched) {
-      console.error(notSwitched);
+    const notice = real === "ready" && workIsOn(job.branch, job.target);
+    if (notice) {
+      console.error(notice);
     }
   }
   console.log(

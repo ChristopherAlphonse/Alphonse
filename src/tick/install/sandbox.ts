@@ -273,7 +273,7 @@ function setUp(profile: SandboxProfile, { settings, plan, names, sbx }: Setup): 
       ...paths,
     ]);
   }
-  const hosts = profileDomains(profile, settings, plan.repos);
+  const hosts = profileDomains(profile, settings, plan.repos, "commit");
   const dropped = isKept ? recordedHosts.filter((host) => !hosts.includes(host)) : [];
   for (const host of dropped) {
     must(sbx, `closing ${host} in ${name}`, [

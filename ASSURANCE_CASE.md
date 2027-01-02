@@ -14,7 +14,7 @@ This section lists what Alphonse is, who acts on it, and where untrusted input c
 2. Move a job only when a stage artifact or command output proves readiness; an agent saying “done” changes nothing.
 3. Run stage agents in a private git worktree on the job's branch, leaving the user's own checkout untouched.
 4. Run the project's own `checks` command at gate and record a tree fingerprint with the result.
-5. Let the user approve the spec, commit locally and unblock from a loopback-only board; an agent may make plain commits and pushes.
+5. Let the user approve the spec, commit locally and unblock from a loopback-only board; the only agent that may commit or push is the optional `commit-push` stage, on its job's own branch.
 6. Record every state change in `.planning/alphonse/audit.log` with the actor.
 7. Never merge or approve a pull request or merge request. Force pushes, ref deletion and hook bypasses are blocked by policy.
 
@@ -22,15 +22,15 @@ This section lists what Alphonse is, who acts on it, and where untrusted input c
 
 Seven parties touch a job, and each gets a different level of trust.
 
-| Actor                         | Trust level                                                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Local user                    | Trusted; chooses the repository, harness, config, board buttons and remote rules                                                |
-| Alphonse engine (`bin/job`)   | Trusted as the only state writer; cross-checked against its own audit log                                                       |
-| Stage agent or skill          | Semi-trusted; runs with the user's permissions, writes in the job worktree or job folder, and may make plain commits and pushes |
-| Host coding harness           | Semi-trusted; enforces tool policy; its trust-all modes are still covered by the guard hook                                     |
-| Board server                  | Trusted only for loopback requests; human actions need a session cookie, a custom header and an in-memory key                   |
-| Job repository and its checks | Untrusted input and code execution; may come from a branch under review                                                         |
-| Git remote                    | Semi-trusted; Alphonse does not force push, and branch protection is outside Alphonse                                           |
+| Actor                         | Trust level                                                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local user                    | Trusted; chooses the repository, harness, config, board buttons and remote rules                                                               |
+| Alphonse engine (`bin/job`)   | Trusted as the only state writer; cross-checked against its own audit log                                                                      |
+| Stage agent or skill          | Semi-trusted; runs with the user's permissions, writes in the job worktree or job folder, and only as a `commit-push` stage can commit or push |
+| Host coding harness           | Semi-trusted; enforces tool policy; its trust-all modes are still covered by the guard hook                                                    |
+| Board server                  | Trusted only for loopback requests; human actions need a session cookie, a custom header and an in-memory key                                  |
+| Job repository and its checks | Untrusted input and code execution; may come from a branch under review                                                                        |
+| Git remote                    | Semi-trusted; Alphonse does not force push, and branch protection is outside Alphonse                                                          |
 
 ### Trust boundaries
 
@@ -40,7 +40,7 @@ Each boundary below is a place where input must be checked before it changes sta
 2. **Harness tool call to the machine**: shell text and edit targets are checked by the harness policy and `bin/guard`. Deny beats ask, ask beats allow, an unnamed command is blocked, and the guard fails closed on anything it cannot parse.
 3. **User checkout to job worktree**: the job works in its own worktree. `worktreeProblems` detects a detached HEAD, the wrong branch or a reviewer editing tracked files, and parks the job.
 4. **Board to engine**: `isHuman` is true only in a board request. `hostOk`, `sessionOk` and `trusted` require a loopback host, session cookie and custom header; the approval key lives only in memory (`src/job/`, `src/board/server/`).
-5. **Worktree to remote**: plain `git add`, `git commit` and `git push` are allowed. Force pushes, `+ref`, `:ref`, `--delete`, `--mirror` and hook bypass flags are denied in `policy/` and checked again by `bin/guard`.
+5. **Worktree to remote**: the sandbox lets only the `commit-push` stage write a branch, its job's own, and reach the remote. Force pushes, `+ref`, `:ref`, `--delete`, `--mirror` and hook bypass flags are denied in `policy/` and checked again by `bin/guard`.
 6. **Gate to project checks**: the user's `checks` command runs repository code on the host inside the `srt` agent sandbox ([docs/sandbox.md](docs/sandbox.md)) unless `sandbox.enabled` is false. The gate records `GATE`, `TREE` and a reason so a later commit must match the checked tree.
 
 ## Threat summary
@@ -64,15 +64,15 @@ Ten threats (T1 to T10) cover state forgery, destructive commands, drift, board 
 
 The table maps seven security design principles to the choices Alphonse makes.
 
-| Principle                   | How applied                                                                                                                                                                               |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Least privilege             | The allow list admits plain git add, commit and push plus checks and quality tools. Spec approval, board commit and unblock are human-only. Kiro stages get per-stage write scopes.       |
-| Fail-safe defaults          | An unnamed command is blocked; deny beats ask; the guard blocks what it cannot parse; integrity mismatches park the job; an unattended pass installs any missing policy before it starts. |
-| Complete mediation          | Every advance, gate and commit calls `enforce`; every harness tool call passes the guard; protected paths are checked at both gate and commit.                                            |
-| Economy of mechanism        | `bin/job` is the only writer of `job.json`; one append-only audit log is the cross-check; the fingerprint uses a scratch index so the real index is untouched.                            |
-| Separation of privilege     | The engine owns state, the user owns approvals, commit buttons, unblock and merging pull requests, the harness owns tool enforcement, and the remote owns branch protection.              |
-| Least common mechanism      | Each job gets its own worktree; the board key lives only in memory; stage agents do not share a writable session.                                                                         |
-| Psychological acceptability | The board shows stage cards and reasons; a parked job names the mismatch in its note; `audit.log` answers what happened and who did it.                                                   |
+| Principle                   | How applied                                                                                                                                                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Least privilege             | The allow list admits plain git add, commit and push plus checks and quality tools, and the sandbox refuses a commit or push from any stage but `commit-push`. Spec approval, board commit and unblock are human-only. Kiro stages get per-stage write scopes. |
+| Fail-safe defaults          | An unnamed command is blocked; deny beats ask; the guard blocks what it cannot parse; integrity mismatches park the job; an unattended pass installs any missing policy before it starts.                                                                      |
+| Complete mediation          | Every advance, gate and commit calls `enforce`; every harness tool call passes the guard; protected paths are checked at both gate and commit.                                                                                                                 |
+| Economy of mechanism        | `bin/job` is the only writer of `job.json`; one append-only audit log is the cross-check; the fingerprint uses a scratch index so the real index is untouched.                                                                                                 |
+| Separation of privilege     | The engine owns state, the user owns approvals, commit buttons, unblock and merging pull requests, the harness owns tool enforcement, and the remote owns branch protection.                                                                                   |
+| Least common mechanism      | Each job gets its own worktree; the board key lives only in memory; stage agents do not share a writable session.                                                                                                                                              |
+| Psychological acceptability | The board shows stage cards and reasons; a parked job names the mismatch in its note; `audit.log` answers what happened and who did it.                                                                                                                        |
 
 ## Countermeasures against common weaknesses
 

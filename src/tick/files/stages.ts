@@ -22,6 +22,9 @@ const AREA_TEXT: Record<string, string> = {
 };
 
 const PR_STAGES = new Set(["commit-push"]);
+/** Whether a stage is the one that may commit and push the job's branch. No other agent may. */
+export const mayCommit = (sid: string): boolean => PR_STAGES.has(sid);
+
 /** The stages `hintParts` gives stack skills to. They are the user's own skills, so they have no path to give. */
 const STACK_SKILL_STAGES = new Set(["build", "review"]);
 const LOADS_BY_NAME = /\bload [a-z]/i;
@@ -127,9 +130,9 @@ export function stagePrompt({ sid, skill, brief }: Stage, area: string): string 
   parts.push(
     `You may write only ${AREA_TEXT[area]}. Everything else is read-only.`,
     "To read git in the worktree, run `git -C <worktree> status`, `diff`, `log` or `show`, in a command with no `cd` in it: a command that holds both `cd` and git may be refused. Your shell may stay in the folder of your last `cd`, or go back, so give any other command its folder in the same call: `cd <worktree> && <command>`. `job` commands work from the project root and from inside the worktree.",
-    PR_STAGES.has(sid)
-      ? 'Plain git commit, git push, git branch and git rebase are allowed, and you may open or update the job\'s PR or MR only after pr-body.md is written: copy it without its status lines to pr-body.txt in the job folder and pass that file with `gh pr create --body-file` or `glab mr create --description "$(cat <file>)"`, never an empty body; never git switch; never force-push or merge, and never use the network beyond a plain push and that PR or MR.'
-      : "Plain git branch and git rebase are allowed; never git commit, git push, force-push, merge, or open a PR or MR, and never git switch. The commit is the human's Commit locally click, and only a commit-push stage may push.",
+    mayCommit(sid)
+      ? "Plain git commit, git push and git rebase are allowed on the job's own branch and no other, and you may open or update the job's PR or MR only after pr-body.md is written: copy it without its status lines to pr-body.txt in the job folder and pass that file with `gh pr create --body-file` or `glab mr create --description \"$(cat <file>)\"`, never an empty body; never git switch; never force-push or merge, and never use the network beyond a plain push and that PR or MR."
+      : "You cannot change a branch: never git commit, git push, force-push, merge, or open a PR or MR, and never git branch, git rebase or git switch. The commit is the human's Commit locally click, and only a commit-push stage may push.",
     "Write only the files your stage names, each with its status line first; a stage that reports with `job status` writes no file. Then reply with one line.",
   );
   return parts.join(" ");

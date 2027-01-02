@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { makeSandboxTmp, sandboxTmpRoot } from "../../lib/sandbox-tmp.ts";
 import { answer, inRoot, makeRoot, removeRoot, src, writeConfig } from "../../tick/test/fixture.ts";
 
 const roots: string[] = [];
@@ -228,6 +229,22 @@ test("git keeps using the project's repository when the link is swapped after th
   expect(existsSync(at.marker)).toBe(false);
 });
 
+test("git is refused outside the sandbox in a repository an agent made in its temp folder", () => {
+  const { root } = project();
+  const made = join(makeSandboxTmp(root, "claude"), "repo");
+  mkdirSync(made);
+  sh(made, "init", "-q");
+  const got = answer(
+    inRoot(
+      root,
+      `import { gitLinkProblem } from ${src("lib/host-git.ts")};
+       console.log(JSON.stringify(gitLinkProblem(${JSON.stringify(made)})));`,
+    ),
+  );
+  rmSync(sandboxTmpRoot(root), { recursive: true, force: true });
+  expect(got).toContain("is a folder agents write");
+});
+
 test("a hook's packages are installed with a cache the sandbox can write", () => {
   const { root } = project();
   const got = answer(
@@ -237,5 +254,5 @@ test("a hook's packages are installed with a cache the sandbox can write", () =>
        console.log(JSON.stringify(hookDepsCommand("j1").env.BUN_INSTALL_CACHE_DIR));`,
     ),
   );
-  expect(got).toBe(join(root, ".planning", "alphonse", "tmp", "checks", "bun"));
+  expect(got).toBe(join(sandboxTmpRoot(root), "checks", "bun"));
 });

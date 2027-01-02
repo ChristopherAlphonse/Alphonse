@@ -6,9 +6,17 @@ import { hostArgv, promptRefusal } from "../lib/compat.ts";
 import { git } from "../lib/git.ts";
 import { EXIT, die, need } from "../lib/errors.ts";
 import { JSON_INDENT, formatJson } from "../lib/json.ts";
+import { makeSandboxTmp, sandboxTmpRoot } from "../lib/sandbox-tmp.ts";
 import { uniq } from "../lib/value.ts";
 import type { Harness } from "../tick/core/env.ts";
-import { IN_SBX_VARIABLE, SBX_PROGRAM, sbxClientEnv, sbxCommand, sbxName } from "./sbx.ts";
+import {
+  GIT_CEILING_VARIABLE,
+  IN_SBX_VARIABLE,
+  SBX_PROGRAM,
+  sbxClientEnv,
+  sbxCommand,
+  sbxName,
+} from "./sbx.ts";
 import { ROOT, SKILL_DIR, STATE, config, loadJob, repoOf } from "./state.ts";
 
 /** The sandbox runner every agent CLI is wrapped in: `@anthropic-ai/sandbox-runtime`. */
@@ -276,9 +284,14 @@ export function gitConfigIncludes(configs: string[] = GIT_USER_CONFIGS.map(absol
   return [...seen].filter((path) => !configs.includes(path));
 }
 
-type JobScope = { repo: string | null; worktree: string | null; isReview: boolean };
+type JobScope = {
+  repo: string | null;
+  worktree: string | null;
+  branch: string | null;
+  isReview: boolean;
+};
 
-const NO_JOB: JobScope = { repo: null, worktree: null, isReview: false };
+const NO_JOB: JobScope = { repo: null, worktree: null, branch: null, isReview: false };
 
 function jobScope(jid: string | undefined): JobScope {
   if (!jid) {
@@ -286,7 +299,12 @@ function jobScope(jid: string | undefined): JobScope {
   }
   try {
     const job = loadJob(jid);
-    return { repo: repoOf(job), worktree: job.worktree, isReview: Boolean(job.review) };
+    return {
+      repo: repoOf(job),
+      worktree: job.worktree,
+      branch: job.branch,
+      isReview: Boolean(job.review),
+    };
   } catch {
     return NO_JOB;
   }
@@ -312,12 +330,59 @@ export type SrtSettings = {
   };
 };
 
-function gitControlFiles(gitDir: string): string[] {
+/** The file `name` of every worktree's own git folder. */
+function perWorktree(gitDir: string, name: string): string[] {
   const worktrees = join(gitDir, "worktrees");
-  const perWorktree = existsSync(worktrees)
-    ? readdirSync(worktrees).map((name) => join(worktrees, name, "config.worktree"))
+  return existsSync(worktrees)
+    ? readdirSync(worktrees).map((worktree) => join(worktrees, worktree, name))
     : [];
-  return [join(gitDir, "config"), join(gitDir, "hooks"), ...perWorktree];
+}
+
+const gitControlFiles = (gitDir: string): string[] => [
+  join(gitDir, "config"),
+  join(gitDir, "hooks"),
+  ...perWorktree(gitDir, "config.worktree"),
+];
+
+const BRANCH_REFS = "refs/heads";
+
+/**
+ * What one sandboxed command may do to branches and the forge. `"none"` cannot commit, switch, move
+ * or make a branch anywhere, nor reach the forge. `"forge"` adds only the forge. `"commit"` adds the
+ * forge and the job's own branch, and belongs to the one stage that commits.
+ */
+export type PassAccess = "none" | "forge" | "commit";
+
+/** A {@link PassAccess} and the job branch it is about, null when the command belongs to no job. */
+export type Grant = { access: PassAccess; own: string | null };
+
+const NO_GRANT: Grant = { access: "none", own: null };
+
+function otherBranches(repo: string, own: string | null): string[] {
+  const listed = git(["for-each-ref", "--format=%(refname)", BRANCH_REFS], repo).stdout;
+  return listed
+    .split("\n")
+    .filter(Boolean)
+    .filter((ref) => ref !== `${BRANCH_REFS}/${own}`);
+}
+
+/*
+ * What git writes to commit, switch, make or move a branch, less the job's own branch for the stage
+ * that commits. On Linux srt puts an empty file where a refused path is missing, which git would
+ * read as a broken branch, so only files that exist count.
+ */
+function branchFiles(repo: string, { access, own }: Grant): string[] {
+  const gitDir = join(repo, ".git");
+  if (!existsSync(join(gitDir, "HEAD"))) {
+    return [];
+  }
+  const checkout = ["HEAD", "index", "logs/HEAD", "packed-refs", "reftable"];
+  const isCommitter = access === "commit" && own !== null;
+  const refs = isCommitter ? otherBranches(repo, own) : [BRANCH_REFS];
+  const heads = isCommitter ? [] : perWorktree(gitDir, "HEAD");
+  return [...[...checkout, ...refs].map((name) => join(gitDir, name)), ...heads].filter(
+    (path) => process.platform !== "linux" || existsSync(path),
+  );
 }
 
 const isAtOrUnder = (path: string, folder: string): boolean =>
@@ -358,13 +423,14 @@ export type SandboxProfile = Harness | "checks";
 const profileOf = (name: SandboxProfile): HarnessSandbox =>
   name === "checks" ? CHECKS_SANDBOX : HARNESS_SANDBOX[name];
 
-/** Every host one sandbox may reach: its CLI's own service, the npm registry, the forge and `sandbox.allowed_domains`. */
+/** Every host one sandbox may reach: its CLI's own service, the npm registry, `sandbox.allowed_domains` and, unless `access` is `"none"`, the forge. */
 export function profileDomains(
   name: SandboxProfile,
   settings: SandboxSettings,
   repos: string[],
+  access: PassAccess,
 ): string[] {
-  const forge = repos.flatMap((repo) => forgeDomains(originUrl(repo)));
+  const forge = access === "none" ? [] : repos.flatMap((repo) => forgeDomains(originUrl(repo)));
   return uniq([
     ...profileOf(name).domains,
     ...COMMON_DOMAINS,
@@ -377,15 +443,17 @@ export function profileDomains(
  * Builds the sandbox for one agent pass or one run of the checks. Writes are limited to the job
  * worktrees, the job state folder and the repository's git folder; the project's Alphonse policy
  * files, config and git hooks stay read-only; credential stores cannot be read; the network
- * reaches only the CLI's own service, the forge and the npm registry, plus
- * `sandbox.allowed_domains`. With `home` set to `"hidden"`, for a review, the rest of the home
- * folder cannot be read either, except by a CLI whose `reviewReads` is null.
+ * reaches only the CLI's own service and the npm registry, plus `sandbox.allowed_domains`. With
+ * `home` set to `"hidden"`, for a review, the rest of the home folder cannot be read either, except
+ * by a CLI whose `reviewReads` is null. `grant` opens the forge, and for the stage that commits
+ * the job's own branch: see {@link PassAccess}.
  */
 export function srtSettings(
   name: SandboxProfile,
   settings: SandboxSettings,
   repos: string[] = [ROOT],
   home: "readable" | "hidden" = "readable",
+  grant: Grant = NO_GRANT,
 ): SrtSettings {
   const cli = profileOf(name);
   const reviewReads = home === "hidden" ? cli.reviewReads : null;
@@ -395,6 +463,7 @@ export function srtSettings(
   const allowWrite = uniq([
     join(ROOT, ".worktrees"),
     STATE,
+    sandboxTmp(name),
     ...gitDirs,
     ...cli.writes.map(absolute),
     ...settings.allow_write.map(absolute),
@@ -404,6 +473,7 @@ export function srtSettings(
         ROOT,
         ...repos,
         SKILL_DIR,
+        sandboxTmp(name),
         ...[...reviewReads, ...REVIEW_TOOL_READS].map(absolute),
         ...gitConfigIncludes(),
       ]
@@ -414,11 +484,12 @@ export function srtSettings(
   const denyWrite = [
     ...PROJECT_POLICY_PATHS.map((path) => join(ROOT, path)),
     ...gitDirs.flatMap(gitControlFiles),
+    ...repos.flatMap((repo) => branchFiles(repo, grant)),
     ...cli.readonlyHome.map(absolute),
   ];
   return {
     network: {
-      allowedDomains: profileDomains(name, settings, repos),
+      allowedDomains: profileDomains(name, settings, repos, grant.access),
       deniedDomains: [],
       allowLocalBinding: settings.allow_local_binding,
     },
@@ -438,21 +509,56 @@ const isSandboxHarness = (name: string): name is Harness => Object.hasOwn(HARNES
 
 /**
  * Where the settings file of one sandbox is written, read-only to what runs inside it. A review
- * has its own file, so a pass that waits for the agent slot cannot replace its rules.
+ * and each {@link PassAccess} have their own file, so a pass that waits for the agent slot cannot
+ * replace the rules of the one that runs.
  */
-export const sandboxSettingsPath = (
+export function sandboxSettingsPath(
   name: SandboxProfile,
   home: "readable" | "hidden" = "readable",
-): string => join(STATE, "sandbox", `${name}${home === "hidden" ? "-review" : ""}.json`);
+  access: PassAccess = "none",
+): string {
+  const more = access === "none" ? "" : `-${access}`;
+  const review = home === "hidden" ? "-review" : "";
+  return join(STATE, "sandbox", `${name}${more}${review}.json`);
+}
 
-/** The temp folder a sandboxed command gets in place of the shared one, inside the job state. */
-export const sandboxTmp = (name: SandboxProfile): string => join(STATE, "tmp", name);
+// A Docker sandbox sees only the folders it was created with, and no srt rule breaks git init there.
+const isInsideProject = (): boolean => sandboxSettings().runner === SBX_PROGRAM;
+
+/**
+ * The temp folder a sandboxed command gets in place of the shared one. Under `srt` it is outside
+ * the project, see {@link sandboxTmpRoot}; in a Docker sandbox it is inside the job state.
+ */
+export const sandboxTmp = (name: SandboxProfile): string =>
+  isInsideProject() ? join(STATE, "tmp", name) : join(sandboxTmpRoot(ROOT), name);
+
+/** Makes {@link sandboxTmp} and returns it. */
+export function ensureSandboxTmp(name: SandboxProfile): string {
+  if (!isInsideProject()) {
+    return makeSandboxTmp(ROOT, name);
+  }
+  const path = sandboxTmp(name);
+  mkdirSync(path, { recursive: true });
+  return path;
+}
 
 type Env = Record<string, string | undefined>;
 
 // Claude Code ignores TMPDIR on macOS and uses /tmp, which the sandbox refuses, so its Bash tool fails.
 const TMP_VARIABLES = ["TMPDIR", "TMP", "TEMP", "CLAUDE_CODE_TMPDIR"];
 const INSIDE_SANDBOX_VARIABLES = ["SANDBOX_RUNTIME", IN_SBX_VARIABLE];
+const isInsideSandbox = (): boolean =>
+  INSIDE_SANDBOX_VARIABLES.some((variable) => process.env[variable]);
+
+/**
+ * Whether the sandbox itself keeps a command with `access` away from every branch, so that a branch
+ * that changed while it ran was changed by someone else. False with the sandbox off, and in a Docker
+ * sandbox, which shares the folder that holds the branches.
+ */
+export function areBranchesLocked(access: PassAccess): boolean {
+  const { enabled, runner } = sandboxSettings();
+  return enabled && runner === SANDBOX_PROGRAM && access !== "commit" && !isInsideSandbox();
+}
 
 /**
  * A command line and environment, ready to spawn. `stop` is set when the command runs in a virtual
@@ -479,20 +585,21 @@ export function stopSandbox({ stop }: AgentCommand): void {
  * @example
  * sandboxCommand("opencode", ["opencode", "run", "hi"], process.env, "j-12").argv;
  * // ["srt", "--settings", ".../sandbox/opencode.json", "--", "env", "TMPDIR=...", "TMP=...",
- * //  "TEMP=...", "CLAUDE_CODE_TMPDIR=...", "opencode", "run", "--standalone", "hi"]
+ * //  "TEMP=...", "CLAUDE_CODE_TMPDIR=...", "GIT_CEILING_DIRECTORIES=...", "opencode", "run",
+ * //  "--standalone", "hi"]
  */
 export function sandboxCommand(
   name: SandboxProfile,
   argv: string[],
   env: Env,
   jid?: string,
+  access: PassAccess = "none",
 ): AgentCommand {
   const settings = sandboxSettings();
-  const isInsideSandbox = INSIDE_SANDBOX_VARIABLES.some((variable) => process.env[variable]);
-  if (!settings.enabled || isInsideSandbox) {
+  if (!settings.enabled || isInsideSandbox()) {
     return { argv: hostArgv(argv), env };
   }
-  const { repo, worktree, isReview } = jobScope(jid);
+  const { repo, worktree, branch, isReview } = jobScope(jid);
   if (settings.runner === SBX_PROGRAM) {
     const workdir = (name === "checks" && (worktree ?? repo)) || ROOT;
     const inner = profileOf(name).argv(argv);
@@ -508,15 +615,14 @@ export function sandboxCommand(
   }
   const home = isReview && settings.confine_reviews ? "hidden" : "readable";
   const repos = repo && repo !== ROOT ? [ROOT, repo] : [ROOT];
-  const path = sandboxSettingsPath(name, home);
+  const path = sandboxSettingsPath(name, home, access);
   mkdirSync(join(STATE, "sandbox"), { recursive: true });
   replaceFile(
     path,
-    `${formatJson(srtSettings(name, settings, repos, home), { indent: JSON_INDENT })}\n`,
+    `${formatJson(srtSettings(name, settings, repos, home, { access, own: branch }), { indent: JSON_INDENT })}\n`,
   );
-  const tmp = sandboxTmp(name);
-  mkdirSync(tmp, { recursive: true });
-  const tmpEnv = TMP_VARIABLES.map((variable) => `${variable}=${tmp}`);
+  const tmp = ensureSandboxTmp(name);
+  const tmpEnv = [...TMP_VARIABLES, GIT_CEILING_VARIABLE].map((variable) => `${variable}=${tmp}`);
   return {
     argv: [
       SANDBOX_PROGRAM,
@@ -532,8 +638,7 @@ export function sandboxCommand(
 }
 
 /**
- * {@link sandboxCommand} for a caller that holds the CLI's name as a plain string, such as the
- * board's engines.
+ * {@link sandboxCommand} for the board's engines, which hold the CLI's name as a plain string.
  *
  * @throws {Refused} for a name that is not one of the three CLIs, so no agent runs unsandboxed.
  */
@@ -542,9 +647,10 @@ export function sandboxEngineCommand(
   argv: string[],
   env: Env,
   jid?: string,
+  access: Exclude<PassAccess, "commit"> = "none",
 ): AgentCommand {
   if (!isSandboxHarness(engine)) {
     return die(`no sandbox is defined for ${engine}`, EXIT.blocked);
   }
-  return sandboxCommand(engine, argv, env, jid);
+  return sandboxCommand(engine, argv, env, jid, access);
 }

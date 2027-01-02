@@ -3,7 +3,7 @@ import { replaceFile } from "../../lib/plain-file.ts";
 import { join } from "node:path";
 import { ROOT, STATE, audit } from "../../job/state.ts";
 import { ENGINES, enabledEngines } from "./registry.ts";
-import { runAgent } from "./run.ts";
+import { POST_SOURCE, runAgent } from "./run.ts";
 import { tail } from "./types.ts";
 
 const POST_TIMEOUT_NOTE = "the posting agent did not finish";
@@ -38,7 +38,7 @@ export async function postByAgent(jid: string): Promise<void> {
       return;
     }
     const done = await runAgent(
-      { source: "post", harness: "kiro", job: jid },
+      { source: POST_SOURCE, harness: "kiro", job: jid },
       [exe, "chat", "--v3", "--no-interactive", `--trust-tools=${POST_TOOLS}`, postPrompt(jid)],
       null,
       { ...process.env, ALPHONSE_ROOT: ROOT },

@@ -100,7 +100,7 @@ A review never writes code and never posts unless you say so. Alphonse Bot can a
 
 # What agents can do
 
-Agents handle the work from start to finish: creating, advancing, and editing jobs, committing and pushing changes, and opening pull requests.
+Agents handle the work from start to finish: creating, advancing, and editing jobs. You commit and open the pull request with a click on the board. To hand that over too, add the `commit-push` stage: it is the only agent that can commit or push, and only to its job's own branch. Alphonse never switches the branch you have checked out.
 
 **You stay in control of the decisions:**
 

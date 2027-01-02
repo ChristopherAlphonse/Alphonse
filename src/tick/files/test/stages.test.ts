@@ -6,6 +6,7 @@ import { NODES, SKILLS_DIR, STAGE_RULES } from "../../../job/pipeline/pipeline.t
 import { answer, inRoot, jobCli, makeRoot, removeRoot, src } from "../../test/fixture.ts";
 import {
   areaOf,
+  mayCommit,
   needsSkillTool,
   pickModel,
   pipelineStages,
@@ -91,6 +92,7 @@ test("every stage is told to read git in the worktree with git -C", () => {
 
 test("only commit-push may commit, push or open the PR or MR", () => {
   const prompt = stagePrompt({ sid: "commit-push", skill: "", brief: "" }, "notes");
+  expect(mayCommit("commit-push")).toBe(true);
   expect(prompt).toContain("only after pr-body.md is written");
   expect(prompt).toContain("`gh pr create --body-file`");
   expect(prompt).toContain("never force-push or merge");
@@ -98,6 +100,8 @@ test("only commit-push may commit, push or open the PR or MR", () => {
     const other = stagePrompt({ sid, skill: "", brief: "" }, "code");
     expect(other).toContain("never git commit, git push, force-push, merge, or open a PR or MR");
     expect(other).toContain("only a commit-push stage may push");
+    expect(other).toContain("never git branch, git rebase or git switch");
+    expect(mayCommit(sid)).toBe(false);
   }
 });
 

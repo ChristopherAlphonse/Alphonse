@@ -1,16 +1,8 @@
-import {
-  accessSync,
-  constants,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { accessSync, constants, lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { EXIT, need } from "../../lib/errors.ts";
 import { git } from "../../lib/git.ts";
-import { type AgentCommand, sandboxCommand, sandboxTmp } from "../sandbox.ts";
+import { type AgentCommand, ensureSandboxTmp, sandboxCommand, sandboxTmp } from "../sandbox.ts";
 
 const COMMIT_HOOKS = ["pre-commit", "prepare-commit-msg", "commit-msg"] as const;
 const PUSH_HOOKS = ["pre-push"] as const;
@@ -50,8 +42,7 @@ function hasHook(worktree: string, names: readonly string[]): boolean {
 }
 
 function hookInput(name: string, text: string): string {
-  const folder = sandboxTmp("checks");
-  mkdirSync(folder, { recursive: true });
+  const folder = ensureSandboxTmp("checks");
   const path = join(folder, name);
   rmSync(path, { force: true });
   writeFileSync(path, text, { flag: "wx" });
@@ -106,7 +97,7 @@ export function pushHook(
   const remoteTip = remote.code === EXIT.ok ? remote.stdout.trim() : NOT_PUSHED_YET;
   const refs = hookInput(`${jid}-push-refs`, `${ref} ${local} ${ref} ${remoteTip}\n`);
   const argv = ["git", "hook", "run", `--to-stdin=${refs}`, "pre-push", "--", "origin", remoteUrl];
-  return sandboxCommand("checks", argv, withoutHumanKey(), jid);
+  return sandboxCommand("checks", argv, withoutHumanKey(), jid, "forge");
 }
 
 /** Installs a worktree's packages, for a commit hook that needs them, as a sandboxed command. */

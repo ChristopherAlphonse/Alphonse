@@ -83,6 +83,9 @@ body.settled #ask {
 #ask-log .bot ol {
   margin: 0 0 var(--s2);
 }
+#ask-log .bot .tw {
+  max-height: 35vh;
+}
 #ask-log .bot code {
   font-family: var(--mono);
   font-size: var(--t2);

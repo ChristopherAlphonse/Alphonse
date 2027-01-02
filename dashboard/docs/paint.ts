@@ -1,6 +1,7 @@
 import { createElement } from "@/lib/dom.ts";
 import { formatRoute } from "@/lib/route-format.ts";
 import { renderMarkdown } from "@/lib/markdown.ts";
+import { watchTableFit } from "@/lib/table-fit.ts";
 import { enhanceMermaid } from "@/mermaid.ts";
 import { resolveDocLink, uniqueSlugs } from "@/docs/links.ts";
 
@@ -70,5 +71,6 @@ export function paintDoc(
   const outline = linkHeadings(article);
   linkReferences(article, doc, known);
   void enhanceMermaid(article);
+  watchTableFit(article);
   return outline;
 }

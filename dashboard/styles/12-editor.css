@@ -175,6 +175,9 @@ body.settled .ed {
   min-width: min(760px, 100%);
   max-width: min(1200px, 100%);
 }
+.ed .edprev > .tw.fits th {
+  top: calc(-1 * var(--s5));
+}
 @media (max-width: 900px) {
   .ed .edmain {
     grid-template-columns: 1fr;

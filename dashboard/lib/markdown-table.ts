@@ -1,17 +1,20 @@
+import { interruptsParagraph, RULE_PATTERN } from "@/lib/markdown-blocks.ts";
+
 type Alignment = "" | "center" | "right";
 
 type MarkdownTable = {
   header: string[];
   alignments: Alignment[];
   rows: string[][];
-  /** Index of the first line after the table. */
-  end: number;
+  lineAfterTable: number;
 };
 
 const HEADER_AND_SEPARATOR_LINES = 2;
 const CELL_TOKEN = /`[^`]*`|\\\||[^`|\\]+|./g;
 const SEPARATOR_CELL = /^:?-+:?$/;
 const CELL_JOIN = " | ";
+const INLINE_CODE = /`([^`]+)`/g;
+const CODE_CHARS_IN_NARROW_COLUMN = 10;
 
 /**
  * Splits one table line into trimmed cells. A pipe inside inline code or written as `\|` is text.
@@ -42,6 +45,19 @@ export function isTableStart(lines: readonly string[], index: number): boolean {
   return hasPipes && splitTableCells(separator).every((cell) => SEPARATOR_CELL.test(cell));
 }
 
+/** True when a cell holds inline code too long for a column of the minimum width. */
+export function hasLongCode(cell: string): boolean {
+  return [...cell.matchAll(INLINE_CODE)].some(
+    ([, code = ""]) => code.length > CODE_CHARS_IN_NARROW_COLUMN,
+  );
+}
+
+function isTableRow(line: string | undefined): line is string {
+  return (
+    Boolean(line?.trim()) && !interruptsParagraph(line ?? "") && !RULE_PATTERN.test(line ?? "")
+  );
+}
+
 function alignmentOf(separatorCell: string): Alignment {
   if (!separatorCell.endsWith(":")) {
     return "";
@@ -59,21 +75,23 @@ function fitToColumns(cells: string[], columns: number): string[] {
 /**
  * Reads the table whose header is `lines[start]`; check {@link isTableStart} first. Every row gets
  * one cell per header column: a short row is padded, and extra cells join the last one so no text
- * is hidden from someone approving the file.
+ * is hidden from someone approving the file. As on GitHub, a row needs no pipe: the table ends at a
+ * blank line or where another block starts.
  */
 export function parseTable(lines: readonly string[], start: number): MarkdownTable {
   const header = splitTableCells(lines[start] ?? "");
   const separators = splitTableCells(lines[start + 1] ?? "");
   const rows: string[][] = [];
-  let end = start + HEADER_AND_SEPARATOR_LINES;
-  while (lines[end]?.includes("|")) {
-    rows.push(fitToColumns(splitTableCells(lines[end] ?? ""), header.length));
-    end++;
+  let lineAfterTable = start + HEADER_AND_SEPARATOR_LINES;
+  let line = lines[lineAfterTable];
+  while (isTableRow(line)) {
+    rows.push(fitToColumns(splitTableCells(line), header.length));
+    line = lines[++lineAfterTable];
   }
   return {
     header,
     alignments: header.map((_, column) => alignmentOf(separators[column] ?? "")),
     rows,
-    end,
+    lineAfterTable,
   };
 }

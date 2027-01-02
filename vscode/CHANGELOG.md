@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- fix(sandbox): let one agent commit, and keep the rest out of your branches (#246)
+
 ## 0.3.2
 
 - fix(extension): support Windows binary extensions in CLI checks (#240)

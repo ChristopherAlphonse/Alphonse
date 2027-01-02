@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.54.4
+
+- fix(dashboard): stop panel overflow, fix complex tables and tighten the board (#248)
+- fix(deps): patch js-yaml and node-forge, and audit dependencies daily (#249)
+
 ## 1.54.3
 
 - fix(sandbox): let one agent commit, and keep the rest out of your branches (#246)

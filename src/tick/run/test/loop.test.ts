@@ -75,6 +75,25 @@ test(
 );
 
 test(
+  "agent files that vanish while the loop runs are put back before the next pass",
+  () => {
+    const root = projectAtBuild("rm -rf .claude/agents .claude/hooks; exit 7");
+    const restored = expect.stringContaining("restored the claude files Alphonse needs");
+    const held = expect.stringContaining(`${ID} build exit 7: held`);
+    expect(loopLines(root, 2)).toEqual([
+      `started ${ID} build`,
+      held,
+      "SLEPT",
+      restored,
+      `started ${ID} build`,
+      held,
+      "SLEPT",
+    ]);
+  },
+  LOOP_TIMEOUT_MS,
+);
+
+test(
   "a job that waits on a person, and an idle loop, both sleep",
   () => {
     expect(loopLines(projectAtBuild(jobCall(`status ${ID} BLOCKED stuck`)), 3)).toEqual([

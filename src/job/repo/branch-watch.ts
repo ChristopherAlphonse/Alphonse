@@ -42,6 +42,7 @@ function describe(name: string, was: string | undefined, is: string | undefined)
 /**
  * The branch changes that no job explains, one line each. A change is explained when the branch is
  * in `jobBranches` or ends at the tip of one, which is how the board lands a job on its target.
+ * Nothing explains a switched checkout, because Alphonse never switches it.
  */
 export function strayChanges(
   before: Branches,
@@ -49,10 +50,12 @@ export function strayChanges(
   jobBranches: readonly string[],
 ): string[] {
   const own = new Set(jobBranches.map((name) => BRANCHES + name));
-  const explained = new Set([...own, ...[...own].map((name) => after.get(name))]);
+  const explained = new Set([...own].flatMap((name) => after.get(name) ?? []));
   return uniq([...before.keys(), ...after.keys()])
     .filter((name) => before.get(name) !== after.get(name))
-    .filter((name) => !own.has(name) && !explained.has(after.get(name)))
+    .filter(
+      (name) => name === CHECKED_OUT || !(own.has(name) || explained.has(after.get(name) ?? "")),
+    )
     .map((name) => describe(name, before.get(name), after.get(name)));
 }
 

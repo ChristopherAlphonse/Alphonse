@@ -1,7 +1,7 @@
 import { closeSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { openPlain, replaceFile } from "../../lib/plain-file.ts";
 import { closeRun, interruptRun, openRun, runFinalText, type RunLabel } from "../../job/runs.ts";
-import { sandboxCommand, stopSandbox } from "../../job/sandbox.ts";
+import { type PassAccess, sandboxCommand, stopSandbox } from "../../job/sandbox.ts";
 import { withCallerEnv } from "../../job/sbx.ts";
 import { EXIT_TIMED_OUT } from "../../job/usage.ts";
 import { constants as osConstants } from "node:os";
@@ -13,6 +13,7 @@ import { STAGE_VARIABLE } from "../../lib/stage-env.ts";
 import { obj } from "../../lib/value.ts";
 import { CONFIG, type Harness, ROOT, die } from "../core/env.ts";
 import { stepLimit } from "../core/steps.ts";
+import { mayCommit } from "../files/stages.ts";
 import { applyCompaction, opencodePassConfig, passEnv } from "./compaction.ts";
 import { withPassCache } from "./prompt-cache.ts";
 import { type PassOptions, customStageCommand, isCustomArgv, stageArgv } from "./argv.ts";
@@ -93,6 +94,9 @@ async function waitForExit(
  */
 export type RunAs = Pick<PassOptions, "agent" | "model"> & { tier?: string };
 
+/** What the sandbox lets a stage do to branches and the forge. */
+export const accessOf = (stage: string): PassAccess => (mayCommit(stage) ? "commit" : "none");
+
 export async function runAgent(
   harness: Harness,
   prompt: string,
@@ -116,7 +120,7 @@ export async function runAgent(
   const inherited = withPassCache(harness, process.env);
   const configured = passEnv(inherited, applied, opencodePassConfig(harness, stage, runAs.agent));
   const env = withCallerEnv(configured, { [STAGE_VARIABLE]: stage || label.source });
-  const command = sandboxCommand(harness, cliArgv, env, label.job);
+  const command = sandboxCommand(harness, cliArgv, env, label.job, accessOf(stage));
   const [program = "", ...programArgs] = command.argv;
   const dir = join(STATE, "run");
   mkdirSync(dir, { recursive: true });

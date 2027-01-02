@@ -16,7 +16,20 @@ test("a job may commit to its own branch, and the board may land it on the targe
     "refs/heads/posix": "3333333aaaa",
   });
   expect(strayChanges(before, landed, [JOB])).toEqual([]);
-  expect(strayChanges(before, after({ HEAD: `refs/heads/${JOB}` }), [JOB])).toEqual([]);
+});
+
+test("a checkout switched to a job's own branch is reported too, because Alphonse never does that", () => {
+  expect(strayChanges(before, after({ HEAD: `refs/heads/${JOB}` }), [JOB])).toEqual([
+    "the checkout went from posix to feature/J-1",
+  ]);
+});
+
+test("a deleted branch is reported while another job has no branch yet", () => {
+  const changed = after({});
+  changed.delete("refs/heads/main");
+  expect(strayChanges(before, changed, [JOB, "feature/NOT-MADE-1"])).toEqual([
+    "branch main was deleted",
+  ]);
 });
 
 test("any other branch that moves, appears or goes, and a switched checkout, is reported", () => {

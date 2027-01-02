@@ -15,6 +15,8 @@ import type { Done } from "./types.ts";
 const MS_PER_SECOND = 1000;
 const ASK_TIMEOUT = 300_000;
 const UNKNOWN_EXIT = -1;
+/** The run that posts review comments the user clicked Post comments for. */
+export const POST_SOURCE = "post";
 const AUTH_FAILURE =
   /not logged in|\/login|log ?in again|sign in again|authentication (failed|error|required)|unauthori[sz]ed|invalid api key|\b401\b|token.{0,20}expired|session expired/i;
 
@@ -70,7 +72,8 @@ async function runChild({
 }: ChildSpec): Promise<Done> {
   const engine = label.harness;
   const { [STAGE_VARIABLE]: _inheritedStage, ...chatEnv } = env;
-  const command = sandboxEngineCommand(engine, args, chatEnv, label.job);
+  const access = label.source === POST_SOURCE ? "forge" : "none";
+  const command = sandboxEngineCommand(engine, args, chatEnv, label.job, access);
   const [exe = "", ...rest] = command.argv;
   const child = spawn(exe, rest, {
     cwd: ROOT,

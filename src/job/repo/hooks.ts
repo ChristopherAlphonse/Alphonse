@@ -97,7 +97,7 @@ export function pushHook(
   const remoteTip = remote.code === EXIT.ok ? remote.stdout.trim() : NOT_PUSHED_YET;
   const refs = hookInput(`${jid}-push-refs`, `${ref} ${local} ${ref} ${remoteTip}\n`);
   const argv = ["git", "hook", "run", `--to-stdin=${refs}`, "pre-push", "--", "origin", remoteUrl];
-  return sandboxCommand("checks", argv, withoutHumanKey(), jid);
+  return sandboxCommand("checks", argv, withoutHumanKey(), jid, "forge");
 }
 
 /** Installs a worktree's packages, for a commit hook that needs them, as a sandboxed command. */

@@ -168,28 +168,14 @@ export function landOnTarget(repo: string, branch: string | null, target?: strin
     : `${branch} was not landed on ${target}: ${moved.stderr.trim()}`;
 }
 
-export function switchToJobBranch(
-  repo: string,
-  branch: string | null,
-  target?: string,
-): string | null {
-  const needsSwitch = branch && !target && branchExists(branch, repo);
-  if (!needsSwitch) {
-    return null;
-  }
-  const current = git(["symbolic-ref", "--quiet", "--short", "HEAD"], repo).stdout.trim();
-  if (current === branch) {
-    return null;
-  }
-  const where = current || "a detached head";
-  if (git(["status", "--porcelain"], repo).stdout.trim()) {
-    return `${repo} has uncommitted files, so it stays on ${where}: run git switch ${branch}`;
-  }
-  const moved = git(["switch", branch], repo);
-  return moved.code === EXIT.ok
-    ? null
-    : `could not switch ${repo} to ${branch}: ${moved.stderr.trim()}`;
-}
+/**
+ * Where a finished job's work is, or null when it landed on the branch the job started from. The
+ * checkout is the user's: Alphonse says which branch to look at and never switches to it.
+ */
+export const workIsOn = (branch: string | null, target?: string): string | null =>
+  branch && !target
+    ? `the work is on ${branch}. Your checkout was not touched: run git switch ${branch} to see it`
+    : null;
 
 export function makeWorktree(job: Job): void {
   if (job.worktree) {

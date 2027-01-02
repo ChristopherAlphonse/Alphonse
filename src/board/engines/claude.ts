@@ -27,9 +27,8 @@ const JOB_COMMANDS = [
   "pipeline propose:*",
   "pipeline clear",
 ];
-const GIT_COMMANDS = ["Bash(git add*)", "Bash(git commit*)", "Bash(git push*)"];
 
-function args({ exe, me, system, session, model, effort, review }: Turn): string[] {
+function args({ exe, me, system, session, model, effort }: Turn): string[] {
   return [
     exe,
     "-p",
@@ -45,7 +44,6 @@ function args({ exe, me, system, session, model, effort, review }: Turn): string
     [...READ_TOOLS, "Bash"].join(","),
     "--allowedTools",
     ...JOB_COMMANDS.map((command) => `Bash(${me} ${command})`),
-    ...(review ? [] : GIT_COMMANDS),
     ...READ_TOOLS,
     ...(model ? ["--model", model] : []),
     ...(effort ? ["--effort", effort] : []),

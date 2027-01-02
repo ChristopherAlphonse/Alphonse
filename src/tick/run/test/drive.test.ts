@@ -92,6 +92,32 @@ test("an agent that moves a branch no job owns ends the loop, and the board says
   expect(boardView(root).needs.why).toContain("git changed outside this job");
 });
 
+const realSandbox =
+  !process.env["SANDBOX_RUNTIME"] &&
+  Boolean(Bun.which("srt")) &&
+  (process.platform !== "linux" || Boolean(Bun.which("bwrap")));
+
+const branchOf = (root: string): string =>
+  Bun.spawnSync(["git", "symbolic-ref", "--short", "HEAD"], { cwd: root }).stdout.toString().trim();
+
+test.if(realSandbox)("a user who switches branch during a pass does not stop the job", () => {
+  const started = `.worktrees/${ID}/started`;
+  const root = projectAtBuild(
+    `touch ${started}; until [ "$(git symbolic-ref --short HEAD)" = mine ]; do sleep 0.1; done; ${jobCall(`status ${ID} READY done`)}`,
+    "claude",
+    { sandbox: {} },
+  );
+  Bun.spawn(["sh", "-c", `until [ -e ${started} ]; do sleep 0.1; done; git switch -q -c mine`], {
+    cwd: root,
+    stdio: ["ignore", "ignore", "ignore"],
+  });
+  const [round] = driveRounds(root, 1);
+  expect(round?.status).toContain("build -> gate");
+  expect(round?.started.join("\n")).toContain("carries on in its own worktree");
+  expect(round?.started.join("\n")).toContain("to mine");
+  expect(branchOf(root)).toBe("mine");
+});
+
 test("a job stays held when the loop restarts", () => {
   const root = projectAtBuild("true");
   drive(root, 2);

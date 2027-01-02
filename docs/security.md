@@ -10,7 +10,7 @@ The formal argument is in `ASSURANCE_CASE.md`: ten threats (T1 to T10), seven de
 | --------------------------------- | ------------------------------------------------------------------------------------------ |
 | Local user                        | Trusted                                                                                    |
 | Job engine (`bin/job`)            | Trusted as the only state writer, cross-checked against its own audit log                  |
-| Stage agent                       | **Semi-trusted**: runs as the user and may make plain commits and pushes                   |
+| Stage agent                       | **Semi-trusted**: runs as the user; only a `commit-push` stage can commit or push          |
 | Agent CLI (harness)               | Semi-trusted: enforces tool policy, and its trust-all modes are still covered by the guard |
 | Board server                      | Trusted only for loopback requests carrying a cookie, a custom header and an in-memory key |
 | Project repository and its checks | **Untrusted**: they may come from a branch under review                                    |
@@ -73,8 +73,8 @@ Alphonse implements **no cryptographic algorithm of its own**. Every primitive c
 - **Order of precedence:** deny beats ask, ask beats allow, and anything unnamed is blocked.
 - **Always denied** (`policy/claude.json`): force pushes in every spelling, `--delete`, `--mirror`, `+ref` pushes, `git commit --amend`, `git reset --hard`, `git clean -f`, `--no-verify`, `git commit -n`, `core.hooksPath` changes, `aws s3 rm`, `curl -X POST`.
 - **Ask (blocked when unattended):** `git checkout`, `switch`, `merge`, `rebase`, `cherry-pick`, `apply`, `am`, `config`, `clone`, `init`, `gc`, `prune` and similar.
-- **Allowed:** read-only tools, plain `git add`, `commit` and `push`, `git rm <named path>`, and the project’s build, test and lint tools.
-- **Policy self-healing:** an unattended loop reinstalls any missing or changed policy before its first pass (`policyGaps`).
+- **Allowed:** read-only tools, plain `git add`, `commit` and `push`, `git rm <named path>`, and the project’s build, test and lint tools. The sandbox still refuses a commit or push from anything but the `commit-push` stage ([Branches](sandbox.md#branches)).
+- **Policy self-healing:** an unattended loop reinstalls any missing or changed policy before each round of passes (`policyGaps`), and stops if it cannot.
 
 ## Commit message hook
 

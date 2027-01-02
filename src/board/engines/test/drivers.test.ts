@@ -12,7 +12,6 @@ const turn: Turn = {
   session: "",
   model: "",
   effort: "",
-  review: false,
 };
 const done = (out: string, err = "", code = 0) => ({ code, out, err });
 const state = { session: "" };
@@ -24,12 +23,9 @@ test("claude passes the question as stdin, cut to the limit", () => {
   expect(stdin?.length).toBe(MAX_QUESTION_CHARS);
 });
 
-test("claude allows git commands outside review mode and withholds them in review mode", () => {
-  const [normal] = claude.args(turn);
-  const [review] = claude.args({ ...turn, review: true });
-  expect(normal).toContain("Bash(git commit*)");
-  expect(normal).toContain("Bash(git push*)");
-  expect(review.some((arg) => arg.startsWith("Bash(git"))).toBe(false);
+test("board chat is given no git command", () => {
+  const [args] = claude.args(turn);
+  expect(args.some((arg) => arg.startsWith("Bash(git"))).toBe(false);
 });
 
 test("claude limits the shell to the job CLI and turns MCP off", () => {

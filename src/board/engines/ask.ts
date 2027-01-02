@@ -4,7 +4,6 @@ import { promptRefusal } from "../../lib/compat.ts";
 import { type Obj, txt } from "../../lib/value.ts";
 import { askPrompt, type AskPrompt } from "../../job/commands/board.ts";
 import { listDocs } from "../server/docs.ts";
-import { READ_ONLY_REVIEWS } from "../../job/logic/workflow.ts";
 import { ROOT, SKILL_DIR } from "../../job/state.ts";
 import { claude } from "./claude.ts";
 import {
@@ -188,7 +187,6 @@ export async function ask(request: AskRequest): Promise<Obj> {
     session,
     model,
     effort: EFFORTS.includes(effort) ? effort : "",
-    review: READ_ONLY_REVIEWS.has(board),
   });
   let done;
   try {

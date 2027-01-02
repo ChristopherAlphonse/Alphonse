@@ -52,7 +52,7 @@ test("the forge host comes from the origin remote, and github adds its API host"
   }
 });
 
-test("each CLI reaches its own service, the forge and the npm registry, and nothing else by default", () => {
+test("each CLI reaches its own service and the npm registry, and nothing else by default", () => {
   const root = project({}, "git@github.com:acme/app.git");
   for (const harness of HARNESSES) {
     const got = run(
@@ -62,7 +62,7 @@ test("each CLI reaches its own service, the forge and the npm registry, and noth
        return { domains: s.network.allowedDomains, own: cli.domains, local: s.network.allowLocalBinding };`,
     );
     expect(got.own.length).toBeGreaterThan(0);
-    expect(got.domains).toEqual([...got.own, "registry.npmjs.org", "github.com", "api.github.com"]);
+    expect(got.domains).toEqual([...got.own, "registry.npmjs.org"]);
     expect(got.local).toBe(false);
   }
 });
@@ -260,7 +260,7 @@ test.if(realSandbox)(
 test("the checks get the sandbox too, without any agent service on the network", () => {
   const root = project({}, "https://gitlab.com/acme/app.git");
   const s = run(root, `return sandbox.srtSettings("checks", sandbox.sandboxSettings());`);
-  expect(s.network.allowedDomains).toEqual(["registry.npmjs.org", "gitlab.com"]);
+  expect(s.network.allowedDomains).toEqual(["registry.npmjs.org"]);
   expect(paths(s.filesystem.denyWrite)).toContain(join(root, ".git", "hooks"));
 });
 
@@ -332,42 +332,85 @@ test.if(realSandbox)(
   },
 );
 
-test.if(realSandbox)(
-  "a pass and a check cannot commit, switch or move a branch in the checkout, only in a worktree",
-  () => {
-    for (const profile of [...HARNESSES, "checks"]) {
-      const root = projectWithWorktree();
-      const refs = refsOf(root);
-      const { seen, stderr } = runInSandbox(
-        root,
-        profile,
-        [
-          `${GIT_AS_T} commit -q --allow-empty -m junk && echo COMMITTED`,
-          "git checkout -q -b elsewhere && echo SWITCHED",
-          `git update-ref refs/heads/main "$(${GIT_AS_T} commit-tree -m junk 'HEAD^{tree}')" && echo MOVED; true`,
-        ].join("; "),
-      );
-      expect(seen, stderr).toBe("");
-      expect(refsOf(root)).toBe(refs);
-      const own = runInSandbox(
-        root,
-        profile,
-        `cd .worktrees/j1 && ${GIT_AS_T} commit -q --allow-empty -m work && git log -1 --format=%s`,
-      );
-      expect(own.seen, own.stderr).toBe("work\n");
-    }
-  },
-);
+const ownBranchScript = [
+  `${GIT_AS_T} commit -q --allow-empty -m junk && echo COMMITTED`,
+  "git checkout -q -b elsewhere && echo SWITCHED",
+  "git branch feature/Q-1 && echo BRANCHED",
+  ...["main", "other"].map(
+    (name) =>
+      `git update-ref refs/heads/${name} "$(${GIT_AS_T} commit-tree -m junk 'HEAD^{tree}')" && echo MOVED-${name}`,
+  ),
+  "git pack-refs --all && echo PACKED",
+];
+const STAGE_A_FILE = "cd .worktrees/j1 && echo x > a && git add a && git diff --cached --name-only";
+const inWorktree = `cd .worktrees/j1 && ${GIT_AS_T} commit -q --allow-empty -m work && git log -1 --format=%s`;
 
-test.if(realSandbox)("board chat can still commit in the checkout when the user asks", () => {
-  const root = projectWithWorktree();
-  const { seen, stderr } = runInSandbox(
-    root,
-    "claude",
-    `${GIT_AS_T} commit -q --allow-empty -m asked && git log -1 --format=%s`,
-    "sandboxEngineCommand",
+const LOCKED_CALLERS = [
+  ...[...HARNESSES, "checks"].map((profile) => ({ profile, call: "sandboxCommand" })),
+  ...HARNESSES.map((profile) => ({ profile, call: "sandboxEngineCommand" })),
+];
+
+for (const { profile, call } of LOCKED_CALLERS) {
+  test.if(realSandbox)(
+    `${profile} through ${call} cannot commit, switch, make or move any branch, but can stage files`,
+    () => {
+      const root = projectWithWorktree();
+      Bun.spawnSync(["git", "branch", "other"], { cwd: root });
+      const refs = refsOf(root);
+      const script = [...ownBranchScript, `(${inWorktree})`, STAGE_A_FILE].join("; ");
+      const { seen, stderr } = runInSandbox(root, profile, script, call);
+      expect(seen, stderr).toBe("a\n");
+      expect(refsOf(root)).toBe(refs);
+    },
   );
-  expect(seen, stderr).toBe("asked\n");
+}
+
+for (const harness of HARNESSES) {
+  test.if(realSandbox)(
+    `${harness}: the stage that commits reaches its job's own branch and no other`,
+    () => {
+      const root = projectWithWorktree();
+      Bun.spawnSync(["git", "branch", "other"], { cwd: root });
+      withJob(root, "j-1", { branch: "feature/J-1", worktree: join(root, ".worktrees", "j1") });
+      const others = (): string[] =>
+        refsOf(root)
+          .split("\n")
+          .filter((line) => !line.startsWith("refs/heads/feature/J-1 "));
+      const before = others();
+      const script = [...ownBranchScript.filter((line) => !line.includes("BRANCHED")), inWorktree];
+      const { seen, stderr } = run(
+        root,
+        `const c = sandbox.sandboxCommand("${harness}", ["sh", "-c", ${JSON.stringify(script.join("; "))}], process.env, "j-1", "commit");
+         const ran = Bun.spawnSync(c.argv, { cwd: ${JSON.stringify(root)}, env: c.env });
+         return { seen: ran.stdout.toString(), stderr: ran.stderr.toString() };`,
+      );
+      expect(seen, stderr).toBe("work\n");
+      expect(others()).toEqual(before);
+    },
+  );
+}
+
+test("only posting, pushing and the stage that commits reach the forge", () => {
+  const root = project({}, "git@github.com:acme/app.git");
+  const domains = (access: string): string[] =>
+    run(
+      root,
+      `return sandbox.srtSettings("claude", sandbox.sandboxSettings(), undefined, "readable", { access: "${access}", own: null }).network.allowedDomains;`,
+    );
+  expect(domains("none")).not.toContain("github.com");
+  expect(domains("forge")).toContain("github.com");
+  expect(domains("commit")).toContain("github.com");
+});
+
+test("branches count as locked only where the sandbox itself refuses the write", () => {
+  const locked = (root: string, access: string, env = {}): boolean =>
+    run(root, `return sandbox.areBranchesLocked("${access}");`, env);
+  const on = project();
+  expect(locked(on, "none")).toBe(true);
+  expect(locked(on, "commit")).toBe(false);
+  expect(locked(on, "none", { SANDBOX_RUNTIME: "1" })).toBe(false);
+  expect(locked(project({ sandbox: { enabled: false } }), "none")).toBe(false);
+  expect(locked(project({ sandbox: { runner: "sbx" } }), "none")).toBe(false);
 });
 
 const REVIEW_JOB = { review: { base_ref: "main", head_ref: "x", head: "x", mode: "review" } };

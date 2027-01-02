@@ -34,6 +34,21 @@ function alertUnmanaged(seen: Set<string>): Set<string> {
   return now;
 }
 
+/*
+ * Without its generated files every pass fails at once with an exit code that names no cause, so a
+ * file that went missing while the loop ran is put back, and one that cannot be ends the loop.
+ */
+function restorePolicy(harness: Harness, announce: (line: string) => void): void {
+  const gaps = policyGaps(harness);
+  if (gaps.length) {
+    announce(
+      `restored the ${harness} files Alphonse needs: ${gaps.length} were missing or changed`,
+    );
+    cmdInstall(harness);
+  }
+  assertPolicyReady(harness);
+}
+
 function claimLoopSlot(): void {
   const state = join(ROOT, ".planning", "alphonse");
   mkdirSync(state, { recursive: true });
@@ -77,7 +92,9 @@ export async function cmdLoop(harness: Harness, seconds: number, once: boolean):
   try {
     while (!ctl.signal.aborted) {
       seen = alertUnmanaged(seen);
-      const { status, hasProgress } = await driveRows(harness, stalls, ctl.signal, announce);
+      const { status, hasProgress } = await driveRows(harness, stalls, ctl.signal, announce, () =>
+        restorePolicy(harness, announce),
+      );
       if (status !== last) {
         console.log(`${clock()} ${status}`);
         last = status;

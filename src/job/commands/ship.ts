@@ -16,7 +16,7 @@ import {
   landOnTarget,
   protectedHits,
   releaseWorktree,
-  switchToJobBranch,
+  workIsOn,
 } from "../repo/repo.ts";
 import {
   CHECKS_FILE,
@@ -184,9 +184,9 @@ export function cmdClose(jid: string): void {
     if (notLanded) {
       console.error(notLanded);
     }
-    const notSwitched = switchToJobBranch(repoOf(job), job.branch, job.target);
-    if (notSwitched) {
-      console.error(notSwitched);
+    const notice = workIsOn(job.branch, job.target);
+    if (notice) {
+      console.error(notice);
     }
     dropMergedBranch(job);
     console.log(`${jid}: ship -> ready`);

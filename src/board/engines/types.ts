@@ -8,7 +8,6 @@ export type Turn = {
   session: string;
   model: string;
   effort: string;
-  review: boolean;
 };
 
 export type Parsed =

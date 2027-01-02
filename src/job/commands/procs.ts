@@ -94,9 +94,7 @@ export function cmdProcs(): void {
       `${label.padEnd(LABEL_WIDTH)} pid ${pid}  ppid ${ppid}  since ${String(procStart(pid))}  cwd ${cwd}\n           ${command.slice(0, COMMAND_CHARS)}`,
     );
   }
-  for (const blockFile of records(".block").filter((file) =>
-    basename(file).startsWith("auth-"),
-  )) {
+  for (const blockFile of records(".block").filter((file) => basename(file).startsWith("auth-"))) {
     const stem = basename(blockFile, ".block");
     console.log(
       `BLOCKED    ${stem.slice("auth-".length)} refused its login: sign in yourself, then rm ${blockFile}`,

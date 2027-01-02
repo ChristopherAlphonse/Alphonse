@@ -67,4 +67,4 @@ Owning a module means owning its bugs and its gaps. These are the known ones.
 
 ## How dependencies are guarded
 
-CI installs from the exact lockfile with lifecycle scripts turned off, runs `bun audit` and an indicator‑of‑compromise scan, and Dependabot and Renovate propose updates. [Release and supply chain](supply-chain.md) lists every control.
+CI installs from the exact lockfile with lifecycle scripts turned off, runs `bun audit` and an indicator‑of‑compromise scan, and Dependabot proposes updates to direct dependencies. A daily run of the same audit catches advisories in indirect ones. [Release and supply chain](supply-chain.md) lists every control.

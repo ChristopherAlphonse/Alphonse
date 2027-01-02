@@ -84,6 +84,28 @@ jobs:
   expect(validateText(fixed, "ci.yml")).toEqual([]);
 });
 
+test("schedule must not be skipped by the factory label condition", () => {
+  const label = "contains(github.event.pull_request.labels.*.name, 'factory')";
+  const gated = `on:
+  pull_request:
+    types: [labeled]
+  schedule:
+    - cron: "0 0 * * *"
+concurrency:
+  group: x
+jobs:
+  audit:
+    if: ${label}
+    timeout-minutes: 5
+    steps: []
+`;
+  expect(validateText(gated, "watch.yml")).toEqual([
+    "watch.yml: schedule is skipped by the factory label condition",
+  ]);
+  const fixed = gated.replace(label, `github.event_name == 'schedule' || ${label}`);
+  expect(validateText(fixed, "watch.yml")).toEqual([]);
+});
+
 test("a cancelling concurrency group must not be keyed by the label name", () => {
   const labeled = `on: pull_request
 concurrency:

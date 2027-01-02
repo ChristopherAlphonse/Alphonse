@@ -48,6 +48,13 @@ export function validateText(text: string, name: string): string[] {
   ) {
     issues.push(`${name}: workflow_dispatch is skipped by the factory label condition`);
   }
+  if (
+    /^\s*schedule:/m.test(text) &&
+    isLabelGated &&
+    !text.includes("github.event_name == 'schedule'")
+  ) {
+    issues.push(`${name}: schedule is skipped by the factory label condition`);
+  }
   const concurrencyGroup = /^\s*group:\s*(.+)$/m.exec(text)?.[1] ?? "";
   if (
     /cancel-in-progress:\s*true/.test(text) &&

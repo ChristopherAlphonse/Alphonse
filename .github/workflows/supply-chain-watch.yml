@@ -1,6 +1,8 @@
 name: Supply-Chain Watch
 
 on:
+  schedule:
+    - cron: "17 13 * * *"
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
@@ -14,7 +16,7 @@ permissions:
 
 jobs:
   ioc-watch:
-    if: github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory'))
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'factory') && (github.event.action != 'labeled' || github.event.label.name == 'factory'))
     name: IOC watch
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -43,6 +45,10 @@ jobs:
 
       - name: Audit dependency advisories
         run: bun audit
+
+      - name: Audit VS Code extension advisories
+        working-directory: vscode
+        run: bun audit --audit-level=high
 
       - name: Generate IOC report
         run: |

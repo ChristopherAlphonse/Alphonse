@@ -31,10 +31,10 @@
   overflow: auto;
   padding: var(--s2);
   border-radius: var(--r-card);
-  background: var(--raise);
+  background: var(--surface);
   box-shadow:
     0 0 0 1px var(--hair-2),
-    0 24px 64px -24px rgba(0, 0, 0, 0.7);
+    var(--float);
   z-index: 9;
 }
 .pop[hidden] {

@@ -60,22 +60,9 @@ export function Overview({ boardView }: { boardView: BoardView }) {
   const waiting = boardView.jobs.filter((job) => job.needs !== null);
   return (
     <>
-      <Section>
-        <Heading text="About this board" />
-        <p className="pd">{definition.intro}</p>
-        {!boardView.jobs.length && (
-          <p className="pd empty">No jobs yet. Ask an agent to run it, or type below.</p>
-        )}
-      </Section>
-      {boardView.proposal && (
-        <Section>
-          <Heading text="Pipeline change" />
-          <ProposalBox boardView={boardView} proposal={boardView.proposal} />
-        </Section>
-      )}
       {waiting.length > 0 && (
         <Section>
-          <Heading text="Needs you" />
+          <Heading text="Needs you" count={waiting.length} />
           <div className="list">
             {waiting.map((job) => (
               <button
@@ -91,6 +78,19 @@ export function Overview({ boardView }: { boardView: BoardView }) {
           </div>
         </Section>
       )}
+      {boardView.proposal && (
+        <Section>
+          <Heading text="Pipeline change" />
+          <ProposalBox boardView={boardView} proposal={boardView.proposal} />
+        </Section>
+      )}
+      <Section>
+        <Heading text="About this board" />
+        <p className="pd">{definition.intro}</p>
+        {!boardView.jobs.length && (
+          <p className="pd empty">No jobs yet. Ask an agent to run it, or type below.</p>
+        )}
+      </Section>
     </>
   );
 }

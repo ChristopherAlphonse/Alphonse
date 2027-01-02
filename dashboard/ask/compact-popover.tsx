@@ -37,19 +37,14 @@ export function CompactPopover({
   }, [open, button, popover]);
 
   useEffect(() => {
-    button.title = title;
+    button.title = `${label}. ${title}`;
+    button.setAttribute("aria-label", label);
     button.classList.toggle("off", !chat.autoCompact);
-  }, [button, title, chat.autoCompact]);
+  }, [button, label, title, chat.autoCompact]);
 
   return (
     <>
-      {createPortal(
-        <>
-          <Icon paths={COMPRESS_ICON} />
-          <span className="compact-label">{label}</span>
-        </>,
-        button,
-      )}
+      {createPortal(<Icon paths={COMPRESS_ICON} />, button)}
       <fieldset className="settings-group">
         <legend>Compact the context at</legend>
         {compactChoices(chat).map(({ value, label: choice, on }) => (

@@ -1,0 +1,62 @@
+.tw {
+  margin: 0 0 var(--s5);
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--hair-2);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+}
+.tw.fits {
+  max-height: none;
+  overflow: visible;
+}
+.tw table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--t3);
+  line-height: 1.5;
+}
+.tw th,
+.tw td {
+  min-width: 7rem;
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--hair);
+  overflow-wrap: break-word;
+  text-align: left;
+  vertical-align: top;
+}
+.tw th + th,
+.tw td + td {
+  border-left: 1px solid var(--hair);
+}
+.tw th {
+  position: sticky;
+  top: 0;
+  background: var(--raise);
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tw th:first-child {
+  border-top-left-radius: calc(var(--r-ctl) - 1px);
+}
+.tw th:last-child {
+  border-top-right-radius: calc(var(--r-ctl) - 1px);
+}
+.tw tbody tr:last-child td {
+  border-bottom: 0;
+}
+.tw .center {
+  text-align: center;
+}
+.tw .right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tw .long-code {
+  min-width: 12rem;
+}
+.tw code {
+  overflow-wrap: anywhere;
+}

@@ -92,7 +92,6 @@ function ButtonContent({ report }: { report: WorktreeReport }) {
   return (
     <>
       <Icon paths={BRANCH_ICON} />
-      <span className="wt-label">Worktrees</span>
       <span className="wt-count">{report.rows.length}</span>
       {report.attention > 0 && <span className="wt-dot" />}
     </>

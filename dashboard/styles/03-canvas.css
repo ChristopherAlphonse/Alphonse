@@ -36,6 +36,7 @@ body.settled #canvas {
   transform-origin: 0 0;
 }
 #lanes {
+  --node-w: 240px;
   display: grid;
   gap: var(--s6);
   width: max-content;
@@ -47,29 +48,29 @@ body.settled #canvas {
 }
 .nodes {
   display: grid;
-  grid-template-columns: repeat(4, 250px);
-  gap: 96px 56px;
+  grid-template-columns: repeat(4, var(--node-w));
+  gap: 64px 40px;
   align-items: stretch;
 }
 .node {
-  width: 250px;
-  min-height: 128px;
+  width: var(--node-w);
+  min-height: 104px;
   background: var(--surface);
   border-radius: var(--r-card);
-  padding: var(--s3) var(--s4) var(--s4);
+  padding: var(--s3);
   box-shadow:
     0 0 0 1px var(--hair),
-    0 12px 32px -20px rgba(0, 0, 0, 0.7);
+    var(--lift);
 }
 .node.lit {
   box-shadow:
     0 0 0 1px var(--acc),
-    0 12px 32px -20px rgba(0, 0, 0, 0.7);
+    var(--lift);
 }
 .node.hold {
   box-shadow:
     0 0 0 1px var(--warn),
-    0 12px 32px -20px rgba(0, 0, 0, 0.7);
+    var(--lift);
 }
 .node h3 {
   margin: 0 0 var(--s1);
@@ -120,9 +121,12 @@ body.settled #canvas {
   gap: 2px;
 }
 .jobchip span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .jobchip small {
   color: var(--text-3);

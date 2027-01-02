@@ -182,17 +182,17 @@ body.docs-open #edtabs {
   scroll-margin-top: var(--s5);
 }
 .docs-article h1 {
-  font-size: 32px;
+  font-size: 28px;
   margin: 0 0 var(--s4);
   letter-spacing: -0.01em;
 }
 .docs-article h2 {
-  font-size: 24px;
-  margin: 48px 0 var(--s3);
+  font-size: var(--t5);
+  margin: 40px 0 var(--s3);
 }
 .docs-article h3 {
-  font-size: 18px;
-  margin: var(--s6) 0 var(--s2);
+  font-size: 1.0625rem;
+  margin: var(--s5) 0 var(--s2);
 }
 .docs-article h4 {
   font-size: var(--t4);
@@ -274,33 +274,6 @@ body.docs-open #edtabs {
 }
 .docs-article blockquote > :last-child {
   margin-bottom: 0;
-}
-.docs-article .tw {
-  margin: 0 0 var(--s5);
-  overflow-x: auto;
-  border: 1px solid var(--hair);
-  border-radius: var(--r-ctl);
-}
-.docs-article table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--t3);
-  line-height: 1.5;
-}
-.docs-article th,
-.docs-article td {
-  padding: var(--s2) var(--s3);
-  border-bottom: 1px solid var(--hair);
-  text-align: left;
-  vertical-align: top;
-}
-.docs-article th {
-  background: var(--raise);
-  color: var(--text);
-  font-weight: 600;
-}
-.docs-article tr:last-child td {
-  border-bottom: 0;
 }
 .docs-article .mmd {
   margin: 0 0 var(--s4);

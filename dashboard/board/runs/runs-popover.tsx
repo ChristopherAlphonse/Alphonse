@@ -44,7 +44,9 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
 
   useEffect(() => {
     button.classList.toggle("runs-live", live > 0);
-    button.title = live ? `${live} agent running now` : "Sessions: every agent run";
+    button.title = live
+      ? `Sessions: ${live} ${live === 1 ? "agent" : "agents"} running now`
+      : "Sessions: every agent run";
   }, [live, button]);
 
   const close = popovers.closeRuns;
@@ -73,13 +75,7 @@ export function RunsPopover({ button, popover }: { button: HTMLElement; popover:
 
   return (
     <>
-      {createPortal(
-        <>
-          <RunsIcon name="menu" />
-          <span className="wt-label">Sessions</span>
-        </>,
-        button,
-      )}
+      {createPortal(<RunsIcon name="menu" />, button)}
       <header className="ss-drawer-head">
         <button type="button" className="ss-back" onClick={close}>
           <span aria-hidden="true">←</span> Board
